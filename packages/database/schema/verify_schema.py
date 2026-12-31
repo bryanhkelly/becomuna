@@ -34,6 +34,8 @@ TYPE_SQL = {
     "jsonb": "jsonb",
     "integer": "integer",
     "numeric(18,6)": "numeric(18,6)",
+    "numeric(8,2)": "numeric(8,2)",
+    "numeric": "numeric",
     "boolean": "boolean",
     "date": "date",
     "bigint": "bigint",
@@ -161,6 +163,10 @@ PRIVATE_EVIDENCE = {"learner_class_positions", "class_session_patterns", "class_
     "session_room_staff", "session_room_learners", "session_room_updates", "session_staff_substitutions",
     # Forward 0312 learning done elsewhere and a learner's plan: restricted commands only.
     "requirement_recognitions", "requirement_recognition_files", "enrollment_plan_steps",
+    # Forwards 0309 to 0311 the records and staff files of a course: governed functions only.
+    "lesson_objectives", "course_delivery_plans", "course_plan_sessions", "course_plan_session_lessons",
+    "lesson_planned_assignments", "lesson_planned_assessments", "course_grading_plans",
+    "lesson_facilitator_guides", "lesson_staff_files", "course_version_details", "question_objectives",
     # Forward 0238 family purchase retries: restricted commands only.
     "material_purchase_retry_keys",
 }
@@ -286,6 +292,30 @@ EXPECTED_TRIGGERS = {
     ("metric_observation_sources", "ws09a_protect_source_pin"),
     ("metric_observation_sources", "ws09a_seal_pins"),
     ("metric_observations", "ws09a_check_predecessor"),
+    # Forward 0309.
+    ("lesson_objectives", "lesson_objectives_draft"),
+    ("lesson_planned_assignments", "lesson_planned_assignments_draft"),
+    ("lesson_planned_assessments", "lesson_planned_assessments_draft"),
+    ("course_delivery_plans", "course_delivery_plans_draft"),
+    ("course_grading_plans", "course_grading_plans_draft"),
+    ("course_plan_sessions", "course_plan_sessions_draft"),
+    ("course_plan_session_lessons", "course_plan_session_lessons_draft"),
+    # Forward 0310.
+    ("lesson_staff_files", "lesson_staff_files_draft"),
+    ("lesson_staff_files", "lesson_staff_files_use"),
+    ("activity_assets", "activity_assets_no_staff_file"),
+    ("assignment_revision_assets", "assignment_revision_assets_no_staff_file"),
+    ("material_listings", "material_listings_no_staff_file"),
+    ("document_versions", "document_versions_no_staff_file"),
+    ("website_revision_assets", "website_revision_assets_no_staff_file"),
+    ("brand_assets", "brand_assets_no_staff_file"),
+    ("knowledge_package_revision_sources", "knowledge_package_revision_sources_no_staff_file"),
+    ("instructional_presentations", "instructional_presentations_no_staff_file"),
+    ("curriculum_supplement_tasks", "curriculum_supplement_tasks_no_staff_file"),
+    # Forward 0311.
+    ("course_version_details", "course_version_details_draft"),
+    ("question_objectives", "question_objectives_draft"),
+    ("class_curriculum_adoptions", "class_curriculum_adoptions_language"),
     ("metric_observations", "ws09a_complete_capture"),
     ("metric_observations", "ws09a_no_capture_conversion"),
     ("metric_observations", "ws09a_protect_observation"),
@@ -859,7 +889,7 @@ WHERE extname = 'btree_gist';
         signature("on verified_learning_time attendance_id where is_current"),
         # Forward 0303 finds a person by the address they verified.
         signature("on person_contacts lower(btrim(value)) where kind = 'email' and verified_at is not null"),
-        # Forward 0306 lists the requests that wait for a decision.
+        # Forward 0312 lists the requests that wait for a decision.
         signature("on requirement_recognitions operation_id created_at where state = 'requested'"),
     }
     got_scheduling = {signature(definition) for definition in scheduling_indexes}

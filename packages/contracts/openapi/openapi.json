@@ -68811,7 +68811,6 @@
                     "teaches",
                     "canPlaceStaff",
                     "learnersShown",
-                    "explanationNeeded",
                     "attendanceOpen",
                     "lead",
                     "rooms",
@@ -68877,9 +68876,6 @@
                       "type": "boolean"
                     },
                     "learnersShown": {
-                      "type": "boolean"
-                    },
-                    "explanationNeeded": {
                       "type": "boolean"
                     },
                     "attendanceOpen": {
@@ -87798,6 +87794,7 @@
                     "actualEnd",
                     "operationId",
                     "siteId",
+                    "timezone",
                     "deliveryMode"
                   ],
                   "properties": {
@@ -87854,6 +87851,12 @@
                         "null"
                       ],
                       "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                    },
+                    "timezone": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "deliveryMode": {
                       "type": "string"

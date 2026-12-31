@@ -3237,6 +3237,12 @@
           "name": "published_at",
           "type": "timestamptz",
           "nullable": true
+        },
+        {
+          "name": "language",
+          "type": "text",
+          "nullable": false,
+          "default": "'en'"
         }
       ],
       "unique": [
@@ -3265,6 +3271,11 @@
           "name": "course_versions_positive_revision",
           "kind": "check",
           "expression": "revision >= 1"
+        },
+        {
+          "name": "course_versions_language_check",
+          "kind": "check",
+          "expression": "length(language) <= 35 AND language ~ '^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$'::text"
         }
       ]
     },
@@ -3355,6 +3366,12 @@
           "name": "position",
           "type": "integer",
           "nullable": false
+        },
+        {
+          "name": "required",
+          "type": "boolean",
+          "nullable": false,
+          "default": "true"
         }
       ],
       "unique": [
@@ -5132,6 +5149,12 @@
           "name": "authorized_pickup_required",
           "type": "boolean",
           "nullable": true
+        },
+        {
+          "name": "language",
+          "type": "text",
+          "nullable": false,
+          "default": "'en'"
         }
       ],
       "constraints": [
@@ -5182,6 +5205,11 @@
           "name": "classes_age_policy_allowed",
           "kind": "check",
           "expression": "(age_classification IS NULL AND authorized_pickup_required IS NULL) OR (age_classification IN ('adult_only', 'minor_only', 'all_ages') AND authorized_pickup_required IS NOT NULL AND (age_classification <> 'adult_only' OR NOT authorized_pickup_required))"
+        },
+        {
+          "name": "classes_language_check",
+          "kind": "check",
+          "expression": "length(language) <= 35 AND language ~ '^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$'::text"
         }
       ]
     },
@@ -6835,6 +6863,12 @@
           "name": "title",
           "type": "text",
           "nullable": false
+        },
+        {
+          "name": "language",
+          "type": "text",
+          "nullable": false,
+          "default": "'en'"
         }
       ],
       "constraints": [],
@@ -6843,7 +6877,14 @@
       ],
       "verbs": "Domain-specific operations only; see invariants and verification plan.",
       "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
-      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "assessments_language_check",
+          "kind": "check",
+          "expression": "length(language) <= 35 AND language ~ '^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$'::text"
+        }
+      ]
     },
     "assessment_versions": {
       "domain": "03 LMS and participation",
@@ -57540,6 +57581,855 @@
       "verbs": "Plan and change the plan",
       "history": "Current plan only",
       "security": "No direct table access; the learner, whoever enrolls for them and enrollment staff through functions"
+    },
+    "lesson_objectives": {
+      "domain": "02 Distribution and curriculum",
+      "meaning": "What a learner can do after a lesson, one goal per row",
+      "introduced_by_forward": "0309-course-records.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true,
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "lesson_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "lessons.id"
+        },
+        {
+          "name": "position",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "body",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "competency_version_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "competency_versions.id"
+        }
+      ],
+      "unique": [
+        [
+          "lesson_id",
+          "position"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "lesson_objectives_body_check",
+          "kind": "check",
+          "expression": "length(body) >= 1 AND length(body) <= 2000"
+        },
+        {
+          "name": "lesson_objectives_position_check",
+          "kind": "check",
+          "expression": "\"position\" >= 1"
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "name": "lesson_objectives_competency_idx",
+          "columns": [
+            "competency_version_id"
+          ]
+        }
+      ],
+      "verbs": "Import, read",
+      "history": "Fixed once the course version is approved",
+      "security": "No direct table access; read and written only by governed functions"
+    },
+    "course_delivery_plans": {
+      "domain": "02 Distribution and curriculum",
+      "meaning": "One way to teach a course version",
+      "introduced_by_forward": "0309-course-records.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true,
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "course_version_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "course_versions.id"
+        },
+        {
+          "name": "key",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "position",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "mode",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "required_asset_keys",
+          "type": "text[]",
+          "nullable": false,
+          "default": "'{}'::text[]"
+        },
+        {
+          "name": "optional_asset_keys",
+          "type": "text[]",
+          "nullable": false,
+          "default": "'{}'::text[]"
+        },
+        {
+          "name": "minutes",
+          "type": "integer",
+          "nullable": true
+        }
+      ],
+      "unique": [
+        [
+          "course_version_id",
+          "key"
+        ],
+        [
+          "course_version_id",
+          "position"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "course_delivery_plans_key_check",
+          "kind": "check",
+          "expression": "key ~ '^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$'::text"
+        },
+        {
+          "name": "course_delivery_plans_minutes_check",
+          "kind": "check",
+          "expression": "minutes >= 1 AND minutes <= 600000"
+        },
+        {
+          "name": "course_delivery_plans_mode_check",
+          "kind": "check",
+          "expression": "mode = ANY (ARRAY['onsite'::text, 'online_live'::text, 'self_paced'::text, 'blended'::text, 'facilitated'::text])"
+        },
+        {
+          "name": "course_delivery_plans_position_check",
+          "kind": "check",
+          "expression": "\"position\" >= 1"
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [],
+      "structured_indexes": [],
+      "verbs": "Import, read",
+      "history": "Fixed once the course version is approved",
+      "security": "No direct table access; read and written only by governed functions"
+    },
+    "course_plan_sessions": {
+      "domain": "02 Distribution and curriculum",
+      "meaning": "A planned session of one way to teach a course, without a date",
+      "introduced_by_forward": "0309-course-records.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true,
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "delivery_plan_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "course_delivery_plans.id"
+        },
+        {
+          "name": "key",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "position",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "minutes",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "place",
+          "type": "text",
+          "nullable": true
+        }
+      ],
+      "unique": [
+        [
+          "delivery_plan_id",
+          "key"
+        ],
+        [
+          "delivery_plan_id",
+          "position"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "course_plan_sessions_key_check",
+          "kind": "check",
+          "expression": "key ~ '^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$'::text"
+        },
+        {
+          "name": "course_plan_sessions_minutes_check",
+          "kind": "check",
+          "expression": "minutes >= 1 AND minutes <= 1440"
+        },
+        {
+          "name": "course_plan_sessions_place_check",
+          "kind": "check",
+          "expression": "place = ANY (ARRAY['online'::text, 'room'::text])"
+        },
+        {
+          "name": "course_plan_sessions_position_check",
+          "kind": "check",
+          "expression": "\"position\" >= 1"
+        },
+        {
+          "name": "course_plan_sessions_title_check",
+          "kind": "check",
+          "expression": "length(title) >= 1 AND length(title) <= 300"
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [],
+      "structured_indexes": [],
+      "verbs": "Import, read",
+      "history": "Fixed once the course version is approved",
+      "security": "No direct table access; read and written only by governed functions"
+    },
+    "course_plan_session_lessons": {
+      "domain": "02 Distribution and curriculum",
+      "meaning": "The lessons a planned session covers, in order",
+      "introduced_by_forward": "0309-course-records.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true,
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "session_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "course_plan_sessions.id"
+        },
+        {
+          "name": "lesson_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "lessons.id"
+        },
+        {
+          "name": "position",
+          "type": "integer",
+          "nullable": false
+        }
+      ],
+      "unique": [
+        [
+          "session_id",
+          "lesson_id"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "course_plan_session_lessons_position_check",
+          "kind": "check",
+          "expression": "\"position\" >= 1"
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "name": "course_plan_session_lessons_lesson_idx",
+          "columns": [
+            "lesson_id"
+          ]
+        }
+      ],
+      "verbs": "Import, read",
+      "history": "Fixed once the course version is approved",
+      "security": "No direct table access; read and written only by governed functions"
+    },
+    "lesson_planned_assignments": {
+      "domain": "02 Distribution and curriculum",
+      "meaning": "Work a lesson calls for that a person hands in",
+      "introduced_by_forward": "0309-course-records.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true,
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "lesson_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "lessons.id"
+        },
+        {
+          "name": "key",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "position",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "planned_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "instructions",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "points",
+          "type": "numeric",
+          "nullable": false
+        },
+        {
+          "name": "grade_category",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "rubric",
+          "type": "jsonb",
+          "nullable": true
+        }
+      ],
+      "unique": [
+        [
+          "lesson_id",
+          "key"
+        ],
+        [
+          "lesson_id",
+          "position"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "lesson_planned_assignments_grade_category_check",
+          "kind": "check",
+          "expression": "grade_category ~ '^[a-z0-9][a-z0-9-]{0,39}$'::text"
+        },
+        {
+          "name": "lesson_planned_assignments_instructions_check",
+          "kind": "check",
+          "expression": "length(instructions) >= 1 AND length(instructions) <= 12000"
+        },
+        {
+          "name": "lesson_planned_assignments_key_check",
+          "kind": "check",
+          "expression": "key ~ '^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$'::text"
+        },
+        {
+          "name": "lesson_planned_assignments_points_check",
+          "kind": "check",
+          "expression": "points > 0::numeric AND points <= 1000000::numeric"
+        },
+        {
+          "name": "lesson_planned_assignments_position_check",
+          "kind": "check",
+          "expression": "\"position\" >= 1"
+        },
+        {
+          "name": "lesson_planned_assignments_rubric_check",
+          "kind": "check",
+          "expression": "jsonb_typeof(rubric) = 'array'::text"
+        },
+        {
+          "name": "lesson_planned_assignments_title_check",
+          "kind": "check",
+          "expression": "length(title) >= 1 AND length(title) <= 300"
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [],
+      "structured_indexes": [],
+      "verbs": "Import, read",
+      "history": "Fixed once the course version is approved",
+      "security": "No direct table access; read and written only by governed functions"
+    },
+    "lesson_planned_assessments": {
+      "domain": "02 Distribution and curriculum",
+      "meaning": "A quiz or test a lesson calls for",
+      "introduced_by_forward": "0309-course-records.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true,
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "lesson_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "lessons.id"
+        },
+        {
+          "name": "key",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "position",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "assessment_version_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "assessment_versions.id"
+        },
+        {
+          "name": "purpose",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "grade_category",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "question_keys",
+          "type": "text[]",
+          "nullable": false
+        }
+      ],
+      "unique": [
+        [
+          "lesson_id",
+          "key"
+        ],
+        [
+          "lesson_id",
+          "position"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "lesson_planned_assessments_check",
+          "kind": "check",
+          "expression": "purpose = 'assessed'::text OR grade_category IS NULL"
+        },
+        {
+          "name": "lesson_planned_assessments_grade_category_check",
+          "kind": "check",
+          "expression": "grade_category ~ '^[a-z0-9][a-z0-9-]{0,39}$'::text"
+        },
+        {
+          "name": "lesson_planned_assessments_key_check",
+          "kind": "check",
+          "expression": "key ~ '^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$'::text"
+        },
+        {
+          "name": "lesson_planned_assessments_position_check",
+          "kind": "check",
+          "expression": "\"position\" >= 1"
+        },
+        {
+          "name": "lesson_planned_assessments_purpose_check",
+          "kind": "check",
+          "expression": "purpose = ANY (ARRAY['assessed'::text, 'formative'::text])"
+        },
+        {
+          "name": "lesson_planned_assessments_question_keys_check",
+          "kind": "check",
+          "expression": "cardinality(question_keys) >= 1 AND cardinality(question_keys) <= 99"
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "name": "lesson_planned_assessments_version_idx",
+          "columns": [
+            "assessment_version_id"
+          ]
+        }
+      ],
+      "verbs": "Import, read",
+      "history": "Fixed once the course version is approved",
+      "security": "No direct table access; read and written only by governed functions"
+    },
+    "course_grading_plans": {
+      "domain": "02 Distribution and curriculum",
+      "meaning": "The grading rules a course recommends to its classes",
+      "introduced_by_forward": "0309-course-records.sql",
+      "columns": [
+        {
+          "name": "course_version_id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true,
+          "references": "course_versions.id"
+        },
+        {
+          "name": "rules",
+          "type": "jsonb",
+          "nullable": false
+        }
+      ],
+      "unique": [],
+      "structured_constraints": [
+        {
+          "name": "course_grading_plans_rules_check",
+          "kind": "check",
+          "expression": "jsonb_typeof(rules) = 'object'::text"
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [],
+      "structured_indexes": [],
+      "verbs": "Import, read",
+      "history": "Fixed once the course version is approved",
+      "security": "No direct table access; read and written only by governed functions"
+    },
+    "lesson_facilitator_guides": {
+      "domain": "02 Distribution and curriculum",
+      "meaning": "What a lesson says to whoever runs the room",
+      "introduced_by_forward": "0310-course-staff-files.sql",
+      "columns": [
+        {
+          "name": "lesson_id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true,
+          "references": "lessons.id"
+        },
+        {
+          "name": "body",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "updated_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        }
+      ],
+      "unique": [],
+      "structured_constraints": [
+        {
+          "name": "lesson_facilitator_guides_body_check",
+          "kind": "check",
+          "expression": "length(body) >= 1 AND length(body) <= 20000"
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "name": "lesson_facilitator_guides_updated_by_idx",
+          "columns": [
+            "updated_by"
+          ]
+        }
+      ],
+      "verbs": "Write, read",
+      "history": "The approved text stays with the version",
+      "security": "No direct table access; read and written only by governed functions"
+    },
+    "lesson_staff_files": {
+      "domain": "02 Distribution and curriculum",
+      "meaning": "Files of a lesson for its staff",
+      "introduced_by_forward": "0310-course-staff-files.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true,
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "lesson_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "lessons.id"
+        },
+        {
+          "name": "asset_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "assets.id"
+        },
+        {
+          "name": "position",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "kind",
+          "type": "text",
+          "nullable": false
+        }
+      ],
+      "unique": [
+        [
+          "lesson_id",
+          "asset_id"
+        ],
+        [
+          "lesson_id",
+          "position"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "lesson_staff_files_kind_check",
+          "kind": "check",
+          "expression": "length(kind) >= 1 AND length(kind) <= 64"
+        },
+        {
+          "name": "lesson_staff_files_position_check",
+          "kind": "check",
+          "expression": "\"position\" >= 1"
+        },
+        {
+          "name": "lesson_staff_files_title_check",
+          "kind": "check",
+          "expression": "length(title) >= 1 AND length(title) <= 300"
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "name": "lesson_staff_files_asset_idx",
+          "columns": [
+            "asset_id"
+          ]
+        }
+      ],
+      "verbs": "Import, read",
+      "history": "Fixed once the course version is approved",
+      "security": "No direct table access; read and written only by governed functions"
+    },
+    "course_version_details": {
+      "domain": "02 Distribution and curriculum",
+      "meaning": "Whom a course version is for, what to know first and how long it takes",
+      "introduced_by_forward": "0311-course-details.sql",
+      "columns": [
+        {
+          "name": "course_version_id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true,
+          "references": "course_versions.id"
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "audience",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "prerequisites",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "minutes",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "recommended_credits",
+          "type": "numeric(8,2)",
+          "nullable": true
+        },
+        {
+          "name": "ai_assisted",
+          "type": "boolean",
+          "nullable": true
+        }
+      ],
+      "unique": [],
+      "structured_constraints": [
+        {
+          "name": "course_version_details_audience_check",
+          "kind": "check",
+          "expression": "length(audience) >= 1 AND length(audience) <= 500"
+        },
+        {
+          "name": "course_version_details_description_check",
+          "kind": "check",
+          "expression": "length(description) >= 1 AND length(description) <= 5000"
+        },
+        {
+          "name": "course_version_details_minutes_check",
+          "kind": "check",
+          "expression": "minutes >= 1 AND minutes <= 600000"
+        },
+        {
+          "name": "course_version_details_prerequisites_check",
+          "kind": "check",
+          "expression": "length(prerequisites) >= 1 AND length(prerequisites) <= 2000"
+        },
+        {
+          "name": "course_version_details_recommended_credits_check",
+          "kind": "check",
+          "expression": "recommended_credits > 0::numeric"
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [],
+      "structured_indexes": [],
+      "verbs": "Import, read",
+      "history": "Fixed once the course version is approved",
+      "security": "No direct table access; read and written only by governed functions"
+    },
+    "question_objectives": {
+      "domain": "02 Distribution and curriculum",
+      "meaning": "Which goals of its lesson a planned question checks",
+      "introduced_by_forward": "0311-course-details.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true,
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "lesson_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "assessment_key",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "question_key",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "objective_position",
+          "type": "integer",
+          "nullable": false
+        }
+      ],
+      "unique": [
+        [
+          "lesson_id",
+          "assessment_key",
+          "question_key",
+          "objective_position"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "question_objectives_lesson_id_assessment_key_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "lesson_id",
+            "assessment_key"
+          ],
+          "target_table": "lesson_planned_assessments",
+          "target_columns": [
+            "lesson_id",
+            "key"
+          ]
+        },
+        {
+          "name": "question_objectives_lesson_id_objective_position_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "lesson_id",
+            "objective_position"
+          ],
+          "target_table": "lesson_objectives",
+          "target_columns": [
+            "lesson_id",
+            "position"
+          ]
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "name": "question_objectives_goal_idx",
+          "columns": [
+            "lesson_id",
+            "objective_position"
+          ]
+        }
+      ],
+      "verbs": "Import, read",
+      "history": "Fixed once the course version is approved",
+      "security": "No direct table access; read and written only by governed functions"
     }
   },
   "generated_from": "V0.4.6 f659b4231b853af470b7dc1350f56edc7792cf75",

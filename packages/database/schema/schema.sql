@@ -1,6 +1,6 @@
 -- Becomuna PostgreSQL schema V0.4.7
 -- Source: model-v0.4.7/logical-model.json
--- SHA256: 1e92d3bf368e696da72136b8c8ae164e8d298ba4caf7cdfa7cb9807e65df62f5
+-- SHA256: cf680ae98f519ada003fab7af056bf62cabb7819ad72a38c44c16e96769a3186
 -- Compiled by schema/compile_schema.py. Do not edit by hand.
 --
 -- Scoped row-level security is partial; see security.sql.
@@ -213,7 +213,9 @@ CREATE TABLE "assessments" (
   "created_at" timestamptz NOT NULL DEFAULT now(),
   "owner_id" uuid NOT NULL,
   "title" text NOT NULL,
+  "language" text NOT NULL DEFAULT 'en',
   CONSTRAINT "assessments_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "assessments_language_check" CHECK (length(language) <= 35 AND language ~ '^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$'::text),
   CONSTRAINT "assessments_owner_id_fkey" FOREIGN KEY ("owner_id") REFERENCES "organizations" ("id")
 );
 COMMENT ON TABLE "assessments" IS 'Reusable evaluation instrument';
@@ -429,10 +431,12 @@ CREATE TABLE "course_versions" (
   "title" text NOT NULL,
   "state" text NOT NULL,
   "published_at" timestamptz,
+  "language" text NOT NULL DEFAULT 'en',
   CONSTRAINT "course_versions_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "course_versions_course_id_revision_key" UNIQUE ("course_id", "revision"),
   CONSTRAINT "course_versions_state_allowed" CHECK (state IN ('draft', 'published', 'retired')),
   CONSTRAINT "course_versions_positive_revision" CHECK (revision >= 1),
+  CONSTRAINT "course_versions_language_check" CHECK (length(language) <= 35 AND language ~ '^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$'::text),
   CONSTRAINT "course_versions_course_id_fkey" FOREIGN KEY ("course_id") REFERENCES "courses" ("id")
 );
 COMMENT ON TABLE "course_versions" IS 'Published instructional definition';
@@ -936,6 +940,7 @@ CREATE TABLE "lessons" (
   "unit_id" uuid NOT NULL,
   "title" text NOT NULL,
   "position" integer NOT NULL,
+  "required" boolean NOT NULL DEFAULT true,
   CONSTRAINT "lessons_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "lessons_unit_id_position_key" UNIQUE ("unit_id", "position"),
   CONSTRAINT "lessons_position_minimum" CHECK (position >= 1),
@@ -2425,6 +2430,7 @@ CREATE TABLE "classes" (
   "ends_at" timestamptz,
   "age_classification" text,
   "authorized_pickup_required" boolean,
+  "language" text NOT NULL DEFAULT 'en',
   CONSTRAINT "classes_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "classes_id_deployment_id_key" UNIQUE ("id", "deployment_id"),
   CONSTRAINT "classes_id_delivery_mode_key" UNIQUE ("id", "delivery_mode"),
@@ -2433,6 +2439,7 @@ CREATE TABLE "classes" (
   CONSTRAINT "classes_capacity_minimum" CHECK (capacity >= 0),
   CONSTRAINT "classes_positive_duration" CHECK (ends_at IS NULL OR starts_at IS NULL OR ends_at > starts_at),
   CONSTRAINT "classes_age_policy_allowed" CHECK ((age_classification IS NULL AND authorized_pickup_required IS NULL) OR (age_classification IN ('adult_only', 'minor_only', 'all_ages') AND authorized_pickup_required IS NOT NULL AND (age_classification <> 'adult_only' OR NOT authorized_pickup_required))),
+  CONSTRAINT "classes_language_check" CHECK (length(language) <= 35 AND language ~ '^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$'::text),
   CONSTRAINT "classes_deployment_id_fkey" FOREIGN KEY ("deployment_id") REFERENCES "deployments" ("id")
 );
 COMMENT ON TABLE "classes" IS 'Stable instructional group, no version';
@@ -139153,14 +139160,14 @@ END $$;
 -- 1. Records of a course version.
 -- ---------------------------------------------------------------------------
 CREATE TABLE public.lesson_objectives (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   lesson_id uuid NOT NULL REFERENCES public.lessons(id),
   position integer NOT NULL CHECK (position>=1),
   body text NOT NULL CHECK (length(body) BETWEEN 1 AND 2000),
   competency_version_id uuid REFERENCES public.competency_versions(id),
-  PRIMARY KEY (lesson_id,position)
+  UNIQUE (lesson_id,position)
 );
-CREATE INDEX lesson_objectives_competency_idx ON public.lesson_objectives(competency_version_id)
-  WHERE competency_version_id IS NOT NULL;
+CREATE INDEX lesson_objectives_competency_idx ON public.lesson_objectives(competency_version_id);
 COMMENT ON TABLE public.lesson_objectives IS 'What a learner can do after a lesson, one goal per row';
 
 CREATE TABLE public.course_delivery_plans (
@@ -139189,16 +139196,18 @@ CREATE TABLE public.course_plan_sessions (
 COMMENT ON TABLE public.course_plan_sessions IS 'A planned session of one way to teach a course, without a date';
 
 CREATE TABLE public.course_plan_session_lessons (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   session_id uuid NOT NULL REFERENCES public.course_plan_sessions(id),
   lesson_id uuid NOT NULL REFERENCES public.lessons(id),
   position integer NOT NULL CHECK (position>=1),
-  PRIMARY KEY (session_id,lesson_id)
+  UNIQUE (session_id,lesson_id)
 );
 CREATE INDEX course_plan_session_lessons_lesson_idx ON public.course_plan_session_lessons(lesson_id);
 
 -- planned_id is the same in every version and course of a package that has the
 -- assignment, so a class is never given it twice.
 CREATE TABLE public.lesson_planned_assignments (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   lesson_id uuid NOT NULL REFERENCES public.lessons(id),
   key text NOT NULL CHECK (key ~ '^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$'),
   position integer NOT NULL CHECK (position>=1),
@@ -139208,13 +139217,14 @@ CREATE TABLE public.lesson_planned_assignments (
   points numeric NOT NULL CHECK (points>0 AND points<=1000000),
   grade_category text CHECK (grade_category ~ '^[a-z0-9][a-z0-9-]{0,39}$'),
   rubric jsonb CHECK (jsonb_typeof(rubric)='array'),
-  PRIMARY KEY (lesson_id,key),
+  UNIQUE (lesson_id,key),
   UNIQUE (lesson_id,position)
 );
 COMMENT ON TABLE public.lesson_planned_assignments IS 'Work a lesson calls for that a person hands in';
 
 -- The questions are the form's own, in its order, and are kept in the bank.
 CREATE TABLE public.lesson_planned_assessments (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   lesson_id uuid NOT NULL REFERENCES public.lessons(id),
   key text NOT NULL CHECK (key ~ '^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$'),
   position integer NOT NULL CHECK (position>=1),
@@ -139222,7 +139232,7 @@ CREATE TABLE public.lesson_planned_assessments (
   purpose text NOT NULL CHECK (purpose IN ('assessed','formative')),
   grade_category text CHECK (grade_category ~ '^[a-z0-9][a-z0-9-]{0,39}$'),
   question_keys text[] NOT NULL CHECK (cardinality(question_keys) BETWEEN 1 AND 99),
-  PRIMARY KEY (lesson_id,key),
+  UNIQUE (lesson_id,key),
   UNIQUE (lesson_id,position),
   CHECK (purpose='assessed' OR grade_category IS NULL)
 );
@@ -139832,7 +139842,7 @@ END $fn$;
 -- forward/0310-course-staff-files.sql
 -- 0310-course-staff-files: what a course gives the people who teach it.
 -- 1. A lesson can have a guide for whoever runs the room beside the one for
---    its teacher. Guides written so far are the teacher's.
+--    its teacher.
 -- 2. A lesson can have files for staff. They have their own table, are never
 --    part of an activity, and may not be used where learners get files.
 -- 3. An import loads them, a review covers them, and publishing puts them in
@@ -139841,23 +139851,28 @@ END $fn$;
 -- ---------------------------------------------------------------------------
 -- 1. Two guides.
 -- ---------------------------------------------------------------------------
-ALTER TABLE public.lesson_teacher_guides ADD COLUMN kind text NOT NULL DEFAULT 'teacher'
-  CONSTRAINT lesson_teacher_guides_kind_check CHECK (kind IN ('teacher','facilitator'));
-ALTER TABLE public.lesson_teacher_guides DROP CONSTRAINT lesson_teacher_guides_pkey;
-ALTER TABLE public.lesson_teacher_guides ADD CONSTRAINT lesson_teacher_guides_pkey PRIMARY KEY (lesson_id,kind);
-COMMENT ON COLUMN public.lesson_teacher_guides.kind IS
-  'teacher: for whoever teaches the lesson; facilitator: for whoever runs the room';
+CREATE TABLE public.lesson_facilitator_guides (
+  lesson_id uuid PRIMARY KEY REFERENCES public.lessons(id),
+  body text NOT NULL CHECK (length(body) BETWEEN 1 AND 20000),
+  updated_by uuid NOT NULL REFERENCES public.persons(id),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX lesson_facilitator_guides_updated_by_idx ON public.lesson_facilitator_guides(updated_by);
+ALTER TABLE public.lesson_facilitator_guides ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.lesson_facilitator_guides FROM PUBLIC, becomuna_app;
+COMMENT ON TABLE public.lesson_facilitator_guides IS 'What a lesson says to whoever runs the room';
 
 -- ---------------------------------------------------------------------------
 -- 2. Files for staff.
 -- ---------------------------------------------------------------------------
 CREATE TABLE public.lesson_staff_files (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   lesson_id uuid NOT NULL REFERENCES public.lessons(id),
   asset_id uuid NOT NULL REFERENCES public.assets(id),
   position integer NOT NULL CHECK (position>=1),
   title text NOT NULL CHECK (length(title) BETWEEN 1 AND 300),
   kind text NOT NULL CHECK (length(kind) BETWEEN 1 AND 64),
-  PRIMARY KEY (lesson_id,asset_id),
+  UNIQUE (lesson_id,asset_id),
   UNIQUE (lesson_id,position)
 );
 CREATE INDEX lesson_staff_files_asset_idx ON public.lesson_staff_files(asset_id);
@@ -139950,7 +139965,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp A
       'kind',f.kind,'contentType',a.mime_type) ORDER BY f.position),'[]'::jsonb)
       FROM lesson_staff_files f JOIN assets a ON a.id=f.asset_id WHERE f.lesson_id=l.id)
     FROM course_units u JOIN lessons l ON l.unit_id=u.id
-    LEFT JOIN lesson_teacher_guides g ON g.lesson_id=l.id AND g.kind='facilitator'
+    LEFT JOIN lesson_facilitator_guides g ON g.lesson_id=l.id
    WHERE u.course_version_id=p_course_version
      AND (SELECT becomuna_auth.may_read_course_staff_content(p_course_version))
 $$;
@@ -139980,10 +139995,10 @@ BEGIN
     RAISE EXCEPTION 'lesson content is not valid' USING ERRCODE='check_violation';
   END IF;
   IF v_guide IS NULL THEN
-    DELETE FROM lesson_teacher_guides g WHERE g.lesson_id=p_lesson AND g.kind='facilitator';
+    DELETE FROM lesson_facilitator_guides g WHERE g.lesson_id=p_lesson;
   ELSE
-    INSERT INTO lesson_teacher_guides(lesson_id,kind,body,updated_by) VALUES(p_lesson,'facilitator',v_guide,v_actor)
-      ON CONFLICT(lesson_id,kind) DO UPDATE SET body=EXCLUDED.body,updated_by=EXCLUDED.updated_by,updated_at=now();
+    INSERT INTO lesson_facilitator_guides(lesson_id,body,updated_by) VALUES(p_lesson,v_guide,v_actor)
+      ON CONFLICT(lesson_id) DO UPDATE SET body=EXCLUDED.body,updated_by=EXCLUDED.updated_by,updated_at=now();
   END IF;
   RETURN p_lesson;
 END $$;
@@ -140154,7 +140169,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
     FROM (SELECT becomuna_auth.may_write_course(p_course_version) AS writes) access
     JOIN course_units u ON u.course_version_id = p_course_version
     JOIN lessons l ON l.unit_id = u.id
-    LEFT JOIN lesson_teacher_guides g ON g.lesson_id = l.id AND g.kind = 'teacher'
+    LEFT JOIN lesson_teacher_guides g ON g.lesson_id = l.id
     LEFT JOIN activities a ON a.lesson_id = l.id
    WHERE (SELECT becomuna_auth.may_read_course_staff_content(p_course_version))
    ORDER BY u.position, l.position, a.position
@@ -140165,9 +140180,9 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
   SELECT md5((jsonb_build_array(g.body,COALESCE((
     SELECT jsonb_agg(jsonb_build_array(a.id,a.configuration->>'instructions',a.configuration->>'link') ORDER BY a.id)
     FROM activities a WHERE a.lesson_id=l.id
-  ),'[]'::jsonb))||COALESCE((SELECT jsonb_build_array(f.body) FROM lesson_teacher_guides f
-    WHERE f.lesson_id=l.id AND f.kind='facilitator'),'[]'::jsonb))::text)
-  FROM lessons l LEFT JOIN lesson_teacher_guides g ON g.lesson_id=l.id AND g.kind='teacher' WHERE l.id=p_lesson
+  ),'[]'::jsonb))||COALESCE((SELECT jsonb_build_array(f.body) FROM lesson_facilitator_guides f
+    WHERE f.lesson_id=l.id),'[]'::jsonb))::text)
+  FROM lessons l LEFT JOIN lesson_teacher_guides g ON g.lesson_id=l.id WHERE l.id=p_lesson
 $$;
 
 CREATE OR REPLACE FUNCTION becomuna_auth.write_lesson_content(
@@ -140199,10 +140214,10 @@ BEGIN
     FROM unnest(p_activities, p_instructions) x(id, body)
    WHERE a.id = x.id AND a.lesson_id = p_lesson AND jsonb_typeof(a.configuration) = 'object';
   IF v_guide IS NULL THEN
-    DELETE FROM lesson_teacher_guides g WHERE g.lesson_id = p_lesson AND g.kind = 'teacher';
+    DELETE FROM lesson_teacher_guides g WHERE g.lesson_id = p_lesson;
   ELSE
     INSERT INTO lesson_teacher_guides (lesson_id, body, updated_by) VALUES (p_lesson, v_guide, v_actor)
-    ON CONFLICT (lesson_id, kind) DO UPDATE SET body = EXCLUDED.body, updated_by = EXCLUDED.updated_by, updated_at = now();
+    ON CONFLICT (lesson_id) DO UPDATE SET body = EXCLUDED.body, updated_by = EXCLUDED.updated_by, updated_at = now();
   END IF;
   RETURN p_lesson;
 END $$;
@@ -140325,7 +140340,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp A
     ||COALESCE((SELECT jsonb_build_object('facilitatorGuides',jsonb_agg(jsonb_build_array(
           g.lesson_id,g.body) ORDER BY g.lesson_id))
         FROM course_units u JOIN lessons nl ON nl.unit_id=u.id
-        JOIN lesson_teacher_guides g ON g.lesson_id=nl.id AND g.kind='facilitator'
+        JOIN lesson_facilitator_guides g ON g.lesson_id=nl.id
         WHERE u.course_version_id=c.id HAVING count(*)>0),'{}'::jsonb)
     )::text,'UTF8')),'hex'),
     NOT EXISTS(SELECT 1 FROM blocked b WHERE b.id=c.id),
@@ -140925,6 +140940,7 @@ BEGIN
     DELETE FROM item_banks b WHERE b.id=ANY(banks)
       AND NOT EXISTS(SELECT 1 FROM assessment_items i WHERE i.bank_id=b.id);
     DELETE FROM lesson_teacher_guides g WHERE g.lesson_id=ANY(lesson_ids);
+    DELETE FROM lesson_facilitator_guides g WHERE g.lesson_id=ANY(lesson_ids);
     DELETE FROM lessons l WHERE l.id=ANY(lesson_ids);
     DELETE FROM course_units u WHERE u.course_version_id=ANY(versions);
     DELETE FROM publication_review_decisions d WHERE d.course_version_id=ANY(versions);
@@ -141528,17 +141544,17 @@ END $$;
 -- ---------------------------------------------------------------------------
 -- 1. Records.
 -- ---------------------------------------------------------------------------
-ALTER TABLE public.course_versions ADD COLUMN language text NOT NULL DEFAULT 'en'
+ALTER TABLE public.course_versions ADD COLUMN IF NOT EXISTS language text NOT NULL DEFAULT 'en'
   CONSTRAINT course_versions_language_check CHECK (length(language)<=35 AND language ~ '^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$');
-ALTER TABLE public.classes ADD COLUMN language text NOT NULL DEFAULT 'en'
+ALTER TABLE public.classes ADD COLUMN IF NOT EXISTS language text NOT NULL DEFAULT 'en'
   CONSTRAINT classes_language_check CHECK (length(language)<=35 AND language ~ '^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$');
-ALTER TABLE public.assessments ADD COLUMN language text NOT NULL DEFAULT 'en'
+ALTER TABLE public.assessments ADD COLUMN IF NOT EXISTS language text NOT NULL DEFAULT 'en'
   CONSTRAINT assessments_language_check CHECK (length(language)<=35 AND language ~ '^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$');
 COMMENT ON COLUMN public.course_versions.language IS 'Language tag of what the course says, such as en or es';
 COMMENT ON COLUMN public.classes.language IS 'Language tag of the class, taken from the course it adopts';
 COMMENT ON COLUMN public.assessments.language IS 'Language tag of its questions';
 
-ALTER TABLE public.lessons ADD COLUMN required boolean NOT NULL DEFAULT true;
+ALTER TABLE public.lessons ADD COLUMN IF NOT EXISTS required boolean NOT NULL DEFAULT true;
 COMMENT ON COLUMN public.lessons.required IS 'False when a class may leave the lesson out';
 
 CREATE TABLE public.course_version_details (
@@ -141559,11 +141575,12 @@ COMMENT ON COLUMN public.course_delivery_plans.minutes IS 'Estimated time a lear
 COMMENT ON COLUMN public.course_plan_sessions.place IS 'In a blended plan: online, or together in a room';
 
 CREATE TABLE public.question_objectives (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   lesson_id uuid NOT NULL,
   assessment_key text NOT NULL,
   question_key text NOT NULL,
   objective_position integer NOT NULL,
-  PRIMARY KEY (lesson_id,assessment_key,question_key,objective_position),
+  UNIQUE (lesson_id,assessment_key,question_key,objective_position),
   FOREIGN KEY (lesson_id,assessment_key) REFERENCES public.lesson_planned_assessments(lesson_id,key),
   FOREIGN KEY (lesson_id,objective_position) REFERENCES public.lesson_objectives(lesson_id,position)
 );
@@ -141907,6 +141924,7 @@ BEGIN
     DELETE FROM item_banks b WHERE b.id=ANY(banks)
       AND NOT EXISTS(SELECT 1 FROM assessment_items i WHERE i.bank_id=b.id);
     DELETE FROM lesson_teacher_guides g WHERE g.lesson_id=ANY(lesson_ids);
+    DELETE FROM lesson_facilitator_guides g WHERE g.lesson_id=ANY(lesson_ids);
     DELETE FROM lessons l WHERE l.id=ANY(lesson_ids);
     DELETE FROM course_units u WHERE u.course_version_id=ANY(versions);
     DELETE FROM publication_review_decisions d WHERE d.course_version_id=ANY(versions);

@@ -28,6 +28,8 @@ TYPE_SQL = {
     "jsonb": "jsonb",
     "integer": "integer",
     "numeric(18,6)": "numeric(18,6)",
+    "numeric(8,2)": "numeric(8,2)",
+    "numeric": "numeric",
     "boolean": "boolean",
     "date": "date",
     "bigint": "bigint",

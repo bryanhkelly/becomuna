@@ -15,14 +15,14 @@
 -- 1. Records of a course version.
 -- ---------------------------------------------------------------------------
 CREATE TABLE public.lesson_objectives (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   lesson_id uuid NOT NULL REFERENCES public.lessons(id),
   position integer NOT NULL CHECK (position>=1),
   body text NOT NULL CHECK (length(body) BETWEEN 1 AND 2000),
   competency_version_id uuid REFERENCES public.competency_versions(id),
-  PRIMARY KEY (lesson_id,position)
+  UNIQUE (lesson_id,position)
 );
-CREATE INDEX lesson_objectives_competency_idx ON public.lesson_objectives(competency_version_id)
-  WHERE competency_version_id IS NOT NULL;
+CREATE INDEX lesson_objectives_competency_idx ON public.lesson_objectives(competency_version_id);
 COMMENT ON TABLE public.lesson_objectives IS 'What a learner can do after a lesson, one goal per row';
 
 CREATE TABLE public.course_delivery_plans (
@@ -51,16 +51,18 @@ CREATE TABLE public.course_plan_sessions (
 COMMENT ON TABLE public.course_plan_sessions IS 'A planned session of one way to teach a course, without a date';
 
 CREATE TABLE public.course_plan_session_lessons (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   session_id uuid NOT NULL REFERENCES public.course_plan_sessions(id),
   lesson_id uuid NOT NULL REFERENCES public.lessons(id),
   position integer NOT NULL CHECK (position>=1),
-  PRIMARY KEY (session_id,lesson_id)
+  UNIQUE (session_id,lesson_id)
 );
 CREATE INDEX course_plan_session_lessons_lesson_idx ON public.course_plan_session_lessons(lesson_id);
 
 -- planned_id is the same in every version and course of a package that has the
 -- assignment, so a class is never given it twice.
 CREATE TABLE public.lesson_planned_assignments (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   lesson_id uuid NOT NULL REFERENCES public.lessons(id),
   key text NOT NULL CHECK (key ~ '^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$'),
   position integer NOT NULL CHECK (position>=1),
@@ -70,13 +72,14 @@ CREATE TABLE public.lesson_planned_assignments (
   points numeric NOT NULL CHECK (points>0 AND points<=1000000),
   grade_category text CHECK (grade_category ~ '^[a-z0-9][a-z0-9-]{0,39}$'),
   rubric jsonb CHECK (jsonb_typeof(rubric)='array'),
-  PRIMARY KEY (lesson_id,key),
+  UNIQUE (lesson_id,key),
   UNIQUE (lesson_id,position)
 );
 COMMENT ON TABLE public.lesson_planned_assignments IS 'Work a lesson calls for that a person hands in';
 
 -- The questions are the form's own, in its order, and are kept in the bank.
 CREATE TABLE public.lesson_planned_assessments (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   lesson_id uuid NOT NULL REFERENCES public.lessons(id),
   key text NOT NULL CHECK (key ~ '^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$'),
   position integer NOT NULL CHECK (position>=1),
@@ -84,7 +87,7 @@ CREATE TABLE public.lesson_planned_assessments (
   purpose text NOT NULL CHECK (purpose IN ('assessed','formative')),
   grade_category text CHECK (grade_category ~ '^[a-z0-9][a-z0-9-]{0,39}$'),
   question_keys text[] NOT NULL CHECK (cardinality(question_keys) BETWEEN 1 AND 99),
-  PRIMARY KEY (lesson_id,key),
+  UNIQUE (lesson_id,key),
   UNIQUE (lesson_id,position),
   CHECK (purpose='assessed' OR grade_category IS NULL)
 );

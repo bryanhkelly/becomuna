@@ -3118,7 +3118,7 @@
     {
       "version": "0306-classroom-connect-rooms",
       "sql": "0306-classroom-connect-rooms.sql",
-      "modelSha256": "88c059913ea072483d38d8ac3ec8c79409578ffd7d0d2fc72a681378047fb987",
+      "modelSha256": "250cf66d2c82c12d4c72ea6681571c378a08bbc16cc30cf37ce253baaea2dccc",
       "schemaSha256": "450dd58fc93eb00f1c8d32f3f1168162ac49a97e08cf6a1d0fb6a43dd7b9503c",
       "artifact": "../forward/0306-classroom-connect-rooms.sql",
       "recordChecksums": true,
@@ -3129,7 +3129,7 @@
     {
       "version": "0307-first-program-reads",
       "sql": "0307-first-program-reads.sql",
-      "modelSha256": "88c059913ea072483d38d8ac3ec8c79409578ffd7d0d2fc72a681378047fb987",
+      "modelSha256": "250cf66d2c82c12d4c72ea6681571c378a08bbc16cc30cf37ce253baaea2dccc",
       "schemaSha256": "c031d49421c9ff16b418e5777f94ac287f797a36d4c659ff5ee0cac7a6d1398c",
       "artifact": "../forward/0307-first-program-reads.sql",
       "recordChecksums": true,
@@ -3140,7 +3140,7 @@
     {
       "version": "0308-session-staff-attendance",
       "sql": "0308-session-staff-attendance.sql",
-      "modelSha256": "88c059913ea072483d38d8ac3ec8c79409578ffd7d0d2fc72a681378047fb987",
+      "modelSha256": "250cf66d2c82c12d4c72ea6681571c378a08bbc16cc30cf37ce253baaea2dccc",
       "schemaSha256": "2dea1e52ad93b550dcf6286c0e3e2f0c27eee2d356f95db0656e278d3bbb6f0f",
       "artifact": "../forward/0308-session-staff-attendance.sql",
       "recordChecksums": true,
@@ -3151,8 +3151,8 @@
     {
       "version": "0309-course-records",
       "sql": "0309-course-records.sql",
-      "modelSha256": "88c059913ea072483d38d8ac3ec8c79409578ffd7d0d2fc72a681378047fb987",
-      "schemaSha256": "4f2bb3c7e5f61e8e999266ba39a3c3facf99946e4e6de56e7ed30e5ccad6617b",
+      "modelSha256": "97965c0aed15c74b586fd0134eb4b05080f924d2045e5b7d2a182d3091fd7afb",
+      "schemaSha256": "716617c1a6b662b9e74a24482b4fa76327ac28266782d94c83104c4028551c6c",
       "artifact": "../forward/0309-course-records.sql",
       "recordChecksums": true,
       "releaseFirst": true,
@@ -3162,8 +3162,8 @@
     {
       "version": "0310-course-staff-files",
       "sql": "0310-course-staff-files.sql",
-      "modelSha256": "88c059913ea072483d38d8ac3ec8c79409578ffd7d0d2fc72a681378047fb987",
-      "schemaSha256": "45910aa1748235e2acfbecffbbd8e55bdfe2c7026ba98a737f2520b3f73e1a50",
+      "modelSha256": "b3a5f0f56ff29bfa98d1eb51f2870ff378f050ff4a2ac60186136acee684fd21",
+      "schemaSha256": "d96031a0df0264a14b2cc052f0df55cdbccd342d43546f3980cfe9a895e78711",
       "artifact": "../forward/0310-course-staff-files.sql",
       "recordChecksums": true,
       "releaseFirst": true,
@@ -3173,8 +3173,8 @@
     {
       "version": "0311-course-details",
       "sql": "0311-course-details.sql",
-      "modelSha256": "88c059913ea072483d38d8ac3ec8c79409578ffd7d0d2fc72a681378047fb987",
-      "schemaSha256": "e00624e29dcd6434612b27e7fd99c0ea31c905cf8bda44b39e4a25675cbf0ef5",
+      "modelSha256": "50ffdc4222397cc548cd2fe45b54f5699b4255db5a90d58e69c33687a7797709",
+      "schemaSha256": "e7e7fec563032edebc49d6d6f3107512334186c744e0799a37c46b6d7c901766",
       "artifact": "../forward/0311-course-details.sql",
       "recordChecksums": true,
       "releaseFirst": true,
@@ -3184,7 +3184,7 @@
     {
       "version": "0312-prior-learning",
       "sql": "0312-prior-learning.sql",
-      "modelSha256": "1e92d3bf368e696da72136b8c8ae164e8d298ba4caf7cdfa7cb9807e65df62f5",
+      "modelSha256": "cf680ae98f519ada003fab7af056bf62cabb7819ad72a38c44c16e96769a3186",
       "schemaSha256": "777fdd2271b3a70163b7059b12ba63ef995f0a76a436de81bdd0cc906cdc464b",
       "artifact": "../forward/0312-prior-learning.sql",
       "recordChecksums": true,

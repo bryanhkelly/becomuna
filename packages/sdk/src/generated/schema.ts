@@ -43506,7 +43506,6 @@ export interface operations {
                         teaches: boolean;
                         canPlaceStaff: boolean;
                         learnersShown: boolean;
-                        explanationNeeded: boolean;
                         attendanceOpen: boolean;
                         lead: string[];
                         rooms: {
@@ -50850,6 +50849,7 @@ export interface operations {
                         actualEnd: string | null;
                         operationId: string;
                         siteId: string | null;
+                        timezone: string | null;
                         deliveryMode: string;
                     };
                 };

@@ -8,8 +8,8 @@ BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM public.becomuna_migration_history
     WHERE version='0309-course-records'
-      AND model_sha256='88c059913ea072483d38d8ac3ec8c79409578ffd7d0d2fc72a681378047fb987'
-      AND schema_sha256='4f2bb3c7e5f61e8e999266ba39a3c3facf99946e4e6de56e7ed30e5ccad6617b'
+      AND model_sha256='97965c0aed15c74b586fd0134eb4b05080f924d2045e5b7d2a182d3091fd7afb'
+      AND schema_sha256='716617c1a6b662b9e74a24482b4fa76327ac28266782d94c83104c4028551c6c'
   ) THEN
     RAISE EXCEPTION '0310-course-staff-files requires the 0309-course-records ledger row';
   END IF;

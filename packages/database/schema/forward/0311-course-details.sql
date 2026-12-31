@@ -13,17 +13,17 @@
 -- ---------------------------------------------------------------------------
 -- 1. Records.
 -- ---------------------------------------------------------------------------
-ALTER TABLE public.course_versions ADD COLUMN language text NOT NULL DEFAULT 'en'
+ALTER TABLE public.course_versions ADD COLUMN IF NOT EXISTS language text NOT NULL DEFAULT 'en'
   CONSTRAINT course_versions_language_check CHECK (length(language)<=35 AND language ~ '^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$');
-ALTER TABLE public.classes ADD COLUMN language text NOT NULL DEFAULT 'en'
+ALTER TABLE public.classes ADD COLUMN IF NOT EXISTS language text NOT NULL DEFAULT 'en'
   CONSTRAINT classes_language_check CHECK (length(language)<=35 AND language ~ '^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$');
-ALTER TABLE public.assessments ADD COLUMN language text NOT NULL DEFAULT 'en'
+ALTER TABLE public.assessments ADD COLUMN IF NOT EXISTS language text NOT NULL DEFAULT 'en'
   CONSTRAINT assessments_language_check CHECK (length(language)<=35 AND language ~ '^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$');
 COMMENT ON COLUMN public.course_versions.language IS 'Language tag of what the course says, such as en or es';
 COMMENT ON COLUMN public.classes.language IS 'Language tag of the class, taken from the course it adopts';
 COMMENT ON COLUMN public.assessments.language IS 'Language tag of its questions';
 
-ALTER TABLE public.lessons ADD COLUMN required boolean NOT NULL DEFAULT true;
+ALTER TABLE public.lessons ADD COLUMN IF NOT EXISTS required boolean NOT NULL DEFAULT true;
 COMMENT ON COLUMN public.lessons.required IS 'False when a class may leave the lesson out';
 
 CREATE TABLE public.course_version_details (
@@ -44,11 +44,12 @@ COMMENT ON COLUMN public.course_delivery_plans.minutes IS 'Estimated time a lear
 COMMENT ON COLUMN public.course_plan_sessions.place IS 'In a blended plan: online, or together in a room';
 
 CREATE TABLE public.question_objectives (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   lesson_id uuid NOT NULL,
   assessment_key text NOT NULL,
   question_key text NOT NULL,
   objective_position integer NOT NULL,
-  PRIMARY KEY (lesson_id,assessment_key,question_key,objective_position),
+  UNIQUE (lesson_id,assessment_key,question_key,objective_position),
   FOREIGN KEY (lesson_id,assessment_key) REFERENCES public.lesson_planned_assessments(lesson_id,key),
   FOREIGN KEY (lesson_id,objective_position) REFERENCES public.lesson_objectives(lesson_id,position)
 );
@@ -392,6 +393,7 @@ BEGIN
     DELETE FROM item_banks b WHERE b.id=ANY(banks)
       AND NOT EXISTS(SELECT 1 FROM assessment_items i WHERE i.bank_id=b.id);
     DELETE FROM lesson_teacher_guides g WHERE g.lesson_id=ANY(lesson_ids);
+    DELETE FROM lesson_facilitator_guides g WHERE g.lesson_id=ANY(lesson_ids);
     DELETE FROM lessons l WHERE l.id=ANY(lesson_ids);
     DELETE FROM course_units u WHERE u.course_version_id=ANY(versions);
     DELETE FROM publication_review_decisions d WHERE d.course_version_id=ANY(versions);

@@ -1,6 +1,6 @@
 -- 0310-course-staff-files: what a course gives the people who teach it.
 -- 1. A lesson can have a guide for whoever runs the room beside the one for
---    its teacher. Guides written so far are the teacher's.
+--    its teacher.
 -- 2. A lesson can have files for staff. They have their own table, are never
 --    part of an activity, and may not be used where learners get files.
 -- 3. An import loads them, a review covers them, and publishing puts them in
@@ -9,23 +9,28 @@
 -- ---------------------------------------------------------------------------
 -- 1. Two guides.
 -- ---------------------------------------------------------------------------
-ALTER TABLE public.lesson_teacher_guides ADD COLUMN kind text NOT NULL DEFAULT 'teacher'
-  CONSTRAINT lesson_teacher_guides_kind_check CHECK (kind IN ('teacher','facilitator'));
-ALTER TABLE public.lesson_teacher_guides DROP CONSTRAINT lesson_teacher_guides_pkey;
-ALTER TABLE public.lesson_teacher_guides ADD CONSTRAINT lesson_teacher_guides_pkey PRIMARY KEY (lesson_id,kind);
-COMMENT ON COLUMN public.lesson_teacher_guides.kind IS
-  'teacher: for whoever teaches the lesson; facilitator: for whoever runs the room';
+CREATE TABLE public.lesson_facilitator_guides (
+  lesson_id uuid PRIMARY KEY REFERENCES public.lessons(id),
+  body text NOT NULL CHECK (length(body) BETWEEN 1 AND 20000),
+  updated_by uuid NOT NULL REFERENCES public.persons(id),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX lesson_facilitator_guides_updated_by_idx ON public.lesson_facilitator_guides(updated_by);
+ALTER TABLE public.lesson_facilitator_guides ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.lesson_facilitator_guides FROM PUBLIC, becomuna_app;
+COMMENT ON TABLE public.lesson_facilitator_guides IS 'What a lesson says to whoever runs the room';
 
 -- ---------------------------------------------------------------------------
 -- 2. Files for staff.
 -- ---------------------------------------------------------------------------
 CREATE TABLE public.lesson_staff_files (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   lesson_id uuid NOT NULL REFERENCES public.lessons(id),
   asset_id uuid NOT NULL REFERENCES public.assets(id),
   position integer NOT NULL CHECK (position>=1),
   title text NOT NULL CHECK (length(title) BETWEEN 1 AND 300),
   kind text NOT NULL CHECK (length(kind) BETWEEN 1 AND 64),
-  PRIMARY KEY (lesson_id,asset_id),
+  UNIQUE (lesson_id,asset_id),
   UNIQUE (lesson_id,position)
 );
 CREATE INDEX lesson_staff_files_asset_idx ON public.lesson_staff_files(asset_id);
@@ -118,7 +123,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp A
       'kind',f.kind,'contentType',a.mime_type) ORDER BY f.position),'[]'::jsonb)
       FROM lesson_staff_files f JOIN assets a ON a.id=f.asset_id WHERE f.lesson_id=l.id)
     FROM course_units u JOIN lessons l ON l.unit_id=u.id
-    LEFT JOIN lesson_teacher_guides g ON g.lesson_id=l.id AND g.kind='facilitator'
+    LEFT JOIN lesson_facilitator_guides g ON g.lesson_id=l.id
    WHERE u.course_version_id=p_course_version
      AND (SELECT becomuna_auth.may_read_course_staff_content(p_course_version))
 $$;
@@ -148,10 +153,10 @@ BEGIN
     RAISE EXCEPTION 'lesson content is not valid' USING ERRCODE='check_violation';
   END IF;
   IF v_guide IS NULL THEN
-    DELETE FROM lesson_teacher_guides g WHERE g.lesson_id=p_lesson AND g.kind='facilitator';
+    DELETE FROM lesson_facilitator_guides g WHERE g.lesson_id=p_lesson;
   ELSE
-    INSERT INTO lesson_teacher_guides(lesson_id,kind,body,updated_by) VALUES(p_lesson,'facilitator',v_guide,v_actor)
-      ON CONFLICT(lesson_id,kind) DO UPDATE SET body=EXCLUDED.body,updated_by=EXCLUDED.updated_by,updated_at=now();
+    INSERT INTO lesson_facilitator_guides(lesson_id,body,updated_by) VALUES(p_lesson,v_guide,v_actor)
+      ON CONFLICT(lesson_id) DO UPDATE SET body=EXCLUDED.body,updated_by=EXCLUDED.updated_by,updated_at=now();
   END IF;
   RETURN p_lesson;
 END $$;
@@ -322,7 +327,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
     FROM (SELECT becomuna_auth.may_write_course(p_course_version) AS writes) access
     JOIN course_units u ON u.course_version_id = p_course_version
     JOIN lessons l ON l.unit_id = u.id
-    LEFT JOIN lesson_teacher_guides g ON g.lesson_id = l.id AND g.kind = 'teacher'
+    LEFT JOIN lesson_teacher_guides g ON g.lesson_id = l.id
     LEFT JOIN activities a ON a.lesson_id = l.id
    WHERE (SELECT becomuna_auth.may_read_course_staff_content(p_course_version))
    ORDER BY u.position, l.position, a.position
@@ -333,9 +338,9 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
   SELECT md5((jsonb_build_array(g.body,COALESCE((
     SELECT jsonb_agg(jsonb_build_array(a.id,a.configuration->>'instructions',a.configuration->>'link') ORDER BY a.id)
     FROM activities a WHERE a.lesson_id=l.id
-  ),'[]'::jsonb))||COALESCE((SELECT jsonb_build_array(f.body) FROM lesson_teacher_guides f
-    WHERE f.lesson_id=l.id AND f.kind='facilitator'),'[]'::jsonb))::text)
-  FROM lessons l LEFT JOIN lesson_teacher_guides g ON g.lesson_id=l.id AND g.kind='teacher' WHERE l.id=p_lesson
+  ),'[]'::jsonb))||COALESCE((SELECT jsonb_build_array(f.body) FROM lesson_facilitator_guides f
+    WHERE f.lesson_id=l.id),'[]'::jsonb))::text)
+  FROM lessons l LEFT JOIN lesson_teacher_guides g ON g.lesson_id=l.id WHERE l.id=p_lesson
 $$;
 
 CREATE OR REPLACE FUNCTION becomuna_auth.write_lesson_content(
@@ -367,10 +372,10 @@ BEGIN
     FROM unnest(p_activities, p_instructions) x(id, body)
    WHERE a.id = x.id AND a.lesson_id = p_lesson AND jsonb_typeof(a.configuration) = 'object';
   IF v_guide IS NULL THEN
-    DELETE FROM lesson_teacher_guides g WHERE g.lesson_id = p_lesson AND g.kind = 'teacher';
+    DELETE FROM lesson_teacher_guides g WHERE g.lesson_id = p_lesson;
   ELSE
     INSERT INTO lesson_teacher_guides (lesson_id, body, updated_by) VALUES (p_lesson, v_guide, v_actor)
-    ON CONFLICT (lesson_id, kind) DO UPDATE SET body = EXCLUDED.body, updated_by = EXCLUDED.updated_by, updated_at = now();
+    ON CONFLICT (lesson_id) DO UPDATE SET body = EXCLUDED.body, updated_by = EXCLUDED.updated_by, updated_at = now();
   END IF;
   RETURN p_lesson;
 END $$;
@@ -493,7 +498,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp A
     ||COALESCE((SELECT jsonb_build_object('facilitatorGuides',jsonb_agg(jsonb_build_array(
           g.lesson_id,g.body) ORDER BY g.lesson_id))
         FROM course_units u JOIN lessons nl ON nl.unit_id=u.id
-        JOIN lesson_teacher_guides g ON g.lesson_id=nl.id AND g.kind='facilitator'
+        JOIN lesson_facilitator_guides g ON g.lesson_id=nl.id
         WHERE u.course_version_id=c.id HAVING count(*)>0),'{}'::jsonb)
     )::text,'UTF8')),'hex'),
     NOT EXISTS(SELECT 1 FROM blocked b WHERE b.id=c.id),
@@ -1093,6 +1098,7 @@ BEGIN
     DELETE FROM item_banks b WHERE b.id=ANY(banks)
       AND NOT EXISTS(SELECT 1 FROM assessment_items i WHERE i.bank_id=b.id);
     DELETE FROM lesson_teacher_guides g WHERE g.lesson_id=ANY(lesson_ids);
+    DELETE FROM lesson_facilitator_guides g WHERE g.lesson_id=ANY(lesson_ids);
     DELETE FROM lessons l WHERE l.id=ANY(lesson_ids);
     DELETE FROM course_units u WHERE u.course_version_id=ANY(versions);
     DELETE FROM publication_review_decisions d WHERE d.course_version_id=ANY(versions);

@@ -309,24 +309,21 @@ void test('a teacher records a session that took place without a connection', as
   const { view } = open(async (request) => {
     const { pathname } = new URL(request.url);
     if (pathname.endsWith('/rooms')) return Response.json(session);
-    if (pathname.endsWith('/facilitated-sessions'))
+    if (pathname.endsWith(`/class-sessions/${occurrenceId}`))
       return Response.json({
-        items: [
-          {
-            id: occurrenceId,
-            classId: session.classId,
-            runId: null,
-            state: 'scheduled',
-            title: session.title,
-            startsAt: session.startsAt,
-            endsAt: session.endsAt,
-            actualStart: null,
-            actualEnd: null,
-            operationId: id(20),
-            siteId: null,
-          },
-        ],
-        nextAfter: null,
+        id: occurrenceId,
+        classId: session.classId,
+        runId: null,
+        state: 'scheduled',
+        title: session.title,
+        startsAt: session.startsAt,
+        endsAt: session.endsAt,
+        actualStart: null,
+        actualEnd: null,
+        operationId: id(20),
+        siteId: null,
+        timezone: null,
+        deliveryMode: session.deliveryMode,
       });
     if (pathname.endsWith('/held-record')) {
       const body = (await request.json()) as Record<string, unknown>;
