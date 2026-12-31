@@ -2972,6 +2972,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0291-class-schedule-clashes and recorded its artifact checksum",
       "skippedMessage": "skipped 0291-class-schedule-clashes; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0292-class-session-patterns",
+      "sql": "0292-class-session-patterns.sql",
+      "modelSha256": "384c0dde34fb2afb161f6c456ca81f7c5208de05ecc914a02c92378660996612",
+      "schemaSha256": "3ab7eae48cb2b8d1ff3c371caf10f01e3ba3966de6112cd8ca846ba0dcb599d5",
+      "artifact": "../forward/0292-class-session-patterns.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0292-class-session-patterns and recorded its artifact checksum",
+      "skippedMessage": "skipped 0292-class-session-patterns; recorded checksum matches the forward artifact"
     }
   ]
 }

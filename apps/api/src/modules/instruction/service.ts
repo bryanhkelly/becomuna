@@ -9,7 +9,6 @@ import {
   withSessionPrincipal,
   withSessionSql,
   withWorkspacePrincipal,
-  requireAttributedWorkspace,
   requireOrganizationStaffInOperationClass,
   requireResourceInWorkspace,
   siteInWorkspace,
@@ -21,7 +20,11 @@ import {
   requireVisibleResult,
 } from '../../foundation/errors.js';
 import { instant, pageOf, pageInput } from '../../foundation/http.js';
-import { requireSchedulableClass } from './class-schedule-service.js';
+import {
+  requireAdministrativeScope,
+  requireOperationScope,
+  requireSchedulableClass,
+} from './class-schedule-service.js';
 import * as repository from './repository.js';
 
 function classItem(row: repository.ClassRow, zones: Map<string, string>) {
@@ -74,34 +77,6 @@ async function requireInstructionResourceWorkspace(
 
 // Class-wide administration is operation scoped; a site-only selection
 // cannot authorize an operation-wide assignment or calendar mutation.
-function requireAdministrativeScope(principal: Principal) {
-  return requireOperationScope(principal, 'write_catalog');
-}
-
-function requireOperationScope(principal: Principal, permission: string) {
-  requireAttributedWorkspace(principal);
-  const workspace = principal.workspace;
-  if (
-    workspace.state !== 'resolved' ||
-    !workspace.organizationId ||
-    !workspace.operationId ||
-    !workspace.operationIds.includes(workspace.operationId) ||
-    !workspace.capabilities.includes(permission)
-  ) {
-    throw new ApiError(
-      403,
-      'context_required',
-      'An authorized operation workspace is required.',
-    );
-  }
-  return {
-    sessionId: principal.sessionId,
-    digest: principal.digest,
-    organizationId: workspace.organizationId,
-    operationId: workspace.operationId,
-  };
-}
-
 /** Device administration addresses one site of the selected operation. A
  * workspace narrowed to another site does not reach it; the database
  * decides whether the actor manages devices at that site. */

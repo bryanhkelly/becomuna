@@ -19,6 +19,7 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { choiceField, type RecordChoice } from '../components/record-choice.js';
+import { ClassWeeklySessions } from '../components/class-weekly-sessions.js';
 import { ClassStaffAssignment } from '../components/class-staff-assignment.js';
 import {
   classOccurrenceLink,
@@ -66,6 +67,8 @@ export function ClassDetailPage() {
     session?.workspace.capabilities.some(
       (item) => item === 'write_enrollment' || item === 'manage_completion',
     ) ?? false;
+  const canSchedule =
+    session?.workspace.capabilities.includes('write_catalog') ?? false;
   const chosenSessions = useRef(new Map<string, RecordChoice>());
   const [selectedTab, setSelectedTab] = useState('overview');
   const meetingScheduleRequests = useRef(
@@ -275,6 +278,26 @@ export function ClassDetailPage() {
                       key={`${scopeKey}:${classId}`}
                       classId={classId}
                       onChanged={query.refetch}
+                    />
+                  ) : null,
+              },
+            ]
+          : []),
+        ...(canSchedule &&
+        data &&
+        data.registration.deliveryMode !== 'self_paced'
+          ? [
+              {
+                id: 'weekly',
+                label: 'Weekly sessions',
+                content:
+                  selectedTab === 'weekly' ? (
+                    <ClassWeeklySessions
+                      key={`${scopeKey}:${classId}`}
+                      classId={classId}
+                      organizationId={session?.workspace.organizationId ?? ''}
+                      timeZone={placeZone}
+                      refresh={query.refetch}
                     />
                   ) : null,
               },

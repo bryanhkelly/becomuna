@@ -67,6 +67,10 @@ Staff who may schedule a class (`write_catalog` for it) are warned before a sess
 
 They may go ahead with the clashes they were shown, and each is recorded with who accepted it. A clash that appears in between stops the request. A room already reserved, and a session that overlaps another of the same class, are always refused. The check is the one appointments use for invitees (`calendar_person_bookings`, migration `0291-class-schedule-clashes`). The same staff may read the class's schedule; its roster has its own permission.
 
+### Weekly class sessions
+
+Staff who may schedule a class can place it on chosen weekdays between two dates, for up to a year and 200 sessions. Every date is shown first with its closures, booked teachers and anything that makes it impossible; closed days start left out. The chosen dates are created together or not at all, and repeating the request creates nothing more (`class_session_patterns`, migration `0292-class-session-patterns`). Each date keeps its clock time at the school when clocks change. Afterwards each session is moved or cancelled on its own.
+
 ## Lifecycle
 
 Schedule, reserve, reschedule or cancel; create/run conference or meeting association; independently read back.

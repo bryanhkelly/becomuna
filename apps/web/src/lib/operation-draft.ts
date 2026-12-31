@@ -6,7 +6,14 @@ export interface OperationField<TName extends string = string> {
   description?: string;
   required?: boolean;
   type?:
-    'text' | 'number' | 'datetime-local' | 'textarea' | 'checkbox' | 'select';
+    | 'text'
+    | 'number'
+    | 'date'
+    | 'time'
+    | 'datetime-local'
+    | 'textarea'
+    | 'checkbox'
+    | 'select';
   options?: readonly { value: string; label: string }[];
   placeholder?: string;
   initialValue?: string | number | boolean | readonly object[];
