@@ -30,6 +30,8 @@ export interface TypedAiJobDefinition<Input, Output> {
   requirements: AiCapabilityRequirements;
   lane: AiExecutionLane;
   requiredPermission: string;
+  /** The job may run for a person who belongs to no organization. */
+  allowsNoOrganization?: boolean;
   correctionPolicy: { maximumAttempts: number };
   prepare(
     input: Input,

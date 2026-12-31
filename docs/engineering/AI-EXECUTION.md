@@ -23,7 +23,11 @@ The initial capability is synchronous structured text generation. Each provider 
 
 Migration 0074 makes `generation_provider_models` and the existing `provider_connections` record the canonical routing configuration. `createDurableCanonicalTextProviderRegistry` reads the restricted `becomuna_auth.read_generation_provider_models` projection and constructs the same immutable provider registry used by the gateway. The projection exposes whether credentials are configured but never returns the credential reference. Adapter and fixed endpoint identities are checked before registration.
 
-Gloo retains the guarded `/ai/v2/guarded/responses` transport. OpenAI is an independent direct `/v1/responses` text adapter. Both use strict bounded response parsing, redirect denial, timeouts and normalized errors. Neither selects itself or falls back to the other. Configuration environment variables alone do not register a connection, authorize a destination, reserve budget or start a worker.
+Gloo retains the guarded `/ai/v2/guarded/responses` transport. OpenAI is an independent direct `/v1/responses` text adapter. Both use strict bounded response parsing, redirect denial, timeouts and normalized errors. Neither selects itself or falls back to the other.
+
+`provider-catalog.ts` lists the platform text providers: Gloo and OpenAI (Responses), Claude (Messages), Gemini (`generateContent`), and DeepSeek, Qwen, Kimi and Hugging Face (Chat Completions). Each is one entry over a shared transport, `text-transport.ts`: one HTTPS request to a fixed address, no redirect or retry, a time limit, a bounded reply and errors that repeat nothing that was sent. A reply that was cut short or refused is a failure, and a model's reasoning is never read. A provider that leaves out its reference is refused rather than given an invented one.
+
+Configuration environment variables alone do not register a connection, authorize a destination, reserve budget or start a worker.
 
 Adapters receive job type/version, owner, execution mode, operation/request identities, attempt, immutable requirements and the pinned route. Only the domain request is mapped to the provider protocol. Internal actor, tenant, rights and tool authority are not transmitted.
 
@@ -71,7 +75,7 @@ Existing Knowledge-to-Product evaluation and bounded repair remain domain-owned.
 
 `writing.help/v1` (`apps/api/src/modules/ai/writing-help-task.ts`) drafts text for a person who is writing it: a lesson plan, a program's page, a website's text, or a summary, key points, tasks or plain wording of a document they may open. `platform-assistant.ts` runs it and Launch Studio's job through the one gateway with the provider set for the server; there is no other way to a provider.
 
-It does not use the durable runs of 0074, because admitting one needs a provider connection, a budget and a rights grant for every organization and a worker login that no environment has. Migration 0303 records each request instead: reserved, claimed with its exact operation before dispatch, then completed, failed or uncertain, never sent twice.
+It does not use the durable runs of 0074, because admitting one needs a provider connection, a budget and a rights grant for every organization and a worker login that no environment has. Migration 0305 records each request instead: reserved, claimed with its exact operation before dispatch, then completed, failed or uncertain, never sent twice.
 
 - **Who may ask.** Whoever may already write that text: a program author, a teacher of the class, whoever manages the site, or someone who may open the document. Documents that are evidence about a person are never among them.
 - **What is sent.** The words in the form, the person's note, saved facts of the program (never its class or people) or the first 30,000 characters of a Word or plain text document. Nothing names the person or the organization unless they wrote it.

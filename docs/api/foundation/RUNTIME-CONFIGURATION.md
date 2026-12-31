@@ -181,6 +181,33 @@ and 200 for an organization in any 24 hours. These limits count requests, not
 money: set a spending limit with the provider before adding a key. Without the
 configuration no draft can be asked for and the screens say so.
 
+### Providers for Ask
+
+`apps/api/src/modules/ai/provider-catalog.ts` lists every text provider and the
+one address its requests go to. Each needs a key and a model name; one without
+them stays off and does not affect the others.
+
+| Provider     | Key                   | Model               | Requests go to                                 |
+| ------------ | --------------------- | ------------------- | ---------------------------------------------- |
+| Gloo         | `GLOO_API_KEY`        | `GLOO_MODEL`        | `platform.ai.gloo.com`                         |
+| OpenAI       | `OPENAI_API_KEY`      | `OPENAI_MODEL`      | `api.openai.com`                               |
+| Claude       | `ANTHROPIC_API_KEY`   | `ANTHROPIC_MODEL`   | `api.anthropic.com`                            |
+| Gemini       | `GEMINI_API_KEY`      | `GEMINI_MODEL`      | `generativelanguage.googleapis.com`            |
+| DeepSeek     | `DEEPSEEK_API_KEY`    | `DEEPSEEK_MODEL`    | `api.deepseek.com`                             |
+| Qwen         | `QWEN_API_KEY`        | `QWEN_MODEL`        | `dashscope-intl.aliyuncs.com` (Singapore)      |
+| Kimi         | `KIMI_API_KEY`        | `KIMI_MODEL`        | `api.moonshot.ai`                              |
+| Hugging Face | `HUGGINGFACE_API_KEY` | `HUGGINGFACE_MODEL` | `router.huggingface.co`, then the model's host |
+
+`ASK_AI_PROVIDER` names the one Ask uses: `gloo` (the default), `openai`,
+`anthropic`, `gemini`, `deepseek`, `qwen`, `kimi` or `huggingface`. If that
+provider fails or is not set up, Ask says so; no other provider steps in.
+A Hugging Face model may name its host after a colon, as `maker/model:host`.
+A Qwen key must come from the international (Singapore) Model Studio.
+
+Setting these keys does not change what Launch Studio and writing help use:
+they take `AI_PROVIDER` as before and accept only Gloo or OpenAI. No consumer
+of the Ask providers is released yet.
+
 ## Generation workers (not activated)
 
 The knowledge-to-product backend contains controlled speech and dialogue
