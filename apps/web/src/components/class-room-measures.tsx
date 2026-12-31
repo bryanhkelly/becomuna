@@ -5,6 +5,7 @@ import {
   RecordList,
   RecordRow,
   Stack,
+  Typography,
 } from '@becomuna/brentwood';
 import { unwrap } from '../lib/api.js';
 import { measureText } from '../lib/class-room-measures.js';
@@ -48,7 +49,9 @@ export function ClassRoomMeasures({ classId }: { classId: string }) {
             </Button>
           </Notice>
         ) : !data ? (
-          <p role="status">Loading the rooms.</p>
+          <Typography as="p" role="status">
+            Loading the rooms.
+          </Typography>
         ) : data.sessions === 0 ? (
           <Notice tone="info">
             No session of this class has finished yet. The rooms appear here

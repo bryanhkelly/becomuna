@@ -13,7 +13,7 @@ Learning done elsewhere can count toward a program, and a learner plans what is 
 
 ## Order of release
 
-`0306` adds three tables, replaces functions with the same signatures and changes no existing row. It goes to primary before the API release, which needs it.
+`0312` adds three tables, replaces functions with the same signatures and changes no existing row. It follows migrations that wait for their API release, so it is release first too: until it is applied, requests about earlier learning and plans are refused.
 
 ## Verification
 

@@ -1017,6 +1017,7 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
       classId: localClassId,
       courseVersionId: localCourseVersionId,
       courseTitle: 'Community practice curriculum',
+      language: 'en',
       adoptionId: text(localAdoption.data, 'adoptionId'),
       classAdoptionId: text(localAdoption.data, 'classAdoptionId'),
       pinned: true,

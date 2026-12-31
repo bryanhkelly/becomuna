@@ -9,7 +9,7 @@ BEGIN
     SELECT 1 FROM public.becomuna_migration_history
     WHERE version='0306-classroom-connect-rooms'
       AND model_sha256='250cf66d2c82c12d4c72ea6681571c378a08bbc16cc30cf37ce253baaea2dccc'
-      AND schema_sha256='450dd58fc93eb00f1c8d32f3f1168162ac49a97e08cf6a1d0fb6a43dd7b9503c'
+      AND schema_sha256='c711264a389a956b80dbd962e58745453308f2a3d486989ee7c6ca49365e6be4'
   ) THEN
     RAISE EXCEPTION '0307-first-program-reads requires the 0306-classroom-connect-rooms ledger row';
   END IF;

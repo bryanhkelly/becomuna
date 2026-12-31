@@ -138327,6 +138327,8 @@ RETURNS text
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
   SELECT CASE
     WHEN NOT becomuna_auth.staff_member_may(p_person,d.operation_id,d.id,c.id,ARRAY['manage_delivery'])
+      -- Running rooms is not teaching.
+      OR NOT becomuna_auth.staff_member_may(p_person,d.operation_id,d.id,c.id,ARRAY['read_gradebook'])
       OR NOT EXISTS(SELECT 1 FROM staff_assignments a WHERE a.operation_id=d.operation_id AND a.person_id=p_person
         AND a.valid_from<=e.starts_at AND (a.valid_to IS NULL OR a.valid_to>=e.ends_at)) THEN 'role'
     WHEN EXISTS(SELECT 1 FROM person_operation_profiles pp WHERE pp.person_id=p_person

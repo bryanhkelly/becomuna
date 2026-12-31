@@ -28,7 +28,7 @@ DECLARE
  cal uuid:=gen_random_uuid(); staff uuid:=gen_random_uuid(); teacher uuid:=gen_random_uuid(); learner uuid:=gen_random_uuid();
  dep uuid:=gen_random_uuid(); role_key uuid:=gen_random_uuid(); perm_key uuid; scope_ref uuid:=gen_random_uuid();
  acct uuid:=gen_random_uuid(); self_grant uuid:=gen_random_uuid(); sid uuid:=gen_random_uuid(); digest text:='class-dates-'||staff::text;
- cls uuid:=gen_random_uuid(); offering uuid; file uuid:=gen_random_uuid(); imp uuid:=gen_random_uuid(); course uuid:=gen_random_uuid();
+ cls uuid:=gen_random_uuid(); offering uuid; evenings uuid:=gen_random_uuid(); course uuid:=gen_random_uuid();
  version uuid:=gen_random_uuid(); unit uuid:=gen_random_uuid(); lesson uuid[]:=ARRAY[gen_random_uuid(),gen_random_uuid(),gen_random_uuid()];
  adoption uuid:=gen_random_uuid(); enrolled uuid:=gen_random_uuid(); other_event uuid:=gen_random_uuid(); second_seat uuid:=gen_random_uuid();
  pattern uuid:=gen_random_uuid(); z text:='America/Los_Angeles'; slots jsonb; asked jsonb; moves jsonb; found text; n integer; first_id uuid; row record;
@@ -62,23 +62,22 @@ BEGIN
 
  -- A course of three lessons whose plan has four sessions; the last has none.
  INSERT INTO courses(id,publisher_id,title) VALUES(course,org,'Air quality');
- INSERT INTO course_versions(id,course_id,revision,title,state) VALUES(version,course,1,'Air quality','published');
+ INSERT INTO course_versions(id,course_id,revision,title,state) VALUES(version,course,1,'Air quality','draft');
  INSERT INTO course_units(id,course_version_id,title,position) VALUES(unit,version,'One',1);
  FOR n IN 1..3 LOOP
   INSERT INTO lessons(id,unit_id,title,position) VALUES(lesson[n],unit,'Lesson '||n,n);
   INSERT INTO activities(id,lesson_id,title,kind,position,configuration) VALUES
    (gen_random_uuid(),lesson[n],'L'||n||'b','discussion',2,'{}'),(gen_random_uuid(),lesson[n],'L'||n||'a','reading',1,'{}');
  END LOOP;
- INSERT INTO assets(id,owner_id,storage_key,mime_type,digest,rights_state) VALUES(file,org,'synthetic/plan','application/json','plan','approved');
- INSERT INTO curriculum_imports(id,owner_id,source_asset_id,format,source_system,digest,state,report)
- VALUES(imp,org,file,'curriculum-plan/v1','synthetic','plan','imported',jsonb_build_object('compiled',jsonb_build_object('candidates',jsonb_build_array(
-  jsonb_build_object('courseVersionId',version,'units',jsonb_build_array(jsonb_build_object('lessons',jsonb_build_array(
-    jsonb_build_object('id',lesson[1],'externalKey','l1','title','Lesson 1'),jsonb_build_object('id',lesson[2],'externalKey','l2','title','Lesson 2'),
-    jsonb_build_object('id',lesson[3],'externalKey','l3','title','Lesson 3')))),
-   'deliveryPlans','[{"key":"alone","mode":"self_paced","sessions":[]},{"key":"evenings","mode":"blended","sessions":[
-     {"key":"s1","title":"Air and health","minutes":90,"lessonKeys":["l1"]},{"key":"s2","title":"The index","minutes":90,"lessonKeys":["l2"]},
-     {"key":"s3","title":"Smoke days","minutes":60,"lessonKeys":["l3","l2"]},{"key":"s4","title":"Sharing","minutes":60,"lessonKeys":[]}]}]'::jsonb)))));
- INSERT INTO curriculum_external_refs(id,import_id,external_key,course_version_id) VALUES(gen_random_uuid(),imp,'course',version);
+ INSERT INTO course_delivery_plans(id,course_version_id,key,position,mode) VALUES
+  (gen_random_uuid(),version,'alone',1,'self_paced'),(evenings,version,'evenings',2,'blended');
+ WITH planned AS (INSERT INTO course_plan_sessions(delivery_plan_id,key,position,title,minutes) VALUES
+  (evenings,'s1',1,'Air and health',90),(evenings,'s2',2,'The index',90),(evenings,'s3',3,'Smoke days',60),(evenings,'s4',4,'Sharing',60)
+  RETURNING id,key)
+ INSERT INTO course_plan_session_lessons(session_id,lesson_id,position)
+ SELECT p.id,lesson[l.lesson],l.position FROM planned p
+ JOIN (VALUES('s1',1,1),('s2',2,1),('s3',3,1),('s3',2,2)) l(key,lesson,position) USING(key);
+ UPDATE course_versions SET state='published' WHERE id=version;
  INSERT INTO course_adoptions(id,operation_id,course_version_id,approved_by,valid_from) VALUES(adoption,op,version,staff,now()-interval '1 day');
  INSERT INTO class_curriculum_adoptions(id,class_id,adoption_id,valid_from) VALUES(gen_random_uuid(),cls,adoption,now()-interval '1 day');
 
@@ -110,12 +109,12 @@ BEGIN
  SELECT string_agg(to_char(d.occurs_at,'MM-DD')||' '||to_char(d.starts_at AT TIME ZONE 'UTC','HH24:MI')||'-'||to_char(d.ends_at AT TIME ZONE 'UTC','HH24:MI')
    ||' '||d.place||' '||coalesce(d.problem,CASE WHEN d.chosen THEN d.item->>'title' ELSE 'left out: '||(d.clashes->0->>'title') END),', ' ORDER BY d.occurs_at) INTO found
  FROM becomuna_auth.class_dates_check(cls,slots,'2032-03-09',NULL,NULL,z,'{}','{}','evenings',NULL,room) d;
- IF found<>'03-09 02:00-03:30 in_person Air and health, 03-11 01:00-02:30 online left out: Staff day, 03-16 01:00-02:30 in_person room_taken, 03-18 00:00-01:30 online The index, 03-23 01:00-02:00 in_person Smoke days, 03-25 00:00-01:00 online Sharing' THEN
+ IF found IS DISTINCT FROM '03-09 02:00-03:30 in_person Air and health, 03-11 01:00-02:30 online left out: Staff day, 03-16 01:00-02:30 in_person room_taken, 03-18 00:00-01:30 online The index, 03-23 01:00-02:00 in_person Smoke days, 03-25 00:00-01:00 online Sharing' THEN
   RAISE EXCEPTION 'the dates read %',found; END IF;
  -- Two people do not fit in a room for one, and need none online.
  SELECT string_agg(DISTINCT coalesce(d.problem,d.place),',') INTO found
  FROM becomuna_auth.class_dates_check(cls,slots,'2032-03-23','2032-03-25',NULL,z,'{}','{}','evenings',NULL,tiny) d;
- IF found<>'online,room_too_small' THEN RAISE EXCEPTION 'a room that is too small reads %',found; END IF;
+ IF found IS DISTINCT FROM 'online,room_too_small' THEN RAISE EXCEPTION 'a room that is too small reads %',found; END IF;
  -- What holds the room: its times, and no title for a booking that is no class.
  SELECT string_agg(k->>'kind'||' '||coalesce(k->>'title','-')||' '||to_char((k->>'starts_at')::timestamptz AT TIME ZONE z,'HH24:MI'),',') INTO found
  FROM becomuna_auth.class_dates_check(cls,slots,'2032-03-16','2032-03-16',NULL,z,'{}','{}','evenings',NULL,room) d, jsonb_array_elements(d.clashes) k;
@@ -125,7 +124,7 @@ BEGIN
  SELECT string_agg(to_char(d.occurs_at,'DD HH24:MI')||' '||coalesce(d.problem,d.item->>'title'),', ' ORDER BY d.occurs_at) INTO found
  FROM becomuna_auth.class_dates_check(cls,'[{"weekday":2,"startTime":"09:00"},{"weekday":2,"startTime":"10:00"},{"weekday":2,"startTime":"13:00"}]',
   '2032-03-23',NULL,3,z,'{}','{}','evenings',NULL,NULL) d;
- IF found<>'23 09:00 Air and health, 23 10:00 already_scheduled, 23 13:00 The index, 30 09:00 Smoke days' THEN RAISE EXCEPTION 'one day reads %',found; END IF;
+ IF found IS DISTINCT FROM '23 09:00 Air and health, 23 10:00 already_scheduled, 23 13:00 The index, 30 09:00 Smoke days' THEN RAISE EXCEPTION 'one day reads %',found; END IF;
  BEGIN
   PERFORM becomuna_auth.class_dates_check(cls,'[{"weekday":2,"startTime":"09:00","endTime":"10:30"},{"weekday":2,"startTime":"10:00","endTime":"11:00"}]',
    '2032-03-23',NULL,3,z,'{}','{}',NULL,NULL,NULL);
@@ -165,7 +164,7 @@ BEGIN
  EXCEPTION WHEN unique_violation THEN NULL; END;
  RESET ROLE;
  found:=pg_temp.dates(cls);
- IF found<>'03-09 18:00 01:30 in_person Air and health [L1a+L1b] room, 03-18 17:00 01:30 online The index [L2a+L2b], 03-23 18:00 01:00 in_person Smoke days [L2a+L2b+L3a+L3b] room' THEN
+ IF found IS DISTINCT FROM '03-09 18:00 01:30 in_person Air and health [L1a+L1b] room, 03-18 17:00 01:30 online The index [L2a+L2b], 03-23 18:00 01:00 in_person Smoke days [L2a+L2b+L3a+L3b] room' THEN
   RAISE EXCEPTION 'the sessions read %',found; END IF;
  IF (becomuna_auth.class_date_setup(cls)#>>'{plans,0,sessions,3,startsAt}') IS NOT NULL OR (becomuna_auth.class_date_setup(cls)#>>'{plans,0,sessions,0,startsAt}') IS NULL
   OR jsonb_array_length(becomuna_auth.class_date_setup(cls)->'upcoming')<>3 THEN
@@ -180,14 +179,14 @@ BEGIN
   jsonb_agg(jsonb_build_object('sessionId',d.item->>'sessionId','date',d.occurs_at::date,'startTime',d.occurs_at::time,'expectedStart',d.item->>'startsAt','expectedEnd',d.item->>'endsAt')) FILTER (WHERE d.chosen)
  INTO found,moves FROM becomuna_auth.class_dates_check(cls,slots,'2032-03-16',NULL,NULL,z,'{}','{}',NULL,
   ARRAY(SELECT s.session_id FROM becomuna_auth.class_session_schedule(cls) s),NULL) d;
- IF found<>'03-16 room_taken, 03-18 Air and health, 03-23 The index, 03-25 Smoke days' THEN RAISE EXCEPTION 'the change reads %',found; END IF;
+ IF found IS DISTINCT FROM '03-16 room_taken, 03-18 Air and health, 03-23 The index, 03-25 Smoke days' THEN RAISE EXCEPTION 'the change reads %',found; END IF;
  SELECT c.changed INTO n FROM becomuna_auth.change_class_dates(sid,digest,cls,moves,slots,z,org,op,NULL) c;
  IF n<>3 THEN RAISE EXCEPTION '% sessions changed',n; END IF;
  IF (SELECT c.changed FROM becomuna_auth.change_class_dates(sid,digest,cls,moves,slots,z,org,op,NULL) c)<>0 THEN RAISE EXCEPTION 'a repeat changed something'; END IF;
  RESET ROLE;
  -- Lessons went with their sessions. Online sessions gave their room back.
  found:=pg_temp.dates(cls);
- IF found<>'03-18 17:00 01:30 online Air and health [L1a+L1b], 03-23 18:00 01:30 in_person The index [L2a+L2b], 03-25 17:00 01:00 online Smoke days [L2a+L2b+L3a+L3b]' THEN
+ IF found IS DISTINCT FROM '03-18 17:00 01:30 online Air and health [L1a+L1b], 03-23 18:00 01:30 in_person The index [L2a+L2b], 03-25 17:00 01:00 online Smoke days [L2a+L2b+L3a+L3b]' THEN
   RAISE EXCEPTION 'the moved sessions read %',found; END IF;
  SELECT string_agg(x.payload->>'change'||' '||coalesce(x.payload->>'sessions','1'),',') INTO found FROM notifications x WHERE x.person_id=learner AND x.payload->>'classId'=cls::text;
  IF found IS DISTINCT FROM 'rescheduled 3' THEN RAISE EXCEPTION 'the learner was told %',found; END IF;
@@ -200,7 +199,7 @@ BEGIN
  SET LOCAL ROLE becomuna_app;
  SELECT string_agg(o.title||' '||coalesce(to_char(o.starts_at AT TIME ZONE z,'MM-DD'),'no date')||CASE WHEN o.moves THEN ' moves' ELSE '' END,', ' ORDER BY o.session_number) INTO found
  FROM becomuna_auth.class_lesson_order_check(cls,ARRAY[first_id]) o;
- IF found<>'Air and health 03-23 moves, The index 03-25 moves, Smoke days no date, Sharing no date' THEN RAISE EXCEPTION 'the lessons would read %',found; END IF;
+ IF found IS DISTINCT FROM 'Air and health 03-23 moves, The index 03-25 moves, Smoke days no date, Sharing no date' THEN RAISE EXCEPTION 'the lessons would read %',found; END IF;
  SELECT jsonb_build_array(jsonb_build_object('sessionId',s.session_id,'expectedStart',s.scheduled_start,'expectedEnd',s.scheduled_end)) INTO asked
  FROM becomuna_auth.class_session_schedule(cls) s WHERE s.session_id=first_id;
  SELECT * INTO row FROM becomuna_auth.cancel_class_dates(sid,digest,cls,asked,false,org,op);
@@ -208,19 +207,19 @@ BEGIN
  RESET ROLE;
  -- Not asked: the other sessions keep their lessons.
  found:=pg_temp.dates(cls);
- IF found<>'03-23 18:00 01:30 in_person The index [L2a+L2b], 03-25 17:00 01:00 online Guest speaker [L2a+L2b+L3a+L3b]' THEN RAISE EXCEPTION 'after cancelling: %',found; END IF;
+ IF found IS DISTINCT FROM '03-23 18:00 01:30 in_person The index [L2a+L2b], 03-25 17:00 01:00 online Guest speaker [L2a+L2b+L3a+L3b]' THEN RAISE EXCEPTION 'after cancelling: %',found; END IF;
  SET LOCAL ROLE becomuna_app;
  SELECT * INTO row FROM becomuna_auth.cancel_class_dates(sid,digest,cls,'[]',true,org,op);
  IF (row.cancelled,row.lessons_moved,row.without_date) IS DISTINCT FROM (0,2,2) THEN RAISE EXCEPTION 'moving lessons answered %',row; END IF;
  RESET ROLE;
  found:=pg_temp.dates(cls);
- IF found<>'03-23 18:00 01:30 in_person Air and health [L1a+L1b], 03-25 17:00 01:00 online Guest speaker [L2a+L2b]' THEN RAISE EXCEPTION 'the lessons read %',found; END IF;
+ IF found IS DISTINCT FROM '03-23 18:00 01:30 in_person Air and health [L1a+L1b], 03-25 17:00 01:00 online Guest speaker [L2a+L2b]' THEN RAISE EXCEPTION 'the lessons read %',found; END IF;
  IF (SELECT count(*) FROM notifications x WHERE x.person_id=learner AND x.payload->>'change'='cancelled')<>1 THEN RAISE EXCEPTION 'the cancellation was not told once'; END IF;
  -- What has no date can be given one, and only that.
  SET LOCAL ROLE becomuna_app;
  SELECT string_agg(d.item->>'title',', ' ORDER BY d.occurs_at) INTO found
  FROM becomuna_auth.class_dates_check(cls,slots,'2032-03-30',NULL,NULL,z,'{}','{}','evenings',NULL,NULL) d;
- IF found<>'Smoke days, Sharing' THEN RAISE EXCEPTION 'without a date: %',found; END IF;
+ IF found IS DISTINCT FROM 'Smoke days, Sharing' THEN RAISE EXCEPTION 'without a date: %',found; END IF;
 
  -- Two on one day, made together.
  SELECT c.session_count INTO n FROM becomuna_auth.create_class_dates(sid,digest,gen_random_uuid(),cls,cal,'Studio',
