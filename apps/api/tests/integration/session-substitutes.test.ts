@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
-import { openTwoRoomClass } from './support/classroom-connect.js';
+import { minutes, openTwoRoomClass } from './support/classroom-connect.js';
 import { disposableRun } from './support/disposable-api.js';
 
 void test(
@@ -205,6 +205,79 @@ void test(
             endsAt: hourLater(endsAt),
           },
         }),
+      );
+
+      // Yesterday's class took place without the internet. A session cannot be
+      // scheduled in the past, so the clock of this one is turned back.
+      const missed = await school.session('Offline', 48 * 60, 49 * 60);
+      api.database.admin(
+        `UPDATE calendar_events SET starts_at=starts_at-interval '3 days',ends_at=ends_at-interval '3 days' WHERE id='${missed.eventId}'`,
+      );
+      // Ann was in the class then. Bo joined today.
+      api.database.admin(
+        `UPDATE class_enrollments SET starts_at=starts_at-interval '3 days' WHERE id='${ann}'`,
+      );
+      const missedPath = { path: { occurrenceId: missed.occurrenceId } };
+      const held = (
+        body: Partial<{ runId: string; startedAt: string; endedAt: string }>,
+      ) =>
+        client.POST('/api/v1/class-sessions/{occurrenceId}/held-record', {
+          headers,
+          params: missedPath,
+          body: {
+            runId: randomUUID(),
+            startedAt: minutes(-24 * 60 + 5),
+            endedAt: minutes(-23 * 60 + 10),
+            reason: 'The internet was down.',
+            ...body,
+          },
+        });
+      assert.equal((await held({})).response.status, 404);
+      as(teacher);
+      assert.equal(
+        (await held({ startedAt: minutes(-40 * 60) })).response.status,
+        422,
+      );
+      const record = {
+        runId: randomUUID(),
+        startedAt: minutes(-24 * 60 + 5),
+        endedAt: minutes(-23 * 60 + 10),
+      };
+      ok('held', await held(record));
+      ok('held again', await held(record));
+      assert.equal((await held({})).response.status, 422);
+      const recorded = ok(
+        'the recorded session',
+        await client.GET('/api/v1/class-sessions/{occurrenceId}/rooms', {
+          headers,
+          params: missedPath,
+        }),
+      );
+      assert.equal(recorded.state, 'completed');
+      assert.equal(recorded.attendanceOpen, true);
+      assert.deepEqual(
+        recorded.learners
+          .filter((item) => item.participantId)
+          .map((item) => item.classEnrollmentId),
+        [ann],
+      );
+      const wasThere =
+        recorded.learners.find((item) => item.classEnrollmentId === ann)
+          ?.participantId ?? '';
+      ok(
+        'attendance afterwards',
+        await client.POST(
+          '/api/v1/session-participants/{participantId}/attendance',
+          {
+            headers,
+            params: { path: { participantId: wasThere } },
+            body: {
+              revisionId: randomUUID(),
+              expectedHead: null,
+              state: 'present',
+            },
+          },
+        ),
       );
 
       await api.signIn('outsider');

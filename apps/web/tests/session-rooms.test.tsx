@@ -294,6 +294,63 @@ void test('whoever schedules the class puts a substitute in place and is asked a
   assert.equal(sent[0]?.['acceptBusy'], true);
 });
 
+void test('a teacher records a session that took place without a connection', async () => {
+  const sent: Record<string, unknown>[] = [];
+  const session = {
+    ...rooms(),
+    role: 'lead',
+    teaches: true,
+    state: 'scheduled',
+    deliveryMode: 'blended',
+    runId: null,
+    running: false,
+    startsAt: at(-120),
+    endsAt: at(-60),
+  };
+  const { view } = open(async (request) => {
+    const { pathname } = new URL(request.url);
+    if (pathname.endsWith('/rooms')) return Response.json(session);
+    if (pathname.endsWith('/facilitated-sessions'))
+      return Response.json({
+        items: [
+          {
+            id: occurrenceId,
+            classId: session.classId,
+            runId: null,
+            state: 'scheduled',
+            title: session.title,
+            startsAt: session.startsAt,
+            endsAt: session.endsAt,
+            actualStart: null,
+            actualEnd: null,
+            operationId: id(20),
+            siteId: null,
+          },
+        ],
+        nextAfter: null,
+      });
+    if (pathname.endsWith('/held-record')) {
+      const body = (await request.json()) as Record<string, unknown>;
+      sent.push(body);
+      return Response.json({ runId: body['runId'] });
+    }
+    return undefined;
+  });
+  const save = await view.findByRole('button', {
+    name: 'Record that it took place',
+  });
+  assert.ok(save.hasAttribute('disabled'));
+  fireEvent.change(view.getByLabelText(/^Why it was not opened/), {
+    target: { value: 'The internet was down.' },
+  });
+  fireEvent.click(save);
+  await waitFor(() => assert.equal(sent.length, 1));
+  // The planned times are offered, to the minute.
+  const minute = (value: unknown) => String(value).slice(0, 16);
+  assert.equal(minute(sent[0]?.['startedAt']), minute(session.startsAt));
+  assert.equal(minute(sent[0]?.['endedAt']), minute(session.endsAt));
+});
+
 void test('changing a mark that may have arrived follows it instead of replacing it', () => {
   const first = {
     participantId: 'p',

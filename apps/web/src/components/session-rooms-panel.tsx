@@ -32,6 +32,7 @@ import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { useVisibleRefresh } from '../lib/use-visible-refresh.js';
 import { ClassroomPollResults } from './classroom-poll-results.js';
+import { HeldSessionForm, wasNeverOpened } from './held-session-form.js';
 import { MutationNotice } from './mutation-notice.js';
 import { SessionTeachingStaff } from './session-teaching-staff.js';
 
@@ -60,10 +61,13 @@ export function SessionRoomsPanel({
   occurrenceId,
   rooms,
   onAttendanceRecorded,
+  onHeld,
 }: {
   occurrenceId: string;
   rooms: Rooms;
   onAttendanceRecorded?: () => void;
+  /** Rereads the page after a session was recorded as held. */
+  onHeld?: () => Promise<void>;
 }) {
   const { client, headers } = useScopedSdk();
   const { data } = rooms;
@@ -128,6 +132,14 @@ export function SessionRoomsPanel({
             : `${unplaced.length} learners have no room yet. `}
           Choose their rooms under &quot;Where learners sit&quot;.
         </Notice>
+      ) : null}
+      {wasNeverOpened(data) ? (
+        <HeldSessionForm
+          session={data}
+          onRecorded={async () => {
+            await Promise.all([rooms.refetch(), onHeld?.()]);
+          }}
+        />
       ) : null}
       {data.role === 'lead' ? (
         <SessionTeachingStaff

@@ -1569,6 +1569,63 @@ BEGIN
  RETURN s.id;
 END $$;
 
+-- ---------------------------------------------------------------------------
+-- 9. A session that was held while Becomuna could not be reached
+-- ---------------------------------------------------------------------------
+-- Opening a session needs a connection while it is on. Afterwards whoever led
+-- it says when it really began and ended; attendance is then taken as usual. A
+-- supervised room is never recorded this way: its duty and check-ins are
+-- evidence nobody can add later.
+CREATE FUNCTION becomuna_auth.record_held_session(
+  p_session uuid,p_digest text,p_id uuid,p_occurrence uuid,p_started timestamptz,p_ended timestamptz,p_reason text
+) RETURNS uuid
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_actor uuid:=becomuna_auth.require_command_actor(p_session,p_digest); v_reason text:=nullif(btrim(p_reason),'');
+  v_s class_sessions%ROWTYPE; v_e calendar_events%ROWTYPE; v_prior session_delivery_runs%ROWTYPE; v_operation uuid;
+  v_now timestamptz:=clock_timestamp();
+BEGIN
+  SELECT * INTO v_s FROM class_sessions WHERE id=p_occurrence FOR UPDATE;
+  IF v_s.id IS NULL OR NOT becomuna_auth.leads_session(p_occurrence) THEN
+    RAISE EXCEPTION 'session staff not authorized' USING ERRCODE='insufficient_privilege';
+  END IF;
+  SELECT d.operation_id INTO v_operation FROM classes c JOIN deployments d ON d.id=c.deployment_id WHERE c.id=v_s.class_id;
+  PERFORM becomuna_auth.require_workspace_operation(v_operation);
+  SELECT * INTO v_e FROM calendar_events WHERE id=v_s.event_id FOR UPDATE;
+  SELECT * INTO v_prior FROM session_delivery_runs WHERE id=p_id;
+  IF v_prior.id IS NOT NULL THEN
+    IF v_prior.session_id=p_occurrence AND v_prior.facilitator_id=v_actor AND v_prior.started_at=p_started
+      AND v_prior.ended_at=p_ended THEN RETURN v_prior.id; END IF;
+    RAISE EXCEPTION 'held session replay mismatch' USING ERRCODE='unique_violation';
+  END IF;
+  IF v_s.delivery_mode='facilitated' OR EXISTS(SELECT 1 FROM supervision_blocks b WHERE b.event_id=v_s.event_id) THEN
+    RAISE EXCEPTION 'supervised session cannot be recorded later' USING ERRCODE='check_violation';
+  END IF;
+  IF v_s.state<>'scheduled' OR v_e.state<>'scheduled' OR v_e.ends_at>v_now OR v_e.ends_at<v_now-interval '14 days' THEN
+    RAISE EXCEPTION 'session cannot be recorded as held' USING ERRCODE='check_violation';
+  END IF;
+  IF p_started IS NULL OR p_ended IS NULL OR p_started>=p_ended OR p_ended>v_now
+    OR p_started<v_e.starts_at-interval '2 hours' OR p_started>=v_e.ends_at OR p_ended>v_e.ends_at+interval '4 hours' THEN
+    RAISE EXCEPTION 'held session times do not fit' USING ERRCODE='check_violation';
+  END IF;
+  IF v_reason IS NULL OR char_length(v_reason)>500 THEN
+    RAISE EXCEPTION 'room replacement needs a reason' USING ERRCODE='check_violation';
+  END IF;
+  INSERT INTO session_participants(id,session_id,class_enrollment_id)
+  SELECT gen_random_uuid(),v_s.id,ce.id FROM class_enrollments ce
+  WHERE ce.class_id=v_s.class_id AND ce.state NOT IN ('pending','cancelled')
+    AND ce.starts_at<=p_started AND (ce.ends_at IS NULL OR ce.ends_at>p_started)
+  ON CONFLICT (session_id,class_enrollment_id) DO NOTHING;
+  INSERT INTO session_delivery_runs(id,session_id,delivery_mode,facilitator_id,state,started_at,ended_at)
+  VALUES(p_id,v_s.id,v_s.delivery_mode,v_actor,'ended',p_started,p_ended);
+  UPDATE class_sessions SET state='completed',actual_start=p_started,actual_end=p_ended WHERE id=v_s.id;
+  UPDATE calendar_events SET state='completed' WHERE id=v_e.id;
+  UPDATE resource_reservations SET state='released' WHERE event_id=v_e.id AND state IN ('held','confirmed');
+  INSERT INTO audit_events(id,actor_id,auth_session_id,action,object_type,object_id,occurred_at,details)
+  VALUES(gen_random_uuid(),v_actor,p_session,'class_session.held_recorded','class_session',v_s.id,v_now,
+    jsonb_build_object('runId',p_id,'startedAt',p_started,'endedAt',p_ended,'reason',v_reason));
+  RETURN p_id;
+END $$;
+
 REVOKE ALL ON FUNCTION becomuna_auth.session_rooms(uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION becomuna_auth.session_learner_room(uuid, uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION becomuna_auth.session_expected_learners(uuid) FROM PUBLIC;
@@ -1593,6 +1650,7 @@ REVOKE ALL ON FUNCTION becomuna_auth.session_substitute_blocker(uuid, uuid) FROM
 REVOKE ALL ON FUNCTION becomuna_auth.session_substitute_choices(uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION becomuna_auth.session_teaching_staff(uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION becomuna_auth.substitute_session_staff(uuid, text, uuid, uuid, uuid, uuid, text, boolean) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.record_held_session(uuid, text, uuid, uuid, timestamptz, timestamptz, text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION becomuna_auth.session_room_overview(uuid) TO becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.session_room_staff_choices(uuid) TO becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.place_session_room_staff(uuid, text, uuid, uuid, uuid, uuid, uuid, text, boolean, boolean) TO becomuna_app;
@@ -1603,3 +1661,4 @@ GRANT EXECUTE ON FUNCTION becomuna_auth.touch_session_room(uuid, text, uuid) TO 
 GRANT EXECUTE ON FUNCTION becomuna_auth.session_substitute_choices(uuid) TO becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.session_teaching_staff(uuid) TO becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.substitute_session_staff(uuid, text, uuid, uuid, uuid, uuid, text, boolean) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.record_held_session(uuid, text, uuid, uuid, timestamptz, timestamptz, text) TO becomuna_app;

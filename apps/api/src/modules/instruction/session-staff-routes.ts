@@ -30,7 +30,8 @@ const commandRefusals = {
 } as const;
 const occurrenceParams = recordSchemaOf({ occurrenceId: uuidSchema });
 
-/** Who teaches one class session. The staff of the class are not changed. */
+/** Who teaches one class session, and a session held without a connection. The
+ * staff of the class are not changed. */
 export function registerSessionStaffRoutes(
   server: FastifyInstance,
   database: Database,
@@ -206,6 +207,55 @@ export function registerSessionStaffRoutes(
               body.substitutionId,
             ),
           };
+        },
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/class-sessions/:occurrenceId/held-record',
+    {
+      schema: {
+        ...shared,
+        operationId: 'recordHeldSession',
+        description:
+          'Records a session that took place but was never opened, for example because the internet was down. Attendance is taken afterwards.',
+        params: occurrenceParams,
+        body: recordSchemaOf({
+          runId: uuidSchema,
+          startedAt: timestamp,
+          endedAt: timestamp,
+          reason,
+        }),
+        response: {
+          200: recordSchemaOf({ runId: uuidSchema }),
+          ...commandRefusals,
+        },
+      },
+    },
+    (request, reply) => {
+      const { occurrenceId } = request.params;
+      const { body } = request;
+      return onSession(
+        database,
+        request,
+        reply,
+        occurrenceId,
+        false,
+        async (sql, principal) => {
+          const { rows } = await sql.query<{ id: string }>(
+            'SELECT becomuna_auth.record_held_session($1,$2,$3,$4,$5,$6,$7) AS id',
+            [
+              principal.sessionId,
+              principal.digest,
+              body.runId,
+              occurrenceId,
+              body.startedAt,
+              body.endedAt,
+              body.reason,
+            ],
+          );
+          return { runId: requireMutationReceipt(rows[0]?.id, body.runId) };
         },
       );
     },

@@ -451,6 +451,18 @@ const sessionRoomProblems: readonly (readonly [string, string])[] = [
     'This room is supervised. Hand the room over to them first, then make them the teacher of this session.',
   ],
   [
+    'supervised session cannot be recorded later',
+    'A supervised session is recorded only while it takes place, because its room duty and check-ins are needed.',
+  ],
+  [
+    'session cannot be recorded as held',
+    'Only a session that was not opened, and that ended in the last 14 days, can be recorded afterwards.',
+  ],
+  [
+    'held session times do not fit',
+    'The session began at most 2 hours before its planned start and ended at most 4 hours after its planned end. Check both times.',
+  ],
+  [
     'learner places have changed',
     'The learners or rooms of this session have changed. Refresh and try again.',
   ],

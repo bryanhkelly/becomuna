@@ -912,6 +912,9 @@ function FacilitatorSession({
             occurrenceId={occurrenceId}
             rooms={rooms}
             onAttendanceRecorded={refreshAttendance}
+            onHeld={async () => {
+              await Promise.all([sessions.refetch(), participants.refetch()]);
+            }}
           />
           <ClassroomSupervisionPanel occurrenceId={occurrenceId} />
         </>
