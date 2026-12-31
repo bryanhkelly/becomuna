@@ -4,7 +4,7 @@ import { MyLearningPage as BrentwoodMyLearningPage } from '@becomuna/brentwood/p
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import {
   MyLearningOverview,
-  OverdueNotice,
+  NextNotice,
 } from '../components/my-learning-overview.js';
 import { ProgramProgress } from '../components/program-requirements/program-progress.js';
 import { LearnerRecordsSection } from '../components/learner-records-section.js';
@@ -52,7 +52,9 @@ export function MyLearningPage() {
       {...(resume ? { resume } : {})}
       {...(summary
         ? {
-            relatedNavigation: <OverdueNotice summary={summary} />,
+            relatedNavigation: (
+              <NextNotice summary={summary} resumeHref={resume?.resumeHref} />
+            ),
             overview: <MyLearningOverview summary={summary} />,
           }
         : {})}

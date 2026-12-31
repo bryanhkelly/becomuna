@@ -1,6 +1,7 @@
 import {
   ActionDialog,
   Button,
+  Link,
   Notice,
   Panel,
   RecordList,
@@ -9,8 +10,8 @@ import {
 } from '@becomuna/brentwood';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import type { paths } from '@becomuna/sdk';
-import { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link as RouterLink, useSearchParams } from 'react-router-dom';
 import {
   answerEmpty,
   answerValue,
@@ -18,8 +19,10 @@ import {
   type AnswerValue,
 } from '../lib/assessment-question.js';
 import { formatDateTime } from '../lib/format.js';
+import { recordPath } from '../lib/record-routes.js';
 import { purposeLabels } from '../lib/assessment-labels.js';
-import { useSdkQuery } from '../lib/query.js';
+import { refreshSdkResources, useSdkQuery } from '../lib/query.js';
+import { workItemsResource } from '../lib/work-items-resource.js';
 import { CollectionState } from './collection-state.js';
 import { requestId, unwrap } from '../lib/api.js';
 import { messageOf } from '../lib/error-message.js';
@@ -58,20 +61,22 @@ export function AssessmentPanel({
     }),
   );
   const [searchParams] = useSearchParams();
-  // A teacher's learner assessment link names the administration.
+  // A link to one quiz, from My Learning, the work list, a notice or a
+  // teacher, names its administration and shows only that quiz.
   const linked = searchParams.get('administration') ?? '';
-  const available = [...(open.data?.items ?? [])].sort(
-    (a, b) =>
-      Number(b.administrationId === linked) -
-      Number(a.administrationId === linked),
-  );
+  const everything = open.data?.items ?? [];
+  const only = everything.find((item) => item.administrationId === linked);
+  const available = only ? [only] : everything;
   const [attemptId, setAttemptId] = useState('');
+  /** The administration of the attempt on the page. */
+  const [attemptOf, setAttemptOf] = useState('');
   const [items, setItems] = useState<AssessmentItem[]>([]);
   const [responses, setResponses] = useState<Record<string, AnswerValue>>({});
   const [pending, setPending] = useState<string>();
   const [error, setError] = useState<string>();
   const [notice, setNotice] = useState<string>();
   const [submitOpen, setSubmitOpen] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
 
   async function start({
     administrationId,
@@ -107,6 +112,8 @@ export function AssessmentPanel({
         }),
       );
       setAttemptId(attempt.attemptId);
+      setAttemptOf(administrationId);
+      setSubmitted(false);
       setItems(next.items);
       setResponses(
         Object.fromEntries(
@@ -125,6 +132,15 @@ export function AssessmentPanel({
       setPending(undefined);
     }
   }
+
+  // A quiz that was started opens where it was left. One that was not waits for
+  // the learner to start it, because starting can use up their one attempt.
+  const resumed = useRef('');
+  useEffect(() => {
+    if (!only?.attemptId || resumed.current === only.attemptId) return;
+    resumed.current = only.attemptId;
+    void start(only);
+  });
 
   const answerOf = (item: AssessmentItem) =>
     responses[item.itemId] ?? answerValue(questionOf(item), item.response);
@@ -198,12 +214,14 @@ export function AssessmentPanel({
         }),
       );
       setSubmitOpen(false);
+      setSubmitted(true);
       setNotice(
         'Your assessment was submitted. Your teacher releases the result when it is scored.',
       );
       setAttemptId('');
       setItems([]);
       setResponses({});
+      void refreshSdkResources(workItemsResource);
       await open.refetch().catch(() => undefined);
     } catch (cause) {
       setError(messageOf(cause, 'The assessment could not be submitted.'));
@@ -212,12 +230,34 @@ export function AssessmentPanel({
     }
   }
 
+  // A link to another quiz does not show the one that was open before it.
+  const taking = Boolean(attemptId) && (!linked || linked === attemptOf);
+
+  const closed = (
+    <Notice tone="attention">
+      This assessment is not open to you now. It may have closed, or you may
+      have handed it in already.{' '}
+      <Link asChild>
+        <RouterLink
+          to={recordPath({
+            kind: 'class',
+            classId,
+            view: { as: 'learner', tab: 'grades' },
+          })}
+        >
+          See your grades
+        </RouterLink>
+      </Link>
+    </Notice>
+  );
+
   return (
     <Panel
       title="Assessment"
       description="Assessments your teacher has opened for you in this class."
     >
-      {!attemptId ? (
+      {linked && open.data && !only && !submitted && !taking ? closed : null}
+      {!taking ? (
         <CollectionState
           query={open}
           itemCount={available.length}
@@ -226,12 +266,6 @@ export function AssessmentPanel({
           emptyDescription="An assessment appears here when your teacher opens it for you."
           incompleteLabel="More assessments may exist."
         >
-          {linked &&
-          !available.some((item) => item.administrationId === linked) ? (
-            <Notice tone="attention">
-              The assessment in this link is not open to you.
-            </Notice>
-          ) : null}
           <RecordList label="Open assessments" presentation="plain">
             {available.map((item) => (
               <RecordRow
@@ -257,6 +291,19 @@ export function AssessmentPanel({
               />
             ))}
           </RecordList>
+          {only && everything.length > 1 ? (
+            <Link asChild>
+              <RouterLink
+                to={recordPath({
+                  kind: 'class',
+                  classId,
+                  view: { as: 'learner', tab: 'assessment' },
+                })}
+              >
+                All open assessments
+              </RouterLink>
+            </Link>
+          ) : null}
         </CollectionState>
       ) : (
         <div className="page-stack">

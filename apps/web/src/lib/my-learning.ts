@@ -2,6 +2,7 @@ import { lessonPlace } from './lesson-place.js';
 import type { paths } from '@becomuna/sdk';
 import type { StatusTone } from '@becomuna/brentwood';
 import { timeThere } from './calendar-span.js';
+import { dayOf, today } from './calendar-time.js';
 import { formatDate, formatDateTime } from './format.js';
 import { recordPath } from './record-routes.js';
 
@@ -31,13 +32,19 @@ export const workHref = (
         classId: item.classId,
         assignmentId: item.id,
       })
-    : `${classHref(item.classId)}?view=assessment`;
+    : recordPath({
+        kind: 'assessment',
+        classId: item.classId,
+        administrationId: item.id,
+      });
 
 /** When the learner last opened something in a class, or undefined. */
 export function lastOpened(item: MyLearningClass): string | undefined {
-  const times = [item.lastActivity?.at, item.lastAssignment?.at].filter(
-    (at) => at !== undefined,
-  );
+  const times = [
+    item.lastActivity?.at,
+    item.lastAssignment?.at,
+    item.lastAssessment?.at,
+  ].filter((at) => at !== undefined);
   return times.sort().at(-1);
 }
 
@@ -58,9 +65,9 @@ function activityStep(item: MyLearningClass): NextStep | undefined {
 }
 
 /**
- * Where a learner goes on in a class: the assignment they had open if that was
- * the last thing they did and it still has to be handed in, then the lesson,
- * then work that waits for them. Undefined when nothing can be opened now.
+ * Where a learner goes on in a class: the assignment or quiz they had open if
+ * that was the last thing they did and it still has to be handed in, then the
+ * lesson, then work that waits for them. Undefined when nothing can be opened now.
  */
 export function nextStep(
   item: MyLearningClass,
@@ -80,8 +87,23 @@ export function nextStep(
         }),
       }
     : undefined;
-  if (last && assignment && last.at === lastOpened(item)) return assignment;
-  const lesson = activityStep(item) ?? assignment;
+  const quiz = item.lastAssessment;
+  const assessment: NextStep | undefined = quiz
+    ? {
+        title: quiz.title,
+        label: 'Where you stopped',
+        place: 'Assessment',
+        href: workHref({
+          kind: 'assessment',
+          id: quiz.administrationId,
+          classId: item.classId,
+        }),
+      }
+    : undefined;
+  const latest = lastOpened(item);
+  if (assessment && quiz?.at === latest) return assessment;
+  if (assignment && last?.at === latest) return assignment;
+  const lesson = activityStep(item) ?? assessment ?? assignment;
   if (lesson) return lesson;
   const waiting = work.find((entry) => entry.classId === item.classId);
   return waiting
@@ -105,6 +127,23 @@ export function classToResume(
     .filter((item) => nextStep(item, summary.work))
     .sort((a, b) => (lastOpened(b) ?? '').localeCompare(lastOpened(a) ?? ''))
     .at(0);
+}
+
+/**
+ * The first thing that cannot wait: overdue, sent back, or due before the day
+ * is over. Work arrives overdue first, then the soonest.
+ */
+export function cannotWait(
+  { work }: Pick<MyLearning, 'work'>,
+  now = new Date(),
+): LearningWork | undefined {
+  return work.find(
+    (item) =>
+      item.overdue ||
+      item.need === 'returned' ||
+      item.need === 'reopened' ||
+      (item.dueAt !== null && dayOf(item.dueAt) <= today(undefined, now)),
+  );
 }
 
 const needs: Partial<Record<LearningWork['need'], string>> = {

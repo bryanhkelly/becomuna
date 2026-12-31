@@ -15,6 +15,7 @@ import { Link as RouterLink } from 'react-router-dom';
 import { timeThere } from '../lib/calendar-span.js';
 import { formatDate, formatDateTimeRange } from '../lib/format.js';
 import {
+  cannotWait,
   classToResume,
   dueLine,
   learningTime,
@@ -27,18 +28,34 @@ import { queryView } from '../lib/page-state.js';
 import { credentialLine, pathwaySummary } from '../lib/program-pathway.js';
 import { useMyProgramPathways } from '../lib/program-pathway-queries.js';
 
-/** Says how many things are late, above every section of My Learning. */
-export function OverdueNotice({ summary }: { summary: MyLearning }) {
-  const count = summary.totals.overdue;
-  const first = summary.work[0];
-  if (!count || !first) return null;
+/**
+ * The one thing that cannot wait, above every section of My Learning, unless
+ * the page already offers to go on with exactly that.
+ */
+export function NextNotice({
+  summary,
+  resumeHref,
+}: {
+  summary: MyLearning;
+  resumeHref: string | undefined;
+}) {
+  const first = cannotWait(summary);
+  if (!first) return null;
+  const { overdue } = summary.totals;
+  const href = workHref(first);
+  if (!overdue && href === resumeHref) return null;
+  const status = workStatus(first)?.label;
   return (
     <Notice tone="attention">
-      {count === 1
-        ? `${first.title} is overdue. `
-        : `${count} things are overdue. The first is ${first.title}. `}
+      {overdue > 1
+        ? `${overdue} things are overdue. The first is ${first.title}. `
+        : first.overdue
+          ? `${first.title} is overdue. `
+          : status && first.need !== 'started'
+            ? `${first.title}: ${status.toLowerCase()}. `
+            : `${first.title} is due today. `}
       <Link asChild>
-        <RouterLink to={workHref(first)}>Open {first.title}</RouterLink>
+        <RouterLink to={href}>Open {first.title}</RouterLink>
       </Link>
     </Notice>
   );
@@ -188,9 +205,16 @@ function Earned({ summary }: { summary: MyLearning }) {
     <PageSection
       title="Finished and earned"
       description={
-        totals.confirmedMinutes
-          ? `${learningTime(totals.confirmedMinutes)} of learning confirmed by your schools.`
-          : undefined
+        [
+          totals.confirmedMinutes
+            ? `${learningTime(totals.confirmedMinutes)} of learning confirmed by your schools.`
+            : '',
+          awards.length < totals.awards
+            ? `The latest ${awards.length} of ${totals.awards} certificates and badges.`
+            : '',
+        ]
+          .filter(Boolean)
+          .join(' ') || undefined
       }
       headingLevel="h2"
       actions={

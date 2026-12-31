@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  cannotWait,
   classDates,
   dueLine,
   learningTime,
@@ -44,6 +45,7 @@ const course = (
   nextActivity: activity('first'),
   lastActivity: null,
   lastAssignment: null,
+  lastAssessment: null,
   nextSession: null,
   ...extra,
 });
@@ -118,6 +120,39 @@ void test('an assignment opened last comes back while it is still to hand in', (
   assert.match(opened(true)?.resumeHref ?? '', /assignment=essay/);
   assert.equal(opened(false)?.next, 'Activity second');
   assert.equal(opened(false)?.activityLabel, 'Up next');
+});
+
+void test('a quiz left half way opens that exact quiz', () => {
+  const quiz = (at: string) =>
+    resumeCard({
+      classes: [
+        course('a', {
+          lastActivity: { ...activity('first'), at: '2027-01-19T10:00:00Z' },
+          lastAssessment: { administrationId: 'quiz', title: 'Quiz 1', at },
+        }),
+      ],
+      work: [],
+    });
+  const last = quiz('2027-01-20T10:00:00Z');
+  assert.equal(last?.next, 'Quiz 1');
+  assert.equal(last?.activityLabel, 'Where you stopped');
+  assert.equal(
+    last?.resumeHref,
+    '/learning/classes/a?view=assessment&administration=quiz',
+  );
+  // A lesson opened after it comes first.
+  assert.equal(quiz('2027-01-18T10:00:00Z')?.next, 'Activity first');
+});
+
+void test('the notice names the first thing that cannot wait', () => {
+  const now = new Date('2027-01-20T12:00:00Z');
+  const first = (extra: Partial<LearningWork>) =>
+    cannotWait({ work: [work('a', extra)] }, now)?.id;
+  assert.equal(first({ overdue: true }), 'a');
+  assert.equal(first({ need: 'returned' }), 'a');
+  assert.equal(first({ dueAt: '2027-01-20T12:30:00Z' }), 'a');
+  assert.equal(first({ dueAt: '2027-01-25T12:00:00Z' }), undefined);
+  assert.equal(first({}), undefined);
 });
 
 void test('lessons done: work that waits is next, then nothing', () => {
