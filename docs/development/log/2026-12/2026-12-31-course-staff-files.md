@@ -29,7 +29,8 @@ On a disposable PostgreSQL 16:
 - New suite `course-staff-files`: a course waits for a required staff file; authors read, open and edit; the class's teacher reads and opens; a buyer's teacher does the same under a paid license. A learner, a teenager in the class, their parent, a teacher of another class, another organization and its teacher get nothing from the lesson, class, planned work, document and import reads, and are refused by the staff, plan, upload and learner downloads, the last through every activity of the course. Using a staff file in another course or as a material for sale is refused.
 - `course_records.sql` tries a staff file in each of the nine tables and one learner file as a staff file. All are refused.
 - `curriculum-plan-import`, `curriculum-plan-usage`, `curriculum-planned-work`, `program-sites-and-requests`, `marketplace-sites`, `curriculum-refunds`, `organization-curriculum`, `learning-journeys` and `instruction-delivery` passed, with the plan and package unit tests.
-- Not exercised: the browser regression, a real browser on the changed screens, and CI.
+- The browser regression passed later, at `7be3edd1`. It does not open a staff file.
+- Not exercised: CI.
 
 ## Remaining work
 

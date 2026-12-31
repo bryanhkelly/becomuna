@@ -30,7 +30,8 @@ On a disposable PostgreSQL 16:
 - Unit tests cover the package rules, the result view and the course panel.
 - Release order: with a database that ends at `0292`, `curriculum-plan-usage` passes and a package with a new field is refused with "try again later". That database, with its published courses, then took `0293` to `0295`: plans, review digests and published manifests are unchanged.
 - `curriculum-plan-import`, `curriculum-plan-usage`, `course-staff-files`, `learning-journeys`, `gradebook`, `gradebook-published-work` and `organization-curriculum` passed.
-- Not exercised: a copy of the primary database, the browser regression, a real browser on the changed screens, and CI.
+- All database scenarios, both unit suites and the browser regression passed at `7be3edd1`. The regression does not open the new panels with content in them.
+- Not exercised: a copy of the primary database, and CI.
 
 ## Remaining work
 
