@@ -13,7 +13,7 @@ import { decodeUuidPathParam } from '@becomuna/sdk';
 import { useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { publicApi, unwrap } from '../lib/api.js';
-import { formatDate } from '../lib/format.js';
+import { formatClockTime, formatDate } from '../lib/format.js';
 import { offeringDates } from '../lib/registration-dates.js';
 import { useSdkQuery } from '../lib/query.js';
 import { applicationUrl } from '../lib/share.js';
@@ -100,7 +100,7 @@ export function PublicProgramPage() {
                 value: [
                   calendar.daysOfWeek.map(words).join(', '),
                   calendar.startTime && calendar.endTime
-                    ? `${calendar.startTime}–${calendar.endTime}`
+                    ? `${formatClockTime(calendar.startTime)} – ${formatClockTime(calendar.endTime)}`
                     : undefined,
                 ]
                   .filter(Boolean)

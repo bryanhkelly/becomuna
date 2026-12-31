@@ -6,6 +6,7 @@ import {
   OperationForm,
   type OperationField,
 } from './operation-form.js';
+import { VersionRelease } from './curriculum-imported-release.js';
 import { ScopeSelector } from './record-selectors.js';
 
 /** One governed step for one version of a curriculum. */
@@ -124,6 +125,83 @@ export function CurriculumVersionStepDrawer({
   const organizationId = session?.workspace.organizationId ?? '';
   const step = target?.step;
   const text = step && copy[step.kind];
+  const releases = step?.kind === 'review' || step?.kind === 'publish';
+  const form =
+    target && step && text ? (
+      <OperationForm
+        compact
+        key={`${step.kind}:${target.courseVersionId}`}
+        fields={fieldsFor(step, organizationId)}
+        submitLabel={text.submit}
+        successLabel={text.done}
+        {...(step.kind === 'withdraw' ? { submitTone: 'danger' } : {})}
+        refresh={refresh}
+        onSubmit={async (values) => {
+          const { courseVersionId } = target;
+          const idempotencyKey = formText(values['idempotencyKey']);
+          switch (step.kind) {
+            case 'review':
+              return unwrap(
+                await client.POST('/api/v1/curriculum/reviews', {
+                  headers,
+                  body: {
+                    operationId,
+                    courseVersionId,
+                    decision:
+                      values['decision'] === 'approved'
+                        ? 'approved'
+                        : 'rejected',
+                    idempotencyKey,
+                  },
+                }),
+              );
+            case 'publish':
+              return unwrap(
+                await client.POST('/api/v1/curriculum/publications', {
+                  headers,
+                  body: { operationId, courseVersionId, idempotencyKey },
+                }),
+              );
+            case 'adopt':
+              return unwrap(
+                await client.POST(
+                  '/api/v1/classes/{classId}/curriculum-adoptions',
+                  {
+                    headers,
+                    params: {
+                      path: { classId: formText(values['classId']) },
+                    },
+                    body: { courseVersionId, idempotencyKey },
+                  },
+                ),
+              );
+            case 'withdraw':
+              return unwrap(
+                await client.POST('/api/v1/curriculum/withdrawals', {
+                  headers,
+                  body: {
+                    courseVersionId,
+                    reason: formText(values['reason']).trim(),
+                    idempotencyKey,
+                  },
+                }),
+              );
+            case 'supplement':
+              return unwrap(
+                await client.POST('/api/v1/curriculum/supplements', {
+                  headers,
+                  body: {
+                    classId: step.classId,
+                    courseVersionId,
+                    title: formText(values['title']).trim(),
+                    idempotencyKey,
+                  },
+                }),
+              );
+          }
+        }}
+      />
+    ) : null;
   return (
     <Drawer
       title={text?.title ?? 'Curriculum version'}
@@ -135,81 +213,17 @@ export function CurriculumVersionStepDrawer({
       open={target !== null}
       onClose={onClose}
     >
-      {target && step && text ? (
-        <OperationForm
-          compact
-          key={`${step.kind}:${target.courseVersionId}`}
-          fields={fieldsFor(step, organizationId)}
-          submitLabel={text.submit}
-          successLabel={text.done}
-          {...(step.kind === 'withdraw' ? { submitTone: 'danger' } : {})}
+      {target && releases ? (
+        <VersionRelease
+          key={target.courseVersionId}
+          courseVersionId={target.courseVersionId}
           refresh={refresh}
-          onSubmit={async (values) => {
-            const { courseVersionId } = target;
-            const idempotencyKey = formText(values['idempotencyKey']);
-            switch (step.kind) {
-              case 'review':
-                return unwrap(
-                  await client.POST('/api/v1/curriculum/reviews', {
-                    headers,
-                    body: {
-                      operationId,
-                      courseVersionId,
-                      decision:
-                        values['decision'] === 'approved'
-                          ? 'approved'
-                          : 'rejected',
-                      idempotencyKey,
-                    },
-                  }),
-                );
-              case 'publish':
-                return unwrap(
-                  await client.POST('/api/v1/curriculum/publications', {
-                    headers,
-                    body: { operationId, courseVersionId, idempotencyKey },
-                  }),
-                );
-              case 'adopt':
-                return unwrap(
-                  await client.POST(
-                    '/api/v1/classes/{classId}/curriculum-adoptions',
-                    {
-                      headers,
-                      params: {
-                        path: { classId: formText(values['classId']) },
-                      },
-                      body: { courseVersionId, idempotencyKey },
-                    },
-                  ),
-                );
-              case 'withdraw':
-                return unwrap(
-                  await client.POST('/api/v1/curriculum/withdrawals', {
-                    headers,
-                    body: {
-                      courseVersionId,
-                      reason: formText(values['reason']).trim(),
-                      idempotencyKey,
-                    },
-                  }),
-                );
-              case 'supplement':
-                return unwrap(
-                  await client.POST('/api/v1/curriculum/supplements', {
-                    headers,
-                    body: {
-                      classId: step.classId,
-                      courseVersionId,
-                      title: formText(values['title']).trim(),
-                      idempotencyKey,
-                    },
-                  }),
-                );
-            }
-          }}
-        />
-      ) : null}
+        >
+          {form}
+        </VersionRelease>
+      ) : (
+        form
+      )}
     </Drawer>
   );
 }

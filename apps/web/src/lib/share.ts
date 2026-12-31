@@ -89,8 +89,18 @@ export function staffInvitationMessage({
 }): string {
   return [
     `You have been invited to join ${organizationName} as ${role}.`,
-    `Go to ${signInUrl}, choose "Accept invitation" and sign in with ${email}.`,
+    `Go to ${signInUrl}, choose "Accept an invitation" and use ${email}.`,
     `Your private invitation code is ${code}. It expires ${expiresAt}.`,
     'Do not forward this message; the code works only for your email address.',
   ].join('\n');
+}
+
+/** Whether the invited person has the code already, or the reader must send it. */
+export function staffInvitationDelivery(
+  emailDelivery: 'not_requested' | 'accepted' | 'unconfirmed' | 'unavailable',
+  email: string,
+): string {
+  return emailDelivery === 'accepted'
+    ? `We emailed this private code to ${email}. If it does not arrive, share it with them only.`
+    : `The email to ${email} was not confirmed. Share this private code with them only.`;
 }

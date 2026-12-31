@@ -1,6 +1,6 @@
 import { Notice } from '@becomuna/brentwood';
 import { useRef } from 'react';
-import { staffClashText } from '../lib/class-clashes.js';
+import { placedStaffRead, staffClashText } from '../lib/class-clashes.js';
 import {
   classStaffingDraftKey,
   personTeachingPath,
@@ -141,18 +141,20 @@ export function ClassStaffAssignment({
             : null;
           // Grading does not take a person's time during class.
           if (values['role'] !== 'grader') {
-            const { items } = unwrap(
-              await api.GET('/api/v1/classes/{classId}/staff-clashes', {
-                headers: apiHeaders(context),
-                params: {
-                  path: { classId },
-                  query: {
-                    personId,
-                    from: validFrom,
-                    ...(validTo ? { to: validTo } : {}),
+            const { items } = await placedStaffRead(async () =>
+              unwrap(
+                await api.GET('/api/v1/classes/{classId}/staff-clashes', {
+                  headers: apiHeaders(context),
+                  params: {
+                    path: { classId },
+                    query: {
+                      personId,
+                      from: validFrom,
+                      ...(validTo ? { to: validTo } : {}),
+                    },
                   },
-                },
-              }),
+                }),
+              ),
             );
             const request = JSON.stringify([
               personId,

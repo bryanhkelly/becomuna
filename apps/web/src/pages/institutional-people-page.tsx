@@ -59,7 +59,11 @@ import {
 import { unwrap } from '../lib/api.js';
 import { formatDate, formatDateTime } from '../lib/format.js';
 import { queryView } from '../lib/page-state.js';
-import { applicationUrl, staffInvitationMessage } from '../lib/share.js';
+import {
+  applicationUrl,
+  staffInvitationDelivery,
+  staffInvitationMessage,
+} from '../lib/share.js';
 import { institutionalScopeLink } from '../lib/person-record-links.js';
 import {
   enrollmentRole,
@@ -119,6 +123,7 @@ type InvitationResult = {
   roleCode: string;
   email: string;
   invitationCode: string;
+  emailDelivery: Parameters<typeof staffInvitationDelivery>[0];
 };
 
 const roleOptions = [
@@ -601,6 +606,7 @@ export function InstitutionalPeoplePage({
               scopeKind: draft.scopeKind as
                 'organization' | 'operation' | 'site' | 'network' | 'class',
               scopeId: draft.scopeId,
+              emailInvitation: true,
             },
           },
         );
@@ -790,8 +796,11 @@ export function InstitutionalPeoplePage({
         return (
           <>
             <p>
-              Share this private code with {invitation.email} only. It expires{' '}
-              {expires}. <code>{invitation.invitationCode}</code>
+              {staffInvitationDelivery(
+                invitation.emailDelivery,
+                invitation.email,
+              )}{' '}
+              It expires {expires}. <code>{invitation.invitationCode}</code>
             </p>
             <Inline gap="compact">
               <CopyTextButton

@@ -30,7 +30,7 @@ A class's own teachers see every learner of the class with those who may need th
 
 What a teacher does differently for a learner is chosen from a fixed list, with extra days. There is no place for a reason, and it holds for that class only.
 
-A lesson plan belongs to the teacher who wrote it. It can be shared with the teachers of the organization, who read, use and copy it; only its author changes or removes it, and sessions that use a removed plan keep it. A session has at most one plan and one note on how it went.
+A lesson plan belongs to the teacher who wrote it. It can be shared with the teachers of the organization, who read, use and copy it; only its author changes or removes it, and sessions that use a removed plan keep it. A session has at most one plan and one note on how it went. The lesson guides of the class's course open for every teacher of the class.
 
 A teacher can ask AI for a draft of any part of a lesson plan while writing it. The draft stands beside their own text and goes into the plan only when they put it there and save. What is written for learners who need more help or are ready for more is never sent, and a text that names a learner is refused.
 

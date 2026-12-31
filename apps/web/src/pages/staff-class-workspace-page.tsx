@@ -1,3 +1,4 @@
+import { lessonPlace } from '../lib/lesson-place.js';
 import { useAddressName } from '../lib/use-address-name.js';
 import { ClassLessonPlans } from '../components/lesson-plans.js';
 import { InternalMessagesPanel } from '../components/internal-messages-panel.js';
@@ -453,7 +454,7 @@ export function StaffClassWorkspacePage() {
               id: item.activityId,
               kind: item.kind,
               title: item.title,
-              location: `${item.unitTitle} / ${item.lessonTitle}`,
+              location: lessonPlace(item),
             })),
           'Curriculum activities could not be loaded.',
           (data) =>

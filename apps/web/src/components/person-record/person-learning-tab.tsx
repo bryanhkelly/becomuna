@@ -216,7 +216,9 @@ export function PersonLearningTab({
           ))}
         </RecordList>
       </Panel>
-      {record.canManage && access.manageOrganization ? (
+      {/* Not record.canManage: that asks for a role here, and a learner who
+          registered has none. */}
+      {access.manageOrganization ? (
         <PersonGradebookSharing record={record} />
       ) : null}
       {record.academicRecords.length ? (

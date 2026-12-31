@@ -41,6 +41,7 @@ import { useUnsavedChangesRegistration } from '../lib/unsaved-changes.js';
 import { RecoveredDraftNotice } from './recovered-draft-notice.js';
 import type { paths } from '@becomuna/sdk';
 import { messageOf } from '../lib/error-message.js';
+import { gradingProblem } from '../lib/grading-problem.js';
 type StaffAssignment =
   paths['/api/v1/classes/{classId}/staff-assignments']['get']['responses'][200]['content']['application/json']['items'][number];
 
@@ -401,7 +402,7 @@ export function SubmissionReviewItem({
       onNotice('Grade saved, ready for release.');
       await Promise.all([reload(), rubric ? recorded.refetch() : undefined]);
     } catch (cause) {
-      setError(messageOf(cause) || 'The submission grade was not recorded.');
+      setError(gradingProblem(cause));
     } finally {
       setPending(undefined);
     }

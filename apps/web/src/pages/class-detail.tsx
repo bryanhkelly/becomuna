@@ -883,7 +883,7 @@ export function ClassDetailPage() {
                         ? 'Withdrawn. This class keeps its version.'
                         : data.curriculum?.pinned
                           ? 'Kept at the version it chose'
-                          : 'Not chosen yet',
+                          : 'Not chosen yet. Open the course under Curriculum, then choose Use in a class.',
                     },
                   ],
                   roster: {
@@ -896,7 +896,7 @@ export function ClassDetailPage() {
                     ...(data.roster === null
                       ? {
                           restricted:
-                            "Your access does not include this Class's learner roster.",
+                            "Your access does not include this Class's learner roster. Who registered is listed under Enrollment.",
                         }
                       : {}),
                     empty: {

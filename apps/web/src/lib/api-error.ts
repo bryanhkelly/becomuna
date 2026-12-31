@@ -65,6 +65,14 @@ export function requestErrorMessage(
   return error instanceof Error && error.message ? error.message : fallback;
 }
 
+/** The server says only "not found" when a step is still missing, so that it
+ * reveals nothing. Where the caller knows which step that is, it says so. */
+export function explainNotFound(error: unknown, explanation: string): unknown {
+  return error instanceof ApiRequestError && error.body?.code === 'not_found'
+    ? new Error(explanation, { cause: error })
+    : error;
+}
+
 /** Return a response's data, or throw its error as an ApiRequestError. */
 export function unwrap<T>(result: { data?: T; error?: unknown }) {
   if (result.error) {

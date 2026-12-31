@@ -237,10 +237,14 @@ void test('a notice about a learner names them, and stays general without a name
     },
     { learnerName, className: 'Pottery' },
   );
-  assert.equal(session?.body, 'A Pottery session for Ada was cancelled.');
-  assert.equal(
-    plainSession?.body,
-    'A class session for a learner you support was cancelled.',
+  // A cancelled session says which one: the learner has several.
+  assert.match(
+    session?.body ?? '',
+    /^A session of Pottery for Ada on .*Dec(ember)? 31.* was cancelled\.$/,
+  );
+  assert.match(
+    plainSession?.body ?? '',
+    /^A class session for a learner you support on .*31.* was cancelled\.$/,
   );
   const [together] = named(
     'workflow',

@@ -31,7 +31,7 @@ import {
   pageSections,
   withPageSection,
 } from '../lib/writing-help.js';
-import { commandState, queryView } from '../lib/page-state.js';
+import { commandState, queryView, switchCommands } from '../lib/page-state.js';
 import {
   answeredAudience,
   audienceBody,
@@ -639,6 +639,15 @@ function ProgramStudio({ programId }: { programId: string }) {
   const publication = useSdkMutation<unknown>();
   const registration = useSdkMutation<unknown>();
   const livePage = useSdkMutation<unknown>();
+  const registrationCommands = switchCommands(
+    registration,
+    Boolean(release?.registrationOpen),
+    { on: 'Registration is open.', off: 'Registration is closed.' },
+  );
+  const pageCommands = switchCommands(livePage, Boolean(release?.pageLive), {
+    on: 'The page is live.',
+    off: 'The page is down.',
+  });
   const publish = () =>
     void publication.execute(
       async (idempotencyKey) =>
@@ -726,7 +735,7 @@ function ProgramStudio({ programId }: { programId: string }) {
         ? { doneAt: release.registrationChangedAt }
         : {}),
       ...(!release ? { blockedReason: 'Publish the program first.' } : {}),
-      command: commandState(registration, 'Registration is open.'),
+      command: registrationCommands.action,
       ...(release && !release.registrationOpen
         ? { onAction: () => setRegistration(true) }
         : {}),
@@ -735,7 +744,7 @@ function ProgramStudio({ programId }: { programId: string }) {
             undo: {
               label: 'Close registration',
               onAction: () => setRegistration(false),
-              command: commandState(registration, 'Registration is closed.'),
+              command: registrationCommands.undo,
             },
           }
         : {}),
@@ -751,7 +760,7 @@ function ProgramStudio({ programId }: { programId: string }) {
         ? { doneAt: release.pageChangedAt }
         : {}),
       ...(!release ? { blockedReason: 'Publish the program first.' } : {}),
-      command: commandState(livePage, 'The page is live.'),
+      command: pageCommands.action,
       ...(release && !release.pageLive
         ? { onAction: () => setPageLive(true) }
         : {}),
@@ -760,7 +769,7 @@ function ProgramStudio({ programId }: { programId: string }) {
             undo: {
               label: 'Take the page down',
               onAction: () => setPageLive(false),
-              command: commandState(livePage, 'The page is down.'),
+              command: pageCommands.undo,
             },
           }
         : {}),

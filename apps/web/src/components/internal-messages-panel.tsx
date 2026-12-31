@@ -12,6 +12,8 @@ import {
 import { iterateCollection, type paths } from '@becomuna/sdk';
 import { useEffect, useState } from 'react';
 import { unwrap } from '../lib/api.js';
+import { explainNotFound } from '../lib/api-error.js';
+import { lessonPlace } from '../lib/lesson-place.js';
 import { isPersonalContext } from '../lib/personal-context.js';
 import {
   canUseMessages,
@@ -149,7 +151,12 @@ function PrivateComposer({
     >
       <QueryState
         loading={contacts.loading ? 'Loading contacts.' : undefined}
-        error={errorMessage(contacts.error)}
+        error={errorMessage(
+          explainNotFound(
+            contacts.error,
+            'Class messages open when the class starts and close when it ends. Until then, use Messages in the menu.',
+          ),
+        )}
         onRetry={() => void contacts.refetch()}
       >
         {contacts.data && !contacts.data.complete ? (
@@ -264,7 +271,7 @@ function DiscussionComposer({
         item.lessonId,
         {
           value: item.lessonId,
-          label: `${item.unitTitle} / ${item.lessonTitle}`,
+          label: lessonPlace(item),
         },
       ]),
     ).values(),

@@ -31,7 +31,11 @@ import {
 } from '../lib/organization-structure.js';
 import { useOrganizationStructure } from '../lib/use-organization-structure.js';
 import { readableCode } from '../lib/person-record.js';
-import { applicationUrl, staffInvitationMessage } from '../lib/share.js';
+import {
+  applicationUrl,
+  staffInvitationDelivery,
+  staffInvitationMessage,
+} from '../lib/share.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { ScopeSelector } from './record-selectors.js';
@@ -54,6 +58,7 @@ type Invitation = {
   roleCode: string;
   email: string;
   invitationCode: string;
+  emailDelivery: Parameters<typeof staffInvitationDelivery>[0];
 };
 
 type Organization = { organizationId: string; name: string };
@@ -196,6 +201,7 @@ export function AddPersonDrawer({
                 roleCode: draft.roleCode as InviteRole,
                 scopeKind: draft.scopeKind as RoleScopeKind,
                 scopeId: draft.scopeId,
+                emailInvitation: true,
               },
             },
           ),
@@ -456,8 +462,8 @@ function InvitationShared({
     <Stack gap="standard">
       <Notice tone="success">{`${invitation.email} is invited to ${organizationName}.`}</Notice>
       <p>
-        Share this private code with {invitation.email} only. It expires{' '}
-        {expires}. <code>{invitation.invitationCode}</code>
+        {staffInvitationDelivery(invitation.emailDelivery, invitation.email)} It
+        expires {expires}. <code>{invitation.invitationCode}</code>
       </p>
       <Inline gap="compact">
         <CopyTextButton

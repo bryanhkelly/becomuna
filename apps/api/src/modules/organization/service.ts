@@ -28,6 +28,14 @@ import {
 import * as repository from './repository.js';
 import type { ChallengeDelivery } from '../../foundation/email-delivery.js';
 
+/** How an emailed invitation says when its code ends: the reader may be in any
+ * time zone, so the zone is named. */
+const codeExpiry = new Intl.DateTimeFormat('en-US', {
+  dateStyle: 'long',
+  timeStyle: 'short',
+  timeZone: 'UTC',
+});
+
 export type InvitationDelivery = {
   delivery: ChallengeDelivery;
   origin: string;
@@ -1209,7 +1217,7 @@ export function createOrganizationService(
                 'You have been invited to join Becomuna.',
                 `Go to ${origin}, choose Accept an invitation, and use your email address and this private code:`,
                 receipt.invitationCode,
-                `This code expires at ${receipt.invitationExpiresAt}.`,
+                `This code works until ${codeExpiry.format(invitationExpiresAt)} UTC.`,
                 'If you were not expecting this invitation, you can ignore it.',
               ].join('\n\n'),
             });

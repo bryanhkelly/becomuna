@@ -22,7 +22,7 @@ import {
   ImportedPlanSummary,
 } from './curriculum-imported-plan.js';
 import { CurriculumPackageImport } from './curriculum-package-import.js';
-import { CourseReleases } from './curriculum-course-release.js';
+import { ImportedCourseReleases } from './curriculum-imported-release.js';
 import { MutationNotice } from './mutation-notice.js';
 
 const importKey = (scopeKey: string, operationId: string, importId: string) =>
@@ -233,72 +233,12 @@ function ImportedPlan({
           )
         }
       />
-      <CourseReleases
+      <ImportedCourseReleases
+        importId={importId}
         courses={data.courses}
-        pending={release.pending || command.pending}
-        onReview={(course, decision) =>
-          void release.execute(
-            async (idempotencyKey) => {
-              unwrap(
-                await client.POST(
-                  '/api/v1/curriculum/plan-imports/{importId}/courses/{courseVersionId}/reviews',
-                  {
-                    headers: organizationHeaders,
-                    params: {
-                      path: {
-                        importId,
-                        courseVersionId: course.courseVersionId,
-                      },
-                    },
-                    body: {
-                      operationId,
-                      decision,
-                      contentDigest: course.release.contentDigest,
-                      idempotencyKey,
-                    },
-                  },
-                ),
-              );
-              return decision === 'approved'
-                ? `${course.title} is approved. You can publish it now.`
-                : `${course.title} is rejected.`;
-            },
-            {
-              intent: JSON.stringify([
-                decision,
-                course.courseVersionId,
-                course.release.contentDigest,
-              ]),
-              refresh: [plan.refetch],
-            },
-          )
-        }
-        onPublish={(course) =>
-          void release.execute(
-            async (idempotencyKey) => {
-              unwrap(
-                await client.POST('/api/v1/curriculum/publications', {
-                  headers: organizationHeaders,
-                  body: {
-                    operationId,
-                    courseVersionId: course.courseVersionId,
-                    idempotencyKey,
-                  },
-                }),
-              );
-              return `${course.title} is published. Classes can adopt it now.`;
-            },
-            {
-              intent: JSON.stringify(['publish', course.courseVersionId]),
-              refresh: [plan.refetch],
-            },
-          )
-        }
-      />
-      <MutationNotice
-        error={release.error}
-        refreshError={release.refreshError}
-        accepted={release.accepted ? release.result : undefined}
+        release={release}
+        busy={command.pending}
+        refresh={[plan.refetch]}
       />
       <DiscardImport
         plan={data}
