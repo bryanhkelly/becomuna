@@ -431,7 +431,59 @@ const studyGroupPolicyRefusals: readonly (readonly [string, string])[] = [
   ],
 ];
 
+const siteSetupRefusals: readonly (readonly [string, string])[] = [
+  [
+    'launch approval is not in force',
+    'A Becomuna administrator approves the site before its launch can finish. Ask for launch approval first.',
+  ],
+  [
+    'launch tasks are not finished',
+    'Some launch tasks are not done yet. Complete them, then finish the launch.',
+  ],
+  [
+    'room is retired',
+    'This room is retired. Cancel the session and schedule a new one in another room.',
+  ],
+  [
+    'room still has bookings ahead',
+    'Classes or events still use this room. Move or cancel them first, then retire the room.',
+  ],
+];
+
 const programRefusals: readonly (readonly [string, string])[] = [
+  [
+    'applications are closed',
+    'Applications for this program are closed. Contact the school if you still want to apply.',
+  ],
+  [
+    'earlier program classes come first',
+    'Register for the earlier classes of this program first, or finish them. Your program shows which ones.',
+  ],
+  [
+    'requirement is already in use',
+    'Learners or other requirements already depend on this, so it cannot change here. Offer a new version of the program to change it.',
+  ],
+  [
+    'requirement section is not empty',
+    'Move or remove the requirements in this section first.',
+  ],
+  [
+    'requirements wait for each other',
+    'These requirements would wait for each other. Choose an earlier one.',
+  ],
+  [
+    'requirement arrangement is invalid',
+    'Choose a section and earlier requirements from this program.',
+  ],
+  ['too many requirement sections', 'A program can have up to 50 sections.'],
+  [
+    'program pathway has no classes',
+    'Add requirements, and at least one class that teaches one of them, before the certificate.',
+  ],
+  [
+    'program pathway is unfinished',
+    'This learner has not finished the program yet, or a class still needs its completion recorded.',
+  ],
   [
     'classes of this program meet at a site you left out',
     'Classes of this program meet at a site you left out. Move or cancel those sessions first, or keep the site.',
@@ -754,6 +806,7 @@ function translateKnownDatabaseError(error: unknown): ApiError {
       ...studyGroupPolicyRefusals,
       ...minorRefusals,
       ...schoolOfficeRefusals,
+      ...siteSetupRefusals,
       ...familySaleRefusals,
     ].find(([text]) => message.includes(text));
     if (completionRefusal) {

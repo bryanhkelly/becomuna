@@ -351,6 +351,23 @@ export function registerProgramsRoutes(
             requiredCourseVersionId: uuidSchema,
             refreshAfterDays: { type: 'integer', minimum: 1, maximum: 36500 },
             rule: { type: 'object', additionalProperties: true },
+            arrangement: {
+              type: 'object',
+              additionalProperties: false,
+              description:
+                'Where it sits in the program and what comes first. Without it, everyone completes it.',
+              required: ['sectionId', 'position', 'after'],
+              properties: {
+                sectionId: { ...uuidSchema, nullable: true },
+                position: { type: 'integer', minimum: 0, maximum: 1000 },
+                after: {
+                  type: 'array',
+                  items: uuidSchema,
+                  maxItems: 20,
+                  uniqueItems: true,
+                },
+              },
+            },
             idempotencyKey: key,
           },
         },

@@ -1,4 +1,5 @@
 import type { paths } from '@becomuna/sdk';
+import { addDays, isDay, startOfDay } from './calendar-time.js';
 
 export type PickupCollectors =
   paths['/api/v1/me/pickup-collectors']['get']['responses'][200]['content']['application/json'];
@@ -27,8 +28,9 @@ export function lastDay(
   now = new Date(),
 ): { validTo?: string; error?: string } {
   if (!date) return {};
-  const end = new Date(`${date}T23:59:59`);
-  if (Number.isNaN(end.getTime())) return { error: 'Choose a date.' };
+  if (!isDay(date)) return { error: 'Choose a date.' };
+  // The last second of the day, whether the day has 23, 24 or 25 hours.
+  const end = new Date(startOfDay(addDays(date, 1)).getTime() - 1000);
   return end <= now
     ? { error: 'Choose today or a later day.' }
     : { validTo: end.toISOString() };

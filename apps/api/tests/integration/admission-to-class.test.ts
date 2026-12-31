@@ -370,9 +370,16 @@ void test(
       assert.equal((await accept(noorOffer)).response.status, 200);
       const waiting = await wait(noorId, noorOffer);
       assert.equal(waiting.response.status, 200, JSON.stringify(waiting.error));
+      // Omar had not sent his. Closed means closed for him, not for staff.
       as(omar);
-      await submit(omarApplication);
+      const late = await client.POST(
+        '/api/v1/applications/{applicationId}/submission',
+        { params: { path: { applicationId: omarApplication } } },
+      );
+      assert.equal(late.response.status, 422);
+      assert.match(JSON.stringify(late.error), /program are closed/);
       as(registrar);
+      await submit(omarApplication);
       const omarOffer = await admit(omarApplication);
       as(omar);
       assert.equal((await accept(omarOffer)).response.status, 200);

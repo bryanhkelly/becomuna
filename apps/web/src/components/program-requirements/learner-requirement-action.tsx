@@ -1,7 +1,7 @@
 import { unwrap } from '../../lib/api.js';
 import { formatDate } from '../../lib/format.js';
 import type { EnrollmentOutcomeOption } from '../../lib/learning-requirement-queries.js';
-import type { RequirementAssignment } from '../../lib/learning-requirements.js';
+import type { PathwayStep } from '../../lib/program-pathway.js';
 import { useScopedSdk } from '../../lib/use-scoped-sdk.js';
 import { OperationForm, formText } from '../operation-form.js';
 
@@ -11,20 +11,18 @@ import { OperationForm, formText } from '../operation-form.js';
  * requirement are offered, and the server checks the match again.
  */
 export function LearnerRequirementAction({
-  assignment,
-  title,
+  step,
   outcomes,
   refresh,
 }: {
-  assignment: Pick<RequirementAssignment, 'assignmentId' | 'state'>;
-  title: string;
+  step: Pick<PathwayStep, 'assignmentId' | 'state' | 'title'>;
   outcomes: readonly EnrollmentOutcomeOption[];
   refresh: () => Promise<void>;
 }) {
   const { client, headers } = useScopedSdk();
-  if (assignment.state !== 'assigned') return null;
+  if (step.state !== 'assigned') return null;
   const matching = outcomes.filter((outcome) =>
-    outcome.meetsAssignmentIds.includes(assignment.assignmentId),
+    outcome.meetsAssignmentIds.includes(step.assignmentId),
   );
   if (!matching.length) return null;
   return (
@@ -42,8 +40,8 @@ export function LearnerRequirementAction({
           })),
         },
       ]}
-      draftKey={`learner-requirement-met:${assignment.assignmentId}`}
-      submitLabel={`Record ${title} as met`}
+      draftKey={`learner-requirement-met:${step.assignmentId}`}
+      submitLabel={`Record ${step.title} as met`}
       successLabel="Requirement met."
       renderResult={() => null}
       refresh={[refresh]}
@@ -53,7 +51,7 @@ export function LearnerRequirementAction({
             '/api/v1/learner-requirement-assignments/{assignmentId}/transitions',
             {
               headers,
-              params: { path: { assignmentId: assignment.assignmentId } },
+              params: { path: { assignmentId: step.assignmentId } },
               body: {
                 expectedState: 'assigned',
                 nextState: 'satisfied',

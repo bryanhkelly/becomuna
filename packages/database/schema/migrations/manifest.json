@@ -2914,15 +2914,55 @@
       "skippedMessage": "skipped 0285-curriculum-planned-work; recorded checksum matches the forward artifact"
     },
     {
-      "version": "0288-admission-to-class",
-      "sql": "0288-admission-to-class.sql",
-      "modelSha256": "74b32b000471dd16fe2fa567ee82357866bcf5d785d338816be71859a0eb662a",
-      "schemaSha256": "77ed450e55ba7140dc07bdf403fdbdb3cdbc1967510c5e20251e68ca2adb1cac",
-      "artifact": "../forward/0288-admission-to-class.sql",
+      "version": "0286-finish-launch-and-retire-room",
+      "sql": "0286-finish-launch-and-retire-room.sql",
+      "modelSha256": "89cb14f23449e7561eff2e7c2def796ccd583189a056fccfc86216cb6c6c328d",
+      "schemaSha256": "52e192c04197fa0571f74142e442f91d3fd0daa84792bca9bfa250361660996e",
+      "artifact": "../forward/0286-finish-launch-and-retire-room.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0286-finish-launch-and-retire-room and recorded its artifact checksum",
+      "skippedMessage": "skipped 0286-finish-launch-and-retire-room; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0287-read-lookup-indexes",
+      "sql": "0287-read-lookup-indexes.sql",
+      "modelSha256": "89cb14f23449e7561eff2e7c2def796ccd583189a056fccfc86216cb6c6c328d",
+      "schemaSha256": "0c759b42dff41acc874d6c6b85a2133582443cf00a7ab36069286efb8848853f",
+      "artifact": "../forward/0287-read-lookup-indexes.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0287-read-lookup-indexes and recorded its artifact checksum",
+      "skippedMessage": "skipped 0287-read-lookup-indexes; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0288-program-pathways",
+      "sql": "0288-program-pathways.sql",
+      "modelSha256": "384c0dde34fb2afb161f6c456ca81f7c5208de05ecc914a02c92378660996612",
+      "schemaSha256": "0de358836749a0652976a99544f3c001bbbfb411f5ef51418bde941380266fef",
+      "artifact": "../forward/0288-program-pathways.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0288-program-pathways and recorded its artifact checksum",
+      "skippedMessage": "skipped 0288-program-pathways; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0289-institution-time-zones",
+      "sql": "0289-institution-time-zones.sql",
+      "modelSha256": "384c0dde34fb2afb161f6c456ca81f7c5208de05ecc914a02c92378660996612",
+      "schemaSha256": "7fae6715bdfdbb16fe47363a8596c3f9f20f7bb15c3c301cc6f765fd3136f5b6",
+      "artifact": "../forward/0289-institution-time-zones.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0289-institution-time-zones and recorded its artifact checksum",
+      "skippedMessage": "skipped 0289-institution-time-zones; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0290-admission-to-class",
+      "sql": "0290-admission-to-class.sql",
+      "modelSha256": "63225652c5048c9a2b4ac302cac1e9e9bfd078167fc45c20d5422f9e9987b232",
+      "schemaSha256": "19a0b490c05beaa6a7162fdd3358a5cc2b506cca62f558da6c04fd3790cbe5e9",
+      "artifact": "../forward/0290-admission-to-class.sql",
       "recordChecksums": true,
       "releaseFirst": true,
-      "appliedMessage": "applied 0288-admission-to-class and recorded its artifact checksum",
-      "skippedMessage": "skipped 0288-admission-to-class; recorded checksum matches the forward artifact"
+      "appliedMessage": "applied 0290-admission-to-class and recorded its artifact checksum",
+      "skippedMessage": "skipped 0290-admission-to-class; recorded checksum matches the forward artifact"
     }
   ]
 }

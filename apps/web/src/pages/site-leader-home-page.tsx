@@ -1,3 +1,7 @@
+import {
+  today as currentDay,
+  workspaceTimeZone,
+} from '../lib/calendar-time.js';
 import { Stack } from '@becomuna/brentwood';
 import { SiteLeaderDashboardPage as SiteLeaderDashboardView } from '@becomuna/brentwood/pages';
 import {
@@ -9,17 +13,12 @@ import {
 } from '../components/home-panels.js';
 import { unwrap } from '../lib/api.js';
 import { queryFailure } from '../lib/collection-view.js';
-import {
-  homeReads,
-  localDaysRange,
-  scheduleEntries,
-} from '../lib/home-tasks.js';
+import { homeReads, scheduleEntries } from '../lib/home-tasks.js';
 import { useHomeCalendar, usePersonalTasks } from '../lib/home-work.js';
 import { useMySites } from '../lib/my-sites.js';
 import type { MySite } from '../lib/site-paths.js';
 import { useOrganizationPrograms } from '../lib/programs.js';
 import { useOptionalSdkQuery } from '../lib/query.js';
-import { localDateKey } from '../lib/school-operations.js';
 import { summarizeWork } from '../lib/work-items.js';
 import { useWorkItems } from '../lib/work-item-queries.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
@@ -71,9 +70,7 @@ export function SiteLeaderHomePage() {
       ),
   );
   const operationId = workspace?.operationId;
-  const today = localDateKey(
-    new Date(localDaysRange(new Date(), 0, 0).startsAt),
-  );
+  const today = currentDay(workspaceTimeZone(workspace));
   const attendance = useOptionalSdkQuery(
     Boolean(
       operationId &&

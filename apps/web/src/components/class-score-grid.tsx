@@ -1,3 +1,4 @@
+import { today } from '../lib/calendar-time.js';
 import {
   ActionFooter,
   Button,
@@ -222,7 +223,7 @@ export function ClassScoreGrid({
       const { complete, rows: all } = await load(items);
       if (!complete) throw new Error('This class is too large to download.');
       downloadCsv(
-        `scores-${new Date().toISOString().slice(0, 10)}.csv`,
+        `scores-${today()}.csv`,
         toCsv(scoreSheet(items, all, grades)),
       );
     });

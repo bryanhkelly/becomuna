@@ -402,6 +402,26 @@ export function createLaunchService(
         },
       );
     },
+    finishLaunch(credential: string, scope: LaunchScope, launchId: string) {
+      return withAttributedPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireLaunchScope(principal, scope);
+          const result = await repository.finishLaunch(
+            sql,
+            {
+              ...scope,
+              sessionId: principal.sessionId,
+              digest: principal.digest,
+            },
+            launchId,
+          );
+          return one(result.rows);
+        },
+      );
+    },
     createTask(
       credential: string,
       scope: LaunchScope,

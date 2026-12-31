@@ -1,4 +1,8 @@
 import {
+  today as currentDay,
+  workspaceTimeZone,
+} from '../lib/calendar-time.js';
+import {
   Button,
   DirectoryTable,
   EmptyState,
@@ -16,7 +20,6 @@ import { formatDate } from '../lib/format.js';
 import { personRecordHref } from '../lib/person-record.js';
 import { useSdkQuery } from '../lib/query.js';
 import { options } from '../lib/school-office.js';
-import { localDateKey } from '../lib/school-operations.js';
 import {
   exitReasons,
   type ExitCode,
@@ -39,7 +42,7 @@ type View = keyof typeof views;
 /** Who left in a period and why, as the state asks for it. */
 export function StudentsWhoLeft({ operationId }: { operationId: string }) {
   const { client, headers, scopeKey, session } = useScopedSdk();
-  const today = localDateKey(new Date());
+  const today = currentDay(workspaceTimeZone(session?.workspace));
   const [from, setFrom] = useState(
     `${Number(today.slice(0, 4)) - (today.slice(5) < '08-01' ? 1 : 0)}-08-01`,
   );

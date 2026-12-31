@@ -7,7 +7,7 @@ import {
 } from '@becomuna/brentwood/pages';
 import type { paths } from '@becomuna/sdk';
 import { useEffect, useRef, useState } from 'react';
-import { useParams, useSearchParams } from 'react-router-dom';
+import { Navigate, useParams, useSearchParams } from 'react-router-dom';
 import { requestErrorMessage } from '../lib/api-error.js';
 import { unwrap } from '../lib/api.js';
 import { queryView } from '../lib/page-state.js';
@@ -236,7 +236,10 @@ function LaunchStudio({ target }: { target: Target }) {
   const streamCount = workspace.data?.opened
     ? workspace.data.workstreams.length
     : 0;
+  const launchState = workspace.data?.launchState;
+  const finished = launchState === 'completed' || launchState === 'cancelled';
   const needsOpening =
+    !finished &&
     sectionCount !== undefined &&
     workspace.data !== undefined &&
     streamCount < sectionCount;
@@ -371,6 +374,9 @@ function LaunchStudio({ target }: { target: Target }) {
     decide.reset();
     setSearch({ mode: next }, { replace: true });
   };
+
+  // A finished launch is read-only, and the overview shows its answers.
+  if (finished) return <Navigate to={overviewHref} replace />;
 
   if (mode === 'forms') {
     // Only an organization administrator can save the site's address, and only

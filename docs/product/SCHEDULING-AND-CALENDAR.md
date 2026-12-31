@@ -35,6 +35,28 @@ The organizer of a personal appointment or an organization event can invite anyo
 - Any guest can stop invitation email from every organizer. That address then shows as not delivered.
 - Guests are invited to one event at a time, not to a whole series.
 
+### Time zones
+
+Every time is stored as a moment. The question is whose clock turns it into a day or a time of day, and there are four:
+
+| What                                                                                                 | Whose clock decides                                                                                                              |
+| ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| A person's own calendar, Home, lists, messages and reminders to snooze                               | The reader's: their chosen zone, or their device's                                                                               |
+| A deadline, such as an assignment due date                                                           | A moment. Everyone sees the same moment on their own clock, and the person who sets it types it on theirs                        |
+| An institution's day: attendance, the school office, exits, letters, closures, the date on a diploma | The site's when one site is selected; otherwise the program's, from its first current site; otherwise the organization's setting |
+| A class session, conference or supervision duty                                                      | The site of its reserved room; without one room at one physical site, its calendar's zone                                        |
+| An organization event                                                                                | The zone its organizer chose                                                                                                     |
+| Reporting periods, credential end dates and hosted video months                                      | UTC, for every organization                                                                                                      |
+
+- When an event's clock differs from the reader's at that time, the screen shows the reader's time and then the time there, such as "8:00 PM – 10:00 PM" and "6:00 PM – 8:00 PM Denver time". The day is named when it differs. Two zones showing the same clock that day count as the same.
+- A date with no time, such as a birth date or the first day of a term, never shifts.
+- A time with no place named is on the reader's own clock. A form that takes another place's time says so.
+- Repeating appointments and classes on consecutive days keep their clock time when daylight saving begins or ends, so the time between two of them can be 23 or 25 hours.
+- A clock time that is skipped in spring is read as if the clocks had not changed yet, one hour later. A clock time that comes twice in autumn is the second one. Screens and the database agree on both.
+- A program delivered in several regions has begun a day once any of its current sites has. Attendance for a day that has begun nowhere is refused, and nobody is counted as unmarked where it has not begun.
+
+One helper per layer: `lib/calendar-time.ts` in the web application, and `operation_local_date`, `operation_latest_date`, `event_time_zone` and `workspace_time_zone` in the database (migration `0289-institution-time-zones`, registered, not applied to primary). The session says its workspace's zone as `workspace.timeZone`, and calendar reads say each entry's as `timezone`.
+
 ## Lifecycle
 
 Schedule, reserve, reschedule or cancel; create/run conference or meeting association; independently read back.
@@ -64,5 +86,7 @@ Instruction, SIS, launch and shared resource services.
 Start with [instruction-delivery integration scenarios](../../apps/api/tests/integration/instruction-delivery.test.ts), the [business scenario index](../scenarios/README.md) and relevant canonical database scenarios. Verify actual business outcomes, denied operations, persisted readback, replay/corrections and applicable browser workflows. Use the existing capability registry for evidence status.
 
 ## Limitations
+
+A program's registration windows are stored settings: nothing opens, closes or refuses a registration by them. Scheduling a class session does not check the teacher's other sessions or a closure in advance. The form that creates a class takes its times on the reader's clock and cannot name another. A public program page shows its dates on the reader's clock, since the public read does not name the program's zone.
 
 Verify mixed online/physical schedules and bounded completeness; route optimization must preserve calendar sources. My Calendar and the workspace calendar remain separate reads: the account read is class sessions, community events, and personal appointments, which belong to the person and need no organization; the workspace read is learning, teaching, conferences, supervision, and facilitation for the selected workspace. Review [active development state](../development/STATE.json) before assigning work.

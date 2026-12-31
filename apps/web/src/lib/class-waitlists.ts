@@ -7,6 +7,7 @@ export function classesWithSeatToOffer(items: readonly WaitingPerson[]) {
     if (
       item.state === 'waiting' &&
       item.registrationOpen &&
+      !item.waitsForEarlier &&
       item.openSeats !== 0
     )
       found.set(item.classId, item.classTitle);

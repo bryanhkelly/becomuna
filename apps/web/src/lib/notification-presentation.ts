@@ -1,3 +1,4 @@
+import { dayLabel, dayOf, isDay } from './calendar-time.js';
 import {
   classifyNotification,
   notificationCategory,
@@ -12,6 +13,7 @@ import { learnerAssessmentPath, scoringPath } from './assessment-governance.js';
 import { custodyReleasePath } from './child-release.js';
 import { enrollmentQueuePath } from './enrollment-queues.js';
 import { familyPath } from './family.js';
+import { formatDateTime } from './format.js';
 import { recordPath } from './record-routes.js';
 import { learnerSupportPath, supportCaseloadPath } from './student-support.js';
 
@@ -33,10 +35,7 @@ function atRequest(path: string, requestId: string): string {
 
 /** The day of an instant in the viewer's time zone, as the calendar takes it. */
 function calendarDate(instant: string): string {
-  const date = new Date(instant);
-  if (Number.isNaN(date.getTime())) return '';
-  const pad = (part: number) => String(part).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  return Number.isNaN(Date.parse(instant)) ? '' : dayOf(instant);
 }
 
 /** A child's class session in the guardian's calendar, or the day it is on. */
@@ -252,13 +251,7 @@ export function notificationWorkspace(
 }
 
 function calendarStart(startsAt: string): string {
-  const date = new Date(startsAt);
-  return Number.isNaN(date.getTime())
-    ? 'soon'
-    : new Intl.DateTimeFormat(undefined, {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-      }).format(date);
+  return formatDateTime(startsAt, { empty: 'soon' });
 }
 
 function calendarSubject(
@@ -291,14 +284,9 @@ function online(subject: { online?: true }): string {
 
 /** A date without a time, which no time zone may move to another day. */
 function calendarDay(day: string): string {
-  const date = new Date(`${day}T12:00:00`);
-  return Number.isNaN(date.getTime())
-    ? day
-    : new Intl.DateTimeFormat(undefined, {
-        weekday: 'long',
-        month: 'long',
-        day: 'numeric',
-      }).format(date);
+  return isDay(day)
+    ? dayLabel(day, { weekday: 'long', month: 'long', day: 'numeric' })
+    : day;
 }
 
 /** The stored title, saying who and what when the reader may know it. */

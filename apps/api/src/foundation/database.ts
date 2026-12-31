@@ -248,8 +248,10 @@ export function createDatabase(target: DatabaseTarget): Database {
     try {
       await assertRuntimeSession(client, target);
       // SET LOCAL ends with the transaction, so it is safe behind a pooler.
+      // Compiling a query (JIT) costs a short read more than it saves: about
+      // a second on the calendar. It is off here only, not on the database.
       await client.query(
-        `BEGIN${options.isolation === 'serializable' ? ' ISOLATION LEVEL SERIALIZABLE' : ''}; SET LOCAL idle_in_transaction_session_timeout = '${idleTransactionTimeout}'`,
+        `BEGIN${options.isolation === 'serializable' ? ' ISOLATION LEVEL SERIALIZABLE' : ''}; SET LOCAL idle_in_transaction_session_timeout = '${idleTransactionTimeout}'; SET LOCAL jit = off`,
       );
       if (options.readOnly) {
         await client.query('SET TRANSACTION READ ONLY');

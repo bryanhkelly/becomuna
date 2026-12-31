@@ -138,9 +138,9 @@ void test('optional end times must be future instants', () => {
   const now = new Date('2026-12-20T00:00:00Z');
   assert.equal(optionalFutureInstant('', 'end', now), null);
   assert.throws(() => optionalFutureInstant('2026-01-01T00:00', 'end', now));
-  assert.match(
-    optionalFutureInstant('2027-01-01T00:00', 'end', now) ?? '',
-    /^2027-01-01T/,
+  assert.equal(
+    optionalFutureInstant('2027-01-01T00:00', 'end', now),
+    new Date(2027, 0, 1).toISOString(),
   );
 });
 

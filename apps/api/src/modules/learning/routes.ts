@@ -574,15 +574,14 @@ export function registerLearningRoutes(
         body: {
           type: 'object',
           additionalProperties: false,
-          required: [
-            'revision',
-            'title',
-            'kind',
-            'requiredClassIds',
-            'idempotencyKey',
-          ],
+          required: ['revision', 'title', 'kind', 'idempotencyKey'],
           properties: {
             definitionId: uuidSchema,
+            followsPathway: {
+              type: 'boolean',
+              description:
+                'Earned by finishing the program pathway, electives included. Otherwise name the required classes.',
+            },
             requiredClassIds: {
               type: 'array',
               items: uuidSchema,

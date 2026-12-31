@@ -22,6 +22,11 @@ import {
   clearDeviceDrafts,
   pruneDeviceDrafts,
 } from './device-draft-storage.js';
+import {
+  type OperationChoice,
+  readOperationChoices,
+  selectableOperations,
+} from './operation-choices.js';
 import { clearDeferredRoleAcceptance } from './role-acceptance.js';
 import { namedScope } from './session-scope.js';
 import {
@@ -38,15 +43,12 @@ export type SessionData =
 export type AuthContext =
   paths['/api/v1/auth/contexts']['get']['responses'][200]['content']['application/json']['items'][number];
 
-export interface OperationChoice {
-  id: string;
-  name: string;
-}
-
 export interface SessionValue {
   session: SessionData | undefined;
   contexts: AuthContext[];
   operations: OperationChoice[];
+  /** False when some operations could not be listed to choose from. */
+  operationsComplete: boolean;
   restoring: boolean;
   /** The saved session could not be checked; it is kept for `reload`. */
   restoreFailed: boolean;
@@ -126,6 +128,9 @@ interface ExternalAuthenticationValue {
   completeExternalSignIn: (providerCredential: string) => Promise<SessionData>;
 }
 
+type OperationChoices = Awaited<ReturnType<typeof readOperationChoices>>;
+const NO_OPERATIONS: OperationChoices = { items: [], complete: true };
+
 const SessionContext = createContext<SessionValue | null>(null);
 const AuthenticationContext = createContext<AuthenticationValue | null>(null);
 const ExternalAuthenticationContext =
@@ -136,7 +141,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const headers = useMemo(() => apiHeaders(context), [context]);
   const [session, setSession] = useState<SessionData>();
   const [contexts, setContexts] = useState<AuthContext[]>([]);
-  const [operations, setOperations] = useState<OperationChoice[]>([]);
+  const [operations, setOperations] = useState<OperationChoices>(NO_OPERATIONS);
   const [restoring, setRestoring] = useState(Boolean(context.accessToken));
   const [restoreFailed, setRestoreFailed] = useState(false);
   const [contextPending, setContextPending] = useState(false);
@@ -145,30 +150,28 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const loadOperations = useCallback(
     async (next: SessionData, credential: string) => {
       const organizationId = next.workspace.organizationId;
-      if (!organizationId) return [];
-      try {
-        const scopedClient = createApi({
-          ...context,
-          accessToken: credential,
-          organizationId,
-          operationId: '',
-        });
-        const response = await scopedClient.GET(
-          '/api/v1/organizations/{organizationId}/operations',
-          {
-            headers: { 'x-becomuna-organization': organizationId },
-            params: { path: { organizationId }, query: { limit: 99 } },
-          },
-        );
-        // Offer only operations the API accepts as this session's workspace;
-        // the directory can list operations the actor may not select.
-        const selectable = new Set(next.workspace.operationIds);
-        return unwrap(response)
-          .items.filter((item) => selectable.has(item.id))
-          .map((item) => ({ id: item.id, name: item.name }));
-      } catch {
-        return [];
-      }
+      const selectable = selectableOperations(next);
+      if (!organizationId || !selectable.length) return NO_OPERATIONS;
+      const scopedClient = createApi({
+        ...context,
+        accessToken: credential,
+        organizationId,
+        operationId: '',
+      });
+      return readOperationChoices(selectable, async (cursor) =>
+        unwrap(
+          await scopedClient.GET(
+            '/api/v1/organizations/{organizationId}/operations',
+            {
+              headers: { 'x-becomuna-organization': organizationId },
+              params: {
+                path: { organizationId },
+                query: { limit: 99, ...(cursor ? { cursor } : {}) },
+              },
+            },
+          ),
+        ),
+      );
     },
     [context],
   );
@@ -210,8 +213,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       ]);
       const operationId =
         next.workspace.operationId ||
-        (availableOperations.length === 1
-          ? (availableOperations[0]?.id ?? '')
+        (availableOperations.items.length === 1
+          ? (availableOperations.items[0]?.id ?? '')
           : '');
       if (next.credential !== context.accessToken) {
         acceptedCredential.current = next.credential;
@@ -260,8 +263,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (superseded()) return;
       const operationId =
         next.workspace.operationId ||
-        (availableOperations.length === 1
-          ? (availableOperations[0]?.id ?? '')
+        (availableOperations.items.length === 1
+          ? (availableOperations.items[0]?.id ?? '')
           : context.operationId);
       setOperations(availableOperations);
       if (operationId !== context.operationId) {
@@ -289,7 +292,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       update({ accessToken: '', organizationId: '', operationId: '' });
       setSession(undefined);
       setContexts([]);
-      setOperations([]);
+      setOperations(NO_OPERATIONS);
       setError(nextError);
     } finally {
       setRestoring(false);
@@ -319,7 +322,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       update({ accessToken: '', organizationId: '', operationId: '' });
       setSession(undefined);
       setContexts([]);
-      setOperations([]);
+      setOperations(NO_OPERATIONS);
       setError(new Error(sessionEndMessage(reason)));
     },
     [update],
@@ -507,7 +510,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const selectOperation = useCallback(
     (operationId: string) => {
-      if (!operations.some((operation) => operation.id === operationId)) {
+      if (!operations.items.some((operation) => operation.id === operationId)) {
         throw new Error('The selected operation is not in this workspace.');
       }
       update({ operationId });
@@ -542,7 +545,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       update({ accessToken: '', organizationId: '', operationId: '' });
       setSession(undefined);
       setContexts([]);
-      setOperations([]);
+      setOperations(NO_OPERATIONS);
     }
   }, [client, context.accessToken, headers, update]);
 
@@ -550,7 +553,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     () => ({
       session,
       contexts,
-      operations,
+      operations: operations.items,
+      operationsComplete: operations.complete,
       restoring,
       restoreFailed,
       contextPending,

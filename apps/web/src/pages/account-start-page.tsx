@@ -1,3 +1,4 @@
+import { today as currentDay } from '../lib/calendar-time.js';
 import { Notice, Stack } from '@becomuna/brentwood';
 import {
   AccountAccessPage,
@@ -96,7 +97,7 @@ function AccountSignupForm({ purpose }: { purpose: Purpose }) {
   const next = programPath(params.get('next'));
   const { requestAccountSignup, requestChildAccount, completeAccountSignup } =
     useAuthentication();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = currentDay();
   const [birthDate, setBirthDate] = useState(rememberedBirthDate);
   const [birthDateError, setBirthDateError] = useState('');
   const [age, setAge] = useState(() => signUpAge(birthDate, today));

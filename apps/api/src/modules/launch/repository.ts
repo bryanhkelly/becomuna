@@ -34,6 +34,20 @@ export function createLaunch(sql: Sql, input: LaunchCommand, id: string) {
   );
 }
 
+export function finishLaunch(sql: Sql, input: LaunchCommand, launchId: string) {
+  return sql.query<LaunchRow>(
+    'SELECT * FROM becomuna_auth.ws06_finish_launch($1,$2,$3,$4,$5,$6)',
+    [
+      input.sessionId,
+      input.digest,
+      input.organizationId,
+      input.operationId,
+      input.siteId,
+      launchId,
+    ],
+  );
+}
+
 export function createTask(
   sql: Sql,
   input: LaunchCommand,

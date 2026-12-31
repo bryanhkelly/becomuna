@@ -52,7 +52,9 @@ const columns: DirectoryColumn<WaitingPerson>[] = [
           {`Seat held until ${formatDateTime(item.seatHeldUntil)}`}
         </StatusBadge>
       ) : (
-        <StatusBadge tone="neutral">Waiting</StatusBadge>
+        <StatusBadge tone="neutral">
+          {item.waitsForEarlier ? 'Needs an earlier class first' : 'Waiting'}
+        </StatusBadge>
       ),
   },
   {

@@ -9,9 +9,3 @@ export function healthSummary(details: unknown): string {
     .join('; ');
   return text || 'No details recorded';
 }
-
-/** The person's own calendar date, not the UTC one. */
-export function localDateKey(now: Date): string {
-  const two = (value: number) => String(value).padStart(2, '0');
-  return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
-}

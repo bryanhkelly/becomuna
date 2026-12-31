@@ -1,3 +1,13 @@
+import {
+  addDays,
+  clockAt,
+  dayLabel,
+  dayOf,
+  isDay,
+  monthStart,
+  today,
+  workspaceTimeZone,
+} from '../lib/calendar-time.js';
 import { useAddressNames } from '../lib/use-address-name.js';
 import {
   type QueryViewState,
@@ -63,7 +73,7 @@ import type { OperationField } from '../lib/operation-draft.js';
 import {
   eventPurposes,
   eventVisibilities,
-  organizationEventEntry,
+  organizationCalendarEntry,
 } from '../lib/organization-events.js';
 import { usePageDraft } from '../lib/page-draft.js';
 import { usePageForm } from '../lib/page-form.js';
@@ -72,10 +82,8 @@ import {
   accountCalendarDestination,
   accountCalendarEntry,
   type AccountCalendarSource,
-  dateFromKey,
   calendarTimeErrors,
   defaultAppointmentStart,
-  localDateKey,
   localDateTimeInstant,
   monthCalendarGrid,
   personalCalendarMonth,
@@ -257,13 +265,6 @@ function closureKind(value: unknown): SchoolClosureKind {
     : 'holiday';
 }
 
-function addDays(key: string, days: number) {
-  const date = dateFromKey(key);
-  return localDateKey(
-    new Date(date.getFullYear(), date.getMonth(), date.getDate() + days),
-  );
-}
-
 /** Each calendar date from `startsOn` to `endsOn` inside the visible range. */
 function daysWithin(
   startsOn: string,
@@ -383,6 +384,8 @@ export function CalendarPage() {
   const params = useParams();
   const [search, setSearch] = useSearchParams();
   const timezone = viewerTimeZone();
+  // A closure or an organization's event is on the clock of its workspace.
+  const placeZone = workspaceTimeZone(session?.workspace);
   const personal = isPersonalContext(session);
   // An appointment belongs to the person, so it needs no organization.
   const canAddAppointment = personal;
@@ -406,9 +409,7 @@ export function CalendarPage() {
     Boolean(operationId) && capabilities.includes('write_catalog');
 
   const requestedDate = search.get('date') ?? '';
-  const selectedDate = /^\d{4}-\d{2}-\d{2}$/.test(requestedDate)
-    ? requestedDate
-    : localDateKey(new Date());
+  const selectedDate = isDay(requestedDate) ? requestedDate : today();
   const view = urlChoice(search.get('view'), views, 'month');
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
   const [query, setQuery] = useState('');
@@ -432,23 +433,20 @@ export function CalendarPage() {
     );
   }
 
-  const anchor = dateFromKey(selectedDate);
-  const grid = monthCalendarGrid(anchor.getFullYear(), anchor.getMonth());
-  const week = personalCalendarWeek(anchor);
-  const month = personalCalendarMonth(anchor.getFullYear(), anchor.getMonth());
+  const grid = monthCalendarGrid(selectedDate);
+  const week = personalCalendarWeek(selectedDate);
+  const month = personalCalendarMonth(selectedDate);
   const range = {
     startsAt: month.startsAt < week.startsAt ? month.startsAt : week.startsAt,
     endsAt: month.endsAt > week.endsAt ? month.endsAt : week.endsAt,
   };
-  const from = localDateKey(new Date(range.startsAt));
-  const to = localDateKey(new Date(range.endsAt));
+  const from = dayOf(range.startsAt);
+  const to = dayOf(range.endsAt);
   const period =
     view === 'week'
       ? week.label
       : view === 'day'
-        ? new Intl.DateTimeFormat(undefined, { dateStyle: 'full' }).format(
-            anchor,
-          )
+        ? dayLabel(selectedDate)
         : month.label;
 
   const account = useSdkQuery(
@@ -571,7 +569,7 @@ export function CalendarPage() {
   // calendars; its page and the events list still show it.
   for (const event of organization.data?.items ?? []) {
     if (event.state === 'cancelled') continue;
-    const entry = organizationEventEntry(event);
+    const entry = organizationCalendarEntry(event);
     if ((entry.endDate ?? entry.date) < from || entry.date >= to) continue;
     add(
       { ...entry, id: `organization:${event.id}` },
@@ -1292,7 +1290,7 @@ export function CalendarPage() {
     const chosen =
       start ??
       defaultAppointmentStart(selectedDate) ??
-      defaultAppointmentStart(localDateKey(new Date()));
+      defaultAppointmentStart(today());
     navigate(
       '/calendar/new' +
         locationSearch(chosen?.slice(0, 10) ?? selectedDate) +
@@ -1305,7 +1303,7 @@ export function CalendarPage() {
     if (creating === 'organization-event') {
       return {
         kind: 'organization-event',
-        timezone,
+        timezone: placeZone,
         purposeOptions,
         visibilityOptions,
         meetingHost: operationId ? (
@@ -1341,9 +1339,9 @@ export function CalendarPage() {
                     'public' | 'members' | 'invited',
                   title: values.title,
                   ...(description ? { description } : {}),
-                  startsAt: localDateTimeInstant(values.start),
-                  endsAt: localDateTimeInstant(values.end),
-                  timezone,
+                  startsAt: localDateTimeInstant(values.start, placeZone),
+                  endsAt: localDateTimeInstant(values.end, placeZone),
+                  timezone: placeZone,
                   ...(meetingHost
                     ? { meetingHostId: meetingHost.personId }
                     : {}),
@@ -1401,7 +1399,7 @@ export function CalendarPage() {
     if (creating === 'closure') {
       return {
         kind: 'closure',
-        timezone,
+        timezone: placeZone,
         form: {
           draft: {
             name: formText(closureForm.values.name),
@@ -1429,7 +1427,7 @@ export function CalendarPage() {
                       kind: closureKind(values.kind),
                       startsOn: formText(values.startsOn),
                       endsOn: formText(values.endsOn),
-                      timezone,
+                      timezone: placeZone,
                     },
                   }),
                 ),
@@ -1545,19 +1543,11 @@ export function CalendarPage() {
   function move(amount: number) {
     const next =
       view === 'week'
-        ? new Date(
-            anchor.getFullYear(),
-            anchor.getMonth(),
-            anchor.getDate() + amount * 7,
-          )
+        ? addDays(selectedDate, amount * 7)
         : view === 'day'
-          ? new Date(
-              anchor.getFullYear(),
-              anchor.getMonth(),
-              anchor.getDate() + amount,
-            )
-          : new Date(anchor.getFullYear(), anchor.getMonth() + amount, 1);
-    setLocation({ date: localDateKey(next) });
+          ? addDays(selectedDate, amount)
+          : monthStart(selectedDate, amount);
+    setLocation({ date: next });
   }
 
   const openedForm = createForm();
@@ -1582,9 +1572,9 @@ export function CalendarPage() {
       onViewChange={(next) => setLocation({ view: next })}
       onPrevious={() => move(-1)}
       onNext={() => move(1)}
-      onToday={() => setLocation({ date: localDateKey(new Date()) })}
-      today={localDateKey(new Date())}
-      nowMinute={new Date().getHours() * 60 + new Date().getMinutes()}
+      onToday={() => setLocation({ date: today() })}
+      today={today()}
+      nowMinute={clockAt(new Date()).minute}
       timeGrid
       {...(canAddAppointment
         ? {

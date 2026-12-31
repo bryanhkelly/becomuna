@@ -81,7 +81,7 @@ PROTECTED = {
     "session_activity_responses",
     "verified_learning_time",
 }
-PRIVATE_EVIDENCE = {
+PRIVATE_EVIDENCE = {"learning_requirement_sections", "learning_requirement_placements", "learning_requirement_prerequisites", "credential_version_pathways", 
     # Forward 0275 what a conversation is about: governed functions only.
     "communication_thread_records",
     "professional_profile_versions",
@@ -141,7 +141,7 @@ PRIVATE_EVIDENCE = {
     "academic_gpa_policies", "class_credit_values", "academic_standing_decisions",
     # Forward 0264 admission questions and references: restricted commands only.
     "admission_requirements", "admission_questions", "application_question_answers", "application_references",
-    # Forward 0288 an offer or enrollment put off: restricted commands only.
+    # Forward 0290 an offer or enrollment put off: restricted commands only.
     "enrollment_deferrals",
     # Forward 0238 family purchase retries: restricted commands only.
     "material_purchase_retry_keys",
@@ -150,7 +150,7 @@ PRIVATE_EVIDENCE = {
 # policy, so no role reads it except through a function that bypasses the rule.
 FORCED_PRIVATE = {"communication_thread_records"}
 EXPECTED_TRIGGERS = {
-    # Forward 0288: no offer is accepted with open conditions, and enrolling ends a deferral.
+    # Forward 0290: no offer is accepted with open conditions, and enrolling ends a deferral.
     ("admission_offers", "admission_offers_conditions_met"),
     ("enrollments", "enrollments_close_deferral"),
     # Forward 0275: what a conversation is about never changes.
@@ -336,6 +336,10 @@ EXPECTED_TRIGGERS = {
     ("session_delivery_runs", "session_delivery_runs_close_devices"),
     ("payment_line_allocations", "payment_line_allocations_payment_total"),
     ("refunds", "refunds_payment_total"),
+    # Forward 0288 program pathways.
+    ("class_enrollments", "class_enrollments_prerequisites"),
+    ("waitlist_entries", "waitlist_entries_prerequisites"),
+    ("learner_requirement_assignments", "requirement_change_issues_awards"),
     # Forward 0114 calendar notifications.
     ("calendar_events", "notify_calendar_event_change"),
     ("class_enrollments", "class_enrollments_age_policy"),
@@ -415,6 +419,8 @@ EXPECTED_TRIGGERS = {
     # Forward 0220 follows a cancelled session time and a refund.
     ("calendar_events", "follow_tutoring_event"),
     ("purchase_fulfillments", "follow_tutoring_refund"),
+    # Forward 0286 keeps a retired room free of new bookings.
+    ("resource_reservations", "resource_reservations_retired_room"),
 }
 
 
@@ -866,6 +872,9 @@ WHERE extname = 'btree_gist';
     # Forward 0261 finds whether an organization has issued any award. The index
     # is on an expression, which the shared pattern reads up to its first ")".
     expected_plain.append(signature("on credential_issuances ((COALESCE((snapshot ->> 'issuerOrganizationId'::text"))
+    # Forward 0287 finds a person's classes and a class's evaluations.
+    expected_plain.append(signature("on class_enrollments person_id"))
+    expected_plain.append(signature("on evaluations class_id"))
     # Forward 0034 owns six exact derived GIN search indexes; validate them separately.
     expected_search_indexes = {
         "CREATE INDEX shared_search_class_title_idx ON public.classes USING gin (to_tsvector('simple'::regconfig, title))",

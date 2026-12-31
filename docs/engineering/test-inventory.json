@@ -1047,6 +1047,20 @@
       "note": "Which letter each student is due, who is told, and coding why a student left; rolls back."
     },
     {
+      "path": "packages/database/schema/scenarios/program_pathways.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Earlier classes first on every way in, where a learner stands and who may read it; rolls back."
+    },
+    {
+      "path": "packages/database/schema/scenarios/institution_time_zones.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Which zone decides a day or an event's clock, classes across both clock changes, and who is told a workspace's zone; rolls back."
+    },
+    {
       "path": "packages/database/schema/candidates/attendance-operations-scenario.sql",
       "layer": "database_function",
       "disposition": "keep",
@@ -1266,6 +1280,13 @@
       "note": "WS-03 facilitated delivery; storage and scanner are controlled providers."
     },
     {
+      "path": "apps/api/tests/integration/institution-time-zones.test.ts",
+      "layer": "api_integration",
+      "rawWriteBaseline": 0,
+      "ownHarness": false,
+      "note": ""
+    },
+    {
       "path": "apps/api/tests/integration/integrity-closure.test.ts",
       "layer": "api_integration",
       "rawWriteBaseline": 3,
@@ -1280,11 +1301,16 @@
       "note": ""
     },
     {
+      "path": "apps/api/tests/integration/launch-and-room-actions.test.ts",
+      "layer": "api_integration",
+      "ownHarness": false
+    },
+    {
       "path": "apps/api/tests/integration/launch-workflows.test.ts",
       "layer": "business_workflow",
-      "rawWriteBaseline": 21,
+      "rawWriteBaseline": 5,
       "ownHarness": false,
-      "note": "Roster-consent check inserts a learner consent and an individual access grant: learner-record access grants have no API (see missingOperations)."
+      "note": "Keeps five labelled writes: a community event that is not yet an interest event, a person's consent to audience follow-up with its scope, a refund request on an organization's purchase (see missingOperations), and an abandoned upload moved into the past."
     },
     {
       "path": "apps/api/tests/integration/launch-workspace.test.ts",
@@ -1454,6 +1480,13 @@
       "note": "The example package's quiz, assignment, rubric and grading rules from import to a learner's grade."
     },
     {
+      "path": "apps/api/tests/integration/program-pathways.test.ts",
+      "layer": "business_workflow",
+      "rawWriteBaseline": 0,
+      "ownHarness": false,
+      "note": "A program from its author's setup to each learner's certificate, with progress and refusals."
+    },
+    {
       "path": "apps/api/tests/integration/curriculum-plan-usage.test.ts",
       "layer": "business_workflow",
       "rawWriteBaseline": 0,
@@ -1505,9 +1538,7 @@
     {
       "path": "apps/api/tests/integration/my-sites.test.ts",
       "layer": "api_integration",
-      "rawWriteBaseline": 1,
-      "ownHarness": false,
-      "note": "One write finishes a launch: no operation does."
+      "ownHarness": false
     },
     {
       "path": "apps/api/tests/integration/organization-curriculum.test.ts",
@@ -1596,9 +1627,7 @@
     {
       "path": "apps/api/tests/integration/site-setup-details.test.ts",
       "layer": "api_integration",
-      "rawWriteBaseline": 1,
-      "ownHarness": false,
-      "note": "One write retires a room: no operation does."
+      "ownHarness": false
     },
     {
       "path": "apps/api/tests/integration/organization-structure.test.ts",
@@ -1642,6 +1671,24 @@
       "module": "reporting",
       "need": "Issue a report from reviewed metric observations, pinning the observations it reports. No command writes report_issuances today.",
       "blocks": ["session_assessment_reporting.sql report readback"]
+    },
+    {
+      "capability": "Refund of an organization's curriculum purchase",
+      "module": "commerce",
+      "need": "Let the seller's finance staff request a refund of a purchase made by an organization. requestPersonalPurchaseRefund refuses every order without a person as buyer, though provider refunds and reconciliation already handle both.",
+      "blocks": ["launch-workflows refund rows"]
+    },
+    {
+      "capability": "Consent to audience follow-up",
+      "module": "communications",
+      "need": "Record a person's marketing, interest or site audience consent for an organization. captureWebsiteInterest and createConsentedProspect require one and nothing records it.",
+      "blocks": ["launch-workflows interest capture consent"]
+    },
+    {
+      "capability": "Launch interest event on a scheduled event",
+      "module": "launch",
+      "need": "createLaunchInterestEvent needs a community event that is not already an interest event, but every operation that schedules one creates its interest event too. Join the two or retire the operation.",
+      "blocks": ["launch-workflows interest event"]
     }
   ]
 }

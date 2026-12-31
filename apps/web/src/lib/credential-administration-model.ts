@@ -1,3 +1,4 @@
+import { dayOf } from './calendar-time.js';
 import type { paths } from '@becomuna/sdk';
 
 export const credentialResponsibilities = [
@@ -107,7 +108,8 @@ export function credentialSkills(text: string): string[] {
 /** What still has to be corrected before the statement can be saved. */
 export function credentialStatementErrors(
   draft: CredentialStatementDraft,
-  today: string = new Date().toISOString().slice(0, 10),
+  // Credential dates are UTC days: a dated award ends when that day does.
+  today: string = dayOf(new Date(), 'UTC'),
 ) {
   const skills = credentialSkills(draft.skills);
   const months = Number(draft.validMonths);

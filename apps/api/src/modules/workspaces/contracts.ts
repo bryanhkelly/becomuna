@@ -335,6 +335,7 @@ export const workspaceCalendarProjection = collectionSchemaOf(
     state: text,
     startsAt: instantSchema,
     endsAt: instantSchema,
+    timezone: text,
   }),
 );
 

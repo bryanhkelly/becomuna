@@ -369,6 +369,7 @@ export function registerAdmissionFollowUpRoutes(
                   'Seats nobody has or holds. Null when the class has no limit.',
               },
               registrationOpen: flag,
+              waitsForEarlier: flag,
             }),
           ),
           ...errors,
@@ -390,6 +391,7 @@ export function registerAdmissionFollowUpRoutes(
         queued_at: Date;
         hold_expires_at: Date | null;
         open_seats: number | null;
+        waits_for_earlier: boolean;
         registration_open: boolean;
       }>(
         request.headers.authorization,
@@ -416,6 +418,7 @@ export function registerAdmissionFollowUpRoutes(
           seatHeldUntil: instant(row.hold_expires_at),
           openSeats: row.open_seats,
           registrationOpen: row.registration_open,
+          waitsForEarlier: row.waits_for_earlier,
         })),
         limit,
         (item) => item.waitlistId,

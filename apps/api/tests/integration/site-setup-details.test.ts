@@ -293,9 +293,14 @@ void test(
         ).response.status,
         422,
       );
-      database.admin(
-        `UPDATE spaces SET status='retired' WHERE site_id='${siteId}'`,
+      const retired = await client.POST(
+        '/api/v1/organizations/{organizationId}/spaces/{spaceId}/retirement',
+        {
+          headers,
+          params: { path: { organizationId, spaceId: space.data?.id ?? '' } },
+        },
       );
+      assert.equal(retired.response.status, 200);
 
       // Moving online clears nothing else and the site reads back online.
       // The physical address stays as an office that is not a learning

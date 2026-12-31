@@ -1,9 +1,9 @@
+import { dayOf, dayRange } from './calendar-time.js';
 import { orderPersonalCalendar } from './personal-calendar.js';
 
+/** The reader's day that a moment falls on. */
 export function localDayRange(now: Date) {
-  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-  return { startsAt: start.toISOString(), endsAt: end.toISOString() };
+  return dayRange(dayOf(now));
 }
 
 type TimedRecord = { id: string; startsAt: string; endsAt: string };

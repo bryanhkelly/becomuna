@@ -1,6 +1,6 @@
 # From application to first class
 
-Admissions, with writing to an applicant. Migration `0288-admission-to-class`, not applied to primary.
+Admissions, with writing to an applicant. Migration `0290-admission-to-class`, not applied to primary.
 
 ## Meaningful changes
 

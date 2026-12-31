@@ -113,6 +113,31 @@ SELECT pg_temp.expect(becomuna_auth.pass_on_unclaimed_seats(10)=1 AND becomuna_a
 SELECT pg_temp.expect((SELECT array_agg(person_id ORDER BY person_id) FROM notifications WHERE payload->>'event'='class.seat.offered')
   = ARRAY[pg_temp.k(11),pg_temp.k(12),pg_temp.k(13)],'the child and the guardian are told');
 
+-- Closed applications: refused for the applicant, not for staff, whose sending is
+-- recorded; one sent back with a question is still answered.
+UPDATE program_version_releases SET registration_open=false WHERE program_version_id=pg_temp.k(111);
+INSERT INTO deployments(id,operation_id,offering_version_id,name,state) VALUES (pg_temp.k(214),pg_temp.k(3),pg_temp.k(113),'Health later','active');
+INSERT INTO applications(id,deployment_id,person_id,state,submitted_at) VALUES (pg_temp.k(220),pg_temp.k(214),pg_temp.k(11),'draft',NULL);
+CREATE FUNCTION pg_temp.send(n integer, p_id integer) RETURNS text LANGUAGE sql AS $$
+  SELECT s.state FROM becomuna_auth.submit_application(pg_temp.k(70+n),'to-class-'||n,pg_temp.k(214),pg_temp.k(p_id),pg_temp.k(11)) s $$;
+SET LOCAL ROLE becomuna_app;
+SELECT pg_temp.act(1);
+SELECT pg_temp.refused('SELECT pg_temp.send(1,220)','applications are closed');
+SELECT pg_temp.refused('SELECT pg_temp.send(1,221)','applications are closed');
+SELECT pg_temp.refused(format('SELECT * FROM becomuna_auth.save_application_draft(%L,''to-class-1'',%L,%L,%L)',pg_temp.k(71),pg_temp.k(214),pg_temp.k(222),pg_temp.k(11)),'applications are closed');
+SELECT pg_temp.act(0);
+SELECT pg_temp.expect(pg_temp.send(0,220)='submitted' AND pg_temp.send(0,220)='submitted','staff send it');
+RESET ROLE;
+SELECT pg_temp.expect((SELECT count(*) FROM audit_events WHERE action='application.sent_after_closing' AND object_id=pg_temp.k(220) AND actor_id=pg_temp.k(10))=1,'and that is recorded once');
+UPDATE applications SET state='draft' WHERE id=pg_temp.k(220);
+SET LOCAL ROLE becomuna_app;
+SELECT pg_temp.act(1);
+SELECT pg_temp.expect((SELECT applications_open FROM becomuna_auth.deployment_admission(pg_temp.k(214))),'an application sent back stays open to its applicant');
+SELECT pg_temp.expect(pg_temp.send(1,220)='submitted','and is sent again');
+SELECT pg_temp.expect(NOT (SELECT applications_open FROM becomuna_auth.deployment_admission(pg_temp.k(214))),'then it is closed again');
+RESET ROLE;
+UPDATE program_version_releases SET registration_open=true WHERE program_version_id=pg_temp.k(111);
+
 -- Deferring, as the restricted role.
 INSERT INTO enrollments(id,person_id,deployment_id,state,starts_at) VALUES (pg_temp.k(150),pg_temp.k(11),pg_temp.k(114),'active',now()-interval '1 day');
 CREATE FUNCTION pg_temp.defer(n integer, p_id integer, p_days integer) RETURNS void LANGUAGE sql AS $$

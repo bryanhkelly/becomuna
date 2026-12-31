@@ -12,6 +12,7 @@ const waiting = (over: Partial<WaitingPerson>) =>
     state: 'waiting',
     registrationOpen: true,
     openSeats: 1,
+    waitsForEarlier: false,
     ...over,
   }) as WaitingPerson;
 
@@ -22,6 +23,7 @@ void test('a seat is offered once per class, only where one is free and somebody
       waiting({}),
       waiting({ classId: 'full', openSeats: 0 }),
       waiting({ classId: 'closed', registrationOpen: false }),
+      waiting({ classId: 'later', waitsForEarlier: true }),
       waiting({ classId: 'held', state: 'offered' }),
       waiting({ classId: 'b', classTitle: 'Class B', openSeats: null }),
     ]),

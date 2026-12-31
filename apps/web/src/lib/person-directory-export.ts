@@ -1,3 +1,4 @@
+import { dayOf } from './calendar-time.js';
 import { readableCode, toCsv } from './person-record.js';
 
 export type DirectoryExportPerson = {
@@ -45,7 +46,7 @@ export function directoryCsv(
 }
 
 export function directoryExportFilename(now = new Date()) {
-  return `people-${now.toISOString().slice(0, 10)}.csv`;
+  return `people-${dayOf(now)}.csv`;
 }
 
 /** Save CSV text as a file. Nothing leaves the browser. */

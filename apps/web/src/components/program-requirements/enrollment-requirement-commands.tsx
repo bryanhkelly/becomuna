@@ -8,6 +8,7 @@ import {
 import { useScopedSdk } from '../../lib/use-scoped-sdk.js';
 import { OperationForm, formText } from '../operation-form.js';
 import { outcomeField } from './assignment-actions.js';
+import { localDateTimeInstant } from '../../lib/personal-calendar.js';
 
 /**
  * Registrar commands for one program enrollment: provision every requirement
@@ -102,9 +103,7 @@ export function EnrollmentRequirementCommands({
                         params: { path },
                         body: {
                           requirementId: formText(values['requirementId']),
-                          ...(due
-                            ? { dueAt: new Date(due).toISOString() }
-                            : {}),
+                          ...(due ? { dueAt: localDateTimeInstant(due) } : {}),
                           idempotencyKey: formText(values.idempotencyKey),
                         },
                       },

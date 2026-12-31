@@ -1,3 +1,4 @@
+import { momentOfInput } from './calendar-time.js';
 import { readableCode } from './person-record.js';
 import { requestStatus, type RequestStatus } from './request-status.js';
 
@@ -160,11 +161,10 @@ export function futureInstant(
   value: string,
   now: number,
 ): { instant: string } | { error: string } {
-  const time = new Date(value).getTime();
-  if (!value || !Number.isFinite(time))
-    return { error: 'Choose a valid date and time.' };
-  if (time <= now) return { error: 'Choose a future date and time.' };
-  return { instant: new Date(time).toISOString() };
+  const time = momentOfInput(value);
+  if (!time) return { error: 'Choose a valid date and time.' };
+  if (time.getTime() <= now) return { error: 'Choose a future date and time.' };
+  return { instant: time.toISOString() };
 }
 
 const audienceLabels: Record<string, string> = {

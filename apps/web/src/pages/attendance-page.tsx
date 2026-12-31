@@ -1,3 +1,7 @@
+import {
+  today as currentDay,
+  workspaceTimeZone,
+} from '../lib/calendar-time.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
   Button,
@@ -28,7 +32,6 @@ import { formatDate } from '../lib/format.js';
 import { unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
-import { localDateKey } from '../lib/school-operations.js';
 import { recordWindow } from '../lib/window-state.js';
 import { useUrlChoice } from '../lib/url-state.js';
 import { SavedViews } from '../components/saved-views.js';
@@ -62,7 +65,7 @@ function AttendanceWorkspace({ operationId }: { operationId: string }) {
   const learnerId = searchParams.get('learnerId');
   const [day, setDay] = useUrlChoice<string>('day', ['', 'today'], '');
   const [chosenDate, setChosenDate] = useState('');
-  const today = localDateKey(new Date());
+  const today = currentDay(workspaceTimeZone(session?.workspace));
   const dateFilter = day === 'today' ? today : chosenDate;
   const setDateFilter = (value: string) => {
     setChosenDate(value);

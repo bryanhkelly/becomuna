@@ -1608,6 +1608,27 @@ export function learningRequirements(
   );
 }
 
+export function arrangeLearningRequirement(
+  sql: Sql,
+  command: Command,
+  operationId: string,
+  requirementId: string,
+  at: { sectionId?: string | null; position: number; after: string[] },
+) {
+  return sql.query(
+    'SELECT becomuna_auth.arrange_learning_requirement($1,$2,$3,$4,$5,$6,$7)',
+    [
+      command.sessionId,
+      command.digest,
+      operationId,
+      requirementId,
+      at.sectionId ?? null,
+      at.position,
+      at.after,
+    ],
+  );
+}
+
 export function defineLearningRequirement(
   sql: Sql,
   input: Command & {

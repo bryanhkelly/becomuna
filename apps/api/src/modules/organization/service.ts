@@ -1067,6 +1067,37 @@ export function createOrganizationService(
       );
     },
 
+    async retireSpace(
+      credential: string,
+      organizationId: string,
+      spaceId: string,
+      header: string | undefined,
+    ) {
+      assertOrganization(header, organizationId);
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          const retired = await repository.retireSpace(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            organizationId,
+            spaceId,
+          });
+          const row = one(retired.rows);
+          return {
+            id: row.id,
+            siteId: row.site_id,
+            name: row.name,
+            kind: row.kind,
+            status: row.status,
+            capacity: row.capacity,
+          };
+        },
+      );
+    },
+
     async invite(
       credential: string,
       organizationId: string,

@@ -67,6 +67,7 @@ const readable = (code: string) => code.replaceAll('_', ' ');
 export function choiceDescription(
   record: Pick<RecordChoice, 'detail' | 'state' | 'occursAt'>,
   kind?: RecordChoiceKind,
+  timeZone?: string,
 ): string {
   const word = kind && dates[kind];
   return [
@@ -74,7 +75,7 @@ export function choiceDescription(
     record.state && readable(record.state),
     record.occursAt &&
       (kind === 'class_session'
-        ? formatDateTime(record.occursAt)
+        ? formatDateTime(record.occursAt, timeZone ? { timeZone } : {})
         : word
           ? `${word} ${formatDate(record.occursAt)}`
           : formatDate(record.occursAt)),

@@ -516,6 +516,49 @@ export async function foundSite(
   };
 }
 
+/** Records where an in-person site is; it takes rooms only after that. */
+export async function giveSiteAddress(
+  api: Pick<Api, 'client'>,
+  site: { organizationId: string; siteId: string },
+): Promise<void> {
+  const { organizationId, siteId } = site;
+  const request = {
+    headers: contextHeaders(organizationId),
+    params: { path: { organizationId, siteId } },
+  };
+  const profile = await api.client.GET(
+    '/api/v1/organizations/{organizationId}/sites/{siteId}/profile',
+    request,
+  );
+  ok('site profile', profile, 200);
+  assert.ok(profile.data);
+  const { profileRevision, status } = profile.data;
+  const saved = await api.client.POST(
+    '/api/v1/organizations/{organizationId}/sites/{siteId}/setup-details',
+    {
+      ...request,
+      body: {
+        id: randomUUID(),
+        expected: { siteId, organizationId, profileRevision, status },
+        delivery: 'in_person',
+        address: {
+          line1: '12 Harbor Street',
+          city: 'Oakland',
+          postalCode: '94607',
+          country: 'US',
+        },
+        mailingAddress: null,
+        description: null,
+        communityServed: null,
+        contactEmail: null,
+        contactPhone: null,
+        websiteUrl: null,
+      },
+    },
+  );
+  ok('site address', saved, 200);
+}
+
 /** A site asks to launch, and a platform operator approves it. */
 export async function approveLaunch(
   api: Pick<DisposableApi, 'client' | 'credentials'>,
@@ -561,6 +604,33 @@ export async function platformOperator(
     PLATFORM_ORGANIZATION,
   );
   return { credential, personId };
+}
+
+/**
+ * The signed-in administrator records an adult's birth date, which roles that
+ * open private records or money require.
+ */
+export async function recordAdult(
+  api: Pick<Api, 'client'>,
+  input: {
+    organizationId: string;
+    operationId: string;
+    personId: string;
+    displayName: string;
+  },
+): Promise<void> {
+  const { organizationId, operationId, personId, displayName } = input;
+  const recorded = await api.client.PUT(
+    '/api/v1/organizations/{organizationId}/operations/{operationId}/profiles/{profileId}',
+    {
+      headers: contextHeaders(organizationId),
+      params: {
+        path: { organizationId, operationId, profileId: randomUUID() },
+      },
+      body: { personId, displayName, birthDate: '1990-05-04' },
+    },
+  );
+  ok('adult profile', recorded, 200);
 }
 
 /** An administrator grants a role in the organization, and its holder accepts. */

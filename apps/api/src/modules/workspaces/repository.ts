@@ -659,6 +659,7 @@ export interface WorkspaceCalendarRow {
   record_state: string;
   starts_at: Date;
   ends_at: Date;
+  timezone: string;
 }
 
 export function workspaceCalendar(
@@ -673,8 +674,8 @@ export function workspaceCalendar(
 ) {
   return sql.query<WorkspaceCalendarRow>(
     `SELECT row_key, record_id, event_id, source_kind, class_id, delivery_mode,
-       title, record_state, starts_at, ends_at
-     FROM becomuna_auth.workspace_calendar_range($1, $2, $3, $4, $5)`,
+       title, record_state, starts_at, ends_at, timezone
+     FROM becomuna_auth.workspace_calendar_entries($1, $2, $3, $4, $5)`,
     [input.operationId, input.startsAt, input.endsAt, input.limit, input.after],
   );
 }

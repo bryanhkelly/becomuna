@@ -1,4 +1,4 @@
--- 0288-admission-to-class: what stood between an adult applicant and the first
+-- 0290-admission-to-class: what stood between an adult applicant and the first
 -- day of class.
 -- 1. A program that takes applications can be found and applied to, also when
 --    it carries no credit and its classes are open to admitted people only.
@@ -81,13 +81,28 @@ $$;
 
 -- Whether people apply to this program: always for credit, otherwise when the
 -- organization chose it. No row for someone who may not see the program.
+-- Staff have not opened this published program, or closed it again. A program
+-- that was never published through Program Studio has no such switch.
+CREATE FUNCTION becomuna_auth.deployment_applications_closed(p_deployment uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM deployments d JOIN offering_versions ov ON ov.id = d.offering_version_id
+    JOIN program_version_releases r ON r.program_version_id = ov.program_version_id AND NOT r.registration_open
+    WHERE d.id = p_deployment)
+$$;
+
+-- What the program page tells a reader who can open it. An application sent
+-- back with a question is answered at any time.
 CREATE FUNCTION becomuna_auth.deployment_admission(p_deployment uuid)
 RETURNS TABLE(takes_applications boolean, applications_open boolean)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
   SELECT rules.credit OR rules.chosen,
-    d.state = 'active' AND (rules.credit OR becomuna_auth.deployment_applications_open(d.id)
-      -- Someone who already applied carries on after registration closes.
-      OR (rules.chosen AND becomuna_auth.follows_application(d.id)))
+    d.state = 'active' AND (
+      EXISTS (SELECT 1 FROM applications a WHERE a.deployment_id = d.id AND a.state = 'draft'
+        AND a.submitted_at IS NOT NULL AND becomuna_auth.actor_is_self_or_enrollment_guardian(a.person_id))
+      OR (NOT becomuna_auth.deployment_applications_closed(d.id) AND (rules.credit
+        OR becomuna_auth.deployment_applications_open(d.id)
+        OR (rules.chosen AND becomuna_auth.follows_application(d.id)))))
   FROM deployments d
   JOIN offering_versions ov ON ov.id = d.offering_version_id
   CROSS JOIN LATERAL (SELECT
@@ -97,6 +112,90 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
   WHERE d.id = p_deployment
     AND (becomuna_auth.can_see_deployment(d.id) OR becomuna_auth.follows_application(d.id))
 $$;
+
+-- Closed means closed: neither a new application nor a draft is accepted from
+-- the applicant or their guardian. Enrollment staff may still send one for
+-- somebody, and that is recorded.
+CREATE OR REPLACE FUNCTION becomuna_auth.save_application_draft(
+  p_session uuid, p_digest text, p_deployment uuid, p_application uuid, p_person uuid
+) RETURNS TABLE (application_id uuid, deployment_id uuid, person_id uuid, state text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+
+DECLARE actor_id uuid; dep deployments%ROWTYPE; existing applications%ROWTYPE;
+BEGIN
+  actor_id := becomuna_auth.require_command_actor(p_session, p_digest);
+  SELECT * INTO dep FROM deployments WHERE id = p_deployment AND state = 'active';
+  IF dep.id IS NULL OR NOT becomuna_auth.enrollment_actor_may_represent(actor_id, p_person, dep.operation_id, dep.id, NULL) THEN
+    RAISE EXCEPTION 'application is unavailable' USING ERRCODE = 'check_violation';
+  END IF;
+  SELECT * INTO existing FROM applications WHERE id = p_application FOR UPDATE;
+  IF NOT FOUND THEN
+    IF becomuna_auth.deployment_applications_closed(dep.id) THEN
+      IF becomuna_auth.actor_is_self_or_enrollment_guardian(p_person) THEN
+        RAISE EXCEPTION 'applications are closed' USING ERRCODE = 'check_violation';
+      END IF;
+      PERFORM becomuna_auth.office_audit(p_session, actor_id, 'application.started_after_closing', 'application', p_application, '{}'::jsonb);
+    END IF;
+    INSERT INTO applications (id, deployment_id, person_id, submitted_at, state)
+    VALUES (p_application, dep.id, p_person, NULL, 'draft');
+  ELSIF existing.deployment_id <> dep.id OR existing.person_id <> p_person THEN
+    RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
+  ELSIF existing.state <> 'draft' THEN
+    RAISE EXCEPTION 'application is unavailable' USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN QUERY SELECT p_application, dep.id, p_person, (SELECT state FROM applications WHERE id = p_application);
+END $$;
+CREATE OR REPLACE FUNCTION becomuna_auth.submit_application(
+  p_session uuid, p_digest text, p_deployment uuid, p_application uuid, p_person uuid
+) RETURNS TABLE (application_id uuid, deployment_id uuid, person_id uuid, state text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+
+DECLARE actor_id uuid; dep deployments%ROWTYPE; existing applications%ROWTYPE;
+  was_draft boolean;
+BEGIN
+  actor_id := becomuna_auth.require_command_actor(p_session, p_digest);
+  SELECT * INTO dep FROM deployments WHERE id = p_deployment AND state = 'active';
+  IF dep.id IS NULL OR NOT becomuna_auth.enrollment_actor_may_represent(actor_id, p_person, dep.operation_id, dep.id, NULL) THEN
+    RAISE EXCEPTION 'application is unavailable' USING ERRCODE = 'check_violation';
+  END IF;
+  SELECT * INTO existing FROM applications WHERE id = p_application FOR UPDATE;
+  IF NOT FOUND THEN
+    IF becomuna_auth.deployment_applications_closed(dep.id) THEN
+      IF becomuna_auth.actor_is_self_or_enrollment_guardian(p_person) THEN
+        RAISE EXCEPTION 'applications are closed' USING ERRCODE = 'check_violation';
+      END IF;
+      PERFORM becomuna_auth.office_audit(p_session, actor_id, 'application.sent_after_closing', 'application', p_application, '{}'::jsonb);
+    END IF;
+    INSERT INTO applications (id, deployment_id, person_id, submitted_at, state)
+    VALUES (p_application, dep.id, p_person, now(), 'submitted');
+  ELSIF existing.deployment_id <> dep.id OR existing.person_id <> p_person THEN
+    RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
+  ELSIF existing.state = 'draft' THEN
+    was_draft := true;
+    IF existing.submitted_at IS NULL AND becomuna_auth.deployment_applications_closed(dep.id) THEN
+      IF becomuna_auth.actor_is_self_or_enrollment_guardian(p_person) THEN
+        RAISE EXCEPTION 'applications are closed' USING ERRCODE = 'check_violation';
+      END IF;
+      PERFORM becomuna_auth.office_audit(p_session, actor_id, 'application.sent_after_closing', 'application', p_application, '{}'::jsonb);
+    END IF;
+    UPDATE applications SET state = 'submitted', submitted_at = now()
+    WHERE id = p_application AND state = 'draft';
+  ELSIF existing.state NOT IN ('submitted', 'under_review', 'decided') THEN
+    RAISE EXCEPTION 'application is unavailable' USING ERRCODE = 'check_violation';
+  ELSE
+    was_draft := false;
+  END IF;
+  IF was_draft THEN
+    UPDATE admission_application_review_items
+    SET state = 'satisfied', satisfied_at = clock_timestamp()
+    WHERE application_id = p_application
+      AND item_kind = 'information_request'
+      AND state = 'open';
+  END IF;
+  RETURN QUERY SELECT p_application, dep.id, p_person, (SELECT state FROM applications WHERE id = p_application);
+END $$;
 
 -- For registering in a class: whether its program takes applications, and the
 -- offer this person accepted there. No row unless the reader may register them.
@@ -564,6 +663,8 @@ BEGIN
   WHERE e.window_id = p_window AND e.state = 'waiting'
     AND NOT EXISTS (SELECT 1 FROM class_enrollments ce
       WHERE ce.class_id = cls.id AND ce.person_id = e.person_id AND ce.state IN ('pending', 'active'))
+    -- They could not take the seat. They keep their place in line.
+    AND NOT becomuna_auth.class_waits_for_earlier(e.person_id, cls.id)
   ORDER BY e.queued_at, e.id LIMIT 1 FOR UPDATE;
   IF v_entry IS NULL THEN RETURN NULL; END IF;
   UPDATE waitlist_entries e SET state = 'offered' WHERE e.id = v_entry;
@@ -688,7 +789,7 @@ CREATE FUNCTION becomuna_auth.list_class_waitlists(
   p_operation uuid, p_class uuid, p_limit integer, p_after uuid
 ) RETURNS TABLE(waitlist_id uuid, class_id uuid, class_title text, deployment_id uuid, deployment_name text,
   person_id uuid, person_name text, place integer, state text, queued_at timestamptz, hold_expires_at timestamptz,
-  open_seats integer, registration_open boolean)
+  open_seats integer, registration_open boolean, waits_for_earlier boolean)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
 #variable_conflict use_column
 DECLARE v_organization uuid := (SELECT operator_id FROM operations WHERE id = p_operation);
@@ -713,7 +814,7 @@ BEGIN
     becomuna_auth.private_message_name(v_organization, l.person), l.place, l.state, l.queued, l.hold_ends,
     CASE WHEN l.capacity IS NOT NULL THEN greatest(0, l.capacity - held_seats(l.class, now())
       - (SELECT count(*)::integer FROM class_enrollments ce WHERE ce.class_id = l.class AND ce.state IN ('pending', 'active'))) END,
-    l.open
+    l.open, becomuna_auth.class_waits_for_earlier(l.person, l.class)
   FROM line l
   WHERE p_after IS NULL OR (l.title, l.class, l.place) >
     (SELECT prior.title, prior.class, prior.place FROM line prior WHERE prior.id = p_after)
@@ -1390,6 +1491,7 @@ BEGIN
 END $$;
 
 REVOKE ALL ON FUNCTION becomuna_auth.deployment_applications_open(uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.deployment_applications_closed(uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION becomuna_auth.deployment_admission(uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION becomuna_auth.class_admission(uuid, uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION becomuna_auth.require_offer_conditions_met() FROM PUBLIC;
