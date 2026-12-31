@@ -122393,7 +122393,7 @@ GRANT EXECUTE ON FUNCTION
   becomuna_auth.read_own_uploaded_document(uuid,text,uuid,uuid)
 TO becomuna_app;
 
--- forward/0279-related-records-and-history.sql
+-- forward/0278-related-records-and-history.sql
 -- The records related to a record, and what happened to it.
 --
 -- 1. Both reads start from one question: may this person open the record? The

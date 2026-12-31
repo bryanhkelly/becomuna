@@ -1,6 +1,6 @@
 # Related records, history and one set of words for approvals
 
-Date: 2026-12-31. Base revision `bc02243fd`. Adds migration `0279-related-records-and-history`, which adds functions and two indexes only. Not applied to primary, and not yet merged.
+Date: 2026-12-31. Base revision `bc02243fd`. Adds migration `0278-related-records-and-history`, which adds functions and two indexes only. Not applied to primary, and not yet merged.
 
 ## Meaningful changes
 
@@ -20,8 +20,7 @@ Date: 2026-12-31. Base revision `bc02243fd`. Adds migration `0279-related-record
 ## Remaining work
 
 - Not run: the API integration suite, the full scenario runner, the full migration replay and the browser regression. `gradebook-published-work.test.ts` now makes an accepted and a refused request for both reads, but was not run.
-- `0278` is held by other work, so `migrations:check` fails on this branch until `0279` is rebased on it. `docs:check` fails only on the next id in `STATE.json`, which the coordinator updates.
-- Apply `0279-related-records-and-history` to primary before the API release that reads it.
+- Apply `0278-related-records-and-history` to primary before the API release that reads it.
 - Purchases, invoices, awards and messages have no related list of their own; the panel links to the page that holds them where the menu offers it.
 - Enrollments, invoices and guardian permissions have no history section yet.
 - The class change, transfer and excuse reads do not say who asked or who decided, and curriculum review and guardian answers take no reason, so those are not shown.
