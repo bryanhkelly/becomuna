@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { after, afterEach, test } from 'node:test';
 import { MemoryRouter } from 'react-router-dom';
 import { installTestDom } from './dom.js';
@@ -36,78 +37,111 @@ afterEach(cleanup);
 after(() => dom.window.close());
 
 const id = (digit: number) => `${digit}2345678-1234-4234-8234-123456789abc`;
+// The worked example that curriculum authors start from, as the API describes
+// it once its video is loaded, with one more file that no activity holds.
+const example = JSON.parse(
+  readFileSync(
+    new URL(
+      '../../../scripts/shcu/curriculum/example-air-quality/plan.json',
+      import.meta.url,
+    ),
+    'utf8',
+  ),
+) as {
+  packageKey: string;
+  title: string;
+  revision: number;
+  lessons: { activities: { assetKeys: string[] }[] }[];
+  assets: {
+    key: string;
+    title: string;
+    kind: CurriculumPlanImport['content'][number]['kind'];
+  }[];
+  courses: {
+    key: string;
+    title: string;
+    deliveryPlans: {
+      key: string;
+      mode: CurriculumPlanImport['courses'][number]['deliveryPlans'][number]['mode'];
+      sessions: unknown[];
+      requiredAssetKeys: string[];
+      optionalAssetKeys: string[];
+    }[];
+  }[];
+};
+const activities = example.lessons.flatMap((lesson) => lesson.activities);
+const content = [
+  ...example.assets.map(({ key, title, kind }) => {
+    const loaded = kind === 'video';
+    const placements = activities.filter(({ assetKeys }) =>
+      assetKeys.includes(key),
+    ).length;
+    return {
+      assetKey: key,
+      title,
+      kind,
+      state: loaded ? ('loaded' as const) : ('planned' as const),
+      loadable: !loaded,
+      placementCount: placements,
+      linkedPlacementCount: loaded ? placements : 0,
+    };
+  }),
+  {
+    assetKey: 'leader-guide',
+    title: 'Leader guide',
+    kind: 'guide' as const,
+    state: 'planned' as const,
+    loadable: false,
+    placementCount: 0,
+    linkedPlacementCount: 0,
+  },
+];
 const plan: CurriculumPlanImport = {
   importId: id(1),
-  packageKey: 'garden',
-  title: 'Garden basics',
-  revision: 1,
+  packageKey: example.packageKey,
+  title: example.title,
+  revision: example.revision,
   planDigest: 'a'.repeat(64),
   createdAt: '2026-12-23T18:00:00.000Z',
   sourceRightsCurrent: true,
-  courses: [
-    {
-      key: 'full',
-      courseId: id(2),
-      courseVersionId: id(3),
-      title: 'Garden course',
-      state: 'draft',
-      unitCount: 1,
-      lessonCount: 1,
-      activityCount: 2,
-      release: {
-        contentDigest: 'b'.repeat(64),
-        ready: false,
-        review: 'none',
-        reviewedAt: null,
-        blockers: [
-          { assetKey: 'handout', title: 'Soil handout', reason: 'not_loaded' },
-        ],
-      },
-      deliveryPlans: [
-        {
-          key: 'self',
-          mode: 'self_paced',
-          sessionCount: 0,
-          requiredCount: 2,
-          requiredLoaded: 1,
-          optionalCount: 0,
-          optionalLoaded: 0,
-        },
-      ],
+  content,
+  courses: example.courses.map((course) => ({
+    key: course.key,
+    courseId: id(2),
+    courseVersionId: id(3),
+    title: course.title,
+    state: 'draft',
+    unitCount: 1,
+    lessonCount: example.lessons.length,
+    activityCount: activities.length,
+    release: {
+      contentDigest: 'b'.repeat(64),
+      ready: false,
+      review: 'none',
+      reviewedAt: null,
+      blockers: content
+        .filter(({ assetKey }) =>
+          course.deliveryPlans[0]!.requiredAssetKeys.includes(assetKey),
+        )
+        .map(({ assetKey, title }) => ({
+          assetKey,
+          title,
+          reason: 'not_loaded' as const,
+        })),
     },
-  ],
-  content: [
-    {
-      assetKey: 'handout',
-      title: 'Soil handout',
-      kind: 'reading',
-      state: 'planned',
-      loadable: true,
-      placementCount: 2,
-      linkedPlacementCount: 0,
-    },
-    {
-      assetKey: 'film',
-      title: 'Watering film',
-      kind: 'video',
-      state: 'loaded',
-      loadable: false,
-      placementCount: 1,
-      linkedPlacementCount: 1,
-    },
-    {
-      assetKey: 'guide',
-      title: 'Leader guide',
-      kind: 'guide',
-      state: 'planned',
-      loadable: false,
-      placementCount: 0,
-      linkedPlacementCount: 0,
-    },
-  ],
+    deliveryPlans: course.deliveryPlans.map((delivery) => ({
+      key: delivery.key,
+      mode: delivery.mode,
+      sessionCount: delivery.sessions.length,
+      requiredCount: delivery.requiredAssetKeys.length,
+      requiredLoaded: 0,
+      optionalCount: delivery.optionalAssetKeys.length,
+      optionalLoaded: 1,
+    })),
+  })),
 };
 const handout = plan.content[0]!;
-const pdf = () => new File(['soil'], 'soil.pdf', { type: 'application/pdf' });
+const pdf = () => new File(['air'], 'air.pdf', { type: 'application/pdf' });
 
 /** Answers each command, recording what was sent. */
 function fakeClient(failImport?: string) {
@@ -187,7 +221,7 @@ void test('loading content uploads each file, then a list pinned to the plan', a
   };
   assert.equal(list.planDigest, plan.planDigest);
   assert.equal(list.batchKey, 'batch-attempt-1');
-  assert.equal(list.assets[0]?.['assetKey'], 'handout');
+  assert.equal(list.assets[0]?.['assetKey'], 'm1-l1-reading');
   assert.equal(list.assets[0]?.['assetId'], id(4));
   assert.match(String(list.assets[0]?.['digest']), /^[a-f0-9]{64}$/);
   assert.equal(sent.at(-1)?.body['uploadId'], id(5));
@@ -229,13 +263,20 @@ void test('an import shows its drafts, progress and content without claiming pub
     </MemoryRouter>,
   );
   assert.ok(view.getByText(/private drafts until you review/));
-  fireEvent.click(view.getByRole('button', { name: 'Open Watering film' }));
-  assert.deepEqual(opened, ['film']);
-  assert.equal(view.queryByRole('button', { name: 'Open Soil handout' }), null);
-  assert.ok(view.getByText('Garden course'));
-  assert.ok(view.getByText('1 of 2 loaded'));
+  fireEvent.click(
+    view.getByRole('button', { name: 'Open Air quality explainer video' }),
+  );
+  assert.deepEqual(opened, ['m1-l1-video']);
+  assert.equal(
+    view.queryByRole('button', {
+      name: 'Open What the Air Quality Index tells you',
+    }),
+    null,
+  );
+  assert.ok(view.getByText('Example: Air quality basics'));
+  assert.ok(view.getByText('0 of 3 loaded'));
   assert.ok(view.getByText('Loaded'));
-  assert.equal(view.getAllByText('Planned').length, 2);
+  assert.equal(view.getAllByText('Planned').length, 4);
 });
 
 void test('content loads only after a file is chosen and its rights are confirmed', async () => {
@@ -255,9 +296,9 @@ void test('content loads only after a file is chosen and its rights are confirme
   }) as HTMLButtonElement;
   assert.equal(button.disabled, true);
   await view.findByRole('checkbox');
-  // Only the loadable reading is offered; the guide is explained instead.
+  // Three files are still to load; the guide has no place and is explained.
   await waitFor(() =>
-    assert.equal(view.container.querySelectorAll('input[type=file]').length, 1),
+    assert.equal(view.container.querySelectorAll('input[type=file]').length, 3),
   );
   assert.ok(view.getByText(/1 planned item cannot be loaded/));
   fireEvent.change(view.container.querySelector('input[type=file]')!, {
@@ -267,7 +308,7 @@ void test('content loads only after a file is chosen and its rights are confirme
   fireEvent.click(view.getByRole('checkbox'));
   assert.equal(button.disabled, false);
   fireEvent.click(button);
-  assert.deepEqual(loads, [['handout']]);
+  assert.deepEqual(loads, [['m1-l1-reading']]);
 });
 
 void test('a course is approved after confirmation, published only once approved, and reviewed again when it changes', () => {
@@ -290,20 +331,24 @@ void test('a course is approved after confirmation, published only once approved
   const button = (name: string) =>
     view.queryByRole('button', { name }) as HTMLButtonElement | null;
   assert.ok(view.getByText('Not ready'));
-  assert.ok(view.getByText('Soil handout is required and not loaded.'));
+  assert.ok(
+    view.getByText(
+      'What the Air Quality Index tells you is required and not loaded.',
+    ),
+  );
   assert.equal(view.queryAllByRole('button').length, 0);
 
   const ready = { ready: true, blockers: [], contentDigest: 'c'.repeat(64) };
   view.rerender(show(ready));
-  assert.equal(button('Publish Garden course'), null);
-  assert.equal(button('Approve Garden course')!.disabled, true);
+  assert.equal(button('Publish Example: Air quality basics'), null);
+  assert.equal(button('Approve Example: Air quality basics')!.disabled, true);
   fireEvent.click(view.getByRole('checkbox'));
-  fireEvent.click(button('Approve Garden course')!);
+  fireEvent.click(button('Approve Example: Air quality basics')!);
   assert.deepEqual(calls, ['approved']);
 
   view.rerender(show({ ...ready, review: 'approved' }));
-  assert.equal(button('Approve Garden course'), null);
-  fireEvent.click(button('Publish Garden course')!);
+  assert.equal(button('Approve Example: Air quality basics'), null);
+  fireEvent.click(button('Publish Example: Air quality basics')!);
   assert.deepEqual(calls, ['approved', 'publish']);
 
   // Changed content clears the confirmation and withdraws the publish action.
@@ -311,8 +356,8 @@ void test('a course is approved after confirmation, published only once approved
     show({ ...ready, review: 'outdated', contentDigest: 'd'.repeat(64) }),
   );
   assert.ok(view.getByText(/changed after the last review/));
-  assert.equal(button('Publish Garden course'), null);
-  assert.equal(button('Approve Garden course')!.disabled, true);
+  assert.equal(button('Publish Example: Air quality basics'), null);
+  assert.equal(button('Approve Example: Air quality basics')!.disabled, true);
 
   view.rerender(show({ ...ready, review: 'approved' }, 'published'));
   assert.ok(view.getByText('Published'));

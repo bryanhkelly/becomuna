@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import type { Database } from '../src/foundation/database.js';
 import { ApiError } from '../src/foundation/errors.js';
@@ -23,112 +22,63 @@ import {
   validateCurriculumPlan,
 } from '../src/modules/programs/curriculum-plan.js';
 import { compileCurriculumScaffold } from '../src/modules/programs/curriculum-scaffold.js';
+import {
+  examplePlan,
+  twoCoursePlan,
+} from './integration/support/curriculum-package.js';
 
-function fixture() {
-  const delivery = {
-    key: 'onsite-plan',
-    mode: 'onsite',
-    sessions: [
-      { key: 's1', title: 'Session', minutes: 90, lessonKeys: ['l1'] },
-    ],
-    requiredAssetKeys: ['slides'],
-    optionalAssetKeys: ['video'],
-  };
-  return {
-    schemaVersion: 'curriculum-plan/v1',
-    packageKey: 'example',
-    revision: 1,
-    title: 'Example curriculum',
-    modules: [{ key: 'm1', title: 'Module', lessonKeys: ['l1'] }],
-    lessons: [
-      {
-        key: 'l1',
-        title: 'Lesson',
-        objectives: ['Explain the concept'],
-        assetKeys: ['slides', 'video'],
-      },
-    ],
-    assets: [
-      { key: 'slides', title: 'Slides', kind: 'presentation' },
-      { key: 'video', title: 'Video', kind: 'video' },
-    ],
-    courses: [
-      {
-        key: 'c1',
-        title: 'Course',
-        moduleKeys: ['m1'],
-        deliveryPlans: [delivery],
-      },
-      {
-        key: 'c2',
-        title: 'Second course',
-        moduleKeys: ['m1'],
-        deliveryPlans: [
-          {
-            key: 'self-paced',
-            mode: 'self_paced',
-            sessions: [],
-            requiredAssetKeys: ['video'],
-            optionalAssetKeys: ['slides'],
-          },
-        ],
-      },
-    ],
-  };
-}
-
+const ORGANIZATION = '12345678-1234-4234-8234-123456789abc';
 /** The worked example that curriculum authors start from. */
-const example = validateCurriculumPlan(
-  JSON.parse(
-    readFileSync(
-      new URL(
-        '../../../scripts/shcu/curriculum/example-air-quality/plan.json',
-        import.meta.url,
-      ),
-      'utf8',
-    ),
-  ),
-);
+const example = examplePlan();
+const readAqi = 'm1-l1-read-the-aqi';
 
 void test('validates shared lessons and distinct delivery requirements without content', () => {
-  const plan = validateCurriculumPlan(fixture());
+  const plan = twoCoursePlan();
   assert.equal(plan.courses.length, 2);
-  assert.equal(plan.lessons.length, 1);
-  assert.equal(plan.assets.length, 2);
+  assert.equal(plan.lessons.length, 2);
+  assert.equal(plan.assets.length, 6);
 });
 
 void test('rejects duplicate stable keys and missing references', () => {
-  const duplicate = fixture();
+  const duplicate = twoCoursePlan();
   duplicate.assets.push({ ...duplicate.assets[0]! });
   assert.throws(() => validateCurriculumPlan(duplicate), /Duplicate key/);
-  const missing = fixture();
+  const missing = twoCoursePlan();
   missing.modules[0]!.lessonKeys.push('missing');
   assert.throws(() => validateCurriculumPlan(missing), /Unknown reference/);
 });
 
 void test('rejects incompatible delivery requirements and live self-paced sessions', () => {
-  const overlapping = fixture();
-  overlapping.courses[0]!.deliveryPlans[0]!.optionalAssetKeys.push('slides');
+  const overlapping = twoCoursePlan();
+  overlapping.courses[0]!.deliveryPlans[0]!.optionalAssetKeys.push(
+    'm1-l1-reading',
+  );
   assert.throws(() => validateCurriculumPlan(overlapping), /both required/);
-  const live = fixture();
+  const live = twoCoursePlan();
   live.courses[0]!.deliveryPlans[0]!.mode = 'self_paced';
   assert.throws(() => validateCurriculumPlan(live), /cannot define live/);
 });
 
 void test('rejects unsupported schema and untrusted extra fields', () => {
   assert.throws(() =>
-    validateCurriculumPlan({ ...fixture(), schemaVersion: 'unknown' }),
+    validateCurriculumPlan({ ...twoCoursePlan(), schemaVersion: 'unknown' }),
   );
   assert.throws(() =>
-    validateCurriculumPlan({ ...fixture(), publicationState: 'published' }),
+    validateCurriculumPlan({
+      ...twoCoursePlan(),
+      publicationState: 'published',
+    }),
   );
 });
 
 void test('previews scaffold, replay and revision without authority or writes', () => {
-  const original = fixture();
+  const original = twoCoursePlan();
   const first = previewCurriculumImport(original);
   assert.equal(first.disposition, 'scaffold');
-  assert.deepEqual(first.changes.courses.added, ['c1', 'c2']);
+  assert.deepEqual(first.changes.courses.added, [
+    'air-quality-basics',
+    'smoke-day-planning',
+  ]);
   assert.equal(first.authorityVerified, false);
   assert.equal(first.publicationAuthorized, false);
   assert.equal(
@@ -137,23 +87,30 @@ void test('previews scaffold, replay and revision without authority or writes', 
   );
   const revised = { ...original, revision: 2, title: 'Revised' };
   revised.lessons[0]!.title = 'Revised lesson';
-  const update = previewCurriculumImport(revised, fixture());
+  const update = previewCurriculumImport(revised, twoCoursePlan());
   assert.equal(update.disposition, 'revise');
-  assert.deepEqual(update.changes.lessons.changed, ['l1']);
+  assert.deepEqual(update.changes.lessons.changed, [readAqi]);
   assert.deepEqual(update.changes.assets.changed, []);
   assert.throws(
     () =>
-      previewCurriculumImport({ ...fixture(), title: 'Conflict' }, fixture()),
+      previewCurriculumImport(
+        { ...twoCoursePlan(), title: 'Conflict' },
+        twoCoursePlan(),
+      ),
     /Conflicting plan revision/,
   );
   assert.throws(
-    () => previewCurriculumImport(fixture(), { ...fixture(), revision: 2 }),
+    () =>
+      previewCurriculumImport(twoCoursePlan(), {
+        ...twoCoursePlan(),
+        revision: 2,
+      }),
     /Stale plan revision/,
   );
 });
 
 void test('matches incremental content to the exact plan without asserting rights', () => {
-  const plan = fixture();
+  const plan = twoCoursePlan();
   const batch = {
     schemaVersion: 'curriculum-content-batch/v1',
     packageKey: plan.packageKey,
@@ -162,7 +119,7 @@ void test('matches incremental content to the exact plan without asserting right
     batchKey: 'batch-1',
     assets: [
       {
-        assetKey: 'video',
+        assetKey: 'm1-l1-video',
         kind: 'video',
         assetId: '12345678-1234-4234-8234-123456789abc',
         digest: 'a'.repeat(64),
@@ -171,7 +128,13 @@ void test('matches incremental content to the exact plan without asserting right
     ],
   };
   const preview = previewCurriculumContentBatch(batch, plan);
-  assert.deepEqual(preview.untouchedAssetKeys, ['slides']);
+  assert.deepEqual(preview.untouchedAssetKeys, [
+    'm1-l1-reading',
+    'm1-l1-worksheet',
+    'm1-l2-plan-template',
+    'leader-guide',
+    'slides',
+  ]);
   assert.equal(preview.bytesVerified, false);
   assert.equal(preview.rightsVerified, false);
   assert.equal(preview.publicationAuthorized, false);
@@ -198,84 +161,79 @@ void test('matches incremental content to the exact plan without asserting right
 });
 
 void test('supports a full portfolio of shared lessons and course-specific assets', () => {
-  const modules = Array.from({ length: 8 }, (_, index) => ({
-    key: `m${index + 1}`,
-    title: `Module ${index + 1}`,
-    lessonKeys: Array.from(
-      { length: 3 },
-      (_, lesson) => `m${index + 1}-l${lesson + 1}`,
-    ),
-  }));
-  const lessons = modules.flatMap((module) =>
-    module.lessonKeys.map((key) => ({
-      key,
-      title: key,
-      objectives: ['Demonstrate understanding'],
-      assetKeys: Array.from({ length: 20 }, (_, index) => `${key}-a${index}`),
-    })),
-  );
-  const assets = lessons.flatMap((lesson) =>
-    lesson.assetKeys.map((key) => ({ key, title: key, kind: 'reading' })),
-  );
-  const courses = Array.from({ length: 6 }, (_, index) => {
-    const key = `course-${index + 1}`;
-    const courseAsset = `${key}-guide`;
-    assets.push({ key: courseAsset, title: 'Course guide', kind: 'guide' });
+  // The example's lessons and files, repeated as eight modules of three
+  // lessons that six courses share.
+  const copies = Array.from({ length: 24 }, (_, index) => index);
+  const rename = (key: string, copy: number) => `c${copy}-${key}`;
+  const lessons = copies.map((copy) => {
+    const { activities, ...lesson } =
+      example.lessons[copy % example.lessons.length]!;
     return {
+      ...lesson,
+      key: rename(lesson.key, copy),
+      assetKeys: example.assets.map(({ key }) => rename(key, copy)),
+      activities: activities!.map((activity) => ({
+        ...activity,
+        assetKeys: activity.assetKeys.map((key) => rename(key, copy)),
+      })),
+    };
+  });
+  const modules = Array.from({ length: 8 }, (_, index) => ({
+    key: `unit-${index + 1}`,
+    title: `Unit ${index + 1}`,
+    lessonKeys: lessons.slice(index * 3, index * 3 + 3).map(({ key }) => key),
+  }));
+  const courseKeys = Array.from({ length: 6 }, (_, index) => `course-${index}`);
+  const plan = {
+    ...example,
+    modules,
+    lessons,
+    assets: [
+      ...copies.flatMap((copy) =>
+        example.assets.map((asset) => ({
+          ...asset,
+          key: rename(asset.key, copy),
+        })),
+      ),
+      ...courseKeys.map((key) => ({
+        key: `${key}-guide`,
+        title: 'Course guide',
+        kind: 'guide',
+      })),
+    ],
+    courses: courseKeys.map((key, index) => ({
       key,
       title: key,
       moduleKeys: modules.map((module) => module.key),
-      lessonKeys:
-        index === 0
-          ? lessons.map((lesson) => lesson.key)
-          : modules.map((module) => module.lessonKeys[0]!),
-      assetKeys: [courseAsset],
+      lessonKeys: index
+        ? modules.map((module) => module.lessonKeys[0]!)
+        : lessons.map((lesson) => lesson.key),
+      assetKeys: [`${key}-guide`],
       deliveryPlans: [
         {
           key: 'self-paced',
           mode: 'self_paced',
           sessions: [],
-          requiredAssetKeys: [courseAsset],
+          requiredAssetKeys: [`${key}-guide`],
           optionalAssetKeys: [],
-        },
-      ],
-    };
-  });
-  const plan = {
-    schemaVersion: 'curriculum-plan/v1',
-    packageKey: 'synthetic-portfolio',
-    revision: 1,
-    title: 'Synthetic curriculum portfolio',
-    modules,
-    lessons,
-    assets,
-    courses,
-  };
-  const preview = previewCurriculumImport(plan);
-  assert.equal(preview.changes.courses.added.length, 6);
-  assert.equal(preview.changes.lessons.added.length, 24);
-  assert.equal(preview.changes.assets.added.length, 486);
-  courses[1]!.deliveryPlans[0]!.requiredAssetKeys.push('m1-l2-a0');
-  assert.throws(() => validateCurriculumPlan(plan), /Unknown reference/);
-});
-
-void test('compiles scoped draft identities and separates activities from assets', () => {
-  const base = fixture();
-  const plan = {
-    ...base,
-    lessons: base.lessons.map((lesson) => ({
-      ...lesson,
-      activities: [
-        {
-          key: 'watch',
-          title: 'Watch instructional video',
-          kind: 'video',
-          assetKeys: ['video'],
         },
       ],
     })),
   };
-  const publisher = '12345678-1234-4234-8234-123456789abc';
+  const preview = previewCurriculumImport(plan);
+  assert.equal(preview.changes.courses.added.length, 6);
+  assert.equal(preview.changes.lessons.added.length, 24);
+  assert.equal(preview.changes.assets.added.length, 24 * 4 + 6);
+  // A course cannot require a file of a lesson it does not teach.
+  plan.courses[1]!.deliveryPlans[0]!.requiredAssetKeys.push(
+    rename('m1-l1-reading', 1),
+  );
+  assert.throws(() => validateCurriculumPlan(plan), /Unknown reference/);
+});
+
+void test('compiles scoped draft identities and separates activities from assets', () => {
+  const plan = twoCoursePlan();
+  const publisher = ORGANIZATION;
   const first = compileCurriculumScaffold(plan, publisher);
   assert.equal(first.structurallyComplete, true);
   assert.equal(first.persisted, false);
@@ -283,15 +241,18 @@ void test('compiles scoped draft identities and separates activities from assets
   assert.deepEqual(compileCurriculumScaffold(plan, publisher), first);
   const c1 = first.candidates[0]!;
   const c2 = first.candidates[1]!;
-  const lesson = c1.units[0]!.lessons[0]!;
-  assert.equal(lesson.activities.length, 1);
-  assert.equal(lesson.activities[0]!.assetId, null);
-  assert.deepEqual(lesson.plannedAssetKeys, ['slides', 'video']);
+  const lesson = c1.units[0]!.lessons[1]!;
+  assert.equal(lesson.activities.length, 3);
+  assert.ok(lesson.activities.every(({ assetId }) => assetId === null));
+  assert.deepEqual(lesson.plannedAssetKeys, plan.lessons[1]!.assetKeys);
+  // The lesson both courses teach is a separate draft in each.
+  assert.equal(c2.units[0]!.lessons[0]!.title, lesson.title);
   assert.notEqual(lesson.id, c2.units[0]!.lessons[0]!.id);
-  assert.equal(first.externalRefs.length, 6);
+  // Two courses, three lessons and ten activities.
+  assert.equal(first.externalRefs.length, 15);
   assert.equal(
     new Set(first.externalRefs.map((ref) => ref.externalKey)).size,
-    6,
+    15,
   );
   for (const ref of first.externalRefs) {
     assert.equal(
@@ -308,14 +269,20 @@ void test('compiles scoped draft identities and separates activities from assets
     '22345678-1234-4234-8234-123456789abc',
   );
   assert.notEqual(other.candidates[0]!.courseId, c1.courseId);
-  const incomplete = compileCurriculumScaffold(base, publisher);
+  const incomplete = compileCurriculumScaffold(
+    {
+      ...plan,
+      lessons: plan.lessons.map((item) => ({ ...item, activities: undefined })),
+    },
+    publisher,
+  );
   assert.equal(incomplete.structurallyComplete, false);
-  assert.equal(incomplete.blockers.length, 2);
+  assert.equal(incomplete.blockers.length, 3);
   assert.equal(
     incomplete.candidates[0]!.units[0]!.lessons[0]!.activities.length,
     0,
   );
-  plan.lessons[0]!.activities[0]!.assetKeys.push('unknown');
+  plan.lessons[0]!.activities![0]!.assetKeys.push('unknown');
   assert.throws(
     () => compileCurriculumScaffold(plan, publisher),
     /Unknown reference/,
@@ -333,8 +300,8 @@ void test('compiles the managed source with its verified publisher scope', async
       operationId: string,
       requestedUpload: string,
     ) {
-      assert.equal(credential, 'fixture-credential');
-      assert.equal(operationId, 'fixture-operation');
+      assert.equal(credential, 'session-credential');
+      assert.equal(operationId, 'operation');
       assert.equal(requestedUpload, uploadId);
       return Promise.resolve({
         assetId: uploadId,
@@ -346,8 +313,8 @@ void test('compiles the managed source with its verified publisher scope', async
   };
   const prepared = await prepareManagedCurriculumScaffold(
     files,
-    'fixture-credential',
-    'fixture-operation',
+    'session-credential',
+    'operation',
     uploadId,
   );
   assert.equal(prepared.sourceAssetId, uploadId);
@@ -360,7 +327,7 @@ void test('compiles the managed source with its verified publisher scope', async
 });
 
 void test('reverifies managed content against the pinned batch and publisher', async () => {
-  const plan = fixture();
+  const plan = twoCoursePlan();
   const organizationId = '12345678-1234-4234-8234-123456789abc';
   const uploadId = '22345678-1234-4234-8234-123456789abc';
   const assetId = '32345678-1234-4234-8234-123456789abc';
@@ -373,7 +340,7 @@ void test('reverifies managed content against the pinned batch and publisher', a
     batchKey: 'verified-batch',
     assets: [
       {
-        assetKey: 'video',
+        assetKey: 'm1-l1-video',
         kind: 'video',
         assetId,
         digest,
@@ -391,8 +358,8 @@ void test('reverifies managed content against the pinned batch and publisher', a
       });
     },
     verifyCurriculumContent(credential, operationId, expected) {
-      assert.equal(credential, 'fixture-credential');
-      assert.equal(operationId, 'fixture-operation');
+      assert.equal(credential, 'session-credential');
+      assert.equal(operationId, 'operation');
       assert.equal(expected.assetId, assetId);
       assert.equal(expected.organizationId, organizationId);
       assert.equal(expected.digest, digest);
@@ -409,8 +376,8 @@ void test('reverifies managed content against the pinned batch and publisher', a
   const verify = (service: CurriculumContentVerifier) =>
     verifyManagedCurriculumBatch(
       service,
-      'fixture-credential',
-      'fixture-operation',
+      'session-credential',
+      'operation',
       uploadId,
       plan,
     );
@@ -443,7 +410,7 @@ void test('reverifies managed content against the pinned batch and publisher', a
 });
 
 void test('native readback must match its immutable plan digest and import identity', () => {
-  const plan = fixture();
+  const plan = twoCoursePlan();
   const importId = '12345678-1234-4234-8234-123456789abc';
   const receipt = {
     importId,
@@ -511,7 +478,7 @@ void test('native readback must match its immutable plan digest and import ident
       parseNativeCurriculumPlan(
         {
           ...receipt,
-          inventory: [receipt.inventory[0], receipt.inventory[0]],
+          inventory: receipt.inventory.map(() => receipt.inventory[0]),
         },
         importId,
       ),
@@ -553,7 +520,7 @@ void test('native readback must match its immutable plan digest and import ident
   );
   assert.deepEqual(
     view.content.map((item) => item.state),
-    ['loaded', 'loaded'],
+    plan.assets.map(() => 'loaded'),
   );
   assert.deepEqual(view.courses[0]!.release, {
     contentDigest: 'e'.repeat(64),
@@ -586,7 +553,7 @@ void test('native readback must match its immutable plan digest and import ident
     ),
   );
   assert.equal(view.createdAt, '2026-12-23T18:00:00.123Z');
-  assert.equal(view.courses[0]!.deliveryPlans[0]!.requiredLoaded, 1);
+  assert.equal(view.courses[0]!.deliveryPlans[0]!.requiredLoaded, 3);
   const lapsed = curriculumPlanImportView(
     parseNativeCurriculumPlan(
       {
@@ -603,7 +570,7 @@ void test('native readback must match its immutable plan digest and import ident
   );
   assert.deepEqual(
     lapsed.content.map((item) => item.state),
-    ['rights_lapsed', 'placement_missing'],
+    ['rights_lapsed', ...plan.assets.slice(1).map(() => 'placement_missing')],
   );
   assert.equal(lapsed.courses[0]!.deliveryPlans[0]!.requiredLoaded, 0);
   assert.throws(
@@ -642,7 +609,7 @@ void test('an unusable plan file is refused with its reason before any write', a
       verifyCurriculumContent: () => assert.fail('No content to verify'),
     });
     try {
-      await service.scaffold('fixture-credential', {
+      await service.scaffold('session-credential', {
         operationId: id,
         uploadId: id,
         rightsGrantId: id,
@@ -653,7 +620,7 @@ void test('an unusable plan file is refused with its reason before any write', a
     }
     return assert.fail('The plan was accepted');
   };
-  const plan = fixture();
+  const plan = twoCoursePlan();
 
   const field = await refusal(() => Promise.resolve({ ...plan, title: '' }));
   assert.equal(field.statusCode, 422);
@@ -663,24 +630,37 @@ void test('an unusable plan file is refused with its reason before any write', a
     Promise.resolve({ ...plan, assets: plan.assets.slice(1) }),
   );
   assert.equal(reference.statusCode, 422);
-  assert.match(reference.message, /slides/);
+  assert.match(reference.message, /m1-l1-reading/);
 
-  const activity = await refusal(() => Promise.resolve(plan));
-  assert.match(activity.message, /Lesson l1 has none/);
+  const activity = await refusal(() =>
+    Promise.resolve({
+      ...plan,
+      lessons: plan.lessons.map((lesson) => ({
+        ...lesson,
+        activities: undefined,
+      })),
+    }),
+  );
+  assert.match(activity.message, /Lesson m1-l1-read-the-aqi has none/);
 
   // Every problem comes back at once, each with its place in the plan.
   const several = await refusal(() =>
     Promise.resolve({
       ...plan,
       title: '',
-      modules: [{ ...plan.modules[0], lessonKeys: ['l1', 'l9'] }],
+      modules: [
+        {
+          ...plan.modules[0],
+          lessonKeys: [...plan.lessons.map(({ key }) => key), 'l9'],
+        },
+      ],
       assets: plan.assets.slice(1),
     }),
   );
   assert.deepEqual(Object.keys(several.details?.fields ?? {}), [
     'title',
     'lessons.0.assetKeys.0',
-    'modules.0.lessonKeys.1',
+    'modules.0.lessonKeys.2',
   ]);
   assert.match(several.message, /2 more problems found/);
 
@@ -694,15 +674,36 @@ void test('an unusable plan file is refused with its reason before any write', a
 });
 
 void test('finds required content that could never load, and leaves optional content alone', () => {
+  // The example's first activity as this kind, with these files, in a plan
+  // that requires slides.
   const withActivity = (kind: string, assetKeys: string[]) => {
-    const base = fixture();
+    const base = twoCoursePlan();
+    const [course] = base.courses;
+    const [delivery] = course!.deliveryPlans;
     return validateCurriculumPlan({
       ...base,
-      courses: base.courses.slice(0, 1),
-      lessons: base.lessons.map((lesson) => ({
-        ...lesson,
-        activities: [{ key: 'a1', title: 'Activity', kind, assetKeys }],
-      })),
+      lessons: base.lessons.map((lesson, index) =>
+        index
+          ? lesson
+          : {
+              ...lesson,
+              activities: lesson.activities!.map((activity, place) =>
+                place ? activity : { ...activity, kind, assetKeys },
+              ),
+            },
+      ),
+      courses: [
+        {
+          ...course!,
+          deliveryPlans: [
+            {
+              ...delivery!,
+              requiredAssetKeys: ['slides'],
+              optionalAssetKeys: [],
+            },
+          ],
+        },
+      ],
     });
   };
   assert.deepEqual(
@@ -711,11 +712,11 @@ void test('finds required content that could never load, and leaves optional con
   );
   assert.match(
     unloadableRequiredContent(withActivity('reading', ['slides'])).join(),
-    /reading activity a1 in lesson l1 cannot hold a presentation/,
+    /reading activity read in lesson m1-l1-read-the-aqi cannot hold a presentation/,
   );
   assert.match(
     unloadableRequiredContent(withActivity('practice', [])).join(),
-    /Course c1 requires slides, but none of its activities holds it/,
+    /Course air-quality-basics requires slides, but none of its activities holds it/,
   );
 });
 
@@ -770,39 +771,39 @@ void test('an activity holds one https link beside its instructions', () => {
 });
 
 void test('carries instructions and teacher guides, and keeps the digest of plans without them', () => {
-  const base = fixture();
-  const lesson = {
-    ...base.lessons[0]!,
-    activities: [{ key: 'a1', title: 'Talk', kind: 'other', assetKeys: [] }],
-  };
-  const plain = { ...base, lessons: [lesson] };
-  const plan = {
-    ...base,
-    lessons: [
-      {
-        ...lesson,
-        teacherGuide: 'Allow ten minutes.',
-        activities: [{ ...lesson.activities[0]!, instructions: 'Discuss.' }],
-      },
-    ],
-  };
-  const compiled = compileCurriculumScaffold(
-    plan,
-    '12345678-1234-4234-8234-123456789abc',
-  );
+  const compiled = compileCurriculumScaffold(example, ORGANIZATION);
   const [scaffolded] = compiled.candidates[0]!.units[0]!.lessons;
-  assert.equal(scaffolded?.teacherGuide, 'Allow ten minutes.');
-  assert.equal(scaffolded?.activities[0]?.instructions, 'Discuss.');
+  const [written] = example.lessons;
+  assert.ok(written?.teacherGuide);
+  assert.equal(scaffolded?.teacherGuide, written.teacherGuide);
+  assert.ok(written.activities?.[0]?.instructions);
+  assert.equal(
+    scaffolded?.activities[0]?.instructions,
+    written.activities[0].instructions,
+  );
+  const plain = {
+    ...example,
+    lessons: example.lessons.map((lesson) => ({
+      ...lesson,
+      teacherGuide: undefined,
+      activities: lesson.activities!.map((activity) => ({
+        ...activity,
+        instructions: undefined,
+        link: undefined,
+      })),
+    })),
+  };
   assert.doesNotMatch(
-    JSON.stringify(
-      compileCurriculumScaffold(plain, '12345678-1234-4234-8234-123456789abc'),
-    ),
-    /instructions|teacherGuide|"link"/,
+    JSON.stringify(compileCurriculumScaffold(plain, ORGANIZATION)),
+    /"instructions"|"teacherGuide"|"link"/,
   );
   assert.throws(() =>
     validateCurriculumPlan({
-      ...plan,
-      lessons: [{ ...plan.lessons[0]!, teacherGuide: 'x'.repeat(20_001) }],
+      ...example,
+      lessons: [
+        { ...written, teacherGuide: 'x'.repeat(20_001) },
+        ...example.lessons.slice(1),
+      ],
     }),
   );
 });

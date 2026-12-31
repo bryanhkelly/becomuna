@@ -1,339 +1,225 @@
 import assert from 'node:assert/strict';
-import { createHash, randomUUID } from 'node:crypto';
-import { createServer } from 'node:http';
 import test from 'node:test';
-import type { FileStorage } from '../../src/modules/files/storage.js';
-import { accountMailbox } from './support/builders.js';
+import { compileCurriculumScaffold } from '../../src/modules/programs/curriculum-scaffold.js';
+import {
+  accountMailbox,
+  createAccount,
+  foundSite,
+  giveOrganizationRole,
+} from './support/builders.js';
+import {
+  curriculumAuthor,
+  curriculumStore,
+  exampleFiles,
+  twoCoursePlan,
+  type PlannedFile,
+} from './support/curriculum-package.js';
 import {
   disposableRun,
   startDisposableApi,
   type DisposableApi,
 } from './support/disposable-api.js';
 
+const template = 'm1-l2-plan-template';
+
 void test(
   'An author imports a curriculum plan as private drafts, loads its content and reads it back; a ready course is published only after a review of its content, and other organizations are refused',
   disposableRun,
   async () => {
-    // Private storage holding exactly the bytes the test puts there.
-    const stored = new Map<string, { bytes: Buffer; contentType: string }>();
-    const bucket = createServer((request, response) => {
-      const object = stored.get((request.url ?? '').slice(1));
-      if (!object) {
-        response.writeHead(404).end();
-        return;
-      }
-      response.writeHead(200, {
-        'content-type': object.contentType,
-        'content-length': object.bytes.length,
-      });
-      response.end(object.bytes);
-    });
-    await new Promise<void>((resolve) =>
-      bucket.listen(0, '127.0.0.1', resolve),
-    );
-    const address = bucket.address();
-    assert.ok(address && typeof address !== 'string');
-    const bucketUrl = `http://127.0.0.1:${address.port}/`;
-    const fileStorage: FileStorage = {
-      key: (object) => `${object.organizationId}/${object.assetId}`,
-      createUpload: (object) => ({
-        url: bucketUrl + object.sha256,
-        headers: { 'Content-Type': object.contentType },
-        expiresInSeconds: 180,
-      }),
-      createDownload: (object) => bucketUrl + object.sha256,
-      deleteAbandonedObject: () => Promise.resolve(),
-      verifyUpload: (object) => {
-        const found = stored.get(object.sha256);
-        return found?.bytes.length === object.size &&
-          found.contentType === object.contentType
-          ? Promise.resolve()
-          : Promise.reject(new Error('Stored object mismatch'));
-      },
-    };
+    const store = curriculumStore();
     const mailbox = accountMailbox();
     let api: DisposableApi | undefined;
     try {
       api = await startDisposableApi({
         database: 'becomuna_test_curriculum_plan_import',
         poolMax: 2,
-        app: {
-          fileStorage,
-          fileScanner: {
-            scan: (object) =>
-              Promise.resolve({
-                provider: 'fixture-scanner',
-                reference: 'fixture-receipt',
-                sha256: object.sha256,
-                verdict: 'clean',
-              }),
-          },
-          ...mailbox.options,
-        },
+        app: { ...store.options, ...mailbox.options },
       });
+      store.start();
       const { client, credentials, database } = api;
 
-      /** A new person signs up and creates a site in a new organization. */
-      const signUp = async (email: string, siteName: string) => {
-        const sent = await client.POST('/api/v1/site-signups', {
-          body: {
-            email,
-            givenName: 'Ada',
-            familyName: 'Lovelace',
-            siteName,
-            timezone: 'America/New_York',
-            siteKind: 'physical',
-          },
-        });
-        assert.equal(sent.response.status, 202);
-        const challengeId = sent.data?.challengeId ?? '';
-        const created = await client.POST(
-          '/api/v1/site-signups/{challengeId}/completion',
-          {
-            params: { path: { challengeId } },
-            body: {
-              email,
-              code: await mailbox.codeFor(challengeId),
-              accessCode: 'Curriculum-Reads-2026!',
-            },
-          },
-        );
-        assert.equal(created.response.status, 201);
-        assert.ok(created.data);
-        return created.data;
-      };
-      /** The only person holding a role in an organization: its founder. */
-      const founderOf = (organizationId: string) =>
-        database.read(
-          `SELECT DISTINCT ra.person_id FROM role_assignments ra
-           JOIN entity_refs er ON er.id=ra.scope_id
-           WHERE er.organization_id='${organizationId}' AND er.kind='organization'`,
-        );
-      /** Grant a synthetic role with the given permissions in an organization. */
-      const grant = (
-        personId: string,
-        organizationId: string,
-        role: string,
-        permissions: string[],
-      ) =>
-        database.admin(
-          `SELECT becomuna_auth.ensure_role('${role}','${role}');
-           ${permissions
-             .map(
-               (permission) =>
-                 `SELECT becomuna_auth.ensure_role_permission(becomuna_auth.ensure_role('${role}','${role}'),'${permission}');`,
-             )
-             .join('\n')}
-           INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from)
-             SELECT gen_random_uuid(),'${personId}',r.id,er.id,now()-interval '1 day'
-             FROM roles r, entity_refs er
-             WHERE r.code='${role}' AND er.organization_id='${organizationId}'
-               AND er.kind='organization';`,
-        );
-
-      // Two organizations, each with a founder.
-      const harbor = await signUp('harbor@example.test', 'Harbor Site');
-      const other = await signUp('other@example.test', 'Other Site');
-      const harborOrg = harbor.site.organizationId;
-      const operationId = harbor.site.operationId;
-      const otherOrg = other.site.organizationId;
-      const harborHeaders = { 'X-Becomuna-Organization': harborOrg };
-      const harborFounder = founderOf(harborOrg);
-      // The founder also authors curriculum for the organization.
-      grant(harborFounder, harborOrg, 'test_curriculum_author', [
-        'write_catalog',
-      ]);
-      credentials.replace(harbor.credential ?? '');
-
-      grant(founderOf(otherOrg), otherOrg, 'test_curriculum_author', [
-        'write_catalog',
-      ]);
-
-      /** Upload and activate a file, then confirm instruction rights to it. */
-      const manage = async (
-        bytes: Buffer,
-        contentType: string,
-        options: { rights?: boolean } = {},
-      ) => {
-        const sha256 = createHash('sha256').update(bytes).digest('hex');
-        stored.set(sha256, { bytes, contentType });
-        const begun = await client.POST('/api/v1/files/uploads/batch', {
-          headers: harborHeaders,
-          body: {
-            operationId,
-            files: [
-              {
-                contentType,
-                size: bytes.length,
-                sha256,
-                idempotencyKey: 'plan-import-' + randomUUID(),
-              },
-            ],
-          },
-        });
-        assert.equal(begun.response.status, 200, JSON.stringify(begun.error));
-        const uploadId = begun.data?.items[0]?.uploadId ?? '';
-        const params = { path: { operationId, uploadId } };
-        const complete = await client.POST(
-          '/api/v1/operations/{operationId}/files/uploads/{uploadId}/complete',
-          { headers: harborHeaders, params },
-        );
-        assert.equal(complete.data?.state, 'verified');
-        const activated = await client.POST(
-          '/api/v1/operations/{operationId}/files/uploads/{uploadId}/activate',
-          { headers: harborHeaders, params },
-        );
-        assert.equal(activated.data?.assetId, uploadId);
-        if (options.rights === false) {
-          return { uploadId, digest: sha256, rightsGrantId: randomUUID() };
-        }
-        const granted = await client.POST('/api/v1/curriculum/rights', {
-          headers: harborHeaders,
-          body: {
-            operationId,
-            assetId: uploadId,
-            idempotencyKey: 'curriculum-rights-' + uploadId,
-          },
-        });
-        assert.equal(granted.response.status, 200);
-        return {
-          uploadId,
-          digest: sha256,
-          rightsGrantId: granted.data?.grantId ?? '',
-        };
-      };
-      const json = (value: unknown, options?: { rights?: boolean }) =>
-        manage(Buffer.from(JSON.stringify(value)), 'application/json', options);
-
-      // Two synthetic courses share one lesson and its reading.
-      const lesson = (key: string, assetKeys: string[]) => ({
-        key,
-        title: 'Lesson ' + key,
-        objectives: ['Explain ' + key],
-        assetKeys,
-        activities: [
-          ...assetKeys
-            .filter((asset) => asset !== 'guide')
-            .map((asset) => ({
-              key: 'open-' + asset,
-              title: 'Open ' + asset,
-              kind: asset === 'film' ? 'video' : 'reading',
-              assetKeys: [asset],
-            })),
-          {
-            key: 'practise',
-            title: 'Practise',
-            kind: 'practice',
-            assetKeys: [],
-          },
-        ],
+      // Two organizations, each with a founder who also imports curriculum,
+      // and a second person who reviews it in the first.
+      const harbor = await foundSite(api, mailbox, {
+        email: 'harbor@example.test',
+        siteName: 'Harbor Site',
       });
-      const selfPaced = (required: string[], optional: string[]) => [
-        {
-          key: 'self-paced',
-          mode: 'self_paced',
-          sessions: [],
-          requiredAssetKeys: required,
-          optionalAssetKeys: optional,
-        },
-      ];
-      const plan = {
-        schemaVersion: 'curriculum-plan/v1',
-        packageKey: 'garden-basics',
-        revision: 1,
-        title: 'Garden basics',
-        modules: [
-          { key: 'start', title: 'Start', lessonKeys: ['soil'] },
-          { key: 'grow', title: 'Grow', lessonKeys: ['water'] },
-        ],
-        lessons: [
-          lesson('soil', ['handout', 'guide']),
-          lesson('water', ['film']),
-        ],
-        assets: [
-          { key: 'handout', title: 'Soil handout', kind: 'reading' },
-          { key: 'film', title: 'Watering film', kind: 'video' },
-          { key: 'guide', title: 'Leader guide', kind: 'guide' },
-        ],
-        courses: [
-          {
-            key: 'full',
-            title: 'Garden course',
-            moduleKeys: ['start', 'grow'],
-            deliveryPlans: selfPaced(['handout', 'film'], ['guide']),
-          },
-          {
-            key: 'short',
-            title: 'Garden taster',
-            moduleKeys: ['start'],
-            deliveryPlans: selfPaced(['handout'], []),
-          },
-        ],
+      const other = await foundSite(api, mailbox, {
+        email: 'other@example.test',
+        siteName: 'Other Site',
+      });
+      const account = await createAccount(api, mailbox, {
+        email: 'reviewer@example.test',
+        purpose: 'personal',
+        givenName: 'Mary',
+        familyName: 'Jackson',
+      });
+      const reviewer = {
+        credential: account.credential ?? '',
+        personId: account.personId,
       };
-      const importPlan = (
-        file: { uploadId: string; rightsGrantId: string },
-        headers: Record<string, string> = harborHeaders,
-        operation = operationId,
-      ) =>
-        client.POST('/api/v1/curriculum/plan-imports', {
-          headers,
-          body: {
-            operationId: operation,
-            uploadId: file.uploadId,
-            rightsGrantId: file.rightsGrantId,
-          },
+      for (const [person, site] of [
+        [other, other],
+        [reviewer, harbor],
+        [harbor, harbor],
+      ] as const) {
+        await giveOrganizationRole(api, {
+          organizationId: site.organizationId,
+          roleCode: 'registrar',
+          administrator: site,
+          person,
         });
-      const readImport = (
-        importId: string,
-        headers: Record<string, string> = harborHeaders,
-        operation = operationId,
-      ) =>
-        client.GET('/api/v1/curriculum/plan-imports/{importId}', {
-          headers,
-          params: { path: { importId }, query: { operationId: operation } },
-        });
+      }
+      const author = curriculumAuthor(api, store, harbor);
+      const stranger = curriculumAuthor(api, store, other);
+      const as = (person: { credential: string }) =>
+        credentials.replace(person.credential);
+      const status = async (result: Promise<{ response: Response }>) =>
+        (await result).response.status;
+
+      const plan = twoCoursePlan();
+      const files = new Map(
+        exampleFiles().map((file) => [file.assetKey, file]),
+      );
+      const example = (assetKey: string) => files.get(assetKey)!;
+      const guide: PlannedFile = {
+        assetKey: 'leader-guide',
+        bytes: Buffer.from(plan.lessons[0]!.teacherGuide ?? ''),
+        contentType: 'text/plain',
+      };
+      const video: PlannedFile = {
+        assetKey: 'm1-l1-video',
+        bytes: Buffer.from('Stands in for a video.'),
+        contentType: 'video/mp4',
+      };
       const courseCount = () =>
         database.read(
-          `SELECT count(*) FROM courses WHERE publisher_id='${harborOrg}'`,
+          `SELECT count(*) FROM courses WHERE publisher_id='${harbor.organizationId}'`,
+        );
+      const linked = (assetId: string, courseVersionId?: string) =>
+        database.read(
+          `SELECT count(*) FROM activity_assets aa
+           JOIN activities a ON a.id=aa.activity_id JOIN lessons l ON l.id=a.lesson_id
+           JOIN course_units u ON u.id=l.unit_id WHERE aa.asset_id='${assetId}'
+           ${courseVersionId ? `AND u.course_version_id='${courseVersionId}'` : ''}`,
         );
 
-      // Nothing is created without rights, or from a plan that is not valid.
-      const unlicensed = await importPlan(await json(plan, { rights: false }));
-      assert.equal(unlicensed.response.status, 404);
-      const broken = await importPlan(
-        await json({ ...plan, assets: plan.assets.slice(1) }),
+      // Nothing is created without rights, from a plan that is not valid, or
+      // from a file that was registered by name and never uploaded.
+      assert.equal(
+        await status(
+          author.importPlan(await author.uploadJson(plan, { rights: false })),
+        ),
+        404,
+      );
+      const broken = await author.importPlan(
+        await author.uploadJson({ ...plan, assets: plan.assets.slice(1) }),
       );
       assert.equal(broken.response.status, 422);
-      assert.match(broken.error?.message ?? '', /handout/);
-      const notJson = await importPlan(
-        await manage(Buffer.from('{'), 'application/json'),
+      assert.match(broken.error?.message ?? '', /m1-l1-reading/);
+      assert.equal(
+        await status(
+          author.importPlan(
+            await author.upload(Buffer.from('{'), 'application/json'),
+          ),
+        ),
+        422,
       );
-      assert.equal(notJson.response.status, 422);
+      const register = async (digest: string, mimeType: string) => {
+        const registered = await client.POST('/api/v1/curriculum/assets', {
+          headers: author.headers,
+          body: {
+            operationId: harbor.operationId,
+            storageKey: `elsewhere/${digest}`,
+            mimeType,
+            digest,
+            idempotencyKey: `curriculum-register-${digest}`,
+          },
+        });
+        assert.ok(registered.data, JSON.stringify(registered.error));
+        const uploadId = registered.data.assetId;
+        return {
+          uploadId,
+          digest,
+          rightsGrantId: await author.grantRights(uploadId),
+        };
+      };
+      const unmanaged = await author.importPlan(
+        await register('a'.repeat(64), 'application/json'),
+      );
+      assert.ok(unmanaged.response.status >= 400);
       assert.equal(courseCount(), '0');
 
-      // The plan becomes private drafts; importing it again changes nothing.
-      const planFile = await json({ ...plan, title: 'Garden basics plan' });
-      const imported = await importPlan(planFile);
+      // A plan is imported whole or not at all: when its second course cannot
+      // be created, its first is not either.
+      const taken = compileCurriculumScaffold(
+        { ...plan, packageKey: 'taken' },
+        harbor.organizationId,
+      ).candidates[1]!.courseId;
+      const holder = await client.POST('/api/v1/curriculum/drafts', {
+        headers: author.headers,
+        body: {
+          operationId: harbor.operationId,
+          title: 'Holds the code',
+          code: `CP-${taken}`,
+          revision: 1,
+          units: [
+            {
+              title: 'Unit',
+              lessons: [
+                {
+                  title: 'Lesson',
+                  activities: [{ title: 'Read', kind: 'reading' }],
+                },
+              ],
+            },
+          ],
+          idempotencyKey: 'holds-the-code',
+        },
+      });
+      assert.ok(holder.data, JSON.stringify(holder.error));
       assert.equal(
-        imported.response.status,
-        200,
-        JSON.stringify(imported.error),
+        await status(
+          author.importPlan(
+            await author.uploadJson({ ...plan, packageKey: 'taken' }),
+          ),
+        ),
+        409,
       );
-      assert.equal(imported.data?.replayed, false);
-      const importId = imported.data?.importId ?? '';
-      const replay = await importPlan(planFile);
-      assert.deepEqual(replay.data, { importId, replayed: true });
-      const conflicting = await importPlan(
-        await json({ ...plan, title: 'A different plan' }),
-      );
-      assert.equal(conflicting.response.status, 409);
-      assert.equal(courseCount(), '2');
+      assert.equal(courseCount(), '1');
+      assert.deepEqual((await author.list()).data?.items, []);
 
-      const before = await readImport(importId);
-      assert.equal(before.response.status, 200, JSON.stringify(before.error));
+      // The plan becomes private drafts; importing it again changes nothing.
+      const planFile = await author.uploadJson(plan);
+      const imported = await author.importPlan(planFile);
+      assert.ok(imported.data, JSON.stringify(imported.error));
+      assert.equal(imported.data.replayed, false);
+      const { importId } = imported.data;
+      assert.deepEqual((await author.importPlan(planFile)).data, {
+        importId,
+        replayed: true,
+      });
+      assert.equal(
+        await status(
+          author.importPlan(
+            await author.uploadJson({ ...plan, title: 'A different plan' }),
+          ),
+        ),
+        409,
+      );
+      assert.equal(courseCount(), '3');
+      assert.equal(
+        database.read(
+          `SELECT count(*) FROM domain_events WHERE aggregate_id='${importId}'
+             AND event_kind='curriculum_plan.scaffolded'`,
+        ),
+        '1',
+      );
+
+      const before = await author.read(importId);
+      assert.ok(before.data, JSON.stringify(before.error));
       assert.equal(before.response.headers.get('cache-control'), 'no-store');
-      assert.ok(before.data);
-      assert.equal(before.data.title, 'Garden basics plan');
+      assert.equal(before.data.title, plan.title);
       assert.deepEqual(
         before.data.courses.map((course) => [
           course.title,
@@ -343,320 +229,449 @@ void test(
           course.activityCount,
         ]),
         [
-          ['Garden course', 'draft', 2, 2, 4],
-          ['Garden taster', 'draft', 1, 1, 2],
+          ['Example: Air quality basics', 'draft', 1, 2, 7],
+          ['Example: Smoke-day planning', 'draft', 1, 1, 3],
         ],
       );
-      assert.deepEqual(
-        before.data.content.map((item) => [
+      // Slides cannot be shown in a reading activity; everything else loads.
+      const contents = async () =>
+        (await author.view(importId)).content.map((item) => [
           item.assetKey,
           item.state,
           item.loadable,
+          item.linkedPlacementCount,
           item.placementCount,
-        ]),
-        [
-          ['handout', 'planned', true, 2],
-          ['film', 'planned', true, 1],
-          ['guide', 'planned', false, 0],
-        ],
-      );
+        ]);
+      assert.deepEqual(await contents(), [
+        ['m1-l1-reading', 'planned', true, 0, 1],
+        ['m1-l1-video', 'planned', true, 0, 3],
+        ['m1-l1-worksheet', 'planned', true, 0, 1],
+        [template, 'planned', true, 0, 2],
+        ['leader-guide', 'planned', true, 0, 3],
+        ['slides', 'planned', false, 0, 1],
+      ]);
+      const [full, smoke] = before.data.courses.map(
+        (course) => course.courseVersionId,
+      ) as [string, string];
       // The drafts are ordinary curriculum of the organization.
-      const courseId = before.data.courses[0]?.courseId ?? '';
       const course = await client.GET(
         '/api/v1/organizations/{organizationId}/curriculum/{courseId}',
         {
-          headers: harborHeaders,
-          params: { path: { organizationId: harborOrg, courseId } },
+          headers: author.headers,
+          params: {
+            path: {
+              organizationId: harbor.organizationId,
+              courseId: before.data.courses[0]!.courseId,
+            },
+          },
         },
       );
       assert.equal(course.data?.versions[0]?.state, 'draft');
 
-      // One reading loads into both courses; a repeat is the same batch.
-      const planDigest = before.data.planDigest;
-      const batch = (
-        batchKey: string,
-        assetKey: string,
-        kind: string,
-        file: { uploadId: string; digest: string; rightsGrantId: string },
-      ) =>
-        json({
-          schemaVersion: 'curriculum-content-batch/v1',
-          packageKey: plan.packageKey,
-          planRevision: 1,
-          planDigest,
-          batchKey,
-          assets: [
-            {
-              assetKey,
-              kind,
-              assetId: file.uploadId,
-              digest: file.digest,
-              rightsGrantId: file.rightsGrantId,
-            },
-          ],
-        });
-      const load = (file: { uploadId: string; rightsGrantId: string }) =>
-        client.POST(
-          '/api/v1/curriculum/plan-imports/{importId}/content-batches',
-          {
-            headers: harborHeaders,
-            params: { path: { importId } },
-            body: {
-              operationId,
-              uploadId: file.uploadId,
-              rightsGrantId: file.rightsGrantId,
-            },
-          },
-        );
-      const handout = await manage(
-        Buffer.from('Synthetic soil handout.'),
-        'text/plain',
-      );
-      const mislabelled = await load(
-        await batch('wrong-type', 'film', 'video', handout),
-      );
-      assert.equal(mislabelled.response.status, 422);
-      const batchFile = await batch('first', 'handout', 'reading', handout);
-      const loaded = await load(batchFile);
-      assert.equal(loaded.response.status, 200, JSON.stringify(loaded.error));
-      assert.equal(loaded.data?.contentCount, 1);
-      assert.equal(loaded.data?.replayed, false);
-      assert.equal((await load(batchFile)).data?.replayed, true);
-      const again = await load(
-        await batch('second', 'handout', 'reading', handout),
-      );
-      assert.equal(again.response.status, 409);
+      // Missing required content blocks approval, not rejection.
+      const releaseOf = async (index: 0 | 1) =>
+        (await author.view(importId)).courses[index]!.release;
+      const empty = await releaseOf(1);
+      assert.deepEqual(empty.blockers, [
+        {
+          assetKey: template,
+          title: 'Household smoke-day plan',
+          reason: 'not_loaded',
+        },
+      ]);
+      assert.deepEqual([empty.ready, empty.review], [false, 'none']);
+      const review = (
+        digest: string,
+        decision?: 'approved' | 'rejected',
+        key?: string,
+      ) => author.review(importId, smoke, digest, decision, key);
+      assert.equal(await status(review(empty.contentDigest)), 422);
+      assert.ok((await review(empty.contentDigest, 'rejected')).data);
+      assert.equal((await releaseOf(1)).review, 'rejected');
+      assert.equal(await status(author.openFile(importId, template)), 404);
 
-      const after = await readImport(importId);
-      assert.deepEqual(
-        after.data?.content.map((item) => [
-          item.state,
-          item.loadable,
-          item.linkedPlacementCount,
-        ]),
-        [
-          ['loaded', false, 2],
-          ['planned', true, 0],
-          ['planned', false, 0],
-        ],
+      // A batch is refused whole when one file is wrong: its type, its kind,
+      // its place, or where it came from.
+      const planned = await author.upload(
+        example(template).bytes,
+        example(template).contentType,
       );
+      const worksheet = example('m1-l1-worksheet');
+      const refusedWith = async (
+        name: string,
+        entry: Parameters<typeof author.batchOf>[2][number],
+      ) => {
+        const batch = await author.batchOf(importId, name, [
+          { assetKey: template, file: planned },
+          entry,
+        ]);
+        const { response } = await author.load(importId, batch);
+        assert.ok(response.status >= 400 && response.status < 500, name);
+        assert.equal(linked(planned.uploadId), '0', name);
+      };
+      const sheet = await author.upload(worksheet.bytes, worksheet.contentType);
+      await refusedWith('wrong-type', { assetKey: 'm1-l1-video', file: sheet });
+      await refusedWith('wrong-kind', {
+        assetKey: 'm1-l1-worksheet',
+        kind: 'reading',
+        file: sheet,
+      });
+      await refusedWith('cannot-hold', {
+        assetKey: 'slides',
+        file: await author.upload(
+          Buffer.from('Stands in for slides.'),
+          'application/pdf',
+        ),
+      });
+      await refusedWith('not-uploaded', {
+        assetKey: 'm1-l1-worksheet',
+        file: await register('b'.repeat(64), 'text/html'),
+      });
+
+      // One file loads into both courses; a repeat is the same batch.
+      const firstBatch = await author.batchOf(importId, 'first', [
+        { assetKey: template, file: planned },
+      ]);
+      const loaded = await author.load(importId, firstBatch);
+      assert.ok(loaded.data, JSON.stringify(loaded.error));
       assert.deepEqual(
-        after.data?.courses.map((item) => [
-          item.deliveryPlans[0]?.requiredLoaded,
-          item.deliveryPlans[0]?.requiredCount,
+        [loaded.data.contentCount, loaded.data.replayed],
+        [1, false],
+      );
+      assert.equal(
+        (await author.load(importId, firstBatch)).data?.replayed,
+        true,
+      );
+      assert.equal(
+        await status(
+          author.load(
+            importId,
+            await author.batchOf(importId, 'second', [
+              { assetKey: template, file: planned },
+            ]),
+          ),
+        ),
+        409,
+      );
+      assert.equal(linked(planned.uploadId), '2');
+      assert.deepEqual((await contents())[3], [
+        template,
+        'loaded',
+        false,
+        2,
+        2,
+      ]);
+      assert.deepEqual(
+        (await author.view(importId)).courses.map(({ deliveryPlans }) => [
+          deliveryPlans[0]?.requiredLoaded,
+          deliveryPlans[0]?.requiredCount,
         ]),
         [
-          [1, 2],
+          [1, 3],
           [1, 1],
         ],
       );
-      assert.equal(
-        database.read(
-          `SELECT count(*) FROM activity_assets WHERE asset_id='${handout.uploadId}'`,
-        ),
-        '2',
-      );
-      const listed = await client.GET('/api/v1/curriculum/plan-imports', {
-        headers: harborHeaders,
-        params: { query: { operationId } },
-      });
       assert.deepEqual(
-        listed.data?.items.map((item) => [
+        (await author.list()).data?.items.map((item) => [
           item.importId,
           item.courseCount,
           item.contentCount,
           item.loadedCount,
         ]),
-        [[importId, 2, 3, 1]],
+        [[importId, 2, 6, 1]],
       );
 
       // An ordinary review does not name the content, so it releases nothing.
-      const courseVersionId = after.data?.courses[1]?.courseVersionId ?? '';
-      const review = await client.POST('/api/v1/curriculum/reviews', {
-        headers: harborHeaders,
+      const versionState = (version: string) =>
+        database.read(
+          `SELECT state FROM course_versions WHERE id='${version}'`,
+        );
+      const ordinary = await client.POST('/api/v1/curriculum/reviews', {
+        headers: author.headers,
         body: {
-          operationId,
-          courseVersionId,
+          operationId: harbor.operationId,
+          courseVersionId: smoke,
           decision: 'approved',
-          idempotencyKey: 'plan-import-review',
+          idempotencyKey: 'ordinary-review',
         },
       });
-      assert.equal(review.response.status, 200, JSON.stringify(review.error));
-      const publish = (idempotencyKey: string) =>
-        client.POST('/api/v1/curriculum/publications', {
-          headers: harborHeaders,
-          body: { operationId, courseVersionId, idempotencyKey },
-        });
-      const versionState = () =>
-        database.read(
-          `SELECT state FROM course_versions WHERE id='${courseVersionId}'`,
-        );
-      assert.equal((await publish('too-early')).response.status, 422);
-      assert.equal(versionState(), 'draft');
+      assert.ok(ordinary.data, JSON.stringify(ordinary.error));
+      assert.equal(await status(author.publish(smoke)), 422);
+      assert.equal(versionState(smoke), 'draft');
+      // The API never lets a caller word the claim. The command behind it
+      // still refuses one that poses as an import review.
+      assert.throws(
+        () =>
+          database.admin(
+            `SELECT set_config('becomuna.actor_person_id',actor_person_id::text,false),
+                    set_config('becomuna.account_id',account_id::text,false)
+               FROM auth_sessions WHERE actor_person_id='${harbor.personId}'
+               ORDER BY authenticated_at DESC LIMIT 1;
+             SELECT r.* FROM auth_sessions s,
+               becomuna_auth.review_curriculum(s.id,s.token_digest,'${harbor.operationId}',
+                 '${smoke}',gen_random_uuid(),'approved',
+                 'curriculum-plan-review/v1:${empty.contentDigest}') r
+              WHERE s.actor_person_id='${harbor.personId}' AND s.revoked_at IS NULL`,
+          ),
+        /curriculum review is invalid/,
+      );
 
-      // The full course still needs its film; the taster is ready.
-      const releaseOf = async (index: number) => {
-        const read = await readImport(importId);
-        const release = read.data?.courses[index]?.release;
-        assert.ok(release, JSON.stringify(read.error));
-        return release;
-      };
-      const full = await releaseOf(0);
-      assert.equal(full.ready, false);
-      assert.deepEqual(full.blockers, [
-        { assetKey: 'film', title: 'Watering film', reason: 'not_loaded' },
-      ]);
-      const taster = await releaseOf(1);
-      assert.equal(taster.ready, true);
-      assert.equal(taster.review, 'outdated');
-      const reviewCourse = (
-        version: string,
-        contentDigest: string,
-        idempotencyKey: string,
-        headers: Record<string, string> = harborHeaders,
-        operation = operationId,
-      ) =>
-        client.POST(
-          '/api/v1/curriculum/plan-imports/{importId}/courses/{courseVersionId}/reviews',
-          {
-            headers,
-            params: { path: { importId, courseVersionId: version } },
-            body: {
-              operationId: operation,
-              decision: 'approved',
-              contentDigest,
-              idempotencyKey,
-            },
-          },
-        );
-      const notReady = await reviewCourse(
-        after.data?.courses[0]?.courseVersionId ?? '',
-        full.contentDigest,
-        'review-full',
-      );
-      assert.equal(notReady.response.status, 422);
-      const stale = await reviewCourse(
-        courseVersionId,
-        '0'.repeat(64),
-        'review-stale',
-      );
-      assert.equal(stale.response.status, 409);
-
-      // The reviewer opens the loaded file, approves the course and publishes it.
-      const openFile = (
-        assetKey: string,
-        headers: Record<string, string> = harborHeaders,
-        operation = operationId,
-      ) =>
-        client.POST(
-          '/api/v1/curriculum/plan-imports/{importId}/content/{assetKey}/download',
-          {
-            headers,
-            params: { path: { importId, assetKey } },
-            body: { operationId: operation },
-          },
-        );
-      const file = await openFile('handout');
-      assert.equal(file.data?.assetId, handout.uploadId);
-      assert.equal(
-        await (await fetch(file.data?.url ?? '')).text(),
-        'Synthetic soil handout.',
-      );
-      assert.equal((await openFile('film')).response.status, 404);
-      const approve = () =>
-        reviewCourse(courseVersionId, taster.contentDigest, 'review-taster');
-      const approved = await approve();
-      assert.equal(
-        approved.response.status,
-        200,
-        JSON.stringify(approved.error),
-      );
-      assert.deepEqual((await approve()).data, approved.data);
-      assert.equal((await releaseOf(1)).review, 'approved');
-      const published = await publish('publish-taster');
-      assert.equal(
-        published.response.status,
-        200,
-        JSON.stringify(published.error),
-      );
-      assert.equal(versionState(), 'published');
-
-      // Later content fills the course still in draft and leaves the other alone.
-      const film = await manage(Buffer.from('Synthetic film.'), 'video/mp4');
-      const filmLoaded = await load(await batch('film', 'film', 'video', film));
-      assert.equal(
-        filmLoaded.response.status,
-        200,
-        JSON.stringify(filmLoaded.error),
-      );
-      const released = await readImport(importId);
+      // The other course still needs two files; this one is ready, and its
+      // earlier rejection was of other content.
+      const incomplete = await releaseOf(0);
       assert.deepEqual(
-        released.data?.courses.map((item) => [item.state, item.release.ready]),
+        incomplete.blockers.map(({ assetKey, reason }) => [assetKey, reason]),
+        [
+          ['m1-l1-reading', 'not_loaded'],
+          ['m1-l1-worksheet', 'not_loaded'],
+        ],
+      );
+      const ready = await releaseOf(1);
+      assert.deepEqual([ready.ready, ready.review], [true, 'outdated']);
+      assert.notEqual(ready.contentDigest, empty.contentDigest);
+      assert.equal(await status(review(empty.contentDigest)), 409);
+
+      // A second person opens the file and approves; a repeat is the same
+      // review, and a different decision is not.
+      as(reviewer);
+      const opened = await author.openFile(importId, template);
+      assert.equal(opened.data?.assetId, planned.uploadId);
+      assert.deepEqual(store.open(opened.data.url), example(template).bytes);
+      const approved = await review(
+        ready.contentDigest,
+        'approved',
+        'approval',
+      );
+      assert.ok(approved.data, JSON.stringify(approved.error));
+      assert.deepEqual(
+        (await review(ready.contentDigest, 'approved', 'approval')).data,
+        approved.data,
+      );
+      assert.equal(
+        await status(review(ready.contentDigest, 'rejected', 'approval')),
+        409,
+      );
+      as(harbor);
+      assert.equal((await releaseOf(1)).review, 'approved');
+
+      // Content loaded after the approval needs a new review.
+      const [film] = await author.loadFiles(importId, 'video', [video]);
+      const changed = await releaseOf(1);
+      assert.deepEqual([changed.ready, changed.review], [true, 'outdated']);
+      assert.equal(await status(author.publish(smoke)), 422);
+      as(reviewer);
+      assert.ok((await review(changed.contentDigest)).data);
+      as(harbor);
+      const published = await author.publish(smoke);
+      assert.ok(published.data, JSON.stringify(published.error));
+      assert.deepEqual(
+        [versionState(smoke), versionState(full)],
+        ['published', 'draft'],
+      );
+      const manifest = (version: string) =>
+        database.read(
+          `SELECT string_agg(m.approved_by::text||' '||i.asset_id::text,E'\\n' ORDER BY i.asset_id::text)
+           FROM content_manifests m JOIN content_manifest_items i ON i.manifest_id=m.id
+           WHERE m.course_version_id='${version}'`,
+        );
+      const approvedFiles = (by: string, assetIds: string[]) =>
+        [...assetIds]
+          .sort()
+          .map((assetId) => `${by} ${assetId}`)
+          .join('\n');
+      assert.equal(
+        manifest(smoke),
+        approvedFiles(reviewer.personId, [
+          planned.uploadId,
+          film!.file.uploadId,
+        ]),
+      );
+      assert.equal(
+        await status(review(changed.contentDigest, 'rejected')),
+        422,
+      );
+
+      // Later content reaches the draft and leaves the published course alone.
+      const [reading] = await author.loadFiles(importId, 'rest', [
+        example('m1-l1-reading'),
+        worksheet,
+        guide,
+      ]);
+      const guideId = database.read(
+        `SELECT DISTINCT aa.asset_id FROM activity_assets aa JOIN assets a ON a.id=aa.asset_id
+         WHERE a.mime_type='text/plain'`,
+      );
+      assert.deepEqual(
+        [linked(guideId, full), linked(guideId, smoke)],
+        ['2', '0'],
+      );
+      assert.deepEqual(
+        (await author.view(importId)).courses.map((item) => [
+          item.state,
+          item.release.ready,
+        ]),
         [
           ['draft', true],
           ['published', true],
         ],
       );
-      assert.equal(released.data?.content[0]?.state, 'loaded');
 
-      // An operation workspace is refused before anything is read.
-      const narrow = await readImport(importId, {
-        ...harborHeaders,
-        'X-Becomuna-Operation': operationId,
+      // An importer may approve their own course. Once a later revision is
+      // imported, though, the older draft is not published any more.
+      const complete = await releaseOf(0);
+      assert.ok(
+        (await author.review(importId, full, complete.contentDigest)).data,
+      );
+      const revised = await author.importPlan(
+        await author.uploadJson({ ...plan, revision: 2 }),
+      );
+      assert.ok(revised.data, JSON.stringify(revised.error));
+      const overtaken = await author.publish(full);
+      assert.equal(overtaken.response.status, 422);
+      assert.match(overtaken.error?.message ?? '', /later revision/i);
+      assert.equal(versionState(full), 'draft');
+      assert.ok((await author.discard(revised.data.importId)).data);
+
+      // A workspace for one operation has no authority over imports.
+      const organizationHeaders = { ...author.headers };
+      Object.assign(author.headers, {
+        'X-Becomuna-Operation': harbor.operationId,
       });
-      assert.equal(narrow.response.status, 403);
+      for (const attempt of [
+        () => author.read(importId),
+        () => author.list(),
+        () => author.check(plan),
+        () => author.load(importId, firstBatch),
+        () => author.discard(importId),
+      ]) {
+        assert.equal(await status(attempt()), 403);
+      }
+      Reflect.deleteProperty(author.headers, 'X-Becomuna-Operation');
+      assert.deepEqual(author.headers, organizationHeaders);
 
-      // Withdrawn rights show at once and stop further loading.
+      // Another organization's author can use none of it, from their own
+      // workspace or from this one, nor carry its files into a revision.
+      as(other);
+      for (const attempt of [
+        () => stranger.read(importId),
+        () => stranger.importPlan(planFile),
+        () => stranger.load(importId, firstBatch),
+        () => stranger.openFile(importId, template),
+        () => stranger.review(importId, full, complete.contentDigest),
+        () => stranger.discard(importId),
+        () => author.read(importId),
+        () => author.discard(importId),
+      ]) {
+        assert.equal(await status(attempt()), 404);
+      }
+      assert.deepEqual((await stranger.list()).data?.items, []);
+      assert.equal(
+        await status(
+          stranger.importPlan(
+            await stranger.uploadJson({ ...plan, revision: 2 }),
+          ),
+        ),
+        422,
+      );
+      const own = await stranger.importPlan(await stranger.uploadJson(plan));
+      assert.ok(own.data, JSON.stringify(own.error));
+      assert.ok(
+        (await stranger.view(own.data.importId)).content.every(
+          (item) => item.state === 'planned',
+        ),
+      );
+      // A draft that something else refers to is not discarded.
+      const offering = await client.POST('/api/v1/offerings/publications', {
+        headers: stranger.headers,
+        body: {
+          operationId: other.operationId,
+          programTitle: 'Clean air',
+          offeringTitle: 'Clean air',
+          description: 'Asks for a course that is still being written.',
+          revision: 1,
+          creditEligible: false,
+          idempotencyKey: 'clean-air-offering',
+        },
+      });
+      assert.ok(offering.data, JSON.stringify(offering.error));
+      const required = await client.POST('/api/v1/learning-requirements', {
+        headers: stranger.headers,
+        body: {
+          operationId: other.operationId,
+          offeringVersionId: offering.data.offeringVersionId,
+          requiredCourseVersionId: (await stranger.view(own.data.importId))
+            .courses[1]!.courseVersionId,
+          rule: {},
+          idempotencyKey: 'clean-air-requirement',
+        },
+      });
+      assert.ok(required.data, JSON.stringify(required.error));
+      const inUse = await stranger.view(own.data.importId);
+      const kept = await stranger.discard(own.data.importId);
+      assert.equal(kept.response.status, 422);
+      assert.match(kept.error?.message ?? '', /uses a draft from this plan/);
+      assert.deepEqual(await stranger.view(own.data.importId), inUse);
+      as(harbor);
+
+      // The readback counts real links instead of trusting the import record.
+      // Nothing in the product removes one, so the loss is made here.
+      const [lostActivity] = (
+        await client.GET(
+          '/api/v1/curriculum/versions/{courseVersionId}/lessons',
+          {
+            headers: author.headers,
+            params: { path: { courseVersionId: full } },
+          },
+        )
+      ).data!.items[1]!.activities.slice(1);
       database.admin(
-        `UPDATE asset_rights_grants SET revoked_at=now(),revoked_by='${harborFounder}'
-           WHERE id='${planFile.rightsGrantId}'`,
+        `DELETE FROM activity_assets WHERE asset_id='${planned.uploadId}'
+           AND activity_id='${lostActivity!.activityId}'`,
       );
-      const lapsed = await readImport(importId);
-      assert.equal(lapsed.data?.sourceRightsCurrent, false);
-      assert.equal(lapsed.data?.content[0]?.state, 'rights_lapsed');
-      assert.equal(lapsed.data?.courses[0]?.release.ready, false);
-      assert.equal((await openFile('handout')).response.status, 200);
-      assert.equal((await load(batchFile)).response.status, 422);
+      assert.deepEqual((await contents())[3], [
+        template,
+        'placement_missing',
+        false,
+        1,
+        2,
+      ]);
+      assert.deepEqual(
+        (await releaseOf(0)).blockers.map(({ reason }) => reason),
+        ['not_placed'],
+      );
+      assert.equal(await status(author.publish(full)), 422);
+      assert.equal(await status(author.load(importId, firstBatch)), 422);
 
-      // Another organization's author cannot read, import or list any of it.
-      credentials.replace(other.credential ?? '');
-      const otherHeaders = { 'X-Becomuna-Organization': otherOrg };
-      const otherOperation = other.site.operationId;
-      assert.equal(
-        (await readImport(importId, otherHeaders, otherOperation)).response
-          .status,
-        404,
+      // Withdrawn rights show at once and stop publication and loading. No
+      // API operation withdraws instruction rights yet.
+      const withdraw = (rightsGrantId: string) =>
+        database.admin(
+          `UPDATE asset_rights_grants SET revoked_at=now(),revoked_by='${harbor.personId}'
+             WHERE id='${rightsGrantId}'`,
+        );
+      withdraw(reading!.file.rightsGrantId);
+      const lapsed = await author.view(importId);
+      assert.equal(lapsed.content[0]?.state, 'rights_lapsed');
+      assert.deepEqual(
+        lapsed.courses[0]?.release.blockers.map(({ assetKey, reason }) => [
+          assetKey,
+          reason,
+        ]),
+        [
+          ['m1-l1-reading', 'rights_lapsed'],
+          [template, 'not_placed'],
+        ],
       );
-      assert.equal((await readImport(importId)).response.status, 404);
-      assert.equal(
-        (await importPlan(planFile, otherHeaders, otherOperation)).response
-          .status,
-        404,
-      );
-      assert.equal(
-        (await openFile('handout', otherHeaders, otherOperation)).response
-          .status,
-        404,
-      );
-      assert.equal(
-        (
-          await reviewCourse(
-            courseVersionId,
-            taster.contentDigest,
-            'review-foreign',
-            otherHeaders,
-            otherOperation,
-          )
-        ).response.status,
-        404,
-      );
-      const otherList = await client.GET('/api/v1/curriculum/plan-imports', {
-        headers: otherHeaders,
-        params: { query: { operationId: otherOperation } },
-      });
-      assert.deepEqual(otherList.data?.items, []);
+      assert.equal(await status(author.publish(full)), 422);
+      withdraw(planFile.rightsGrantId);
+      const closed = await author.view(importId);
+      assert.equal(closed.sourceRightsCurrent, false);
+      assert.equal(closed.courses[0]?.release.ready, false);
+      assert.equal(await status(author.openFile(importId, template)), 200);
+      assert.equal(await status(author.load(importId, firstBatch)), 422);
+      assert.ok((await author.importPlan(planFile)).response.status >= 400);
     } finally {
-      bucket.close();
+      store.stop();
       await api?.close();
     }
   },
