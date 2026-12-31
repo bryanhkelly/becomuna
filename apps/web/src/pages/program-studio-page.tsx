@@ -16,6 +16,7 @@ import {
 } from '@becomuna/brentwood/pages';
 import { useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { WritingHelp } from '../components/writing-help.js';
 import {
   formErrors,
   useAdministrationForm,
@@ -24,6 +25,12 @@ import { unwrap } from '../lib/api.js';
 import { useKeepDeviceDraft } from '../lib/device-draft.js';
 import { useDeviceDraftKey } from '../lib/device-draft-key.js';
 import { readDeviceDraft } from '../lib/device-draft-storage.js';
+import {
+  listDraft,
+  pageSection,
+  pageSections,
+  withPageSection,
+} from '../lib/writing-help.js';
 import { commandState, queryView } from '../lib/page-state.js';
 import {
   answeredAudience,
@@ -266,27 +273,47 @@ export function NewProgramStudioPage() {
           form: audience,
         };
   return (
-    <ProgramStudioView
-      frameId="main-content"
-      programName={step === 'start' ? undefined : start.title.trim()}
-      steps={steps(step, step === 'audience' ? ['start'] : [])}
-      onStepChange={(id) => {
-        if (id === 'start') setStep('start');
-        else if (id === 'audience' && !Object.keys(startErrors).length)
-          setStep('audience');
-      }}
-      state={queryView(
-        options.error != null ? options : blueprints,
-        'Loading Program Studio.',
-        'Program Studio could not be loaded.',
-      )}
-      onRetry={() => {
-        void options.refetch().catch(() => undefined);
-        void blueprints.refetch().catch(() => undefined);
-      }}
-      step={view}
-      back={{ label: 'Back to programs', href: '/programs' }}
-    />
+    <>
+      <ProgramStudioView
+        frameId="main-content"
+        programName={step === 'start' ? undefined : start.title.trim()}
+        steps={steps(step, step === 'audience' ? ['start'] : [])}
+        onStepChange={(id) => {
+          if (id === 'start') setStep('start');
+          else if (id === 'audience' && !Object.keys(startErrors).length)
+            setStep('audience');
+        }}
+        state={queryView(
+          options.error != null ? options : blueprints,
+          'Loading Program Studio.',
+          'Program Studio could not be loaded.',
+        )}
+        onRetry={() => {
+          void options.refetch().catch(() => undefined);
+          void blueprints.refetch().catch(() => undefined);
+        }}
+        step={view}
+        back={{ label: 'Back to programs', href: '/programs' }}
+      />
+      {step === 'start' && organizationId ? (
+        <WritingHelp
+          organizationId={organizationId}
+          target={{ kind: 'program' }}
+          title="Help me describe the program"
+          notePlaceholder="A 12-week course for adults who want to lead in their neighborhood"
+          context={{ title: start.title }}
+          parts={[
+            {
+              name: 'description',
+              label: 'Description',
+              text: start.description,
+              use: (description) =>
+                startForm.onDraftChange({ ...start, description }),
+            },
+          ]}
+        />
+      ) : null}
+    </>
   );
 }
 
@@ -886,31 +913,77 @@ function ProgramStudio({ programId }: { programId: string }) {
                           ...(locked ? { locked } : {}),
                         };
   return (
-    <ProgramStudioView
-      frameId="main-content"
-      programName={data?.title}
-      steps={steps(current, complete)}
-      onStepChange={(id) => {
-        if (builtSteps.includes(id as StepId))
-          setSearch({ step: id }, { replace: true });
-      }}
-      state={queryView(
-        configuration.error != null
-          ? configuration
-          : options.error != null
-            ? options
-            : options.data === undefined
+    <>
+      <ProgramStudioView
+        frameId="main-content"
+        programName={data?.title}
+        steps={steps(current, complete)}
+        onStepChange={(id) => {
+          if (builtSteps.includes(id as StepId))
+            setSearch({ step: id }, { replace: true });
+        }}
+        state={queryView(
+          configuration.error != null
+            ? configuration
+            : options.error != null
               ? options
-              : configuration,
-        'Loading Program Studio.',
-        'This program could not be loaded.',
-      )}
-      onRetry={() => {
-        void configuration.refetch().catch(() => undefined);
-        void options.refetch().catch(() => undefined);
-      }}
-      step={view}
-      back={{ label: 'Back to the program', href: programPath(programId) }}
-    />
+              : options.data === undefined
+                ? options
+                : configuration,
+          'Loading Program Studio.',
+          'This program could not be loaded.',
+        )}
+        onRetry={() => {
+          void configuration.refetch().catch(() => undefined);
+          void options.refetch().catch(() => undefined);
+        }}
+        step={view}
+        back={{ label: 'Back to the program', href: programPath(programId) }}
+      />
+      {current === 'website' && writable && settings ? (
+        <WritingHelp
+          organizationId={organizationId}
+          target={{ kind: 'program', subjectId: programId }}
+          title="Help me write this page"
+          notePlaceholder="Warm and direct, for adults who have been away from school"
+          disabled={page.command.kind === 'pending'}
+          parts={[
+            {
+              name: 'headline',
+              label: 'Headline',
+              text: page.draft.headline,
+              use: (headline) =>
+                page.onDraftChange({ ...page.draft, headline }),
+            },
+            {
+              name: 'summary',
+              label: 'Summary',
+              text: page.draft.summary,
+              use: (summary) => page.onDraftChange({ ...page.draft, summary }),
+            },
+            {
+              name: 'highlights',
+              label: 'Highlights',
+              text: page.draft.highlights.join('\n'),
+              use: (text) =>
+                page.onDraftChange({
+                  ...page.draft,
+                  highlights: listDraft(text).slice(0, 6),
+                }),
+            },
+            ...pageSections.map(({ name, heading }) => ({
+              name,
+              label: `Section “${heading}”`,
+              text: pageSection(page.draft.sections, heading),
+              use: (text: string) =>
+                page.onDraftChange({
+                  ...page.draft,
+                  sections: withPageSection(page.draft.sections, heading, text),
+                }),
+            })),
+          ]}
+        />
+      ) : null}
+    </>
   );
 }
