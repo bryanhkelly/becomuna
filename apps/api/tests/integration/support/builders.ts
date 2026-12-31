@@ -760,6 +760,8 @@ export async function allowGrading(
     teacherId: string;
     roleAssignmentId: string;
     key: string;
+    /** Recording grades and reading them are granted apart. */
+    permission?: 'read_gradebook' | 'write_gradebook';
   },
 ): Promise<string> {
   const { organizationId, operationId } = input;
@@ -782,7 +784,7 @@ export async function allowGrading(
         classEnrollmentId: input.classEnrollmentId,
         granteeId: input.teacherId,
         roleAssignmentId: input.roleAssignmentId,
-        permission: 'write_gradebook',
+        permission: input.permission ?? 'write_gradebook',
         evidenceVersionId: versionId,
         validTo: day(20),
         attestation:

@@ -329,11 +329,98 @@ void test(
       assert.equal((await end(placement, occurrenceId)).response.status, 404);
       ok('end', await end(placement, later.occurrenceId));
 
+      // Afterwards the teacher compares the rooms. A grade counts only for a
+      // learner whose grades they may open.
+      const measures = () =>
+        client.GET('/api/v1/classes/{classId}/room-measures', {
+          headers,
+          params: { path: { classId: school.classId } },
+        });
+      await school.letTeacherGrade(bo);
+      as(teacher);
+      assert.equal(ok('nothing finished', await measures()).sessions, 0);
+      ok(
+        'finish',
+        await client.POST('/api/v1/class-sessions/{occurrenceId}/finish', {
+          headers,
+          params: path,
+          body: { runId, eventId: randomUUID(), requestId: randomUUID() },
+        }),
+      );
+      const { itemId } = ok(
+        'graded work',
+        await client.POST('/api/v1/classes/{classId}/gradebook-items', {
+          headers,
+          params: { path: { classId: school.classId } },
+          body: {
+            title: 'Listening exercise',
+            category: 'offline_work',
+            maxPoints: '50',
+            countsAt: new Date(Date.now() - 3_600_000).toISOString(),
+            idempotencyKey: 'listening-exercise',
+          },
+        }),
+      );
+      const { response: graded } = await client.POST(
+        '/api/v1/classes/{classId}/gradebook-items/{itemId}/results',
+        {
+          headers,
+          params: { path: { classId: school.classId, itemId } },
+          body: {
+            classEnrollmentId: bo,
+            expectedHead: 0,
+            idempotencyKey: 'listening-exercise-bo',
+            disposition: 'scored',
+            points: '40',
+          },
+        },
+      );
+      assert.equal(graded.status, 200);
+      const compared = ok('measures', await measures());
+      assert.equal(compared.sessions, 1);
+      assert.ok(compared.complete && compared.gradesShown);
+      const summary = (item: (typeof compared)['overall']) => [
+        item.learners,
+        item.expected,
+        item.marked,
+        item.present,
+        item.asked,
+        item.answered,
+        item.graded,
+        item.averagePercent,
+      ];
+      const inRoom = (spaceId: string) => {
+        const room = compared.rooms.find((item) => item.spaceId === spaceId);
+        assert.ok(room);
+        return [
+          ...summary(room),
+          room.connectionTrouble,
+          room.equipmentTrouble,
+          room.helpCalls,
+        ];
+      };
+      assert.deepEqual(inRoom(north), [1, 1, 1, 1, 1, 0, 0, null, 0, 0, 0]);
+      assert.deepEqual(inRoom(south).slice(0, 9), [1, 1, 1, 1, 1, 1, 1, 80, 1]);
+      assert.equal(inRoom(south)[10], 1);
+      // Ada was expected too, and nobody said where she takes part.
+      assert.deepEqual(summary(compared.overall), [3, 3, 2, 2, 2, 1, 1, 80]);
+      assert.deepEqual(
+        compared.rooms
+          .filter((item) => item.place === 'unknown')
+          .map((item) => [item.learners, item.marked]),
+        [[1, 0]],
+      );
+      as(coordinator);
+      assert.equal((await measures()).response.status, 404);
+      as(school.relief);
+      assert.equal((await measures()).response.status, 404);
+
       // Learners and people from elsewhere see none of it.
       const learner = learners[0];
       assert.ok(learner);
       as(learner);
       assert.equal((await read()).response.status, 404);
+      assert.equal((await measures()).response.status, 404);
       assert.equal(
         (await report({ spaceId: south, note: 'Hello' })).response.status,
         404,

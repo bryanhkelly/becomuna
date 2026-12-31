@@ -3,9 +3,11 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import {
   accountMailbox,
+  allowGrading,
   appointTeacher,
   contextHeaders,
   createAccount,
+  fileStore,
   giveSiteAddress,
   joinClass,
   offerProgram,
@@ -56,13 +58,19 @@ export interface TwoRoomClass {
   addAda: () => Promise<string>;
   recordAdaAsAdult: () => Promise<unknown>;
   person: (givenName: string) => Promise<Account>;
+  /** Lets the teacher grade one learner. */
+  letTeacherGrade: (classEnrollmentId: string) => Promise<void>;
 }
 
 export async function openTwoRoomClass(
   database: string,
 ): Promise<TwoRoomClass> {
   const mailbox = accountMailbox();
-  const api = await startDisposableApi({ database, app: mailbox.options });
+  const files = fileStore();
+  const api = await startDisposableApi({
+    database,
+    app: { ...mailbox.options, ...files.options },
+  });
   try {
     const { client } = api;
     const headers = contextHeaders(ORGANIZATION, OPERATION);
@@ -158,7 +166,7 @@ export async function openTwoRoomClass(
       }),
     );
     const staff = { organizationId: ORGANIZATION, operationId: OPERATION };
-    await appointTeacher(api, {
+    const roleAssignmentId = await appointTeacher(api, {
       ...staff,
       classId,
       administrator: { credential: coordinator.credential ?? '' },
@@ -282,6 +290,18 @@ export async function openTwoRoomClass(
         );
       return { occurrenceId, eventId };
     };
+    const letTeacherGrade = async (classEnrollmentId: string) => {
+      for (const permission of ['read_gradebook', 'write_gradebook'] as const)
+        await allowGrading(api, files, {
+          permission,
+          ...staff,
+          classEnrollmentId,
+          administrator: { credential: coordinator.credential ?? '' },
+          teacherId: teacher.personId,
+          roleAssignmentId,
+          key: `listening-${permission}`,
+        });
+    };
     /** Ada, of the foundation seed, whose age nobody has recorded. */
     const addAda = async () => {
       await api.signIn('learner-a');
@@ -315,6 +335,7 @@ export async function openTwoRoomClass(
       addAda,
       recordAdaAsAdult,
       person,
+      letTeacherGrade,
     };
   } catch (error) {
     await api.close();

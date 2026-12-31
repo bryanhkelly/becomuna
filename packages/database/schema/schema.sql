@@ -135001,6 +135001,89 @@ BEGIN
   RETURN p_id;
 END $$;
 
+-- ---------------------------------------------------------------------------
+-- 10. How each room of a class is doing
+-- ---------------------------------------------------------------------------
+-- For the class's own teachers, who read all of this per learner already. The
+-- last 40 sessions count. A learner belongs to the room of their latest
+-- session for the average grade, which is the gradebook's own percentage and
+-- only includes learners whose grades the reader may open.
+CREATE FUNCTION becomuna_auth.class_room_measures(p_class uuid)
+RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_grades boolean; v_result jsonb;
+BEGIN
+  IF NOT EXISTS(
+    SELECT 1 FROM class_staff_assignments ca JOIN classes c ON c.id=ca.class_id JOIN deployments d ON d.id=c.deployment_id
+    WHERE ca.class_id=p_class AND ca.person_id=becomuna_auth.actor() AND ca.role IN ('teacher','instructor')
+      AND ca.valid_from<=now() AND (ca.valid_to IS NULL OR ca.valid_to>now())
+      AND becomuna_auth.has_role_permission(d.operation_id,d.id,c.id,'manage_delivery')
+  ) THEN RETURN NULL; END IF;
+  v_grades:=becomuna_auth.is_class_grader(p_class);
+  WITH held AS MATERIALIZED (
+    SELECT s.id,e.starts_at,row_number() OVER (ORDER BY e.starts_at DESC,s.id) AS n
+    FROM class_sessions s JOIN calendar_events e ON e.id=s.event_id
+    WHERE s.class_id=p_class AND s.state='completed' ORDER BY e.starts_at DESC,s.id LIMIT 41
+  ), counted AS MATERIALIZED (SELECT * FROM held WHERE n<=40),
+  questions AS MATERIALIZED (
+    SELECT h.id AS session_id,rel.id AS release_id FROM counted h
+    JOIN session_delivery_runs r ON r.session_id=h.id JOIN session_activity_releases rel ON rel.run_id=r.id
+  ), seats AS MATERIALIZED (
+    SELECT h.id AS session_id,h.starts_at,sp.class_enrollment_id,place.space_id,coalesce(place.known,false) AS placed,
+      att.state AS mark,coalesce(att.state IN ('present','late','partial'),false) AS there,
+      (SELECT count(*) FROM questions q WHERE q.session_id=h.id) AS asked,
+      (SELECT count(DISTINCT resp.release_id) FROM questions q JOIN session_activity_responses resp ON resp.release_id=q.release_id
+        WHERE q.session_id=h.id AND resp.participant_id=sp.id) AS answered
+    FROM counted h JOIN session_participants sp ON sp.session_id=h.id
+    LEFT JOIN LATERAL (SELECT l.space_id,true AS known
+      FROM becomuna_auth.session_learner_room(h.id,sp.class_enrollment_id) l) place ON true
+    LEFT JOIN session_attendance att ON att.participant_id=sp.id AND att.is_current
+  ), latest AS MATERIALIZED (
+    SELECT DISTINCT ON (x.class_enrollment_id) x.class_enrollment_id,x.space_id,x.placed FROM seats x
+    ORDER BY x.class_enrollment_id,x.starts_at DESC,x.session_id
+  ), grades AS MATERIALIZED (
+    SELECT l.space_id,l.placed,g.percentage FROM latest l JOIN class_enrollments ce ON ce.id=l.class_enrollment_id
+    CROSS JOIN LATERAL becomuna_auth.class_current_grade(ce.id,false) g
+    WHERE v_grades AND ce.credit_mode<>'audit' AND ce.state IN ('active','completed') AND g.percentage IS NOT NULL
+      AND becomuna_auth.effective_grant(ce.person_id,ce.operation_id,ce.deployment_id,ce.class_id,'read_gradebook')
+  ), reports AS MATERIALIZED (
+    SELECT u.space_id,count(DISTINCT u.session_id) FILTER (WHERE u.connection IN ('lost','unstable')) AS troubled,
+      count(DISTINCT u.session_id) FILTER (WHERE u.equipment='problem') AS broken,
+      count(DISTINCT u.session_id) FILTER (WHERE u.needs_help) AS helped
+    FROM session_room_updates u JOIN counted h ON h.id=u.session_id WHERE u.space_id IS NOT NULL GROUP BY u.space_id
+  ), places AS (
+    SELECT x.space_id,x.placed FROM seats x
+    UNION SELECT r.space_id,true FROM counted h CROSS JOIN LATERAL becomuna_auth.session_rooms(h.id) r
+  ), totals AS (
+    SELECT p.space_id,p.placed,
+      (SELECT count(DISTINCT x.class_enrollment_id) FROM latest x WHERE x.space_id IS NOT DISTINCT FROM p.space_id AND x.placed=p.placed) AS learners,
+      s.*,g.*
+    FROM places p
+    CROSS JOIN LATERAL (SELECT count(DISTINCT x.session_id) AS sessions,count(x.session_id) AS expected,
+        count(x.mark) AS marked,count(*) FILTER (WHERE x.there) AS present,
+        coalesce(sum(x.asked) FILTER (WHERE x.there),0) AS asked,coalesce(sum(least(x.answered,x.asked)) FILTER (WHERE x.there),0) AS answered
+      FROM seats x WHERE x.space_id IS NOT DISTINCT FROM p.space_id AND x.placed=p.placed) s
+    CROSS JOIN LATERAL (SELECT count(*) AS graded,round(avg(x.percentage),1) AS average
+      FROM grades x WHERE x.space_id IS NOT DISTINCT FROM p.space_id AND x.placed=p.placed) g
+  )
+  SELECT jsonb_build_object(
+    'sessions',(SELECT count(*) FROM counted),'complete',(SELECT count(*) FROM held)<=40,'gradesShown',v_grades,
+    'overall',(SELECT jsonb_build_object('learners',(SELECT count(*) FROM latest),'expected',count(*),
+        'marked',count(x.mark),'present',count(*) FILTER (WHERE x.there),
+        'asked',coalesce(sum(x.asked) FILTER (WHERE x.there),0),'answered',coalesce(sum(least(x.answered,x.asked)) FILTER (WHERE x.there),0),
+        'graded',(SELECT count(*) FROM grades),'averagePercent',(SELECT round(avg(g.percentage),1) FROM grades g)) FROM seats x),
+    'rooms',coalesce((SELECT jsonb_agg(jsonb_build_object('spaceId',t.space_id,
+        'place',CASE WHEN NOT t.placed THEN 'unknown' WHEN t.space_id IS NULL THEN 'online' ELSE 'room' END,
+        'name',sp.name,'siteName',si.name,'sessions',t.sessions,'learners',t.learners,'expected',t.expected,'marked',t.marked,
+        'present',t.present,'asked',t.asked,'answered',t.answered,'graded',t.graded,'averagePercent',t.average,
+        'connectionTrouble',coalesce(r.troubled,0),'equipmentTrouble',coalesce(r.broken,0),'helpCalls',coalesce(r.helped,0))
+        ORDER BY t.placed DESC,t.space_id IS NULL,si.name,sp.name,t.space_id)
+      FROM totals t LEFT JOIN spaces sp ON sp.id=t.space_id LEFT JOIN sites si ON si.id=sp.site_id
+      LEFT JOIN reports r ON r.space_id=t.space_id),'[]'::jsonb))
+  INTO v_result;
+  RETURN v_result;
+END $$;
+
 REVOKE ALL ON FUNCTION becomuna_auth.session_rooms(uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION becomuna_auth.session_learner_room(uuid, uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION becomuna_auth.session_expected_learners(uuid) FROM PUBLIC;
@@ -135026,6 +135109,7 @@ REVOKE ALL ON FUNCTION becomuna_auth.session_substitute_choices(uuid) FROM PUBLI
 REVOKE ALL ON FUNCTION becomuna_auth.session_teaching_staff(uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION becomuna_auth.substitute_session_staff(uuid, text, uuid, uuid, uuid, uuid, text, boolean) FROM PUBLIC;
 REVOKE ALL ON FUNCTION becomuna_auth.record_held_session(uuid, text, uuid, uuid, timestamptz, timestamptz, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.class_room_measures(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION becomuna_auth.session_room_overview(uuid) TO becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.session_room_staff_choices(uuid) TO becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.place_session_room_staff(uuid, text, uuid, uuid, uuid, uuid, uuid, text, boolean, boolean) TO becomuna_app;
@@ -135037,5 +135121,6 @@ GRANT EXECUTE ON FUNCTION becomuna_auth.session_substitute_choices(uuid) TO beco
 GRANT EXECUTE ON FUNCTION becomuna_auth.session_teaching_staff(uuid) TO becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.substitute_session_staff(uuid, text, uuid, uuid, uuid, uuid, text, boolean) TO becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.record_held_session(uuid, text, uuid, uuid, timestamptz, timestamptz, text) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.class_room_measures(uuid) TO becomuna_app;
 
 COMMIT;
