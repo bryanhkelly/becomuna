@@ -1389,7 +1389,11 @@
         "createStaffAssignmentFileDownload",
         "createStaffCurriculumFileDownload",
         "getUploadedDocumentVersions",
-        "createUploadedDocumentDownload"
+        "createUploadedDocumentDownload",
+        "reserveRecognitionFile",
+        "finishRecognitionFile",
+        "downloadRecognitionFile",
+        "removeRecognitionFile"
       ],
       "dependency_ids": ["AUTH-01", "AUTH-05", "REL-01"],
       "consumers": [
@@ -1406,6 +1410,7 @@
         "apps/api/tests/file-configuration.test.ts",
         "packages/database/schema/scenarios/file_platform.sql",
         "apps/api/tests/integration/learning-journeys.test.ts",
+        "apps/api/tests/integration/prior-learning.test.ts",
         "apps/api/tests/integration/programs-enrollment.test.ts",
         "apps/api/tests/integration/launch-workflows.test.ts"
       ],
@@ -1438,7 +1443,11 @@
           "createStaffAssignmentFileDownload",
           "createStaffCurriculumFileDownload",
           "getUploadedDocumentVersions",
-          "createUploadedDocumentDownload"
+          "createUploadedDocumentDownload",
+          "reserveRecognitionFile",
+          "finishRecognitionFile",
+          "downloadRecognitionFile",
+          "removeRecognitionFile"
         ]
       }
     },
