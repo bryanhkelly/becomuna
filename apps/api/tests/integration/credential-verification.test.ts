@@ -738,6 +738,37 @@ void test(
       assert.equal(taken.response.status, 200, JSON.stringify(taken.error));
       api.credentials.replace('');
       assert.equal(await isWithdrawn(status), true);
+
+      // Taken back by mistake: a person issues it again in place of that one.
+      as(issuer);
+      const reissued = await client.POST(
+        '/api/v1/classes/{classId}/credential-issuances',
+        {
+          params: { path: { classId } },
+          body: {
+            versionId: badgeVersionId,
+            outcomeId: corrected.data?.outcomeId ?? '',
+            priorIssuanceId: badgeId,
+            idempotencyKey: 'listener-badge-again',
+          },
+        },
+      );
+      assert.equal(
+        reissued.response.status,
+        201,
+        JSON.stringify(reissued.error),
+      );
+      as(learner);
+      assert.ok(
+        (
+          await client.GET('/api/v1/my-learning/credentials', {
+            params: { query: {} },
+          })
+        ).data?.items.some(
+          (item) =>
+            item.id === reissued.data?.issuanceId && item.status === 'current',
+        ),
+      );
     } finally {
       globalThis.fetch = realFetch;
       await api.close();

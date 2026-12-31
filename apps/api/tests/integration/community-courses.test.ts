@@ -156,6 +156,7 @@ void test(
         siteId,
         title: 'AI for Everyday Life',
         key: 'community',
+        admission: 'direct',
       });
       const { deploymentId } = expectOk(
         'program placement',
