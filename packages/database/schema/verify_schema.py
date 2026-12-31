@@ -143,6 +143,8 @@ PRIVATE_EVIDENCE = {"learning_requirement_sections", "learning_requirement_place
     "admission_requirements", "admission_questions", "application_question_answers", "application_references",
     # Forward 0291 an offer or enrollment put off: restricted commands only.
     "enrollment_deferrals",
+    # Forward 0292 when a program takes applications: restricted commands only.
+    "application_windows",
     # Forward 0238 family purchase retries: restricted commands only.
     "material_purchase_retry_keys",
 }

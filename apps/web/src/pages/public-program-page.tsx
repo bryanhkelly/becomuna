@@ -13,6 +13,7 @@ import { decodeUuidPathParam } from '@becomuna/sdk';
 import { Link, useParams } from 'react-router-dom';
 import { publicApi, unwrap } from '../lib/api.js';
 import { formatDate } from '../lib/format.js';
+import { offeringDates } from '../lib/registration-dates.js';
 import { useSdkQuery } from '../lib/query.js';
 import { applicationUrl } from '../lib/share.js';
 import { ShareLinkActions } from '../components/share-actions.js';
@@ -125,6 +126,14 @@ export function PublicProgramPage() {
       ]
     : [];
 
+  // Open as a whole, and somewhere it can be joined today.
+  const open =
+    program?.registrationOpen === true &&
+    (!program.offerings.length ||
+      program.offerings.some(
+        (item) => item.applicationsOpen || item.registrationOpen,
+      ));
+
   return (
     <PageFrame id="main-content" width="reading" tabIndex={-1}>
       <QueryState
@@ -141,10 +150,8 @@ export function PublicProgramPage() {
               subtitle={program.organizationName}
             />
             <section className="page-stack">
-              <Notice tone={program.registrationOpen ? 'success' : 'info'}>
-                {program.registrationOpen
-                  ? 'Registration is open.'
-                  : 'Registration is not open.'}
+              <Notice tone={open ? 'success' : 'info'}>
+                {open ? 'Registration is open.' : 'Registration is not open.'}
               </Notice>
               {program.offerings.map((offering) => (
                 <section key={offering.deploymentId}>
@@ -167,24 +174,19 @@ export function PublicProgramPage() {
                             },
                           ]
                         : []),
-                      ...(offering.registrationClosesAt
-                        ? [
-                            {
-                              label: 'Registration closes',
-                              value: formatDate(offering.registrationClosesAt),
-                            },
-                          ]
-                        : []),
+                      ...offeringDates(offering),
                     ]}
                   />
-                  <Button asChild>
-                    <Link
-                      to={`/discover/${offering.deploymentId}`}
-                      aria-label={`${offering.takesApplications ? 'Apply' : 'Join'} at ${offering.organizationName}`}
-                    >
-                      {offering.takesApplications ? 'Apply' : 'Join'}
-                    </Link>
-                  </Button>
+                  {offering.applicationsOpen || offering.registrationOpen ? (
+                    <Button asChild>
+                      <Link
+                        to={`/discover/${offering.deploymentId}`}
+                        aria-label={`${offering.takesApplications ? 'Apply' : 'Join'} at ${offering.organizationName}`}
+                      >
+                        {offering.takesApplications ? 'Apply' : 'Join'}
+                      </Link>
+                    </Button>
+                  ) : null}
                 </section>
               ))}
               {page?.summary ? <p>{page.summary}</p> : null}

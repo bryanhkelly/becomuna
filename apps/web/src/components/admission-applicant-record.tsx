@@ -140,7 +140,8 @@ export function AdmissionApplicantRecord({
         ) : null}
         {!submissionOpen && actions.submitDraft ? (
           <Notice tone="info">
-            This opportunity is not open for applications.
+            Applications are not open now, so this one cannot be sent. Contact
+            the school if you still want to apply.
           </Notice>
         ) : null}
         <AdmissionReviewItems

@@ -114,6 +114,7 @@ export function createProgramsService(database: Database) {
           sql,
           deploymentId,
         );
+        const dates = await repository.applicationDates(sql, deploymentId);
         return {
           id: detail.id,
           name: detail.name,
@@ -128,6 +129,14 @@ export function createProgramsService(database: Database) {
           applicationsOpen:
             admission?.applications_open ??
             (detail.credit_eligible && detail.state === 'active'),
+          applicationDates: dates
+            ? {
+                opensAt: instant(dates.opens_at),
+                closesAt: instant(dates.closes_at),
+                timeZone: dates.time_zone,
+                revision: dates.revision,
+              }
+            : null,
           authorizationState: detail.authorization_state,
           startsAt: instant(detail.starts_at),
           endsAt: instant(detail.ends_at),
@@ -149,7 +158,15 @@ export function createProgramsService(database: Database) {
         if (!item) {
           throw new ApiError(404, 'not_found', 'The resource was not found.');
         }
+        const dates = await repository.registrationDates(sql, classId);
         return {
+          dates: dates
+            ? {
+                opensAt: instant(dates.opens_at),
+                closesAt: instant(dates.closes_at),
+                timeZone: dates.time_zone,
+              }
+            : null,
           classId: item.class_id,
           title: item.title,
           deliveryMode: item.delivery_mode,
@@ -1077,7 +1094,12 @@ export function createProgramsService(database: Database) {
     setRegistration(
       credential: string,
       classId: string,
-      body: { open: boolean; audience: string; idempotencyKey: string },
+      body: {
+        open: boolean;
+        audience: string;
+        dates?: { opensAt: string | null; closesAt: string | null };
+        idempotencyKey: string;
+      },
     ) {
       return withCommandAttributionBoundary(
         database,
@@ -1097,6 +1119,7 @@ export function createProgramsService(database: Database) {
               ),
               open: body.open,
               audience: body.audience,
+              dates: body.dates,
             }),
           );
           return {

@@ -2973,6 +2973,17 @@
       "releaseFirst": true,
       "appliedMessage": "applied 0291-admission-to-class and recorded its artifact checksum",
       "skippedMessage": "skipped 0291-admission-to-class; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0292-registration-deadlines",
+      "sql": "0292-registration-deadlines.sql",
+      "modelSha256": "52ba89c9adcda0072e9db78d9037b40a43945faa336d4d6739518627ad7dd816",
+      "schemaSha256": "3ad2b90f922a37436ef51237f436dbdab66970a3b5255ef18225b1dbe4cc104f",
+      "artifact": "../forward/0292-registration-deadlines.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0292-registration-deadlines and recorded its artifact checksum",
+      "skippedMessage": "skipped 0292-registration-deadlines; recorded checksum matches the forward artifact"
     }
   ]
 }

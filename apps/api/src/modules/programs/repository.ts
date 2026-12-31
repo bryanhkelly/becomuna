@@ -205,6 +205,40 @@ export async function deploymentAdmission(sql: Sql, deploymentId: string) {
   return rows[0];
 }
 
+/** When a program takes applications. Undefined on a database without the
+ * deadlines migration. */
+export async function applicationDates(sql: Sql, deploymentId: string) {
+  if (
+    !(await hasDatabaseFunction(sql, 'becomuna_auth.application_window(uuid)'))
+  )
+    return undefined;
+  const { rows } = await sql.query<{
+    opens_at: Date | null;
+    closes_at: Date | null;
+    revision: number;
+    time_zone: string;
+  }>('SELECT * FROM becomuna_auth.application_window($1)', [deploymentId]);
+  return rows[0];
+}
+
+/** When a class takes registrations. Undefined on a database without the
+ * deadlines migration. */
+export async function registrationDates(sql: Sql, classId: string) {
+  if (
+    !(await hasDatabaseFunction(
+      sql,
+      'becomuna_auth.class_registration_dates(uuid)',
+    ))
+  )
+    return undefined;
+  const { rows } = await sql.query<{
+    opens_at: Date | null;
+    closes_at: Date | null;
+    time_zone: string;
+  }>('SELECT * FROM becomuna_auth.class_registration_dates($1)', [classId]);
+  return rows[0];
+}
+
 export function deploymentClasses(sql: Sql, deploymentId: string) {
   return sql.query<DeploymentClassRow>(
     `SELECT id, title, state, delivery_mode, capacity, session_count
@@ -496,8 +530,10 @@ export function setRegistration(
     commandId: string;
     open: boolean;
     audience: string;
+    dates?: { opensAt: string | null; closesAt: string | null } | undefined;
   },
 ) {
+  const { dates } = input;
   return sql.query<{
     window_id: string;
     class_id: string;
@@ -505,8 +541,11 @@ export function setRegistration(
     audience: string;
     offering_status: string;
   }>(
-    `SELECT window_id, class_id, state, audience, offering_status
-     FROM becomuna_auth.set_registration_command($1,$2,$3,$4,$5,$6,$7)`,
+    dates
+      ? `SELECT window_id, class_id, state, audience, offering_status
+         FROM becomuna_auth.set_registration_dates($1,$2,$3,$4,$5,$6,$8,$9,$7)`
+      : `SELECT window_id, class_id, state, audience, offering_status
+         FROM becomuna_auth.set_registration_command($1,$2,$3,$4,$5,$6,$7)`,
     [
       input.sessionId,
       input.digest,
@@ -515,6 +554,7 @@ export function setRegistration(
       input.open,
       input.audience,
       input.commandId,
+      ...(dates ? [dates.opensAt, dates.closesAt] : []),
     ],
   );
 }

@@ -5645,6 +5645,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/deployments/{deploymentId}/application-dates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set when a running program takes applications
+         * @description For enrollment staff. Null means no limit. Outside the dates a new or unsent application is refused; one already sent goes on. Checked against the revision the program shows.
+         */
+        put: operations["setApplicationDates"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/program-pathways": {
         parameters: {
             query?: never;
@@ -74236,6 +74256,156 @@ export interface operations {
             };
         };
     };
+    setApplicationDates: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                deploymentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: date-time */
+                    opensAt: string | null;
+                    /** Format: date-time */
+                    closesAt: string | null;
+                    expectedRevision: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: date-time */
+                        opensAt: string | null;
+                        /** Format: date-time */
+                        closesAt: string | null;
+                        revision: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
     listMyProgramPathways: {
         parameters: {
             query?: {
@@ -80469,7 +80639,7 @@ export interface operations {
                             /** Format: date-time */
                             occurredAt: string;
                             /** @enum {string} */
-                            event: "application.submitted" | "application.information_requested" | "application.information_received" | "application.note_recorded" | "application.decided" | "application.reference_requested" | "application.reference_reminded" | "application.reference_withdrawn" | "program.created" | "program.published" | "program.offering_added" | "program.placed" | "program.changed" | "program.page_shown" | "program.page_hidden" | "program.review_confirmed" | "deployment.created" | "deployment.class_added" | "deployment.application_changed" | "class.created" | "class.curriculum_chosen" | "class.staff_added" | "class.staff_ended" | "class.registration_opened" | "class.registration_closed" | "class.age_policy_changed" | "class.credits_set" | "curriculum.version_created" | "curriculum.approved" | "curriculum.declined" | "curriculum.approval_withdrawn" | "curriculum.published" | "curriculum.withdrawn" | "site.created" | "site.status_changed" | "site.launch_requested" | "site.launch_approved" | "site.launch_declined" | "site.launch_withdrawn" | "site.website_published" | "site.website_taken_down" | "site.details_changed" | "site.document_recorded" | "site.document_updated" | "site.document_archived" | "organization.created" | "organization.status_changed" | "organization.site_added" | "organization.logo_changed" | "organization.structure_changed" | "organization.sign_in_rules_changed" | "organization.settings_changed";
+                            event: "application.submitted" | "application.information_requested" | "application.information_received" | "application.note_recorded" | "application.decided" | "application.reference_requested" | "application.reference_reminded" | "application.reference_withdrawn" | "program.created" | "program.published" | "program.offering_added" | "program.placed" | "program.changed" | "program.page_shown" | "program.page_hidden" | "program.review_confirmed" | "deployment.created" | "deployment.class_added" | "deployment.application_changed" | "deployment.application_dates_set" | "class.created" | "class.curriculum_chosen" | "class.staff_added" | "class.staff_ended" | "class.registration_opened" | "class.registration_closed" | "class.placed_after_closing" | "class.age_policy_changed" | "class.credits_set" | "curriculum.version_created" | "curriculum.approved" | "curriculum.declined" | "curriculum.approval_withdrawn" | "curriculum.published" | "curriculum.withdrawn" | "site.created" | "site.status_changed" | "site.launch_requested" | "site.launch_approved" | "site.launch_declined" | "site.launch_withdrawn" | "site.website_published" | "site.website_taken_down" | "site.details_changed" | "site.document_recorded" | "site.document_updated" | "site.document_archived" | "organization.created" | "organization.status_changed" | "organization.site_added" | "organization.logo_changed" | "organization.structure_changed" | "organization.sign_in_rules_changed" | "organization.settings_changed";
                             /** @description What the step was about: a name, a version, a status, a decision or the part that changed. */
                             subject: string | null;
                             /** @description Who did it, where that was kept. */
@@ -142336,6 +142506,12 @@ export interface operations {
                         creditEligible: boolean;
                         takesApplications: boolean;
                         applicationsOpen: boolean;
+                        applicationDates: {
+                            opensAt: string | null;
+                            closesAt: string | null;
+                            timeZone: string;
+                            revision: number;
+                        } | null;
                         classes: {
                             id: string;
                             title: string;
@@ -142421,6 +142597,11 @@ export interface operations {
                         sessionCount: number;
                         creditEligible: boolean;
                         entitlementRequired: boolean;
+                        dates: {
+                            opensAt: string | null;
+                            closesAt: string | null;
+                            timeZone: string;
+                        } | null;
                     };
                 };
             };
@@ -142481,6 +142662,13 @@ export interface operations {
                     open: boolean;
                     /** @enum {string} */
                     audience: "enrolled" | "invited" | "open";
+                    /** @description When registration opens and closes; null for no limit. Without dates, a closing time already set stays. */
+                    dates?: {
+                        /** Format: date-time */
+                        opensAt: string | null;
+                        /** Format: date-time */
+                        closesAt: string | null;
+                    };
                     idempotencyKey: string;
                 };
             };
@@ -155371,7 +155559,7 @@ export interface operations {
                         title: string;
                         organizationName: string;
                         registrationOpen: boolean;
-                        /** @description Where the program can be joined now: offerings whose registration is open to anyone, or that take applications. */
+                        /** @description Where the program can be joined: offerings whose registration is open to anyone, or that take applications, now or on other dates. */
                         offerings: {
                             deploymentId: string;
                             organizationName: string;
@@ -155382,7 +155570,16 @@ export interface operations {
                             endsAt: string | null;
                             /** Format: date-time */
                             registrationClosesAt: string | null;
+                            registrationOpen: boolean;
+                            /** Format: date-time */
+                            registrationOpensAt: string | null;
                             takesApplications: boolean;
+                            applicationsOpen: boolean;
+                            /** Format: date-time */
+                            applicationsOpenAt: string | null;
+                            /** Format: date-time */
+                            applicationsCloseAt: string | null;
+                            timeZone: string | null;
                         }[];
                         settings: {
                             programVersionId: string;

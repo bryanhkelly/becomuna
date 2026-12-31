@@ -34,6 +34,7 @@ import {
 import { useSession } from '../lib/session.js';
 import { useEnrollmentApplicants } from '../lib/use-enrollment-applicants.js';
 import { formatDateTime } from '../lib/format.js';
+import { openDatesText, opensLater } from '../lib/registration-dates.js';
 
 type CreditMode = 'credit' | 'noncredit' | 'audit';
 type Readback =
@@ -477,6 +478,9 @@ function RegistrationJourney({ classId }: { classId: string }) {
     </Notice>
   ) : undefined;
 
+  const registrationOpen =
+    Boolean(currentWindow) && registration.data?.windowState === 'open';
+  const datesText = openDatesText('Registration', registration.data?.dates);
   const registrationStatus = (
     <QueryState state={readbackState} onRetry={() => void readback.refetch()}>
       {data ? (
@@ -506,6 +510,16 @@ function RegistrationJourney({ classId }: { classId: string }) {
           ) : (
             <p>No active enrollment is recorded for this learner.</p>
           )}
+          {datesText && !activePlacement ? (
+            <Notice tone={registrationOpen ? 'info' : 'attention'}>
+              {datesText}
+              {registrationOpen || opensLater(registration.data?.dates)
+                ? ''
+                : liveEntry?.reservations.some((item) => item.unexpiredHold)
+                  ? ' The seat held for you is still yours until its own time.'
+                  : ' Contact the school if you still want to join.'}
+            </Notice>
+          ) : null}
           {data.enrollmentPlacements
             .filter(
               (item) => item.state !== 'active' && item.state !== 'pending',
@@ -597,7 +611,7 @@ function RegistrationJourney({ classId }: { classId: string }) {
     !activePlacement &&
     !pendingPlacement &&
     !liveEntry &&
-    currentWindow ? (
+    registrationOpen ? (
       <div className="form-stack">
         <Field label="Participation mode">
           <Select
@@ -687,16 +701,14 @@ function RegistrationJourney({ classId }: { classId: string }) {
                     ? { label: 'Enrolled', tone: 'success' }
                     : pendingPlacement
                       ? { label: 'Enrollment pending', tone: 'info' }
-                      : currentWindow
+                      : registrationOpen
                         ? { label: 'Registration open', tone: 'info' }
                         : { label: 'Registration not open', tone: 'neutral' },
                   availability: [
                     { label: 'Class state', value: summary.state },
                     {
                       label: 'Registration',
-                      value: currentWindow
-                        ? summary.windowState || 'Open'
-                        : 'Not open',
+                      value: registrationOpen ? 'Open' : 'Not open',
                     },
                     {
                       label: 'Audience',

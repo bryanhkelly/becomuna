@@ -87,7 +87,8 @@ export function AdmissionApplicantWorkspace({
             >
               {!submissionOpen ? (
                 <Notice tone="info">
-                  This opportunity is not open for applications.
+                  Applications are not open now. Contact the school if you still
+                  want to apply.
                 </Notice>
               ) : null}
               <Inline>

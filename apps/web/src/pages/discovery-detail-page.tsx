@@ -59,6 +59,7 @@ export function DiscoveryDetailPage() {
       <AdmissionState
         deploymentId={data.id}
         submissionOpen={data.applicationsOpen}
+        dates={data.applicationDates}
         opportunity={programName(data)}
       >
         {(admission) => (
@@ -89,6 +90,7 @@ export function DiscoveryDetailPage() {
           <AdmissionState
             deploymentId={data.id}
             submissionOpen={data.applicationsOpen}
+            dates={data.applicationDates}
             opportunity={data.name || 'this opportunity'}
           >
             {(admission) => (

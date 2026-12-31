@@ -71,6 +71,16 @@ export const programResponses = {
     /** People apply first: always for credit, otherwise when staff chose it. */
     takesApplications: boolean,
     applicationsOpen: boolean,
+    /** Null on a database without the deadlines migration. */
+    applicationDates: nullable(
+      record({
+        opensAt: nullable(string),
+        closesAt: nullable(string),
+        timeZone: string,
+        /** What a change of the dates is checked against; 0 before the first. */
+        revision: integer,
+      }),
+    ),
     classes: {
       type: 'array',
       items: record({
@@ -98,6 +108,14 @@ export const programResponses = {
     sessionCount: integer,
     creditEligible: boolean,
     entitlementRequired: boolean,
+    /** Null on a database without the deadlines migration. */
+    dates: nullable(
+      record({
+        opensAt: nullable(string),
+        closesAt: nullable(string),
+        timeZone: string,
+      }),
+    ),
   }),
   getClassRegistrationReadback: record({
     classId: uuidSchema,

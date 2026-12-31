@@ -32,7 +32,7 @@ export function PlaceAdmittedLearner({
   return (
     <DisclosureSection
       title="Enroll in a class"
-      description={`${name} can also choose a class themselves.`}
+      description={`${name} can also choose a class themselves while registration is open. After it closes only you can enroll them, and the class history shows that.`}
       headingLevel="h4"
     >
       <Stack>

@@ -235,6 +235,14 @@ type PublicOffering = {
   registrationClosesAt: string | null;
   /** Missing on a database without the admission-to-class migration. */
   takesApplications?: boolean;
+  /** Missing on a database without the deadlines migration, which lists only
+   * what is open now. */
+  registrationOpen?: boolean;
+  registrationOpensAt?: string | null;
+  applicationsOpen?: boolean;
+  applicationsOpenAt?: string | null;
+  applicationsCloseAt?: string | null;
+  timeZone?: string;
 };
 
 function projectRelease(release: StoredRelease) {
@@ -1288,6 +1296,13 @@ export function createProgramConfigurationService(database: Database) {
           endsAt: instant(offering.endsAt),
           registrationClosesAt: instant(offering.registrationClosesAt),
           takesApplications: offering.takesApplications ?? false,
+          registrationOpen: offering.registrationOpen ?? true,
+          registrationOpensAt: instant(offering.registrationOpensAt ?? null),
+          applicationsOpen:
+            offering.applicationsOpen ?? offering.takesApplications ?? false,
+          applicationsOpenAt: instant(offering.applicationsOpenAt ?? null),
+          applicationsCloseAt: instant(offering.applicationsCloseAt ?? null),
+          timeZone: offering.timeZone ?? null,
         })),
         settings: projectSettings({
           ...settings,

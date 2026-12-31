@@ -4,7 +4,7 @@ import { FavoriteButton } from '../components/favorite-button.js';
 import { useRecentDestinationScope } from '../lib/recent-destination-scope.js';
 import { useRecordRecentDestination } from '../lib/recent-destinations.js';
 import { useSession } from '../lib/session.js';
-import { Button } from '@becomuna/brentwood';
+import { Button, Stack } from '@becomuna/brentwood';
 import {
   DeploymentRecordPage as DeploymentRecordView,
   type DeploymentRecordPageProps,
@@ -18,6 +18,7 @@ import { recordPath } from '../lib/record-routes.js';
 import { requestStatus } from '../lib/request-status.js';
 import { historyTab } from '../components/record-history.js';
 import { RelatedRecords } from '../components/related-records.js';
+import { ApplicationDates } from '../components/application-dates.js';
 import { AdmissionRequirementsSettings } from '../components/admission-requirements.js';
 import {
   AdmissionLevels,
@@ -158,7 +159,18 @@ export function DeploymentDetailPage() {
                 id: 'application-questions',
                 label: 'Application',
                 content: (
-                  <AdmissionRequirementsSettings deploymentId={deploymentId} />
+                  <Stack>
+                    {record.takesApplications && record.applicationDates ? (
+                      <ApplicationDates
+                        deploymentId={deploymentId}
+                        dates={record.applicationDates}
+                        refresh={query.refetch}
+                      />
+                    ) : null}
+                    <AdmissionRequirementsSettings
+                      deploymentId={deploymentId}
+                    />
+                  </Stack>
                 ),
               },
             ]

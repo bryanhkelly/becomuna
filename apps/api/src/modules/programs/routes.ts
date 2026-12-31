@@ -774,6 +774,25 @@ export function registerProgramsRoutes(
           properties: {
             open: { type: 'boolean' },
             audience: { type: 'string', enum: ['enrolled', 'invited', 'open'] },
+            dates: {
+              type: 'object',
+              description:
+                'When registration opens and closes; null for no limit. Without dates, a closing time already set stays.',
+              additionalProperties: false,
+              required: ['opensAt', 'closesAt'],
+              properties: {
+                opensAt: {
+                  type: 'string',
+                  format: 'date-time',
+                  nullable: true,
+                },
+                closesAt: {
+                  type: 'string',
+                  format: 'date-time',
+                  nullable: true,
+                },
+              },
+            },
             idempotencyKey: key,
           },
         },
