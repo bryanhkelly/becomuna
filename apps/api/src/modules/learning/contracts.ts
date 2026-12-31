@@ -429,6 +429,7 @@ export const learningProjections = {
             assetId: uuidSchema,
             contentType: text,
             size: integer,
+            fileName: nullableText,
           }),
         },
       }),
@@ -605,6 +606,7 @@ export const learningProjections = {
           assetId: uuidSchema,
           contentType: text,
           size: integer,
+          fileName: nullableText,
           own: {
             type: 'boolean',
             description: 'The caller uploaded it.',
@@ -669,7 +671,11 @@ export const learningProjections = {
       releasableGradeRevisionId: nullableUuid,
       attachments: {
         type: 'array',
-        items: recordSchemaOf({ assetId: uuidSchema, contentType: text }),
+        items: recordSchemaOf({
+          assetId: uuidSchema,
+          contentType: text,
+          fileName: nullableText,
+        }),
       },
     }),
   ),

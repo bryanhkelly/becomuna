@@ -305,6 +305,7 @@ void test(
           assetId: teacherUploadId,
           contentType: 'application/pdf',
           size: fileBytes.length,
+          fileName: null,
           own: true,
         },
       ]);
@@ -360,6 +361,7 @@ void test(
           position: 1,
           contentType: 'application/pdf',
           size: fileBytes.length,
+          fileName: null,
         },
       ]);
       const curriculum = await client.GET(
@@ -595,6 +597,7 @@ void test(
               assetId: learnerUploadId,
               contentType: 'application/pdf',
               size: fileBytes.length,
+              fileName: null,
             },
           ],
         },
@@ -629,7 +632,11 @@ void test(
       assert.ok(visible);
       assert.equal(visible.responseText, 'A revised paragraph.');
       assert.deepEqual(visible.attachments, [
-        { assetId: learnerUploadId, contentType: 'application/pdf' },
+        {
+          assetId: learnerUploadId,
+          contentType: 'application/pdf',
+          fileName: null,
+        },
       ]);
       const teacherQueue = await loadTeacherReviewQueue(sdkOptions, {
         organizationId: IDS.harbor,

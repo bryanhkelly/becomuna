@@ -58,7 +58,7 @@ function fixture(represented = id(1)) {
             allowed: true,
           },
         ];
-      else if (text.includes('my_documents')) {
+      else if (text.includes('find_documents')) {
         asked.push(values);
         // One more than was asked for, as the database reads it.
         rows = [1, 2, 3].map(row).slice(0, Number(values[5]));
@@ -114,13 +114,21 @@ void test('documents are read a page at a time from an exact place', async () =>
       ],
     );
     assert.equal(page.items[0]?.updatedAt, '2026-12-30T12:00:00.123Z');
-    assert.deepEqual(f.asked[0]?.slice(3), ['mine', 'pack', 3, null, null]);
+    assert.deepEqual(f.asked[0]?.slice(3), [
+      'mine',
+      'pack',
+      3,
+      null,
+      null,
+      null,
+      null,
+    ]);
     const cursor = encodeURIComponent(page.nextCursor);
     assert.equal(
       (await f.get(`?limit=2&group=mine&cursor=${cursor}`)).statusCode,
       200,
     );
-    assert.deepEqual(f.asked[1]?.slice(6), [
+    assert.deepEqual(f.asked[1]?.slice(6, 8), [
       '2026-12-30T12:00:00.123456Z',
       `material:${id(2)}`,
     ]);
@@ -131,6 +139,14 @@ void test('documents are read a page at a time from an exact place', async () =>
     );
     assert.equal((await f.get('?group=health')).statusCode, 400);
     assert.equal(f.asked.length, 2);
+
+    // One record's list is asked for by its own id, and has its own places.
+    const person = `?limit=2&group=mine&personId=${id(7)}`;
+    assert.equal((await f.get(person)).statusCode, 200);
+    assert.deepEqual(f.asked[2]?.slice(8), [id(7), null]);
+    assert.equal((await f.get(`${person}&cursor=${cursor}`)).statusCode, 400);
+    assert.equal((await f.get('?classId=biology')).statusCode, 400);
+    assert.equal(f.asked.length, 3);
   } finally {
     await f.app.close();
   }

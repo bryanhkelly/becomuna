@@ -1543,6 +1543,13 @@
       "note": "One read of a learner's classes, dates and work at two schools, where they go on, refusals and history after leaving."
     },
     {
+      "path": "apps/api/tests/integration/record-documents.test.ts",
+      "layer": "business_workflow",
+      "rawWriteBaseline": 0,
+      "ownHarness": false,
+      "note": "Documents found from Documents, a person and a class; class staff, launch and owner access to files, with refusals."
+    },
+    {
       "path": "apps/api/tests/integration/program-pathways.test.ts",
       "layer": "business_workflow",
       "rawWriteBaseline": 0,

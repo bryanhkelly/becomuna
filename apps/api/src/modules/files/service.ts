@@ -17,6 +17,10 @@ import {
   requireVisibleResult,
 } from '../../foundation/errors.js';
 import { deterministicId } from '../../foundation/identity.js';
+import {
+  assignmentFileNames,
+  savedFileName,
+} from '../../foundation/file-names.js';
 import { requireCleanObject, type FileScanner } from './quarantine.js';
 import type { FileStorage, StoredObject } from './storage.js';
 import { readVerifiedJson, readVerifiedText } from './verified-json.js';
@@ -51,9 +55,34 @@ interface BeginUpload {
   idempotencyKey: string;
   recipientId?: string;
   assignmentRevisionId?: string;
+  /** The name it has on the sender's device, for people who may open it. */
+  fileName?: string;
 }
 
 type UploadFile = Omit<BeginUpload, 'operationId'>;
+
+interface DocumentVersionRow extends QueryResultRow {
+  document_id: string;
+  title: string;
+  version_id: string;
+  revision: number;
+  added_at: Date;
+  own: boolean;
+  file_id: string;
+  file_name: string | null;
+  organization_id: string;
+  operation_id: string;
+  content_type: string;
+  byte_size: number;
+  sha256: string;
+}
+
+/** At least one row, or not found. */
+function requireVisible<T>(rows: T[]): T[] {
+  if (!rows.length)
+    throw new ApiError(404, 'not_found', 'The resource was not found.');
+  return rows;
+}
 
 function requireUploadWorkspace(
   principal: Principal,
@@ -110,6 +139,65 @@ export function createFileUploadService(
       throw new ApiError(503, 'unavailable', 'Private storage is unavailable.');
     }
     return storage;
+  }
+
+  /** A short-lived link to a file the caller was just allowed to open. */
+  function link(row: IntentRow, sentName?: string | null) {
+    return requireStorage().createDownload(
+      object(row),
+      60,
+      savedFileName(row.content_type, sentName),
+    );
+  }
+
+  /** A file on an assignment or in the curriculum of a class one teaches. */
+  async function downloadTeachingFile(
+    credential: string,
+    source: 'assignment' | 'curriculum',
+    target: { classId: string; recordId: string; assetId: string },
+  ) {
+    const { row, name } = await withCommandAttributionBoundary(
+      database,
+      credential,
+      true,
+      async (sql, principal) => {
+        const { classId, recordId, assetId } = target;
+        await requireTeacherWorkspace(sql, principal, classId);
+        const actor = [principal.sessionId, principal.digest];
+        const found = await sql.query<IntentRow>(
+          source === 'assignment'
+            ? 'SELECT * FROM becomuna_auth.read_staff_assignment_file($1,$2,$3,$4,$5)'
+            : 'SELECT * FROM becomuna_auth.read_staff_curriculum_file($1,$2,$3,$4,$5)',
+          [...actor, classId, recordId, assetId],
+        );
+        const names =
+          source === 'assignment'
+            ? await assignmentFileNames(sql, principal, classId, [recordId])
+            : undefined;
+        return {
+          row: requireVisibleResult(found.rows),
+          name: names?.get(assetId),
+        };
+      },
+    );
+    return { assetId: row.id, url: link(row, name), expiresInSeconds: 60 };
+  }
+
+  function documentVersionRows(credential: string, versionId: string) {
+    return withCommandAttributionBoundary(
+      database,
+      credential,
+      true,
+      async (sql, principal) =>
+        requireVisible(
+          (
+            await sql.query<DocumentVersionRow>(
+              'SELECT * FROM becomuna_auth.read_document_versions($1,$2,$3)',
+              [principal.sessionId, principal.digest, versionId],
+            )
+          ).rows,
+        ),
+    );
   }
 
   function inspect(credential: string, operationId: string, uploadId: string) {
@@ -274,6 +362,12 @@ export function createFileUploadService(
           );
           const row = requireVisibleResult(result.rows);
           requireUploadWorkspace(principal, operation, row);
+          if (file.fileName !== undefined) {
+            await sql.query(
+              'SELECT becomuna_auth.name_file_upload($1,$2,$3,$4)',
+              [principal.sessionId, principal.digest, row.id, file.fileName],
+            );
+          }
           results[position] = row;
         }
         return results;
@@ -602,7 +696,7 @@ export function createFileUploadService(
       }
       return {
         assetId: row.activated_asset_id,
-        url: requireStorage().createDownload(object(row), 60),
+        url: link(row),
         expiresInSeconds: 60,
       };
     },
@@ -639,7 +733,7 @@ export function createFileUploadService(
       }
       return {
         assetId: row.id,
-        url: requireStorage().createDownload(object(row), 60),
+        url: link(row),
         expiresInSeconds: 60,
       };
     },
@@ -693,7 +787,7 @@ export function createFileUploadService(
       assignmentId: string,
       assetId?: string,
     ) {
-      const rows = await withCommandAttributionBoundary(
+      const { rows, names } = await withCommandAttributionBoundary(
         database,
         credential,
         true,
@@ -712,7 +806,12 @@ export function createFileUploadService(
             )`,
             [principal.sessionId, principal.digest, classId, assignmentId],
           );
-          return result.rows.filter((row) => classInWorkspace(principal, row));
+          return {
+            rows: result.rows.filter((row) => classInWorkspace(principal, row)),
+            names: await assignmentFileNames(sql, principal, classId, [
+              assignmentId,
+            ]),
+          };
         },
       );
       if (!assetId) {
@@ -722,6 +821,7 @@ export function createFileUploadService(
             position: row.position,
             contentType: row.content_type,
             size: row.byte_size,
+            fileName: names.get(row.asset_id) ?? null,
           })),
         };
       }
@@ -735,6 +835,7 @@ export function createFileUploadService(
           sha256: row.sha256,
         },
         60,
+        savedFileName(row.content_type, names.get(row.asset_id)),
       );
       return { assetId: row.asset_id, url, expiresInSeconds: 60 };
     },
@@ -893,7 +994,7 @@ export function createFileUploadService(
       );
       return {
         assetId: row.id,
-        url: requireStorage().createDownload(object(row), 60),
+        url: link(row),
         expiresInSeconds: 60,
       };
     },
@@ -958,8 +1059,78 @@ export function createFileUploadService(
           sha256: row.sha256,
         },
         60,
+        savedFileName(row.content_type),
       );
       return { assetId: row.asset_id, url, expiresInSeconds: 60 };
+    },
+
+    downloadStaffAssignmentFile: (
+      credential: string,
+      classId: string,
+      assignmentId: string,
+      assetId: string,
+    ) =>
+      downloadTeachingFile(credential, 'assignment', {
+        classId,
+        recordId: assignmentId,
+        assetId,
+      }),
+
+    downloadStaffCurriculumFile: (
+      credential: string,
+      classId: string,
+      activityId: string,
+      assetId: string,
+    ) =>
+      downloadTeachingFile(credential, 'curriculum', {
+        classId,
+        recordId: activityId,
+        assetId,
+      }),
+
+    /** The versions of an uploaded document the caller may open. */
+    async documentVersions(credential: string, versionId: string) {
+      const rows = await documentVersionRows(credential, versionId);
+      const [newest] = rows;
+      const shown = rows.slice(0, 100);
+      return {
+        documentId: newest!.document_id,
+        title: newest!.title,
+        operationId: newest!.operation_id,
+        // Only the person who uploaded it reads every version and may add one.
+        canAddVersion: newest!.own,
+        complete: shown.length === rows.length,
+        items: shown.map((row) => ({
+          versionId: row.version_id,
+          revision: row.revision,
+          addedAt: row.added_at.toISOString(),
+          fileName: row.file_name,
+          contentType: row.content_type,
+          size: row.byte_size,
+        })),
+      };
+    },
+
+    async downloadDocumentVersion(credential: string, versionId: string) {
+      const rows = await documentVersionRows(credential, versionId);
+      const row = requireFound(
+        rows.find((item) => item.version_id === versionId.toLowerCase()),
+      );
+      return {
+        assetId: row.file_id,
+        url: requireStorage().createDownload(
+          {
+            organizationId: row.organization_id,
+            assetId: row.file_id,
+            contentType: row.content_type,
+            size: row.byte_size,
+            sha256: row.sha256,
+          },
+          60,
+          savedFileName(row.content_type, row.file_name),
+        ),
+        expiresInSeconds: 60,
+      };
     },
 
     /** The document a new version would join, for the person who may add it. */

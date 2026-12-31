@@ -33,7 +33,12 @@ export interface UploadTarget {
 export interface FileStorage {
   key(object: StoredObject): string;
   createUpload(object: StoredObject, expiresInSeconds?: number): UploadTarget;
-  createDownload(object: StoredObject, expiresInSeconds?: number): string;
+  /** `fileName` is what the browser calls the file if the person saves it. */
+  createDownload(
+    object: StoredObject,
+    expiresInSeconds?: number,
+    fileName?: string,
+  ): string;
   deleteAbandonedObject(object: StoredObject): Promise<void>;
   verifyUpload(object: StoredObject): Promise<void>;
 }
@@ -85,6 +90,7 @@ export function createR2Storage(
     method: 'PUT' | 'GET' | 'HEAD' | 'DELETE',
     object: StoredObject,
     expiresInSeconds: number,
+    fileName?: string,
   ): string {
     const key = objectKey(object);
     if (
@@ -118,6 +124,10 @@ export function createR2Storage(
     if (config.sessionToken) {
       parameters['X-Amz-Security-Token'] = config.sessionToken;
     }
+    if (fileName !== undefined) {
+      parameters['response-content-disposition'] =
+        `inline; filename*=UTF-8''${encode(fileName)}`;
+    }
     const query = Object.keys(parameters)
       .sort()
       .map((key) => `${encode(key)}=${encode(parameters[key]!)}`)
@@ -147,8 +157,12 @@ export function createR2Storage(
       };
     },
     // Only expose after authorization, verification and quarantine clearance.
-    createDownload(object: StoredObject, expiresInSeconds = 60): string {
-      return sign('GET', object, expiresInSeconds);
+    createDownload(
+      object: StoredObject,
+      expiresInSeconds = 60,
+      fileName?: string,
+    ): string {
+      return sign('GET', object, expiresInSeconds, fileName);
     },
     /** Internal maintenance only; the caller must hold a terminal cleanup claim. */
     async deleteAbandonedObject(object: StoredObject): Promise<void> {

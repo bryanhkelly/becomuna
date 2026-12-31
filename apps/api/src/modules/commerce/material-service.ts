@@ -10,6 +10,7 @@ import {
 } from '../../foundation/errors.js';
 import { instant, pageInput, pageOf } from '../../foundation/http.js';
 import { deterministicId } from '../../foundation/identity.js';
+import { savedFileName } from '../../foundation/file-names.js';
 import * as repository from './material-repository.js';
 import { financePage } from './finance-page-repository.js';
 
@@ -46,6 +47,7 @@ export interface MaterialStorage {
       sha256: string;
     },
     expiresInSeconds?: number,
+    fileName?: string,
   ): string;
 }
 
@@ -243,6 +245,7 @@ export function createMaterialService(
             sha256: row.sha256,
           },
           60,
+          savedFileName(row.content_type),
         );
         return { assetId: row.asset_id, url, expiresInSeconds: 60 };
       });

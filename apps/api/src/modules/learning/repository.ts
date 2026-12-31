@@ -29,7 +29,11 @@ export interface SubmissionRow extends QueryResultRow {
   assignment_title?: string;
   submitted_at?: Date | null;
   releasable_grade_revision_id?: string | null;
-  attachments?: { assetId: string; contentType: string }[];
+  attachments?: {
+    assetId: string;
+    contentType: string;
+    fileName?: string | null;
+  }[];
 }
 
 export interface GradebookRow extends QueryResultRow {

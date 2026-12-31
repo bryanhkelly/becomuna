@@ -7,6 +7,7 @@ import {
   idempotencyKeySchema,
   uuidSchema,
   learnerIdSchema,
+  recordSchemaOf,
 } from '../../foundation/http.js';
 import { bearerCredential } from '../../foundation/identity.js';
 import { registerClassroomRehearsalRoutes } from './classroom-rehearsal-routes.js';
@@ -67,6 +68,15 @@ const fileProperties = {
   idempotencyKey: idempotencyKeySchema,
   recipientId: uuidSchema,
   assignmentRevisionId: uuidSchema,
+  fileName: {
+    type: 'string',
+    minLength: 1,
+    maxLength: 255,
+    pattern:
+      '^[^\\u0000-\\u001f\\u007f-\\u009f]*[^\\s\\u0000-\\u001f\\u007f-\\u009f][^\\u0000-\\u001f\\u007f-\\u009f]*$',
+    description:
+      'What the file is called on the sender’s device. People who may open the file see it.',
+  },
 } as const;
 
 const fileRequired = [
@@ -575,11 +585,17 @@ export function registerFileUploadRoutes(
                 type: 'array',
                 items: {
                   ...assignmentFile,
-                  required: [...assignmentFile.required, 'contentType', 'size'],
+                  required: [
+                    ...assignmentFile.required,
+                    'contentType',
+                    'size',
+                    'fileName',
+                  ],
                   properties: {
                     ...assignmentFile.properties,
                     contentType: { type: 'string' },
                     size: { type: 'integer' },
+                    fileName: { type: 'string', nullable: true },
                   },
                 },
               },
@@ -634,6 +650,188 @@ export function registerFileUploadRoutes(
         classId,
         assignmentId,
         assetId,
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/classes/:classId/staff-assignments/:assignmentId/files/:assetId/download',
+    {
+      schema: {
+        operationId: 'createStaffAssignmentFileDownload',
+        tags: ['Files'],
+        summary: 'Open a file on an assignment of a class one teaches',
+        description:
+          'A short-lived link to a file on the current version of an assignment, whoever added it, drafts included. For the teaching staff who write this class’s assignments; not found for anyone else.',
+        security,
+        params: {
+          ...assignmentParams,
+          required: [...assignmentParams.required, 'assetId'],
+          properties: { ...assignmentParams.properties, assetId: uuidSchema },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['assetId', 'url', 'expiresInSeconds'],
+            properties: {
+              assetId: uuidSchema,
+              url: { type: 'string' },
+              expiresInSeconds: { type: 'integer', const: 60 },
+            },
+          },
+          ...errors,
+        },
+      },
+    },
+    async (request, reply) => {
+      reply.header('Cache-Control', 'no-store');
+      const { classId, assignmentId, assetId } = request.params;
+      return service.downloadStaffAssignmentFile(
+        bearerCredential(request.headers.authorization),
+        classId,
+        assignmentId,
+        assetId,
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/classes/:classId/staff-curriculum/activities/:activityId/files/:assetId/download',
+    {
+      schema: {
+        operationId: 'createStaffCurriculumFileDownload',
+        tags: ['Files'],
+        summary: 'Open a curriculum file of a class one teaches',
+        description:
+          'A short-lived link to a released file of the curriculum the class follows: the same files its learners get. For its teaching staff; not found for anyone else.',
+        security,
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['classId', 'activityId', 'assetId'],
+          properties: {
+            classId: uuidSchema,
+            activityId: uuidSchema,
+            assetId: uuidSchema,
+          },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['assetId', 'url', 'expiresInSeconds'],
+            properties: {
+              assetId: uuidSchema,
+              url: { type: 'string' },
+              expiresInSeconds: { type: 'integer', const: 60 },
+            },
+          },
+          ...errors,
+        },
+      },
+    },
+    async (request, reply) => {
+      reply.header('Cache-Control', 'no-store');
+      const { classId, activityId, assetId } = request.params;
+      return service.downloadStaffCurriculumFile(
+        bearerCredential(request.headers.authorization),
+        classId,
+        activityId,
+        assetId,
+      );
+    },
+  );
+
+  const documentVersionParams = {
+    type: 'object',
+    additionalProperties: false,
+    required: ['versionId'],
+    properties: { versionId: uuidSchema },
+  } as const;
+
+  app.get(
+    '/api/v1/files/document-versions/:versionId',
+    {
+      schema: {
+        operationId: 'getUploadedDocumentVersions',
+        tags: ['Files'],
+        summary: 'An uploaded document and the versions the caller may open',
+        description:
+          'For the person who uploaded the document, every version, newest first. For someone who may open a launch it is a source of, the versions that launch names. Not found for anyone else, and never for a document that is evidence about a person.',
+        security,
+        params: documentVersionParams,
+        response: {
+          200: recordSchemaOf({
+            documentId: uuidSchema,
+            title: { type: 'string' },
+            operationId: {
+              ...uuidSchema,
+              description:
+                'The program that keeps it, where a version is added.',
+            },
+            canAddVersion: { type: 'boolean' },
+            complete: {
+              type: 'boolean',
+              description:
+                'False when only the newest 100 versions are listed.',
+            },
+            items: {
+              type: 'array',
+              items: recordSchemaOf({
+                versionId: uuidSchema,
+                revision: { type: 'integer', minimum: 1 },
+                addedAt: { type: 'string', format: 'date-time' },
+                fileName: { type: 'string', nullable: true },
+                contentType: { type: 'string' },
+                size: { type: 'integer' },
+              }),
+            },
+          }),
+          ...errors,
+        },
+      },
+    },
+    async (request, reply) => {
+      reply.header('Cache-Control', 'private, no-store');
+      return service.documentVersions(
+        bearerCredential(request.headers.authorization),
+        request.params.versionId,
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/files/document-versions/:versionId/download',
+    {
+      schema: {
+        operationId: 'createUploadedDocumentDownload',
+        tags: ['Files'],
+        summary: 'Open one version of an uploaded document',
+        description:
+          'A short-lived link, by the same rule as the versions read.',
+        security,
+        params: documentVersionParams,
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['assetId', 'url', 'expiresInSeconds'],
+            properties: {
+              assetId: uuidSchema,
+              url: { type: 'string' },
+              expiresInSeconds: { type: 'integer', const: 60 },
+            },
+          },
+          ...errors,
+        },
+      },
+    },
+    async (request, reply) => {
+      reply.header('Cache-Control', 'no-store');
+      return service.downloadDocumentVersion(
+        bearerCredential(request.headers.authorization),
+        request.params.versionId,
       );
     },
   );
