@@ -305,7 +305,7 @@ void test(
         await client.DELETE(conversation, conversationPath),
         await client.PUT('/api/v1/me/ask/turns/{turnId}/feedback', {
           params: { path: { turnId: first.turnId } },
-          body: { wrong: true },
+          body: { rating: 'down' },
         }),
         await ask('And?', { conversationId: first.conversationId }),
         await client.GET(settings),
@@ -492,18 +492,57 @@ void test(
       assert.equal(silent.failure?.code, 'unavailable');
       assert.equal(calls.length, count);
 
-      // The person says an answer is wrong, reads back and deletes for good.
+      // A question is followed while it is answered, and stopped between steps.
+      script.read = [{ source: 'work' }];
+      let seen: unknown;
+      const stopped = await service(async () => {
+        const { data } = await client.GET('/api/v1/me/ask/current');
+        seen = data?.turn?.stage;
+        const stop = await client.POST('/api/v1/me/ask/turns/{turnId}/stop', {
+          params: { path: { turnId: data?.turn?.turnId ?? '' } },
+        });
+        assert.equal(stop.data?.state, 'stopped');
+        return {
+          records: [],
+          facts: {},
+          factsConcernOthers: false,
+          partial: false,
+        };
+      }).ask(parent.credential, input());
+      assert.equal(seen, 'work');
+      assert.equal(stopped.state, 'stopped');
+      assert.equal(stopped.answer, null);
+      // The answer was never asked of a provider, and the person is free again.
+      assert.deepEqual(
+        calls.slice(count).map(({ sent }) => sent.schema),
+        ['ask-plan/v1'],
+      );
+      const idle = await client.GET('/api/v1/me/ask/current');
+      assert.equal(idle.data?.turn, null);
+      await client.DELETE(conversation, {
+        params: { path: { conversationId: stopped.conversationId } },
+      });
+
+      // The person rates an answer, reads back and deletes for good.
       const marked = await client.PUT(
         '/api/v1/me/ask/turns/{turnId}/feedback',
         {
           params: { path: { turnId: first.turnId } },
-          body: { wrong: true, note: ' Theo moved ' },
+          body: {
+            rating: 'down',
+            reasons: ['wrong'],
+            note: ' Theo moved ',
+          },
         },
       );
-      assert.deepEqual(marked.data, { wrong: true, wrongNote: 'Theo moved' });
+      assert.deepEqual(marked.data, {
+        rating: 'down',
+        ratingReasons: ['wrong'],
+        ratingNote: 'Theo moved',
+      });
       const readBack = await client.GET(conversation, conversationPath);
       assert.equal(readBack.data?.turns.length, 4);
-      assert.equal(readBack.data?.turns[0]?.wrongNote, 'Theo moved');
+      assert.equal(readBack.data?.turns[0]?.ratingNote, 'Theo moved');
       const page = await client.GET('/api/v1/me/ask/conversations', {
         params: { query: { limit: 2 } },
       });

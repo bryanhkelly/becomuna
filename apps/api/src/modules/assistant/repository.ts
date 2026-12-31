@@ -1,7 +1,7 @@
 import type { QueryResultRow } from 'pg';
 import type { Principal } from '../../foundation/context.js';
 import type { Sql } from '../../foundation/database.js';
-import type { AskAnswer } from './contracts.js';
+import type { AskAnswer, AskRatingReason, AskStage } from './contracts.js';
 
 type Actor = Pick<Principal, 'sessionId' | 'digest'>;
 const actorOf = ({ sessionId, digest }: Actor) => [sessionId, digest];
@@ -168,16 +168,19 @@ export interface TurnRow extends QueryResultRow {
   title: string;
   turn_id: string;
   question: string;
-  state: 'pending' | 'completed' | 'failed' | 'uncertain';
+  state: 'pending' | 'completed' | 'failed' | 'uncertain' | 'stopped';
+  stage: AskStage;
   failure: string | null;
   answer: AskAnswer | null;
   created_at: Date;
-  wrong_at: Date | null;
-  wrong_note: string | null;
+  rating: 'up' | 'down' | null;
+  rating_reasons: AskRatingReason[];
+  rating_note: string | null;
 }
 export const conversation = (sql: Sql, actor: Actor, id: string) =>
   sql.query<TurnRow>(
-    `SELECT title, turn_id, question, state, failure, answer, created_at, wrong_at, wrong_note
+    `SELECT title, turn_id, question, state, stage, failure, answer, created_at,
+            rating, rating_reasons, rating_note
      FROM becomuna_auth.read_ask_conversation($1, $2, $3)`,
     [...actorOf(actor), id],
   );
@@ -188,17 +191,42 @@ export const deleteConversation = (sql: Sql, actor: Actor, id: string) =>
     id,
   ]);
 
-export const markAnswer = (
+export const noteStage = (
   sql: Sql,
   actor: Actor,
   turnId: string,
-  wrong: boolean,
+  stage: AskStage,
+) =>
+  sql.query<{ wanted: boolean }>(
+    'SELECT becomuna_auth.note_ask_stage($1, $2, $3, $4) AS wanted',
+    [...actorOf(actor), turnId, stage],
+  );
+
+export const currentTurn = (sql: Sql, actor: Actor) =>
+  sql.query<{ conversation_id: string; turn_id: string; stage: AskStage }>(
+    'SELECT conversation_id, turn_id, stage FROM becomuna_auth.current_ask_turn($1, $2)',
+    actorOf(actor),
+  );
+
+export const stop = (sql: Sql, actor: Actor, turnId: string) =>
+  sql.query<{ conversation_id: string }>(
+    'SELECT becomuna_auth.stop_ask_turn($1, $2, $3) AS conversation_id',
+    [...actorOf(actor), turnId],
+  );
+
+export const rateAnswer = (
+  sql: Sql,
+  actor: Actor,
+  turnId: string,
+  rating: 'up' | 'down' | null,
+  reasons: readonly AskRatingReason[],
   note: string | null,
 ) =>
-  sql.query('SELECT becomuna_auth.mark_ask_answer($1, $2, $3, $4, $5)', [
+  sql.query('SELECT becomuna_auth.rate_ask_answer($1, $2, $3, $4, $5, $6)', [
     ...actorOf(actor),
     turnId,
-    wrong,
+    rating,
+    reasons,
     note,
   ]);
 

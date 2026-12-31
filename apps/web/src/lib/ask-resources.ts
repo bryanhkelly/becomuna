@@ -9,6 +9,8 @@ type AskStatus =
   paths['/api/v1/me/ask']['get']['responses'][200]['content']['application/json'];
 type AskConversations =
   paths['/api/v1/me/ask/conversations']['get']['responses'][200]['content']['application/json'];
+type AskCurrent =
+  paths['/api/v1/me/ask/current']['get']['responses'][200]['content']['application/json'];
 
 const askStatusResource = defineSdkResource<[], AskStatus>('ask-status');
 const askListResource = defineSdkResource<
@@ -19,6 +21,10 @@ const askConversationResource = defineSdkResource<
   [conversationId: string],
   AskConversation | null
 >('ask-conversation');
+
+const askCurrentResource = defineSdkResource<[attempt: number], AskCurrent>(
+  'ask-current',
+);
 
 /** Reads a person's conversations again after one changed. */
 export function refreshAskConversations(scopeKey: string): Promise<void>[] {
@@ -88,6 +94,23 @@ export function useAskConversation(conversationId: string) {
             }),
           )
         : null,
+    { retainOnTransientError: true },
+  );
+}
+
+/**
+ * The question being answered now. Each attempt reads its own, so what was
+ * known about an earlier question is never taken for this one.
+ */
+export function useAskCurrent(attempt: number) {
+  const { client, scopeKey } = useScopedSdk();
+  return askCurrentResource.use(
+    scopeKey,
+    [attempt],
+    async (signal) =>
+      attempt
+        ? unwrap(await client.GET('/api/v1/me/ask/current', { signal }))
+        : { turn: null },
     { retainOnTransientError: true },
   );
 }

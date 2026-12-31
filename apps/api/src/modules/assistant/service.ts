@@ -25,7 +25,9 @@ import {
   askFailures,
   type AskAnswer,
   type AskFailure,
+  type AskRatingReason,
   type AskReference,
+  type AskStage,
 } from './contracts.js';
 import * as repository from './repository.js';
 import type { AskStep } from './repository.js';
@@ -113,11 +115,15 @@ function turnView(conversationId: string, row: repository.TurnRow) {
         ? ('ready' as const)
         : row.state === 'pending'
           ? ('working' as const)
-          : ('failed' as const),
+          : row.state === 'stopped'
+            ? ('stopped' as const)
+            : ('failed' as const),
+    stage: row.state === 'pending' ? row.stage : null,
     failure: failure && { code: failure, message: askFailures[failure] },
     answer: row.answer,
-    wrong: row.wrong_at !== null,
-    wrongNote: row.wrong_note,
+    rating: row.rating,
+    ratingReasons: row.rating_reasons,
+    ratingNote: row.rating_note,
   };
 }
 
@@ -313,11 +319,20 @@ export function createAskService(
       }
     };
 
+    // Says what is being done, and goes no further once the person stopped it.
+    const begin = async (stage: AskStage) => {
+      const { rows } = await work(credential, false, (sql, principal) =>
+        repository.noteStage(sql, principal, turnId, stage),
+      );
+      if (!rows[0]?.wanted) throw new Stopped();
+    };
+
     const plan = await send('understand', prepareUnderstanding(context));
 
     const references = new Map<string, AskReference>();
     const readings: AskSentReading[] = [];
     for (const step of plan.read) {
+      await begin(step.source);
       let found: AskFound;
       try {
         found = await readSource(credential, step, {
@@ -364,6 +379,7 @@ export function createAskService(
       });
     }
 
+    await begin('writing');
     const sent = fitReadings(readings);
     const { blocks } = await send(
       'answer',
@@ -418,23 +434,58 @@ export function createAskService(
       );
     },
 
-    async markAnswer(
+    /** The person's question that is being answered now, or none. */
+    async currentTurn(credential: string) {
+      const [row] = (await work(credential, true, repository.currentTurn)).rows;
+      return {
+        turn: row
+          ? {
+              conversationId: row.conversation_id,
+              turnId: row.turn_id,
+              stage: row.stage,
+            }
+          : null,
+      };
+    },
+
+    /** Nothing more is sent for it. One already settled stays as it is. */
+    async stop(credential: string, turnId: string) {
+      const { conversation_id: conversationId } = requireVisibleResult(
+        (
+          await work(credential, false, (sql, principal) =>
+            repository.stop(sql, principal, turnId),
+          )
+        ).rows,
+      );
+      return readTurn(credential, conversationId, turnId);
+    },
+
+    async rateAnswer(
       credential: string,
       turnId: string,
-      feedback: { wrong: boolean; note?: string },
+      change: {
+        rating: 'up' | 'down' | null;
+        reasons?: AskRatingReason[];
+        note?: string;
+      },
     ) {
+      const isDown = change.rating === 'down';
+      const reasons = (isDown && change.reasons) || [];
+      const note = (isDown && change.note?.trim()) || null;
       await work(credential, false, (sql, principal) =>
-        repository.markAnswer(
+        repository.rateAnswer(
           sql,
           principal,
           turnId,
-          feedback.wrong,
-          feedback.note ?? null,
+          change.rating,
+          reasons,
+          note,
         ),
       );
       return {
-        wrong: feedback.wrong,
-        wrongNote: (feedback.wrong && feedback.note?.trim()) || null,
+        rating: change.rating,
+        ratingReasons: reasons,
+        ratingNote: note,
       };
     },
 
@@ -522,6 +573,7 @@ export function createAskService(
           // A fault of ours is reported as one; the question stays settled.
           if (
             !(error instanceof NamesAChild) &&
+            !(error instanceof Stopped) &&
             !(error instanceof AskStepError)
           )
             throw error;
@@ -619,6 +671,8 @@ export function createAskService(
 }
 
 class NamesAChild extends Error {}
+/** The person no longer wants the answer. */
+class Stopped extends Error {}
 
 const unknownProvider = () =>
   new ApiError(400, 'invalid_request', 'Choose a provider from the list.', {

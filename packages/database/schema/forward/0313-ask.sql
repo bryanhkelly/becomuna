@@ -12,6 +12,9 @@
 --    changes any other record.
 -- 4. Only adults may ask. Someone whose age is not known is asked for their
 --    birth date; adulthood is never inferred.
+-- 5. The person follows a question while it is answered and may stop it. Nothing
+--    more is sent for a stopped question, and what comes back is not kept.
+-- 6. The person rates an answer up or down, and may say why when it is down.
 -- Adds four tables, one platform permission and functions. No stored row or
 -- existing function changes.
 
@@ -52,19 +55,25 @@ CREATE TABLE public.ask_turns (
   model text NOT NULL,
   child_details boolean NOT NULL,
   state text NOT NULL DEFAULT 'pending',
+  stage text NOT NULL DEFAULT 'understanding',
   failure text,
   answer jsonb,
   settled_at timestamptz,
-  wrong_at timestamptz,
-  wrong_note text,
+  rating text,
+  rating_reasons text[] NOT NULL DEFAULT '{}',
+  rating_note text,
+  rated_at timestamptz,
   CONSTRAINT ask_turns_conversation_id_position_key UNIQUE (conversation_id, position),
   CONSTRAINT ask_turns_position_check CHECK (position >= 1),
   CONSTRAINT ask_turns_question_check CHECK (char_length(question) BETWEEN 1 AND 2000),
-  CONSTRAINT ask_turns_state_check CHECK (state IN ('pending','completed','failed','uncertain')),
+  CONSTRAINT ask_turns_state_check CHECK (state IN ('pending','completed','failed','uncertain','stopped')),
+  CONSTRAINT ask_turns_stage_check CHECK (stage IN ('understanding','work','calendar','learning','records','writing')),
   CONSTRAINT ask_turns_settled_check CHECK ((state = 'pending') = (settled_at IS NULL)
     AND (state = 'completed') = (answer IS NOT NULL) AND (state IN ('failed','uncertain')) = (failure IS NOT NULL)
     AND (failure IS NULL OR failure ~ '^[a-z_]{1,60}$')),
-  CONSTRAINT ask_turns_wrong_check CHECK (wrong_note IS NULL OR (wrong_at IS NOT NULL AND char_length(wrong_note) BETWEEN 1 AND 1000))
+  CONSTRAINT ask_turns_rating_check CHECK ((rating IS NULL) = (rated_at IS NULL) AND (rating IS NULL OR (rating IN ('up','down') AND state = 'completed'))
+    AND rating_reasons <@ ARRAY['wrong','incomplete','unhelpful'] AND (rating IS NOT DISTINCT FROM 'down' OR (cardinality(rating_reasons) = 0 AND rating_note IS NULL))
+    AND (rating_note IS NULL OR char_length(rating_note) BETWEEN 1 AND 1000))
 );
 COMMENT ON TABLE public.ask_turns IS 'One question to Ask, the settings it was asked under and what came back';
 
@@ -347,10 +356,41 @@ BEGIN
   WHERE d.turn_id = p_turn AND d.step = p_step AND d.state = 'submitted';
 END $$;
 
+-- Notes what is being done for a question, for the person waiting. False when
+-- they stopped it or it is settled, so nothing more is read or sent.
+CREATE FUNCTION becomuna_auth.note_ask_stage(p_session uuid, p_digest text, p_id uuid, p_stage text)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE v_row ask_turns%ROWTYPE := becomuna_auth.own_ask_turn(p_session, p_digest, p_id);
+BEGIN
+  IF v_row.state <> 'pending' THEN RETURN false; END IF;
+  UPDATE ask_turns t SET stage = p_stage WHERE t.id = p_id;
+  RETURN true;
+END $$;
+
+-- The one question of the person's that is being answered now, if any.
+CREATE FUNCTION becomuna_auth.current_ask_turn(p_session uuid, p_digest text)
+RETURNS TABLE(conversation_id uuid, turn_id uuid, stage text)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE v_actor uuid := becomuna_auth.require_command_actor(p_session, p_digest);
+BEGIN
+  RETURN QUERY SELECT c.id, t.id, t.stage FROM ask_turns t JOIN ask_conversations c ON c.id = t.conversation_id
+    WHERE c.person_id = v_actor AND t.state = 'pending' AND t.created_at > clock_timestamp() - interval '6 minutes';
+END $$;
+
+-- The person stops a question. One already settled stays as it is.
+CREATE FUNCTION becomuna_auth.stop_ask_turn(p_session uuid, p_digest text, p_id uuid)
+RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE v_row ask_turns%ROWTYPE := becomuna_auth.own_ask_turn(p_session, p_digest, p_id);
+BEGIN
+  UPDATE ask_turns t SET state = 'stopped', settled_at = clock_timestamp() WHERE t.id = p_id AND t.state = 'pending';
+  RETURN v_row.conversation_id;
+END $$;
+
 CREATE FUNCTION becomuna_auth.complete_ask_turn(p_session uuid, p_digest text, p_id uuid, p_answer jsonb)
 RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
 DECLARE v_row ask_turns%ROWTYPE := becomuna_auth.own_ask_turn(p_session, p_digest, p_id);
 BEGIN
+  IF v_row.state = 'stopped' THEN RETURN; END IF;
   IF v_row.state <> 'pending' OR NOT EXISTS (SELECT 1 FROM ask_dispatches d
     WHERE d.turn_id = p_id AND d.step = 'answer' AND d.state = 'completed') THEN
     RAISE EXCEPTION 'question is not awaiting an answer' USING ERRCODE = 'serialization_failure';
@@ -385,15 +425,16 @@ END $$;
 
 -- One conversation of the person's, oldest question first: the last 100.
 CREATE FUNCTION becomuna_auth.read_ask_conversation(p_session uuid, p_digest text, p_id uuid)
-RETURNS TABLE(title text, turn_id uuid, question text, state text, failure text, answer jsonb, created_at timestamptz,
-  wrong_at timestamptz, wrong_note text)
+RETURNS TABLE(title text, turn_id uuid, question text, state text, stage text, failure text, answer jsonb, created_at timestamptz,
+  rating text, rating_reasons text[], rating_note text)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
 DECLARE v_actor uuid := becomuna_auth.require_command_actor(p_session, p_digest);
 BEGIN
   RETURN QUERY SELECT x.title, x.id, x.question,
-      CASE WHEN x.late THEN 'uncertain' ELSE x.state END, CASE WHEN x.late THEN 'reservation_expired' ELSE x.failure END,
-      x.answer, x.created_at, x.wrong_at, x.wrong_note
-    FROM (SELECT c.title, t.id, t.position, t.question, t.state, t.failure, t.answer, t.created_at, t.wrong_at, t.wrong_note,
+      CASE WHEN x.late THEN 'uncertain' ELSE x.state END, x.stage, CASE WHEN x.late THEN 'reservation_expired' ELSE x.failure END,
+      x.answer, x.created_at, x.rating, x.rating_reasons, x.rating_note
+    FROM (SELECT c.title, t.id, t.position, t.question, t.state, t.stage, t.failure, t.answer, t.created_at,
+        t.rating, t.rating_reasons, t.rating_note,
         t.state = 'pending' AND t.created_at <= clock_timestamp() - interval '6 minutes' AS late
       FROM ask_conversations c JOIN ask_turns t ON t.conversation_id = c.id
       WHERE c.id = p_id AND c.person_id = v_actor ORDER BY t.position DESC LIMIT 100) x ORDER BY x.position;
@@ -416,23 +457,25 @@ BEGIN
   DELETE FROM ask_conversations c WHERE c.id = p_id;
 END $$;
 
--- The person says an answer is wrong, or takes that back.
-CREATE FUNCTION becomuna_auth.mark_ask_answer(p_session uuid, p_digest text, p_id uuid, p_wrong boolean, p_note text)
+-- The person rates an answer, says why, or takes it back with no rating.
+CREATE FUNCTION becomuna_auth.rate_ask_answer(p_session uuid, p_digest text, p_id uuid, p_rating text, p_reasons text[], p_note text)
 RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
 DECLARE v_row ask_turns%ROWTYPE := becomuna_auth.own_ask_turn(p_session, p_digest, p_id);
 BEGIN
-  IF v_row.state <> 'completed' OR p_wrong IS NULL THEN
-    RAISE EXCEPTION 'there is no answer to mark' USING ERRCODE = 'check_violation';
+  IF v_row.state <> 'completed' THEN
+    RAISE EXCEPTION 'there is no answer to rate' USING ERRCODE = 'check_violation';
   END IF;
-  UPDATE ask_turns t SET wrong_at = CASE WHEN p_wrong THEN coalesce(t.wrong_at, clock_timestamp()) END,
-    wrong_note = CASE WHEN p_wrong THEN nullif(btrim(p_note), '') END WHERE t.id = p_id;
+  UPDATE ask_turns t SET rating = p_rating, rated_at = CASE WHEN p_rating IS NOT NULL THEN clock_timestamp() END,
+    rating_reasons = CASE WHEN p_rating = 'down' THEN coalesce(p_reasons, '{}') ELSE '{}' END,
+    rating_note = CASE WHEN p_rating = 'down' THEN nullif(btrim(p_note), '') END WHERE t.id = p_id;
 END $$;
 
 DO $privileges$
 DECLARE routine record;
   v_open text[] := ARRAY['read_ask_settings','save_ask_settings','ask_status','ask_known_adults','ask_texts_naming_a_child',
     'reserve_ask_turn','ask_history','claim_ask_dispatch','settle_ask_dispatch','complete_ask_turn','settle_ask_turn',
-    'my_ask_conversations','read_ask_conversation','delete_ask_conversation','mark_ask_answer'];
+    'my_ask_conversations','read_ask_conversation','delete_ask_conversation','rate_ask_answer',
+    'note_ask_stage','current_ask_turn','stop_ask_turn'];
 BEGIN
   FOR routine IN SELECT p.oid::regprocedure AS signature, p.proname::text AS name FROM pg_proc p
     WHERE p.pronamespace = 'becomuna_auth'::regnamespace AND p.proname::text = ANY (v_open || ARRAY[

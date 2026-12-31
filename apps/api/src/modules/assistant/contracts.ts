@@ -54,6 +54,14 @@ export interface AskAnswer {
   readings: AskReading[];
 }
 
+/** What is being done for a question while the person waits. */
+export const askStages = ['understanding', ...askSources, 'writing'] as const;
+export type AskStage = (typeof askStages)[number];
+
+/** Why an answer was rated down. */
+export const askRatingReasons = ['wrong', 'incomplete', 'unhelpful'] as const;
+export type AskRatingReason = (typeof askRatingReasons)[number];
+
 /** Why there is no answer, in words for the person. */
 export const askFailures = {
   refused: 'The AI service declined to answer this. Try asking it another way.',
@@ -98,12 +106,65 @@ const reference = recordSchemaOf({
   launchId: nullableUuid,
 });
 
+const stage = { type: 'string', enum: askStages } as const;
+
+const ratingSchema = {
+  rating: {
+    type: 'string',
+    enum: ['up', 'down'],
+    nullable: true,
+    description: 'What the person thought of the answer.',
+  },
+  ratingReasons: {
+    type: 'array',
+    items: { type: 'string', enum: askRatingReasons },
+  },
+  ratingNote: nullableText,
+} as const;
+export const ratedSchema = recordSchemaOf(ratingSchema);
+
+export const ratingChangeSchema = recordSchemaOf(
+  {
+    rating: {
+      type: 'string',
+      enum: ['up', 'down'],
+      nullable: true,
+      description: 'Null takes the rating back.',
+    },
+    reasons: {
+      type: 'array',
+      maxItems: askRatingReasons.length,
+      uniqueItems: true,
+      items: { type: 'string', enum: askRatingReasons },
+      description: 'Kept only with a rating of down, as is the note.',
+    },
+    note: { type: 'string', maxLength: 1000 },
+  },
+  ['reasons', 'note'],
+);
+
+export const currentTurnSchema = recordSchemaOf({
+  turn: {
+    ...recordSchemaOf({
+      conversationId: uuidSchema,
+      turnId: uuidSchema,
+      stage,
+    }),
+    nullable: true,
+  },
+});
+
 export const turnSchema = recordSchemaOf({
   turnId: uuidSchema,
   conversationId: uuidSchema,
   question: text,
   askedAt: moment,
-  state: { type: 'string', enum: ['working', 'ready', 'failed'] },
+  state: { type: 'string', enum: ['working', 'ready', 'failed', 'stopped'] },
+  stage: {
+    ...stage,
+    nullable: true,
+    description: 'What is being done now, while the state is working.',
+  },
   failure: {
     ...recordSchemaOf({
       code: { type: 'string', enum: Object.keys(askFailures) as AskFailure[] },
@@ -140,8 +201,7 @@ export const turnSchema = recordSchemaOf({
     }),
     nullable: true,
   },
-  wrong: { type: 'boolean', description: 'The person said it is wrong.' },
-  wrongNote: nullableText,
+  ...ratingSchema,
 });
 
 export const conversationSchema = recordSchemaOf({

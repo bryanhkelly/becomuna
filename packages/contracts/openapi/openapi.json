@@ -188498,10 +188498,12 @@
                     "question",
                     "askedAt",
                     "state",
+                    "stage",
                     "failure",
                     "answer",
-                    "wrong",
-                    "wrongNote"
+                    "rating",
+                    "ratingReasons",
+                    "ratingNote"
                   ],
                   "properties": {
                     "turnId": {
@@ -188524,8 +188526,24 @@
                       "enum": [
                         "working",
                         "ready",
-                        "failed"
+                        "failed",
+                        "stopped"
                       ]
+                    },
+                    "stage": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "understanding",
+                        "work",
+                        "calendar",
+                        "learning",
+                        "records",
+                        "writing"
+                      ],
+                      "description": "What is being done now, while the state is working."
                     },
                     "failure": {
                       "type": [
@@ -188772,11 +188790,29 @@
                         }
                       }
                     },
-                    "wrong": {
-                      "type": "boolean",
-                      "description": "The person said it is wrong."
+                    "rating": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "up",
+                        "down"
+                      ],
+                      "description": "What the person thought of the answer."
                     },
-                    "wrongNote": {
+                    "ratingReasons": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "wrong",
+                          "incomplete",
+                          "unhelpful"
+                        ]
+                      }
+                    },
+                    "ratingNote": {
                       "type": [
                         "string",
                         "null"
@@ -189411,10 +189447,12 @@
                           "question",
                           "askedAt",
                           "state",
+                          "stage",
                           "failure",
                           "answer",
-                          "wrong",
-                          "wrongNote"
+                          "rating",
+                          "ratingReasons",
+                          "ratingNote"
                         ],
                         "properties": {
                           "turnId": {
@@ -189437,8 +189475,24 @@
                             "enum": [
                               "working",
                               "ready",
-                              "failed"
+                              "failed",
+                              "stopped"
                             ]
+                          },
+                          "stage": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "enum": [
+                              "understanding",
+                              "work",
+                              "calendar",
+                              "learning",
+                              "records",
+                              "writing"
+                            ],
+                            "description": "What is being done now, while the state is working."
                           },
                           "failure": {
                             "type": [
@@ -189685,11 +189739,29 @@
                               }
                             }
                           },
-                          "wrong": {
-                            "type": "boolean",
-                            "description": "The person said it is wrong."
+                          "rating": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "enum": [
+                              "up",
+                              "down"
+                            ],
+                            "description": "What the person thought of the answer."
                           },
-                          "wrongNote": {
+                          "ratingReasons": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "wrong",
+                                "incomplete",
+                                "unhelpful"
+                              ]
+                            }
+                          },
+                          "ratingNote": {
                             "type": [
                               "string",
                               "null"
@@ -190198,10 +190270,918 @@
         }
       }
     },
+    "/api/v1/me/ask/current": {
+      "get": {
+        "operationId": "getCurrentAskTurn",
+        "summary": "Your question that is being answered now",
+        "tags": [
+          "Ask"
+        ],
+        "description": "What is being done for it, or null when there is none. A person has one at a time.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+            },
+            "in": "header",
+            "name": "x-becomuna-organization",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+            },
+            "in": "header",
+            "name": "x-becomuna-operation",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+            },
+            "in": "header",
+            "name": "x-becomuna-site",
+            "required": false
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "turn"
+                  ],
+                  "properties": {
+                    "turn": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "additionalProperties": false,
+                      "required": [
+                        "conversationId",
+                        "turnId",
+                        "stage"
+                      ],
+                      "properties": {
+                        "conversationId": {
+                          "type": "string",
+                          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                        },
+                        "turnId": {
+                          "type": "string",
+                          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                        },
+                        "stage": {
+                          "type": "string",
+                          "enum": [
+                            "understanding",
+                            "work",
+                            "calendar",
+                            "learning",
+                            "records",
+                            "writing"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "correlationId"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "correlationId": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "correlationId"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "correlationId": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "correlationId"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "correlationId": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "correlationId"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "correlationId": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/ask/turns/{turnId}/stop": {
+      "post": {
+        "operationId": "stopAskTurn",
+        "summary": "Stop answering one of your questions",
+        "tags": [
+          "Ask"
+        ],
+        "description": "Nothing more is sent for it and an answer that still arrives is not kept. A question that is already settled stays as it is.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+            },
+            "in": "path",
+            "name": "turnId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+            },
+            "in": "header",
+            "name": "x-becomuna-organization",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+            },
+            "in": "header",
+            "name": "x-becomuna-operation",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+            },
+            "in": "header",
+            "name": "x-becomuna-site",
+            "required": false
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "turnId",
+                    "conversationId",
+                    "question",
+                    "askedAt",
+                    "state",
+                    "stage",
+                    "failure",
+                    "answer",
+                    "rating",
+                    "ratingReasons",
+                    "ratingNote"
+                  ],
+                  "properties": {
+                    "turnId": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                    },
+                    "conversationId": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                    },
+                    "question": {
+                      "type": "string"
+                    },
+                    "askedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "working",
+                        "ready",
+                        "failed",
+                        "stopped"
+                      ]
+                    },
+                    "stage": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "understanding",
+                        "work",
+                        "calendar",
+                        "learning",
+                        "records",
+                        "writing"
+                      ],
+                      "description": "What is being done now, while the state is working."
+                    },
+                    "failure": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "additionalProperties": false,
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "refused",
+                            "busy",
+                            "unusable",
+                            "unavailable",
+                            "uncertain",
+                            "names_a_child"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "answer": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "additionalProperties": false,
+                      "required": [
+                        "blocks",
+                        "records",
+                        "readings"
+                      ],
+                      "properties": {
+                        "blocks": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "kind",
+                              "text",
+                              "records"
+                            ],
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "heading",
+                                  "paragraph",
+                                  "item"
+                                ]
+                              },
+                              "text": {
+                                "type": "string"
+                              },
+                              "records": {
+                                "type": "array",
+                                "items": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                },
+                                "description": "Positions in records of what this part is from."
+                              }
+                            }
+                          }
+                        },
+                        "records": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "source",
+                              "kind",
+                              "id",
+                              "title",
+                              "state",
+                              "role",
+                              "startsAt",
+                              "sourceId",
+                              "participantId",
+                              "personId",
+                              "organizationId",
+                              "operationId",
+                              "classId",
+                              "deploymentId",
+                              "siteId",
+                              "launchId"
+                            ],
+                            "properties": {
+                              "source": {
+                                "type": "string",
+                                "enum": [
+                                  "work",
+                                  "calendar",
+                                  "learning",
+                                  "records"
+                                ]
+                              },
+                              "kind": {
+                                "type": "string",
+                                "description": "The kind the source gives it: a work kind, a calendar source, a record-search kind, or class, assignment, assessment, session or award for learning."
+                              },
+                              "id": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                              },
+                              "title": {
+                                "type": "string"
+                              },
+                              "state": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "role": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "startsAt": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "date-time"
+                              },
+                              "sourceId": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                              },
+                              "participantId": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                              },
+                              "personId": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                              },
+                              "organizationId": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                              },
+                              "operationId": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                              },
+                              "classId": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                              },
+                              "deploymentId": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                              },
+                              "siteId": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                              },
+                              "launchId": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                              }
+                            }
+                          }
+                        },
+                        "readings": {
+                          "type": "array",
+                          "description": "What was read for the answer. refused: the person may not read it here.",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "source",
+                              "state",
+                              "found",
+                              "partial"
+                            ],
+                            "properties": {
+                              "source": {
+                                "type": "string",
+                                "enum": [
+                                  "work",
+                                  "calendar",
+                                  "learning",
+                                  "records"
+                                ]
+                              },
+                              "state": {
+                                "type": "string",
+                                "enum": [
+                                  "read",
+                                  "refused"
+                                ]
+                              },
+                              "found": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "partial": {
+                                "type": "boolean"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "rating": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "up",
+                        "down"
+                      ],
+                      "description": "What the person thought of the answer."
+                    },
+                    "ratingReasons": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "wrong",
+                          "incomplete",
+                          "unhelpful"
+                        ]
+                      }
+                    },
+                    "ratingNote": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "correlationId"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "correlationId": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "correlationId"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "correlationId": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "correlationId"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "correlationId": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "correlationId"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "correlationId": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "correlationId"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "correlationId": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "correlationId"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "correlationId": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/me/ask/turns/{turnId}/feedback": {
       "put": {
-        "operationId": "markAskAnswer",
-        "summary": "Say that an answer is wrong, or take that back",
+        "operationId": "rateAskAnswer",
+        "summary": "Rate an answer up or down, or take that back",
         "tags": [
           "Ask"
         ],
@@ -190213,11 +191193,33 @@
                 "type": "object",
                 "additionalProperties": false,
                 "required": [
-                  "wrong"
+                  "rating"
                 ],
                 "properties": {
-                  "wrong": {
-                    "type": "boolean"
+                  "rating": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "up",
+                      "down"
+                    ],
+                    "description": "Null takes the rating back."
+                  },
+                  "reasons": {
+                    "type": "array",
+                    "maxItems": 3,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "wrong",
+                        "incomplete",
+                        "unhelpful"
+                      ]
+                    },
+                    "description": "Kept only with a rating of down, as is the note."
                   },
                   "note": {
                     "type": "string",
@@ -190280,14 +191282,34 @@
                   "type": "object",
                   "additionalProperties": false,
                   "required": [
-                    "wrong",
-                    "wrongNote"
+                    "rating",
+                    "ratingReasons",
+                    "ratingNote"
                   ],
                   "properties": {
-                    "wrong": {
-                      "type": "boolean"
+                    "rating": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "up",
+                        "down"
+                      ],
+                      "description": "What the person thought of the answer."
                     },
-                    "wrongNote": {
+                    "ratingReasons": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "wrong",
+                          "incomplete",
+                          "unhelpful"
+                        ]
+                      }
+                    },
+                    "ratingNote": {
                       "type": [
                         "string",
                         "null"

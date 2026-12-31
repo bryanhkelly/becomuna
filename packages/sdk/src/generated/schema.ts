@@ -7163,6 +7163,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/ask/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Your question that is being answered now
+         * @description What is being done for it, or null when there is none. A person has one at a time.
+         */
+        get: operations["getCurrentAskTurn"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/ask/turns/{turnId}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop answering one of your questions
+         * @description Nothing more is sent for it and an answer that still arrives is not kept. A question that is already settled stays as it is.
+         */
+        post: operations["stopAskTurn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/ask/turns/{turnId}/feedback": {
         parameters: {
             query?: never;
@@ -7171,8 +7211,8 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Say that an answer is wrong, or take that back */
-        put: operations["markAskAnswer"];
+        /** Rate an answer up or down, or take that back */
+        put: operations["rateAskAnswer"];
         post?: never;
         delete?: never;
         options?: never;
@@ -89172,7 +89212,12 @@ export interface operations {
                         /** Format: date-time */
                         askedAt: string;
                         /** @enum {string} */
-                        state: "working" | "ready" | "failed";
+                        state: "working" | "ready" | "failed" | "stopped";
+                        /**
+                         * @description What is being done now, while the state is working.
+                         * @enum {string|null}
+                         */
+                        stage: "understanding" | "work" | "calendar" | "learning" | "records" | "writing" | null;
                         failure: {
                             /** @enum {string} */
                             code: "refused" | "busy" | "unusable" | "unavailable" | "uncertain" | "names_a_child";
@@ -89217,9 +89262,13 @@ export interface operations {
                                 partial: boolean;
                             }[];
                         } | null;
-                        /** @description The person said it is wrong. */
-                        wrong: boolean;
-                        wrongNote: string | null;
+                        /**
+                         * @description What the person thought of the answer.
+                         * @enum {string|null}
+                         */
+                        rating: "up" | "down" | null;
+                        ratingReasons: ("wrong" | "incomplete" | "unhelpful")[];
+                        ratingNote: string | null;
                     };
                 };
             };
@@ -89473,7 +89522,12 @@ export interface operations {
                             /** Format: date-time */
                             askedAt: string;
                             /** @enum {string} */
-                            state: "working" | "ready" | "failed";
+                            state: "working" | "ready" | "failed" | "stopped";
+                            /**
+                             * @description What is being done now, while the state is working.
+                             * @enum {string|null}
+                             */
+                            stage: "understanding" | "work" | "calendar" | "learning" | "records" | "writing" | null;
                             failure: {
                                 /** @enum {string} */
                                 code: "refused" | "busy" | "unusable" | "unavailable" | "uncertain" | "names_a_child";
@@ -89518,9 +89572,13 @@ export interface operations {
                                     partial: boolean;
                                 }[];
                             } | null;
-                            /** @description The person said it is wrong. */
-                            wrong: boolean;
-                            wrongNote: string | null;
+                            /**
+                             * @description What the person thought of the answer.
+                             * @enum {string|null}
+                             */
+                            rating: "up" | "down" | null;
+                            ratingReasons: ("wrong" | "incomplete" | "unhelpful")[];
+                            ratingNote: string | null;
                         }[];
                     };
                 };
@@ -89735,7 +89793,308 @@ export interface operations {
             };
         };
     };
-    markAskAnswer: {
+    getCurrentAskTurn: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        turn: {
+                            conversationId: string;
+                            turnId: string;
+                            /** @enum {string} */
+                            stage: "understanding" | "work" | "calendar" | "learning" | "records" | "writing";
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    stopAskTurn: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                turnId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        turnId: string;
+                        conversationId: string;
+                        question: string;
+                        /** Format: date-time */
+                        askedAt: string;
+                        /** @enum {string} */
+                        state: "working" | "ready" | "failed" | "stopped";
+                        /**
+                         * @description What is being done now, while the state is working.
+                         * @enum {string|null}
+                         */
+                        stage: "understanding" | "work" | "calendar" | "learning" | "records" | "writing" | null;
+                        failure: {
+                            /** @enum {string} */
+                            code: "refused" | "busy" | "unusable" | "unavailable" | "uncertain" | "names_a_child";
+                            message: string;
+                        } | null;
+                        answer: {
+                            blocks: {
+                                /** @enum {string} */
+                                kind: "heading" | "paragraph" | "item";
+                                text: string;
+                                /** @description Positions in records of what this part is from. */
+                                records: number[];
+                            }[];
+                            records: {
+                                /** @enum {string} */
+                                source: "work" | "calendar" | "learning" | "records";
+                                /** @description The kind the source gives it: a work kind, a calendar source, a record-search kind, or class, assignment, assessment, session or award for learning. */
+                                kind: string;
+                                id: string | null;
+                                title: string;
+                                state: string | null;
+                                role: string | null;
+                                /** Format: date-time */
+                                startsAt: string | null;
+                                sourceId: string | null;
+                                participantId: string | null;
+                                personId: string | null;
+                                organizationId: string | null;
+                                operationId: string | null;
+                                classId: string | null;
+                                deploymentId: string | null;
+                                siteId: string | null;
+                                launchId: string | null;
+                            }[];
+                            /** @description What was read for the answer. refused: the person may not read it here. */
+                            readings: {
+                                /** @enum {string} */
+                                source: "work" | "calendar" | "learning" | "records";
+                                /** @enum {string} */
+                                state: "read" | "refused";
+                                found: number;
+                                partial: boolean;
+                            }[];
+                        } | null;
+                        /**
+                         * @description What the person thought of the answer.
+                         * @enum {string|null}
+                         */
+                        rating: "up" | "down" | null;
+                        ratingReasons: ("wrong" | "incomplete" | "unhelpful")[];
+                        ratingNote: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    rateAskAnswer: {
         parameters: {
             query?: never;
             header?: {
@@ -89751,7 +90110,13 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    wrong: boolean;
+                    /**
+                     * @description Null takes the rating back.
+                     * @enum {string|null}
+                     */
+                    rating: "up" | "down" | null;
+                    /** @description Kept only with a rating of down, as is the note. */
+                    reasons?: ("wrong" | "incomplete" | "unhelpful")[];
                     note?: string;
                 };
             };
@@ -89764,8 +90129,13 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        wrong: boolean;
-                        wrongNote: string | null;
+                        /**
+                         * @description What the person thought of the answer.
+                         * @enum {string|null}
+                         */
+                        rating: "up" | "down" | null;
+                        ratingReasons: ("wrong" | "incomplete" | "unhelpful")[];
+                        ratingNote: string | null;
                     };
                 };
             };

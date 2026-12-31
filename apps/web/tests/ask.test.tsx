@@ -98,8 +98,10 @@ const turn = (change: Partial<AskTurn> = {}): AskTurn => ({
   state: 'ready',
   failure: null,
   answer: answer(),
-  wrong: false,
-  wrongNote: null,
+  stage: null,
+  rating: null,
+  ratingReasons: [],
+  ratingNote: null,
   ...change,
 });
 
@@ -350,28 +352,83 @@ void test('an answer that failed for good is a new question', async () => {
   );
 });
 
-void test('a wrong answer is reported with a note', async () => {
-  let wrong = false;
-  const { view, calls } = open('/ask', askPage, ({ path, method }) => {
-    if (path === '/me/ask/turns/t1/feedback' && method === 'PUT') wrong = true;
-    return path.startsWith('/me/ask/turns/') || path === '/me/ask/questions'
-      ? Response.json(turn({ wrong }))
+void test('an answer is rated down and explained', async () => {
+  let rated: Partial<AskTurn> = {};
+  let refuse = true;
+  const { view, calls } = open('/ask', askPage, ({ path, method, body }) => {
+    if (path === '/me/ask/turns/t1/feedback' && method === 'PUT') {
+      if (refuse) return refusal(503, 'unavailable', 'Try again soon.');
+      rated = {
+        rating: body['rating'] as AskTurn['rating'],
+        ratingReasons: (body['reasons'] ?? []) as AskTurn['ratingReasons'],
+        ratingNote: (body['note'] as string | undefined) ?? null,
+      };
+      return Response.json(rated);
+    }
+    return path === '/me/ask/questions'
+      ? Response.json(turn())
       : path === `/me/ask/conversations/${TALK}`
-        ? conversation(turn({ wrong }))
+        ? conversation(turn(rated))
         : undefined;
   });
   await view.findByText('What can I help you with?');
   type(view, 'What is on this week?');
-  fireEvent.click(await view.findByRole('button', { name: 'This is wrong' }));
-  fireEvent.change(view.getByLabelText(/What is wrong/), {
+  const down = await view.findByRole('button', { name: 'Bad answer' });
+  fireEvent.click(down);
+  await view.findByText(/Your rating was not saved/);
+  assert.equal(down.getAttribute('aria-pressed'), 'false');
+  refuse = false;
+  fireEvent.click(down);
+  fireEvent.click(await view.findByLabelText('Something is wrong'));
+  fireEvent.change(view.getByLabelText(/Tell us more/), {
     target: { value: 'It meets on Monday.' },
   });
-  fireEvent.click(view.getByRole('button', { name: 'Send report' }));
-  await view.findByText(/Reported as wrong/);
-  assert.deepEqual(calls.find(({ method }) => method === 'PUT')?.body, {
-    wrong: true,
-    note: 'It meets on Monday.',
+  await waitFor(() => assert.ok(rated.rating));
+  const send = view.getByRole('button', { name: 'Send' });
+  await waitFor(() => assert.ok(!(send as HTMLButtonElement).disabled));
+  fireEvent.click(send);
+  await view.findByText(/Thank you/);
+  assert.equal(down.getAttribute('aria-pressed'), 'true');
+  assert.deepEqual(
+    calls.filter(({ method }) => method === 'PUT').map(({ body }) => body),
+    [
+      { rating: 'down' },
+      { rating: 'down' },
+      { rating: 'down', reasons: ['wrong'], note: 'It meets on Monday.' },
+    ],
+  );
+});
+
+void test('a question shows what is being done and stops at once', async () => {
+  let stopped = false;
+  const { view, asked } = open('/ask', askPage, ({ path }) => {
+    const halted = turn({ state: 'stopped', answer: null });
+    // The provider never comes back: stopping must not wait for it.
+    if (path === '/me/ask/questions') return new Promise<Response>(() => {});
+    if (path === '/me/ask/current')
+      return Response.json({
+        turn: { conversationId: TALK, turnId: 't1', stage: 'calendar' },
+      });
+    if (path === '/me/ask/turns/t1/stop') {
+      stopped = true;
+      return Response.json(halted);
+    }
+    return path === `/me/ask/conversations/${TALK}`
+      ? conversation(halted)
+      : undefined;
   });
+  await view.findByText('What can I help you with?');
+  type(view, 'What is on this week?');
+  await view.findByText('Looking at your calendar…');
+  fireEvent.click(view.getByRole('button', { name: 'Stop answering' }));
+  await view.findByText('You stopped this answer.');
+  assert.ok(stopped);
+  fireEvent.click(await view.findByRole('button', { name: 'Ask again' }));
+  await waitFor(() => assert.equal(asked().length, 2));
+  assert.notEqual(
+    asked()[0]?.body['idempotencyKey'],
+    asked()[1]?.body['idempotencyKey'],
+  );
 });
 
 void test('a known minor is not offered Ask', async () => {

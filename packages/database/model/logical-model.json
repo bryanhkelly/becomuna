@@ -58626,6 +58626,12 @@
           "default": "'pending'"
         },
         {
+          "name": "stage",
+          "type": "text",
+          "nullable": false,
+          "default": "'understanding'"
+        },
+        {
           "name": "failure",
           "type": "text",
           "nullable": true
@@ -58641,13 +58647,24 @@
           "nullable": true
         },
         {
-          "name": "wrong_at",
-          "type": "timestamptz",
+          "name": "rating",
+          "type": "text",
           "nullable": true
         },
         {
-          "name": "wrong_note",
+          "name": "rating_reasons",
+          "type": "text[]",
+          "nullable": false,
+          "default": "'{}'::text[]"
+        },
+        {
+          "name": "rating_note",
           "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "rated_at",
+          "type": "timestamptz",
           "nullable": true
         }
       ],
@@ -58671,7 +58688,12 @@
         {
           "name": "ask_turns_state_check",
           "kind": "check",
-          "expression": "state IN ('pending','completed','failed','uncertain')"
+          "expression": "state IN ('pending','completed','failed','uncertain','stopped')"
+        },
+        {
+          "name": "ask_turns_stage_check",
+          "kind": "check",
+          "expression": "stage IN ('understanding','work','calendar','learning','records','writing')"
         },
         {
           "name": "ask_turns_settled_check",
@@ -58679,9 +58701,9 @@
           "expression": "(state = 'pending') = (settled_at IS NULL) AND (state = 'completed') = (answer IS NOT NULL) AND (state IN ('failed','uncertain')) = (failure IS NOT NULL) AND (failure IS NULL OR failure ~ '^[a-z_]{1,60}$')"
         },
         {
-          "name": "ask_turns_wrong_check",
+          "name": "ask_turns_rating_check",
           "kind": "check",
-          "expression": "wrong_note IS NULL OR (wrong_at IS NOT NULL AND char_length(wrong_note) BETWEEN 1 AND 1000)"
+          "expression": "(rating IS NULL) = (rated_at IS NULL) AND (rating IS NULL OR (rating IN ('up','down') AND state = 'completed')) AND rating_reasons <@ ARRAY['wrong','incomplete','unhelpful'] AND (rating IS NOT DISTINCT FROM 'down' OR (cardinality(rating_reasons) = 0 AND rating_note IS NULL)) AND (rating_note IS NULL OR char_length(rating_note) BETWEEN 1 AND 1000)"
         }
       ],
       "constraints": [
@@ -58690,8 +58712,8 @@
       ],
       "index_candidates": [],
       "structured_indexes": [],
-      "verbs": "Ask, answer, and say that an answer is wrong",
-      "history": "A settled question changes only when the person says the answer is wrong",
+      "verbs": "Ask, follow, stop, answer and rate an answer",
+      "history": "A settled question changes only when the person rates its answer",
       "security": "No direct table access; only the person who asked reads or moves it."
     },
     "ask_dispatches": {

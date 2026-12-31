@@ -5,8 +5,11 @@ import { unwrap } from '../../lib/api.js';
 import { requestErrorMessage } from '../../lib/api-error.js';
 import {
   askBlocks,
+  askCopyText,
   askEvidence,
   askLimits,
+  askRatingReasons,
+  askStageLabel,
   type AskTurn,
 } from '../../lib/ask.js';
 import { useAsk } from '../../lib/ask-context.js';
@@ -35,7 +38,7 @@ const suggestions = [
 ];
 
 /** How often an answer written elsewhere, such as another tab, is looked for. */
-const answerCheckMs = 4_000;
+const answerCheckMs = 2_000;
 
 function useBirthDate() {
   const { client } = useScopedSdk();
@@ -68,36 +71,58 @@ function useBirthDate() {
   };
 }
 
-function useReport(conversationId: string) {
+function useRating(conversationId: string) {
   const { client, scopeKey } = useScopedSdk();
-  const [turnId, setTurnId] = useState('');
-  const sending = useSdkMutation(`ask-report:${turnId}`);
-  return (turn: AskTurn): NonNullable<Message['report']> => {
-    const own = turn.turnId === turnId;
+  const [sent, setSent] = useState<{
+    turnId: string;
+    rating: AskTurn['rating'];
+  }>();
+  const saving = useSdkMutation('ask-rating');
+  return (turn: AskTurn): NonNullable<Message['feedback']> => {
+    const { turnId } = turn;
+    const own = sent?.turnId === turnId;
+    const rate = (
+      rating: AskTurn['rating'],
+      reasons: AskTurn['ratingReasons'] = [],
+      note = '',
+    ) => {
+      setSent({ turnId, rating });
+      void saving.execute(
+        async () =>
+          unwrap(
+            await client.PUT('/api/v1/me/ask/turns/{turnId}/feedback', {
+              params: { path: { turnId } },
+              body: {
+                rating,
+                ...(reasons.length ? { reasons } : {}),
+                ...(note ? { note } : {}),
+              },
+            }),
+          ),
+        {
+          intent: JSON.stringify([turnId, rating, reasons, note]),
+          refresh: [() => refreshAskConversation(scopeKey, conversationId)],
+        },
+      );
+    };
     return {
-      state: turn.wrong
-        ? 'sent'
-        : own && sending.pending
-          ? 'sending'
-          : own && sending.error != null
-            ? 'failed'
-            : 'ready',
-      onSend: (note) => {
-        setTurnId(turn.turnId);
-        void sending.execute(
-          async () =>
-            unwrap(
-              await client.PUT('/api/v1/me/ask/turns/{turnId}/feedback', {
-                params: { path: { turnId: turn.turnId } },
-                body: { wrong: true, ...(note ? { note } : {}) },
-              }),
-            ),
-          {
-            intent: JSON.stringify([turn.turnId, note]),
-            refresh: [() => refreshAskConversation(scopeKey, conversationId)],
-          },
-        );
-      },
+      // Shown at once, and put back if it was not saved.
+      rating: own && saving.pending ? sent.rating : turn.rating,
+      state: saving.pending
+        ? 'saving'
+        : own && saving.error != null
+          ? 'failed'
+          : 'ready',
+      onRate: (rating) => rate(rating),
+      reasons: askRatingReasons,
+      onExplain: (chosen, note) =>
+        rate(
+          'down',
+          askRatingReasons
+            .map(({ id }) => id)
+            .filter((id) => chosen.includes(id)),
+          note,
+        ),
     };
   };
 }
@@ -122,7 +147,7 @@ export function useAskView({
   const conversations = useAskConversations(pages);
   const conversation = useAskConversation(conversationId);
   const birthDate = useBirthDate();
-  const report = useReport(conversationId);
+  const feedback = useRating(conversationId);
   const deleting = useSdkMutation('ask-delete');
 
   const here =
@@ -130,8 +155,8 @@ export function useAskView({
       ? pending
       : undefined;
   const turns = conversation.data?.turns ?? [];
-  const working = turns.some(({ state }) => state === 'working');
-  useVisibleRefresh(working, conversation.refetch, answerCheckMs);
+  const working = turns.find(({ state }) => state === 'working');
+  useVisibleRefresh(working !== undefined, conversation.refetch, answerCheckMs);
 
   const written = turns.flatMap((turn, index): Message[] => {
     const { answer, failure, question, state } = turn;
@@ -148,7 +173,8 @@ export function useAskView({
               blocks: askBlocks(answer),
               evidence: askEvidence(answer),
               evidenceLabel: 'Records used',
-              report: report(turn),
+              copyText: askCopyText(answer),
+              feedback: feedback(turn),
               ...(limits
                 ? {
                     children: (
@@ -162,10 +188,17 @@ export function useAskView({
           : {
               reply:
                 state === 'working'
-                  ? { kind: 'writing' as const }
+                  ? {
+                      kind: 'writing' as const,
+                      label: askStageLabel(turn.stage),
+                    }
                   : {
-                      kind: 'failed' as const,
-                      reason: failure?.message ?? 'There is no answer.',
+                      ...(state === 'stopped'
+                        ? { kind: 'stopped' as const }
+                        : {
+                            kind: 'failed' as const,
+                            reason: failure?.message ?? 'There is no answer.',
+                          }),
                       ...(last && !here
                         ? { onRetry: () => ask.ask(question) }
                         : {}),
@@ -174,30 +207,34 @@ export function useAskView({
       },
     ];
   });
-  const waiting: Message[] = here
-    ? [
-        { id: 'sending:question', author: 'user', body: here.question },
-        {
-          id: 'sending',
-          author: 'assistant',
-          body: '',
-          reply: here.problem
-            ? {
-                kind: 'failed',
-                reason: here.problem,
-                onRetry: ask.resend,
-              }
-            : { kind: 'writing' },
-        },
-      ]
-    : [];
+  // Once the conversation holds the question itself, it is not shown twice.
+  const waiting: Message[] =
+    here && (here.problem || !working)
+      ? [
+          { id: 'sending:question', author: 'user', body: here.question },
+          {
+            id: 'sending',
+            author: 'assistant',
+            body: '',
+            reply: here.problem
+              ? {
+                  kind: 'failed',
+                  reason: here.problem,
+                  onRetry: ask.resend,
+                }
+              : { kind: 'writing', label: askStageLabel(here.turn?.stage) },
+          },
+        ]
+      : [];
 
   const statusFailed = status.error != null && !status.data;
   const unread =
     conversationId !== '' && !conversation.data && conversation.error != null;
   const failedRead = statusFailed ? status : unread ? conversation : undefined;
+  const stoppable = pending?.turn?.turnId ?? working?.turnId;
   const failure =
     ask.refusal ??
+    ask.stopProblem ??
     (deleting.error != null
       ? requestErrorMessage(
           deleting.error,
@@ -223,7 +260,11 @@ export function useAskView({
     activeId: conversationId,
     messages: [...written, ...waiting],
     // One question at a time, wherever it was asked.
-    sending: Boolean(pending && !pending.problem) || working,
+    sending: Boolean(pending && !pending.problem) || working !== undefined,
+    onStop: () => {
+      if (stoppable) ask.stop(stoppable);
+    },
+    stopping: ask.stopping || !stoppable,
     loading:
       (!status.data && !statusFailed) ||
       (conversationId !== '' && !conversation.data && !unread),

@@ -17,6 +17,7 @@ type Read<P extends keyof paths> = paths[P] extends {
 export type AskConversation =
   Read<'/api/v1/me/ask/conversations/{conversationId}'>;
 export type AskTurn = AskConversation['turns'][number];
+export type AskStage = NonNullable<AskTurn['stage']>;
 export type AskAnswer = NonNullable<AskTurn['answer']>;
 export type AskReference = AskAnswer['records'][number];
 export type AskSettings = Read<'/api/v1/platform/ask-settings'>;
@@ -145,6 +146,37 @@ export function askLimits({ readings }: AskAnswer): string | undefined {
       .filter(Boolean)
       .join(' ') || undefined
   );
+}
+
+const stageLabels: Record<AskStage, string> = {
+  understanding: 'Understanding your question…',
+  work: 'Looking at your work list…',
+  calendar: 'Looking at your calendar…',
+  learning: 'Looking at your classes…',
+  records: 'Searching records…',
+  writing: 'Writing your answer…',
+};
+
+/** What is being done for a question, for the person waiting. */
+export function askStageLabel(stage: AskStage | null | undefined): string {
+  return stageLabels[stage ?? 'understanding'];
+}
+
+/** What a person may say is wrong with an answer. */
+export const askRatingReasons: readonly {
+  id: AskTurn['ratingReasons'][number];
+  label: string;
+}[] = [
+  { id: 'wrong', label: 'Something is wrong' },
+  { id: 'incomplete', label: 'Something is missing' },
+  { id: 'unhelpful', label: 'It did not help' },
+];
+
+/** An answer as plain text, to paste somewhere else. */
+export function askCopyText({ blocks }: AskAnswer): string {
+  return blocks
+    .map(({ kind, text }) => (kind === 'item' ? `- ${text}` : text))
+    .join('\n');
 }
 
 export function askBlocks({ blocks }: AskAnswer): AssistantMessageBlock[] {

@@ -90,13 +90,28 @@ UPDATE ask_turns SET created_at=now()-interval '7 minutes' WHERE id=pg_temp.k(70
 SELECT pg_temp.same(pg_temp.ask(10,702,801,true,'Again'),'t gemini f','after six minutes');
 SELECT pg_temp.same((SELECT t.state||' '||d.state FROM ask_turns t JOIN ask_dispatches d ON d.turn_id=t.id WHERE t.id=pg_temp.k(701)),'uncertain uncertain','left behind');
 -- Only the person who asked reads, marks or deletes.
-SELECT becomuna_auth.mark_ask_answer(pg_temp.k(610),'fixture-ask-10',pg_temp.k(700),true,' Not so ');
+DO $$ BEGIN PERFORM becomuna_auth.rate_ask_answer(pg_temp.k(610),'fixture-ask-10',pg_temp.k(702),'up',NULL,NULL); RAISE EXCEPTION 'rated without an answer';
+  EXCEPTION WHEN check_violation THEN NULL; END $$;
+DO $$ BEGIN PERFORM becomuna_auth.rate_ask_answer(pg_temp.k(610),'fixture-ask-10',pg_temp.k(700),'down',ARRAY['other'],NULL); RAISE EXCEPTION 'an unknown reason';
+  EXCEPTION WHEN check_violation THEN NULL; END $$;
+SELECT becomuna_auth.rate_ask_answer(pg_temp.k(610),'fixture-ask-10',pg_temp.k(700),'down',ARRAY['wrong'],' Not so ');
 SELECT pg_temp.am(14);
 SELECT pg_temp.same((SELECT count(*)::text FROM becomuna_auth.read_ask_conversation(pg_temp.k(614),'fixture-ask-14',pg_temp.k(800))),'0','someone else reads');
 DO $$ BEGIN PERFORM becomuna_auth.delete_ask_conversation(pg_temp.k(614),'fixture-ask-14',pg_temp.k(800)); RAISE EXCEPTION 'someone else deleted it';
   EXCEPTION WHEN insufficient_privilege THEN NULL; END $$;
 SELECT pg_temp.am(10);
-SELECT pg_temp.same((SELECT string_agg(coalesce(r.wrong_note,'-'),',') FROM becomuna_auth.read_ask_conversation(pg_temp.k(610),'fixture-ask-10',pg_temp.k(800)) r),'Not so,-','marked wrong');
+SELECT pg_temp.same((SELECT string_agg(coalesce(r.rating||array_to_string(r.rating_reasons,'+')||r.rating_note,'-'),',') FROM becomuna_auth.read_ask_conversation(pg_temp.k(610),'fixture-ask-10',pg_temp.k(800)) r),'downwrongNot so,-','rated down');
+SELECT becomuna_auth.rate_ask_answer(pg_temp.k(610),'fixture-ask-10',pg_temp.k(700),NULL,ARRAY['wrong'],'left over');
+SELECT pg_temp.same((SELECT concat(t.rating,t.rated_at,t.rating_note,cardinality(t.rating_reasons)) FROM ask_turns t WHERE t.id=pg_temp.k(700)),'0','taken back');
+-- The person follows the question being answered and stops it; nothing more is sent or kept.
+SELECT pg_temp.same(becomuna_auth.note_ask_stage(pg_temp.k(610),'fixture-ask-10',pg_temp.k(702),'calendar')::text,'true','still wanted');
+SELECT pg_temp.same((SELECT x.turn_id||x.stage FROM becomuna_auth.current_ask_turn(pg_temp.k(610),'fixture-ask-10') x),pg_temp.k(702)||'calendar','what is being done');
+SELECT pg_temp.same(becomuna_auth.stop_ask_turn(pg_temp.k(610),'fixture-ask-10',pg_temp.k(702))::text,pg_temp.k(801)::text,'stopped');
+SELECT pg_temp.same(becomuna_auth.note_ask_stage(pg_temp.k(610),'fixture-ask-10',pg_temp.k(702),'writing')::text,'false','no longer wanted');
+SELECT pg_temp.same(pg_temp.claim(702,'understand','gemini'),'false','nothing more is sent');
+SELECT becomuna_auth.complete_ask_turn(pg_temp.k(610),'fixture-ask-10',pg_temp.k(702),'{"blocks":[]}');
+SELECT pg_temp.same((SELECT t.state||coalesce(t.answer::text,'') FROM ask_turns t WHERE t.id=pg_temp.k(702)),'stopped','a late answer is not kept');
+SELECT pg_temp.same((SELECT count(*)::text FROM becomuna_auth.current_ask_turn(pg_temp.k(610),'fixture-ask-10')),'0','nothing is being answered');
 SELECT becomuna_auth.delete_ask_conversation(pg_temp.k(610),'fixture-ask-10',pg_temp.k(800));
 SELECT pg_temp.same((SELECT count(*)::text FROM ask_turns WHERE id IN (pg_temp.k(700),pg_temp.k(701))),'0','all of it is gone');
 

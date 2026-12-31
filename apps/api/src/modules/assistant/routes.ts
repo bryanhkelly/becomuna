@@ -13,6 +13,9 @@ import { longestQuestion } from './ask-task.js';
 import {
   conversationListSchema,
   conversationSchema,
+  currentTurnSchema,
+  ratedSchema,
+  ratingChangeSchema,
   settingsChangeSchema,
   settingsSchema,
   statusSchema,
@@ -32,6 +35,7 @@ const errors = {
 } as const;
 const changing = { ...errors, 409: errorSchema, 422: errorSchema } as const;
 const shared = { tags: ['Ask'], security: [{ bearerAuth: [] }] };
+const turnParams = recordSchemaOf({ turnId: uuidSchema });
 const conversationParams = recordSchemaOf({ conversationId: uuidSchema });
 
 /** Questions a signed-in adult asks about their own Becomuna. Read-only. */
@@ -150,32 +154,51 @@ export function registerAskRoutes(
     },
   );
 
+  app.get(
+    '/api/v1/me/ask/current',
+    {
+      schema: {
+        operationId: 'getCurrentAskTurn',
+        summary: 'Your question that is being answered now',
+        description:
+          'What is being done for it, or null when there is none. A person has one at a time.',
+        ...shared,
+        response: { 200: currentTurnSchema, ...errors },
+      },
+    },
+    (request) => service.currentTurn(credential(request)),
+  );
+
+  app.post(
+    '/api/v1/me/ask/turns/:turnId/stop',
+    {
+      schema: {
+        operationId: 'stopAskTurn',
+        summary: 'Stop answering one of your questions',
+        description:
+          'Nothing more is sent for it and an answer that still arrives is not kept. A question that is already settled stays as it is.',
+        ...shared,
+        params: turnParams,
+        response: { 200: turnSchema, ...changing },
+      },
+    },
+    (request) => service.stop(credential(request), request.params.turnId),
+  );
+
   app.put(
     '/api/v1/me/ask/turns/:turnId/feedback',
     {
       schema: {
-        operationId: 'markAskAnswer',
-        summary: 'Say that an answer is wrong, or take that back',
+        operationId: 'rateAskAnswer',
+        summary: 'Rate an answer up or down, or take that back',
         ...shared,
-        params: recordSchemaOf({ turnId: uuidSchema }),
-        body: recordSchemaOf(
-          {
-            wrong: { type: 'boolean' },
-            note: { type: 'string', maxLength: 1000 },
-          },
-          ['note'],
-        ),
-        response: {
-          200: recordSchemaOf({
-            wrong: { type: 'boolean' },
-            wrongNote: { type: 'string', nullable: true },
-          }),
-          ...changing,
-        },
+        params: turnParams,
+        body: ratingChangeSchema,
+        response: { 200: ratedSchema, ...changing },
       },
     },
     (request) =>
-      service.markAnswer(
+      service.rateAnswer(
         credential(request),
         request.params.turnId,
         request.body,

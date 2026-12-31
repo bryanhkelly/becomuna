@@ -3195,8 +3195,8 @@
     {
       "version": "0313-ask",
       "sql": "0313-ask.sql",
-      "modelSha256": "0f12188f4ee905a735f4939943acee692caa81124aeecb589385e15943e359db",
-      "schemaSha256": "de3cc476a0038f1bc25585a13ed5587bff002c5d16cc3158bf1b1422fb00baaa",
+      "modelSha256": "2b461ac76de8fceeb6ae4e4a2765addecb98a0d97133a20cab2946e22aa63e48",
+      "schemaSha256": "736cfd5467f706354b3be7c2eaeefc040a5f4ae313abc06ecd752c0b9ef2596c",
       "artifact": "../forward/0313-ask.sql",
       "recordChecksums": true,
       "appliedMessage": "applied 0313-ask and recorded its artifact checksum",
