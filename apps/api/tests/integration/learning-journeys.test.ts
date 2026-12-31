@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import test from 'node:test';
 import {
   createBecomunaClient,
@@ -8,30 +8,90 @@ import {
   loadMyLearning,
   loadTeacherReviewQueue,
 } from '../../../../packages/sdk/src/index.js';
+import { validateCurriculumPlan } from '../../src/modules/programs/curriculum-plan.js';
 import {
-  RUNTIME_PASSWORD,
-  adminPsql,
-  disposableRun,
-  startDisposableApi,
-} from './support/disposable-api.js';
-import { createR2Storage } from '../../src/modules/files/storage.js';
+  accountMailbox,
+  allowGrading,
+  appointTeacher,
+  approveLaunch,
+  createAccount,
+  createTeenager,
+  enrollTeenager,
+  foundSite,
+  giveOrganizationRole,
+  joinClass,
+  offerProgram,
+  openClass,
+  platformOperator,
+  replaceGuardianAuthority,
+} from './support/builders.js';
+import {
+  curriculumAuthor,
+  curriculumStore,
+} from './support/curriculum-package.js';
+import { disposableRun, startDisposableApi } from './support/disposable-api.js';
 import { exerciseReturnsAndKeys } from './support/returns-and-keys-journey.js';
 
 const DATABASE = 'becomuna_test_ws04_api';
-const IDS = {
-  harbor: 'f1000000-0000-4000-8000-000000000001',
-  operation: 'f1000000-0000-4000-8000-000000000006',
-  deployment: 'f1000000-0000-4000-8000-000000000010',
-  ada: 'f1000000-0000-4000-8000-000000000020',
-  grace: 'f1000000-0000-4000-8000-000000000021',
-  ruth: 'f1000000-0000-4000-8000-000000000022',
-  guardianAuthority: 'd4000000-0000-4000-8000-000000000015',
-  teacherRole: 'f1000000-0000-4000-8000-000000000073',
-  readGradebookPermission: 'f1000000-0000-4000-8000-000000000076',
-  learnerEnrollment: 'f1000000-0000-4000-8000-000000000033',
-  classId: 'd4000000-0000-4000-8000-000000000001',
-  enrollmentId: 'd4000000-0000-4000-8000-000000000002',
-} as const;
+const CLASS_TITLE = 'WS-04 self-paced writing';
+
+/** One reading, and the quiz that gives the school a question bank. */
+const WRITING_PLAN = validateCurriculumPlan({
+  schemaVersion: 'curriculum-plan/v1',
+  packageKey: 'self-paced-writing',
+  revision: 1,
+  title: 'Self-paced writing',
+  modules: [{ key: 'start', title: 'Start', lessonKeys: ['paragraph'] }],
+  lessons: [
+    {
+      key: 'paragraph',
+      title: 'Useful paragraph',
+      objectives: ['Support one claim with one detail'],
+      assetKeys: [],
+      activities: [
+        {
+          key: 'read',
+          title: 'Read and practice',
+          kind: 'reading',
+          assetKeys: [],
+        },
+      ],
+      assessments: [
+        {
+          key: 'warm-up',
+          title: 'Warm-up',
+          purpose: 'formative',
+          questions: [
+            {
+              key: 'one-claim',
+              kind: 'true_false',
+              prompt: 'A paragraph makes one main claim.',
+              answer: true,
+              points: 1,
+            },
+          ],
+        },
+      ],
+    },
+  ],
+  assets: [],
+  courses: [
+    {
+      key: 'writing',
+      title: 'Self-paced writing',
+      moduleKeys: ['start'],
+      deliveryPlans: [
+        {
+          key: 'self-paced',
+          mode: 'self_paced',
+          sessions: [],
+          requiredAssetKeys: [],
+          optionalAssetKeys: [],
+        },
+      ],
+    },
+  ],
+});
 
 function text(row: { [key: string]: unknown }, key: string): string {
   const value = row[key];
@@ -45,157 +105,33 @@ void test(
   'WS04 self-paced assignment, study, release, and guardian journey',
   disposableRun,
   async () => {
-    const fileBytes = Buffer.from('PLAT-03 controlled provider fixture');
-    const fileDigest = createHash('sha256').update(fileBytes).digest('hex');
-    const fileStorage = createR2Storage(
-      {
-        accountId: 'a'.repeat(32),
-        bucket: 'test-private',
-        accessKeyId: 'test-key',
-        secretAccessKey: 'test-secret',
-        namespace: 'isolated-test',
-      },
-      () =>
-        Promise.resolve(
-          new Response(new Uint8Array(fileBytes), {
-            headers: {
-              'Content-Length': String(fileBytes.length),
-              'Content-Type': 'application/pdf',
-            },
-          }),
-        ),
+    const fileBytes = Buffer.from('PLAT-03 controlled provider file');
+    const store = curriculumStore();
+    const fileDigest = store.hold(fileBytes, 'application/pdf');
+    assert.equal(
+      fileDigest,
+      createHash('sha256').update(fileBytes).digest('hex'),
     );
+    const mailbox = accountMailbox();
     const api = await startDisposableApi({
       database: DATABASE,
       poolMax: 2,
-      app: {
-        fileStorage,
-        fileScanner: {
-          scan: (object) =>
-            Promise.resolve({
-              provider: 'fixture-scanner',
-              reference: 'fixture-receipt',
-              sha256: object.sha256,
-              verdict: 'clean',
-            }),
-        },
-      },
+      app: { ...store.options, ...mailbox.options },
     });
-    const { client } = api;
-    const signIn = async (subject: string, organizationId?: string) => {
-      await api.signIn(subject);
-      api.selectOrganization(organizationId);
-    };
+    store.start();
+    const { client, credentials, database } = api;
     const sdkOptions = {
       baseUrl: api.baseUrl,
-      accessToken: api.credentials.accessToken,
+      accessToken: credentials.accessToken,
     };
-    // Labelled prerequisites with no API operation yet (test-inventory.json).
-    adminPsql(
-      DATABASE,
-      `DO $$ BEGIN
-         CREATE ROLE becomuna_api_runtime LOGIN PASSWORD '${RUNTIME_PASSWORD}'
-           NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
-       EXCEPTION WHEN duplicate_object THEN
-         ALTER ROLE becomuna_api_runtime PASSWORD '${RUNTIME_PASSWORD}';
-       END $$;
-       GRANT becomuna_app TO becomuna_api_runtime;
-       GRANT CONNECT ON DATABASE ${DATABASE} TO becomuna_api_runtime;`,
-    );
-    adminPsql(
-      DATABASE,
-      `INSERT INTO classes(id,deployment_id,title,state,delivery_mode,starts_at,ends_at)
-         VALUES('${IDS.classId}','${IDS.deployment}','WS-04 self-paced writing','active',
-                'self_paced',now()-interval '1 day',now()+interval '30 days');
-       INSERT INTO class_enrollments(
-         id,class_id,enrollment_id,person_id,state,credit_mode,starts_at,deployment_id,operation_id
-       ) VALUES(
-         '${IDS.enrollmentId}','${IDS.classId}','${IDS.learnerEnrollment}','${IDS.ada}',
-         'active','noncredit',now()-interval '1 day','${IDS.deployment}','${IDS.operation}'
-       );
-       INSERT INTO class_staff_assignments(id,class_id,person_id,role,valid_from)
-         VALUES('d4000000-0000-4000-8000-000000000003','${IDS.classId}','${IDS.grace}',
-                'teacher',now()-interval '1 day');
-       INSERT INTO entity_refs(id,class_id,kind)
-         VALUES('d4000000-0000-4000-8000-000000000004','${IDS.classId}','class');
-       INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from)
-         VALUES('d4000000-0000-4000-8000-000000000005','${IDS.grace}','${IDS.teacherRole}',
-                'd4000000-0000-4000-8000-000000000004',now()-interval '1 day');
-       INSERT INTO role_permissions(id,role_id,permission_id)
-         VALUES('d4000000-0000-4000-8000-000000000013','${IDS.teacherRole}',
-                'f1000000-0000-4000-8000-0000000000f3');
-       INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from)
-         VALUES('d4000000-0000-4000-8000-000000000014','${IDS.grace}',
-                '${IDS.teacherRole}','f1000000-0000-4000-8000-0000000000e1',
-                now()-interval '1 day');
-       INSERT INTO individual_access_grants(
-         id,subject_id,grantee_id,scope_id,role_assignment_id,permission_id,granted_by,
-         purpose,basis,consent_id,valid_from,valid_to
-       ) VALUES(
-         'd4000000-0000-4000-8000-000000000012','${IDS.ada}','${IDS.grace}',
-         'd4000000-0000-4000-8000-000000000004',
-         'd4000000-0000-4000-8000-000000000005',
-         'f1000000-0000-4000-8000-000000000077','${IDS.ada}','instruction','consent',
-         'f1000000-0000-4000-8000-000000000084',now()-interval '1 day',
-         now()+interval '30 days'
-       );
-       INSERT INTO guardian_authorities(id,guardian_id,dependent_id,scope,verified_by,valid_from)
-         VALUES('${IDS.guardianAuthority}','${IDS.ruth}','${IDS.ada}',
-                '{"gradebook":true}'::jsonb,'${IDS.grace}',now()-interval '1 day');
-       INSERT INTO roles(id,code,name)
-         VALUES('d4000000-0000-4000-8000-000000000006','guardian','Guardian');
-       INSERT INTO role_permissions(id,role_id,permission_id)
-         VALUES('d4000000-0000-4000-8000-000000000007',
-                'd4000000-0000-4000-8000-000000000006','${IDS.readGradebookPermission}');
-       INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from)
-         VALUES('d4000000-0000-4000-8000-000000000008','${IDS.ruth}',
-                'd4000000-0000-4000-8000-000000000006',
-                'd4000000-0000-4000-8000-000000000004',now()-interval '1 day');
-       INSERT INTO individual_access_grants(
-         id,subject_id,grantee_id,scope_id,role_assignment_id,permission_id,granted_by,
-         purpose,basis,guardian_authority_id,valid_from,valid_to
-       ) VALUES(
-         'd4000000-0000-4000-8000-000000000009','${IDS.ada}','${IDS.ruth}',
-         'd4000000-0000-4000-8000-000000000004',
-         'd4000000-0000-4000-8000-000000000008','${IDS.readGradebookPermission}',
-         '${IDS.grace}','learning','guardian_authority','${IDS.guardianAuthority}',
-         now()-interval '1 day',now()+interval '30 days'
-       );
-       INSERT INTO courses(id,publisher_id,title)
-         VALUES('d4000000-0000-4000-8000-00000000000a','${IDS.harbor}',
-                'Self-paced writing');
-       INSERT INTO course_versions(id,course_id,revision,title,state,published_at)
-         VALUES('d4000000-0000-4000-8000-00000000000b',
-                'd4000000-0000-4000-8000-00000000000a',1,'Self-paced writing',
-                'published',now()-interval '1 day');
-       INSERT INTO course_adoptions(id,operation_id,course_version_id,approved_by,valid_from)
-         VALUES('d4000000-0000-4000-8000-00000000000c','${IDS.operation}',
-                'd4000000-0000-4000-8000-00000000000b','${IDS.grace}',
-                now()-interval '1 day');
-       INSERT INTO class_curriculum_adoptions(id,class_id,adoption_id,valid_from)
-         VALUES('d4000000-0000-4000-8000-00000000000d','${IDS.classId}',
-                'd4000000-0000-4000-8000-00000000000c',now()-interval '1 day');
-       INSERT INTO course_units(id,course_version_id,title,position)
-         VALUES('d4000000-0000-4000-8000-00000000000e',
-                'd4000000-0000-4000-8000-00000000000b','Start',1);
-       INSERT INTO lessons(id,unit_id,title,position)
-         VALUES('d4000000-0000-4000-8000-00000000000f',
-                'd4000000-0000-4000-8000-00000000000e','Useful paragraph',1);
-       INSERT INTO activities(id,lesson_id,title,kind,position,configuration)
-         VALUES('d4000000-0000-4000-8000-000000000010',
-                'd4000000-0000-4000-8000-00000000000f','Read and practice',
-                'reading',1,'{}');
-       INSERT INTO item_banks(id,owner_id,name)
-         VALUES('d4000000-0000-4000-8000-000000000015','${IDS.harbor}',
-                'WS-04 assessment bank');`,
-    );
+    let operationId = '';
 
     const uploadFile = async (
       idempotencyKey: string,
       purpose: { assignmentRevisionId: string } | { recipientId: string },
     ) => {
       const body = {
-        operationId: IDS.operation,
+        operationId,
         contentType: 'application/pdf',
         size: fileBytes.length,
         sha256: fileDigest,
@@ -208,7 +144,7 @@ void test(
       assert.ok(begun.data?.upload);
       const replay = await client.POST('/api/v1/files/uploads', { body });
       assert.equal(replay.data?.uploadId, uploadId);
-      const params = { path: { operationId: IDS.operation, uploadId } };
+      const params = { path: { operationId, uploadId } };
       const completed = await client.POST(
         '/api/v1/operations/{operationId}/files/uploads/{uploadId}/complete',
         { params },
@@ -230,11 +166,122 @@ void test(
     };
 
     try {
-      await signIn('teacher-a', IDS.harbor);
+      const school = await foundSite(api, mailbox, {
+        email: 'office@example.test',
+        siteName: 'Harbor Site',
+      });
+      const { organizationId } = school;
+      operationId = school.operationId;
+      const operator = await platformOperator(api);
+      api.selectOrganization(undefined);
+      await approveLaunch(api, school, operator);
+      await giveOrganizationRole(api, {
+        organizationId,
+        roleCode: 'registrar',
+        administrator: school,
+        person: school,
+      });
+      const account = async (email: string, givenName: string) => {
+        const made = await createAccount(api, mailbox, {
+          email,
+          purpose: 'personal',
+          givenName,
+          familyName: 'Hopper',
+        });
+        return { personId: made.personId, credential: made.credential ?? '' };
+      };
+      const grace = await account('grace@example.test', 'Grace');
+      const family = await createTeenager(api, mailbox, {
+        familyName: 'Lovelace',
+        teenager: { email: 'ada@example.test', givenName: 'Ada' },
+        parent: { email: 'ruth@example.test', givenName: 'Ruth' },
+      });
+      const ada = family.teenager;
+      /** Signs a person in; staff work inside their organization. */
+      const as = (person: { credential: string }) => {
+        credentials.replace(person.credential);
+        api.selectOrganization(
+          person === school || person === grace ? organizationId : undefined,
+        );
+      };
+
+      // The school publishes its course, which also opens its question bank.
+      as(school);
+      const author = curriculumAuthor(api, store, school);
+      const imported = await author.importPlan(
+        await author.uploadJson(WRITING_PLAN),
+      );
+      assert.ok(imported.data, JSON.stringify(imported.error));
+      const { courseVersionId } = await author.release(imported.data.importId);
+      // No operation lists question banks, so its id is read back.
+      const bankId = database.read(
+        `SELECT id FROM item_banks WHERE owner_id='${organizationId}'`,
+      );
+      const { deploymentId } = await offerProgram(api, {
+        operationId,
+        title: 'Self-paced writing',
+        key: 'ws04-program',
+      });
+      const { classId } = await openClass(api, {
+        deploymentId,
+        title: CLASS_TITLE,
+        key: 'ws04-class',
+      });
+      const adoption = await client.POST(
+        '/api/v1/classes/{classId}/curriculum-adoptions',
+        {
+          params: { path: { classId } },
+          body: { courseVersionId, idempotencyKey: 'ws04-adoption' },
+        },
+      );
+      assert.equal(
+        adoption.response.status,
+        200,
+        JSON.stringify(adoption.error),
+      );
+      const appointment = {
+        organizationId,
+        operationId,
+        classId,
+        administrator: school,
+        teacher: grace,
+      };
+      const roleAssignmentId = await appointTeacher(api, appointment);
+      const { classEnrollmentId: enrollmentId } = await enrollTeenager(api, {
+        family,
+        administrator: school,
+        organizationId,
+        deploymentId,
+        classId,
+        key: 'ws04-learner',
+        scope: { enrollment: true, gradebook: true },
+      });
+      await allowGrading(api, store, {
+        organizationId,
+        operationId,
+        classEnrollmentId: enrollmentId,
+        administrator: school,
+        teacherId: grace.personId,
+        roleAssignmentId,
+        key: 'ws04-grading',
+      });
+      const guardianCovers = (
+        scope: Parameters<typeof replaceGuardianAuthority>[1]['scope'],
+      ) => {
+        api.selectOrganization(undefined);
+        return replaceGuardianAuthority(api, {
+          family,
+          administrator: school,
+          organizationId,
+          scope,
+        });
+      };
+
+      as(grace);
       const created = await client.POST(
         '/api/v1/classes/{classId}/assignments',
         {
-          params: { path: { classId: IDS.classId } },
+          params: { path: { classId } },
           body: {
             title: 'Write a useful paragraph',
             instructions: 'Draft one evidence-based paragraph.',
@@ -256,7 +303,7 @@ void test(
       assert.equal(edited.response.status, 200);
       const drafts = await client.GET(
         '/api/v1/classes/{classId}/staff-assignments',
-        { params: { path: { classId: IDS.classId } } },
+        { params: { path: { classId } } },
       );
       assert.equal(drafts.response.status, 200);
       const reopened = drafts.data?.items.find(
@@ -275,7 +322,7 @@ void test(
         assignmentRevisionId: revisionId,
       });
       const assignmentFileParams = {
-        path: { classId: IDS.classId, assignmentId },
+        path: { classId, assignmentId },
       };
       const attached = await client.PUT(
         '/api/v1/classes/{classId}/assignments/{assignmentId}/files',
@@ -295,12 +342,12 @@ void test(
       // Reopening the draft shows the file, which the next change must name.
       const withFile = await client.GET(
         '/api/v1/classes/{classId}/staff-assignments',
-        { params: { path: { classId: IDS.classId } } },
+        { params: { path: { classId } } },
       );
       const draftWithFile = withFile.data?.items.find(
         (item) => item.assignmentId === assignmentId,
       );
-      assert.equal(draftWithFile?.operationId, IDS.operation);
+      assert.equal(draftWithFile?.operationId, operationId);
       assert.deepEqual(draftWithFile.files, [
         {
           assetId: teacherUploadId,
@@ -309,7 +356,7 @@ void test(
           own: true,
         },
       ]);
-      await signIn('learner-a');
+      as(ada);
       const learnerAttaches = await client.PUT(
         '/api/v1/classes/{classId}/assignments/{assignmentId}/files',
         {
@@ -322,7 +369,7 @@ void test(
         },
       );
       assert.ok([403, 404].includes(learnerAttaches.response.status));
-      await signIn('teacher-a', IDS.harbor);
+      as(grace);
       const published = await client.POST(
         '/api/v1/assignments/{assignmentId}/publish',
         {
@@ -330,7 +377,7 @@ void test(
           body: {
             revisionId,
             maxPoints: '100',
-            recipientEnrollmentIds: [IDS.enrollmentId],
+            recipientEnrollmentIds: [enrollmentId],
             idempotencyKey: 'ws04-assignment-publish',
           },
         },
@@ -349,7 +396,7 @@ void test(
       );
       assert.equal(afterPublishing.response.status, 422);
 
-      await signIn('learner-a');
+      as(ada);
       const resources = await client.GET(
         '/api/v1/classes/{classId}/assignments/{assignmentId}/files',
         { params: assignmentFileParams },
@@ -365,7 +412,7 @@ void test(
       ]);
       const curriculum = await client.GET(
         '/api/v1/classes/{classId}/curriculum/activities',
-        { params: { path: { classId: IDS.classId } } },
+        { params: { path: { classId } } },
       );
       assert.equal(curriculum.response.status, 200);
       assert.equal(curriculum.data?.items.length, 1);
@@ -375,9 +422,9 @@ void test(
       const study = await client.POST(
         '/api/v1/class-enrollments/{enrollmentId}/study-sessions',
         {
-          params: { path: { enrollmentId: IDS.enrollmentId } },
+          params: { path: { enrollmentId } },
           body: {
-            clientId: 'd4000000-0000-4000-8000-000000000011',
+            clientId: randomUUID(),
             idempotencyKey: 'ws04-study-01',
           },
         },
@@ -425,7 +472,7 @@ void test(
       const note = await client.PUT(
         '/api/v1/class-enrollments/{enrollmentId}/lessons/{lessonId}/note',
         {
-          params: { path: { enrollmentId: IDS.enrollmentId, lessonId } },
+          params: { path: { enrollmentId, lessonId } },
           body: {
             expectedRevision: 0,
             body: 'Private learning note.',
@@ -436,15 +483,15 @@ void test(
       assert.equal(note.response.status, 200);
       const progress = await client.GET(
         '/api/v1/classes/{classId}/learning-progress',
-        { params: { path: { classId: IDS.classId } } },
+        { params: { path: { classId } } },
       );
       assert.equal(progress.response.status, 200);
       assert.equal(progress.data?.completedActivityCount, 1);
       const learning = await loadMyLearning(sdkOptions, {
-        organizationId: IDS.harbor,
+        organizationId,
       });
       const myClass = learning.items.find(
-        (entry) => entry.class.id === IDS.classId,
+        (entry) => entry.class.id === classId,
       );
       assert.ok(myClass);
       assert.deepEqual(myClass.progress, progress.data);
@@ -472,7 +519,7 @@ void test(
       // submission attachment is bound to.
       const learnerAssignments = await client.GET(
         '/api/v1/classes/{classId}/assignments',
-        { params: { path: { classId: IDS.classId } } },
+        { params: { path: { classId } } },
       );
       assert.equal(learnerAssignments.response.status, 200);
       const learnerAssignment = learnerAssignments.data?.items.find(
@@ -491,7 +538,7 @@ void test(
       // is refused, so a submission attachment cannot begin that way.
       const staffPurpose = await client.POST('/api/v1/files/uploads/batch', {
         body: {
-          operationId: IDS.operation,
+          operationId,
           files: [
             {
               ...learnerFile,
@@ -506,7 +553,7 @@ void test(
       // complete, activate (malware scan), then submit.
       const learnerBegun = await client.POST('/api/v1/files/uploads/batch', {
         body: {
-          operationId: IDS.operation,
+          operationId,
           files: [
             {
               ...learnerFile,
@@ -527,7 +574,7 @@ void test(
       );
       assert.ok(learnerBegun.data?.items[0]?.upload);
       const learnerUploadParams = {
-        path: { operationId: IDS.operation, uploadId: learnerUploadId },
+        path: { operationId, uploadId: learnerUploadId },
       };
       const learnerCompleted = await client.POST(
         '/api/v1/operations/{operationId}/files/uploads/{uploadId}/complete',
@@ -590,7 +637,7 @@ void test(
           [firstSubmissionId]: [],
           [submissionId]: [
             {
-              operationId: IDS.operation,
+              operationId,
               assetId: learnerUploadId,
               contentType: 'application/pdf',
               size: fileBytes.length,
@@ -607,19 +654,19 @@ void test(
       assert.equal(ownFile.response.status, 200, JSON.stringify(ownFile.error));
       assert.equal(ownFile.data?.assetId, learnerUploadId);
       assert.match(ownFile.data.url, /^https:/);
-      for (const [person, organization] of [
-        ['guardian-a', undefined],
-        ['teacher-a', IDS.harbor],
+      for (const [person, session] of [
+        ['guardian', family.parent],
+        ['teacher', grace],
       ] as const) {
-        await signIn(person, organization);
+        as(session);
         const notTheirs = await openOwn();
         assert.ok([403, 404].includes(notTheirs.response.status), person);
       }
 
-      await signIn('teacher-a', IDS.harbor);
+      as(grace);
       const submissions = await client.GET(
         '/api/v1/classes/{classId}/submissions',
-        { params: { path: { classId: IDS.classId } } },
+        { params: { path: { classId } } },
       );
       assert.equal(submissions.response.status, 200);
       const visible = submissions.data?.items.find(
@@ -631,8 +678,8 @@ void test(
         { assetId: learnerUploadId, contentType: 'application/pdf' },
       ]);
       const teacherQueue = await loadTeacherReviewQueue(sdkOptions, {
-        organizationId: IDS.harbor,
-        classId: IDS.classId,
+        organizationId,
+        classId,
       });
       assert.ok(
         teacherQueue.awaitingGrade.some((row) => row.id === submissionId),
@@ -643,7 +690,7 @@ void test(
         {
           params: {
             path: {
-              classId: IDS.classId,
+              classId,
               revisionId: submissionRevisionId,
               assetId: learnerUploadId,
             },
@@ -652,17 +699,14 @@ void test(
       );
       assert.equal(download.response.status, 200);
       assert.equal(download.data?.assetId, learnerUploadId);
-      const persistedFiles = adminPsql(
-        DATABASE,
-        `SELECT
+      const persistedFiles = database.read(`SELECT
           (SELECT count(*) FROM file_upload_intents
             WHERE id IN ('${teacherUploadId}','${learnerUploadId}')
               AND state='verified' AND activated_asset_id=id),
           (SELECT count(*) FROM assignment_revision_assets
             WHERE revision_id='${revisionId}' AND asset_id='${teacherUploadId}'),
           (SELECT count(*) FROM submission_assets
-            WHERE revision_id='${submissionRevisionId}' AND asset_id='${learnerUploadId}')`,
-      ).trim();
+            WHERE revision_id='${submissionRevisionId}' AND asset_id='${learnerUploadId}')`);
       assert.equal(persistedFiles, '2|1|1');
       const grade = await client.POST(
         '/api/v1/submissions/{submissionId}/grades',
@@ -706,25 +750,25 @@ void test(
       assert.equal(corrected.response.status, 200);
       const correctedRevision = text(corrected.data ?? {}, 'revisionId');
 
-      await signIn('learner-a');
+      as(ada);
       const hidden = await client.GET('/api/v1/classes/{classId}/gradebook', {
-        params: { path: { classId: IDS.classId } },
+        params: { path: { classId } },
       });
       assert.equal(hidden.response.status, 200);
       assert.equal(hidden.data?.items.length, 0);
 
-      await signIn('teacher-a', IDS.harbor);
+      as(grace);
       const released = await client.POST(
         '/api/v1/grade-revisions/{revisionId}/release',
         { params: { path: { revisionId: correctedRevision } } },
       );
       assert.equal(released.response.status, 200);
 
-      await signIn('learner-a');
+      as(ada);
       const gradebook = await client.GET(
         '/api/v1/classes/{classId}/gradebook',
         {
-          params: { path: { classId: IDS.classId } },
+          params: { path: { classId } },
         },
       );
       assert.equal(gradebook.response.status, 200);
@@ -745,17 +789,17 @@ void test(
       assert.ok(ownGrade?.className);
       assert.equal(ownGrade?.learnerName, undefined);
       const classwork = await loadLearnerClasswork(sdkOptions, {
-        organizationId: IDS.harbor,
-        classId: IDS.classId,
+        organizationId,
+        classId,
       });
       assert.deepEqual(classwork.grades, gradebook.data?.items);
 
-      await signIn('guardian-a');
+      as(family.parent);
       const guardianView = await client.GET(
         '/api/v1/learners/{learnerId}/classes/{classId}/gradebook',
         {
           params: {
-            path: { learnerId: IDS.ada, classId: IDS.classId },
+            path: { learnerId: ada.personId, classId },
           },
         },
       );
@@ -765,14 +809,14 @@ void test(
       assert.equal(familyGrade?.title, ownGrade?.title);
       assert.equal(familyGrade?.learnerName, 'Ada');
       const dependentGrades = await loadDependentGrades(sdkOptions, {
-        organizationId: IDS.harbor,
-        learnerId: IDS.ada,
-        classId: IDS.classId,
+        organizationId,
+        learnerId: ada.personId,
+        classId,
       });
       assert.deepEqual(dependentGrades.items, guardianView.data?.items);
       const privateNotes = await client.GET(
         '/api/v1/classes/{classId}/lesson-notes',
-        { params: { path: { classId: IDS.classId } } },
+        { params: { path: { classId } } },
       );
       assert.equal(privateNotes.response.status, 200);
       assert.equal(
@@ -781,11 +825,11 @@ void test(
       );
 
       // People circles and contact sharing (0150).
-      await signIn('learner-a');
+      as(ada);
       const learnerPeople = await client.GET('/api/v1/me/people');
       assert.equal(learnerPeople.response.status, 200);
       const learnerClass = learnerPeople.data?.circles.find(
-        (circle) => circle.kind === 'class' && circle.id === IDS.classId,
+        (circle) => circle.kind === 'class' && circle.id === classId,
       );
       assert.ok(learnerClass, JSON.stringify(learnerPeople.data));
       assert.equal(
@@ -799,51 +843,48 @@ void test(
           person.personId,
           person.relationship,
         ]),
-        [[IDS.grace, 'teacher']],
+        [[grace.personId, 'teacher']],
       );
-      const sharingPath = {
-        params: { path: { classId: IDS.classId, personId: IDS.ada } },
-      };
+      const sharingFor = (personId: string) => ({
+        params: { path: { classId, personId } },
+      });
       const choiceFor = async () => {
         const choices = await client.GET('/api/v1/me/contact-sharing');
         assert.equal(choices.response.status, 200);
-        return choices.data?.items.find(
-          (choice) => choice.classId === IDS.classId,
-        );
+        return choices.data?.items.find((choice) => choice.classId === classId);
       };
       const minorChoice = await choiceFor();
       assert.deepEqual(
         [minorChoice?.isSelf, minorChoice?.canDecide, minorChoice?.shared],
         [true, false, false],
       );
-      // Without a birth date the learner counts as under 18.
       const minorShare = await client.PUT(
         '/api/v1/me/contact-sharing/{classId}/{personId}',
-        sharingPath,
+        sharingFor(ada.personId),
       );
       assert.equal(minorShare.response.status, 422);
-      const profileId = 'd4000000-0000-4000-8000-0000000000a1';
-      assert.equal(
-        adminPsql(
-          DATABASE,
-          `SELECT count(*) FROM person_operation_profiles
-           WHERE person_id='${IDS.ada}' AND operation_id='${IDS.operation}'`,
-        ).trim(),
-        '0',
+      // Someone who may enroll a child also decides for them.
+      as(family.parent);
+      const childChoice = await choiceFor();
+      assert.deepEqual(
+        [childChoice?.isSelf, childChoice?.canDecide, childChoice?.shared],
+        [false, true, false],
       );
-      adminPsql(
-        DATABASE,
-        `INSERT INTO person_operation_profiles(id,person_id,operation_id,display_name,birth_date)
-           VALUES('${profileId}','${IDS.ada}','${IDS.operation}','Ada','1990-01-01');
-         INSERT INTO person_contacts(id,person_id,kind,value)
-           VALUES('d4000000-0000-4000-8000-0000000000a2','${IDS.ada}','email',
-                  'ada-people@example.invalid')
-           ON CONFLICT DO NOTHING;`,
-      );
+      const childCircle = (await client.GET('/api/v1/me/people')).data;
+      assert.ok(childCircle?.circles.some(({ kind }) => kind === 'dependent'));
+
+      // An adult classmate decides for themselves.
+      const sam = await account('sam@example.test', 'Sam');
+      as(sam);
+      await joinClass(api, {
+        classId,
+        personId: sam.personId,
+        key: 'ws04-classmate',
+      });
       for (const attempt of [1, 2]) {
         const shared = await client.PUT(
           '/api/v1/me/contact-sharing/{classId}/{personId}',
-          sharingPath,
+          sharingFor(sam.personId),
         );
         assert.equal(shared.response.status, 200, `share ${attempt}`);
         assert.equal(shared.data?.shared, true);
@@ -853,15 +894,21 @@ void test(
       assert.equal(adultChoice?.shared, true);
       assert.ok(adultChoice?.sharedBy);
       assert.ok(adultChoice?.decidedAt);
+      as(ada);
+      const sharedBySam = async () =>
+        (await client.GET('/api/v1/me/people')).data?.circles
+          .find((circle) => circle.kind === 'class' && circle.id === classId)
+          ?.people.find((person) => person.personId === sam.personId)?.shared;
+      assert.match(JSON.stringify(await sharedBySam()), /sam@example\.test/);
 
-      await signIn('teacher-a', IDS.harbor);
+      as(grace);
       const teacherPeople = await client.GET('/api/v1/me/people');
       assert.equal(teacherPeople.response.status, 200);
       const teaching = teacherPeople.data?.circles.find(
-        (circle) => circle.kind === 'teaching' && circle.id === IDS.classId,
+        (circle) => circle.kind === 'teaching' && circle.id === classId,
       );
       const taught = teaching?.people.find(
-        (person) => person.personId === IDS.ada,
+        (person) => person.personId === ada.personId,
       );
       assert.equal(taught?.relationship, 'learner');
       // Staff read their directory for contact details; circles share them
@@ -869,25 +916,27 @@ void test(
       assert.equal(taught?.shared, null);
       // The other staff of the teacher's organization, by name and role (0200).
       const staff = teacherPeople.data?.circles.find(
-        (circle) => circle.kind === 'organization' && circle.id === IDS.harbor,
+        (circle) =>
+          circle.kind === 'organization' && circle.id === organizationId,
       );
       assert.ok(staff?.people.length, JSON.stringify(teacherPeople.data));
       assert.ok(
         staff.people.every(
           (person) =>
-            person.personId !== IDS.grace &&
+            person.personId !== grace.personId &&
             !['learner', 'guardian'].includes(person.relationship) &&
             person.shared === null,
         ),
       );
       const teacherShare = await client.PUT(
         '/api/v1/me/contact-sharing/{classId}/{personId}',
-        sharingPath,
+        sharingFor(ada.personId),
       );
       assert.equal(teacherShare.response.status, 404);
 
       // A gradebook-only guardian authority does not open a child's circle.
-      await signIn('guardian-a');
+      await guardianCovers({ gradebook: true });
+      as(family.parent);
       const guardianPeople = await client.GET('/api/v1/me/people');
       assert.equal(guardianPeople.response.status, 200);
       assert.equal(
@@ -898,31 +947,26 @@ void test(
       );
       const guardianShare = await client.DELETE(
         '/api/v1/me/contact-sharing/{classId}/{personId}',
-        sharingPath,
+        sharingFor(ada.personId),
       );
       assert.equal(guardianShare.response.status, 404);
 
-      await signIn('learner-a');
+      as(sam);
       for (const attempt of [1, 2]) {
         const withdrawn = await client.DELETE(
           '/api/v1/me/contact-sharing/{classId}/{personId}',
-          sharingPath,
+          sharingFor(sam.personId),
         );
         assert.equal(withdrawn.response.status, 200, `withdraw ${attempt}`);
         assert.equal(withdrawn.data?.shared, false);
       }
       assert.equal(
-        adminPsql(
-          DATABASE,
-          `SELECT string_agg(decision || ':' || is_current, ',' ORDER BY recorded_at, is_current)
-           FROM consents WHERE subject_id='${IDS.ada}' AND purpose='contact_sharing'`,
-        ).trim(),
+        database.read(`SELECT string_agg(decision || ':' || is_current, ',' ORDER BY recorded_at, is_current)
+           FROM consents WHERE subject_id='${sam.personId}' AND purpose='contact_sharing'`),
         'granted:false,revoked:true',
       );
-      adminPsql(
-        DATABASE,
-        `DELETE FROM person_operation_profiles WHERE id='${profileId}'`,
-      );
+      as(ada);
+      assert.equal(await sharedBySam(), null);
 
       // People destinations and platform account search (0152).
       const learnerDestinations = await client.GET(
@@ -934,27 +978,20 @@ void test(
         params: { query: { query: 'ada' } },
       });
       assert.equal(learnerSearch.response.status, 404);
-      const platformAssignment = adminPsql(
-        DATABASE,
-        `INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from)
-         SELECT gen_random_uuid(),'${IDS.grace}',r.id,er.id,now()-interval '1 minute'
-         FROM roles r, entity_refs er
-         WHERE r.code='platform_operator' AND er.kind='organization'
-           AND er.organization_id='${IDS.harbor}'
-         RETURNING id`,
-      )
-        .trim()
-        .split('\n')[0];
-      assert.ok(platformAssignment);
-      await signIn('teacher-a', IDS.harbor);
-      const adminDestinations = await client.GET(
-        '/api/v1/me/people/destinations',
-      );
-      assert.equal(adminDestinations.response.status, 200);
-      assert.equal(adminDestinations.data?.platformAccounts, true);
       // A teacher has no organization directory: staff appear as a circle of
       // names and roles instead.
-      assert.deepEqual(adminDestinations.data?.organizations, []);
+      as(grace);
+      const teacherDestinations = await client.GET(
+        '/api/v1/me/people/destinations',
+      );
+      assert.equal(teacherDestinations.data?.platformAccounts, false);
+      assert.deepEqual(teacherDestinations.data?.organizations, []);
+      as(operator);
+      const operatorDestinations = await client.GET(
+        '/api/v1/me/people/destinations',
+      );
+      assert.equal(operatorDestinations.response.status, 200);
+      assert.equal(operatorDestinations.data?.platformAccounts, true);
       const shortSearch = await client.GET('/api/v1/platform/accounts', {
         params: { query: { query: 'a' } },
       });
@@ -964,31 +1001,23 @@ void test(
       });
       assert.equal(found.response.status, 200, JSON.stringify(found.error));
       const adaAccount = found.data?.items.find(
-        (account) => account.personId === IDS.ada,
+        (account) => account.personId === ada.personId,
       );
       assert.ok(adaAccount, JSON.stringify(found.data));
       assert.ok(
         adaAccount.organizations.some(
-          (organization) => organization.organizationId === IDS.harbor,
+          (organization) => organization.organizationId === organizationId,
         ),
       );
       assert.equal(
-        adminPsql(
-          DATABASE,
-          `SELECT details->>'query' || ':' || ((details->>'found')::int > 0)
+        database.read(`SELECT details->>'query' || ':' || ((details->>'found')::int > 0)
            FROM audit_events
-           WHERE action='platform.accounts.searched' AND actor_id='${IDS.grace}'
-           ORDER BY occurred_at DESC LIMIT 1`,
-        ).trim(),
+           WHERE action='platform.accounts.searched' AND actor_id='${operator.personId}'
+           ORDER BY occurred_at DESC LIMIT 1`),
         'ada:true',
       );
-      adminPsql(
-        DATABASE,
-        `UPDATE role_assignments SET revoked_at=now() WHERE id='${platformAssignment}'`,
-      );
-
       // My contacts (0153): private to their owner.
-      await signIn('learner-a');
+      as(ada);
       const contactId = 'c1530000-0000-4000-8000-000000000001';
       const contactPath = { params: { path: { contactId } } };
       const noContacts = await client.GET('/api/v1/me/contacts');
@@ -1021,15 +1050,12 @@ void test(
         [[contactId, 'Harbor library']],
       );
       assert.equal(
-        adminPsql(
-          DATABASE,
-          `SELECT count(*) FROM audit_events
+        database.read(`SELECT count(*) FROM audit_events
            WHERE action='personal_contact.saved' AND object_id='${contactId}'
-             AND NOT (details ? 'name') AND NOT (details ? 'email')`,
-        ).trim(),
+             AND NOT (details ? 'name') AND NOT (details ? 'email')`),
         '1',
       );
-      await signIn('teacher-a', IDS.harbor);
+      as(grace);
       const othersContacts = await client.GET('/api/v1/me/contacts');
       assert.deepEqual(othersContacts.data?.items, []);
       const takeOver = await client.PUT('/api/v1/me/contacts/{contactId}', {
@@ -1042,7 +1068,7 @@ void test(
         contactPath,
       );
       assert.equal(notDeleted.data?.deleted, false);
-      await signIn('learner-a');
+      as(ada);
       const deleted = await client.DELETE(
         '/api/v1/me/contacts/{contactId}',
         contactPath,
@@ -1075,7 +1101,7 @@ void test(
       assert.equal(renamedView.data?.name, 'Awards');
       const typedWords = await saveView('Ada', { name: 'Ada Lovelace' });
       assert.equal(typedWords.response.status, 422);
-      const recordId = IDS.classId;
+      const recordId = classId;
       const starPath = {
         params: { path: { kind: 'class' as const, recordId } },
       };
@@ -1088,7 +1114,7 @@ void test(
       assert.equal(favorites.response.status, 200);
       assert.deepEqual(
         favorites.data?.items.map((item) => [item.kind, item.id, item.title]),
-        [['class', recordId, 'WS-04 self-paced writing']],
+        [['class', recordId, CLASS_TITLE]],
       );
       const nameQuery = {
         params: {
@@ -1103,7 +1129,7 @@ void test(
         names.data?.items.map((item) => [item.id, item.favorite]),
         [[recordId, true]],
       );
-      await signIn('teacher-a', IDS.harbor);
+      as(grace);
       assert.deepEqual(
         (await client.GET('/api/v1/me/saved-views')).data?.items,
         [],
@@ -1137,7 +1163,7 @@ void test(
         await signedOut.DELETE('/api/v1/me/saved-views/{viewId}', viewPath),
       ])
         assert.equal(refused.response.status, 401);
-      await signIn('learner-a');
+      as(ada);
       assert.equal(
         (await client.GET('/api/v1/me/saved-views')).data?.items.length,
         1,
@@ -1148,13 +1174,13 @@ void test(
       );
       assert.equal(removedView.data?.deleted, true);
 
-      await signIn('teacher-a', IDS.harbor);
+      as(school);
       const item = await client.POST(
         '/api/v1/assessment-item-banks/{bankId}/items',
         {
           params: {
             path: {
-              bankId: 'd4000000-0000-4000-8000-000000000015',
+              bankId,
             },
           },
           body: {
@@ -1175,7 +1201,7 @@ void test(
       assert.equal(itemPublished.response.status, 200);
       const form = await client.POST('/api/v1/assessments', {
         body: {
-          ownerId: IDS.harbor,
+          ownerId: organizationId,
           title: 'Self-paced evidence check',
           configuration: {
             title: 'Self-paced evidence check',
@@ -1192,10 +1218,11 @@ void test(
         { params: { path: { versionId: formVersionId } } },
       );
       assert.equal(formPublished.response.status, 200);
+      as(grace);
       const administration = await client.POST(
         '/api/v1/classes/{classId}/assessment-administrations',
         {
-          params: { path: { classId: IDS.classId } },
+          params: { path: { classId } },
           body: {
             assessmentVersionId: formVersionId,
             opensAt: new Date(Date.now() - 60_000).toISOString(),
@@ -1222,7 +1249,7 @@ void test(
       const gradedWork = async () =>
         (
           await client.GET('/api/v1/classes/{classId}/gradebook-items', {
-            params: { path: { classId: IDS.classId } },
+            params: { path: { classId } },
           })
         ).data?.items.filter((row) => row.source === 'assessment');
       const untaken = await gradedWork();
@@ -1238,10 +1265,10 @@ void test(
           '/api/v1/classes/{classId}/gradebook-items/{itemId}/results',
           {
             params: {
-              path: { classId: IDS.classId, itemId: administrationId },
+              path: { classId, itemId: administrationId },
             },
             body: {
-              classEnrollmentId: IDS.enrollmentId,
+              classEnrollmentId: enrollmentId,
               disposition,
               ...(points ? { points } : {}),
               reason: 'Away that week',
@@ -1261,32 +1288,32 @@ void test(
         200,
         JSON.stringify(excusedAssessment.error),
       );
-      const appointment = await client.POST(
+      const scorer = await client.POST(
         '/api/v1/assessment-administrations/{administrationId}/scorers',
         {
           params: { path: { administrationId } },
           body: {
-            scorerId: IDS.grace,
-            roleAssignmentId: 'd4000000-0000-4000-8000-000000000005',
+            scorerId: grace.personId,
+            roleAssignmentId,
             validFrom: new Date(Date.now() - 60_000).toISOString(),
             validTo: new Date(Date.now() + 3_600_000).toISOString(),
             idempotencyKey: 'ws04-scorer-01',
           },
         },
       );
-      assert.equal(appointment.response.status, 201);
+      assert.equal(scorer.response.status, 201);
       const scoringAssignmentId = text(
-        appointment.data ?? {},
+        scorer.data ?? {},
         'scoringAssignmentId',
       );
 
-      await signIn('learner-a');
+      as(ada);
       const attempt = await client.POST(
         '/api/v1/assessment-administrations/{administrationId}/attempts',
         {
           params: { path: { administrationId } },
           body: {
-            enrollmentId: IDS.enrollmentId,
+            enrollmentId,
             idempotencyKey: 'ws04-assessment-attempt-01',
           },
         },
@@ -1343,7 +1370,7 @@ void test(
         nextCursor: null,
       });
 
-      await signIn('teacher-a', IDS.harbor);
+      as(grace);
       const scoringQueue = await client.GET(
         '/api/v1/assessment-scoring-assignments/{scoringAssignmentId}/responses',
         { params: { path: { scoringAssignmentId } } },
@@ -1391,7 +1418,7 @@ void test(
         {
           params: { path: { resultId } },
           body: {
-            roleAssignmentId: 'd4000000-0000-4000-8000-000000000005',
+            roleAssignmentId,
             decision: 'accepted',
             reason: 'Verified assessed evidence.',
             idempotencyKey: 'ws04-review-01',
@@ -1426,50 +1453,70 @@ void test(
 
       await exerciseReturnsAndKeys({
         client,
-        teacher: () => signIn('teacher-a', IDS.harbor),
-        learner: () => signIn('learner-a'),
-        guardian: () => signIn('guardian-a'),
-        sql: (statement) => adminPsql(DATABASE, statement).trim(),
+        school: () => as(school),
+        teacher: () => as(grace),
+        learner: () => as(ada),
+        guardian: () => as(family.parent),
+        guardianCovers,
+        offboardTeacher: async () => {
+          as(school);
+          const left = await client.POST(
+            '/api/v1/organizations/{organizationId}/people/{personId}/offboarding',
+            {
+              params: { path: { organizationId, personId: grace.personId } },
+              body: { reason: 'Left the school.' },
+            },
+          );
+          assert.equal(left.data?.endedClassStaffing, 1, JSON.stringify(left));
+        },
+        reappointTeacher: () => {
+          api.selectOrganization(undefined);
+          return appointTeacher(api, {
+            ...appointment,
+            from: new Date().toISOString(),
+          });
+        },
+        database,
         ids: {
-          classId: IDS.classId,
-          enrollmentId: IDS.enrollmentId,
-          learnerId: IDS.ada,
-          teacherId: IDS.grace,
-          ownerId: IDS.harbor,
-          bankId: 'd4000000-0000-4000-8000-000000000015',
-          roleAssignmentId: 'd4000000-0000-4000-8000-000000000005',
+          classId,
+          enrollmentId,
+          learnerId: ada.personId,
+          teacherId: grace.personId,
+          ownerId: organizationId,
+          bankId,
         },
       });
 
-      const persisted = adminPsql(
-        DATABASE,
-        `SELECT
+      const persisted = database
+        .read(
+          `SELECT
            (SELECT count(*) FROM learner_activity_events e
             JOIN learner_study_sessions s ON s.id=e.study_session_id
             WHERE s.id='${studyId}'),
            (SELECT count(*) FROM activity_completions
-            WHERE class_enrollment_id='${IDS.enrollmentId}' AND activity_id='${activityId}'),
+            WHERE class_enrollment_id='${enrollmentId}' AND activity_id='${activityId}'),
            (SELECT count(*) FROM submission_revisions sr
             JOIN submissions s ON s.id=sr.submission_id
             WHERE s.id IN ('${firstSubmissionId}','${submissionId}')),
            (SELECT count(*) FROM evaluation_revisions
             WHERE id='${correctedRevision}' AND released_at IS NOT NULL AND points=85),
-           (SELECT count(*) FROM class_sessions WHERE class_id='${IDS.classId}'),
+           (SELECT count(*) FROM class_sessions WHERE class_id='${classId}'),
            (SELECT count(*) FROM credit_awards ca
             JOIN official_academic_grades g ON g.id=ca.grade_id
             JOIN class_enrollments ce ON ce.id=g.class_enrollment_id
-             WHERE ce.class_id='${IDS.classId}'),
+             WHERE ce.class_id='${classId}'),
             (SELECT count(*) FROM assessment_result_score_pins
              WHERE result_id='${resultId}'),
             (SELECT count(*) FROM evaluation_revisions
              WHERE id='${assessmentGradeRevisionId}' AND assessment_result_id='${resultId}'
                AND assessment_attempt_id='${attemptId}' AND review_id='${reviewId}'
                AND released_at IS NOT NULL)`,
-      )
+        )
         .trim()
         .split('|');
       assert.deepEqual(persisted, ['1', '1', '2', '1', '0', '0', '1', '1']);
     } finally {
+      store.stop();
       await api.close();
     }
   },

@@ -684,9 +684,11 @@ export async function appointTeacher(
     classId: string;
     administrator: { credential: string };
     teacher: { credential: string; personId: string };
+    /** When they start, for someone who comes back. Today by default. */
+    from?: string;
   },
 ): Promise<string> {
-  const { organizationId, operationId, classId, teacher } = input;
+  const { organizationId, operationId, classId, teacher, from } = input;
   const headers = contextHeaders(organizationId);
   const roleAssignmentId = randomUUID();
   api.credentials.replace(input.administrator.credential);
@@ -721,7 +723,7 @@ export async function appointTeacher(
         assignmentId: randomUUID(),
         personId: teacher.personId,
         role: 'teacher',
-        validFrom: day(-1),
+        validFrom: from ?? day(-1),
       },
     },
   );
@@ -735,7 +737,7 @@ export async function appointTeacher(
         personId: teacher.personId,
         assignmentId: randomUUID(),
         role: 'teacher',
-        validFrom: day(0),
+        validFrom: from ?? day(0),
       },
     },
   );
@@ -1316,4 +1318,54 @@ export async function publishAdultProgram(
     offeringVersionId: published.data?.offeringVersionId ?? '',
     setRegistration,
   };
+}
+
+/**
+ * The school replaces what a guardian may do for a learner: it ends the
+ * authority they hold and verifies a new one.
+ */
+export async function replaceGuardianAuthority(
+  api: Pick<DisposableApi, 'client' | 'credentials'>,
+  input: {
+    family: Awaited<ReturnType<typeof createTeenager>>;
+    administrator: { credential: string };
+    organizationId: string;
+    scope: Body<
+      '/api/v1/organizations/{organizationId}/guardian-authorities',
+      'post'
+    >['scope'];
+  },
+): Promise<void> {
+  const { family, organizationId, scope } = input;
+  api.credentials.replace(family.parent.credential);
+  const held = await api.client.GET('/api/v1/guardian-authorities');
+  ok('guardian authorities', held, 200);
+  const authorities = held.data?.items.filter(
+    (item) => item.personId === family.teenager.personId,
+  );
+  assert.equal(authorities?.length, 1, 'the guardian holds one authority');
+  api.credentials.replace(input.administrator.credential);
+  const headers = contextHeaders(organizationId);
+  const ended = await api.client.POST(
+    '/api/v1/guardian-authorities/{authorityId}/revocation',
+    {
+      headers,
+      params: { path: { authorityId: authorities[0]?.authorityId ?? '' } },
+    },
+  );
+  ok('guardian revocation', ended, 200);
+  const established = await api.client.POST(
+    '/api/v1/organizations/{organizationId}/guardian-authorities',
+    {
+      headers,
+      params: { path: { organizationId } },
+      body: {
+        authorityId: randomUUID(),
+        guardianId: family.parent.personId,
+        dependentId: family.teenager.personId,
+        scope,
+      },
+    },
+  );
+  ok('guardian authority', established, 201);
 }
