@@ -26,6 +26,12 @@ Class completion is recorded by a current teacher of the class, or by a registra
 
 My Learning shows a person their own learning at every school: where to go on, open and overdue work, next sessions, program progress, and what they finished and earned. The class to go on with is the one they opened last. What they opened is kept for them alone and is never evidence of study. Program progress comes only from the program's requirements, and learning time only from what a school confirmed. A school does not see another school's records through it, and a learner who leaves keeps their history.
 
+A class's own teachers see every learner of the class with those who may need them first: a day they chose to look again, late work, two or more missed sessions, or two weeks without activity. Attendance, finished lessons and the grade count only where the teacher may already open them; what is not shared is said, never guessed. From there a teacher sends a private message, writes down what was agreed and when to look again, and gives more time. Teachers of the class read these notes; the learner does not.
+
+What a teacher does differently for a learner is chosen from a fixed list, with extra days. There is no place for a reason, and it holds for that class only.
+
+A lesson plan belongs to the teacher who wrote it. It can be shared with the teachers of the organization, who read, use and copy it; only its author changes or removes it, and sessions that use a removed plan keep it. A session has at most one plan and one note on how it went.
+
 ## Lifecycle
 
 Assign staff, schedule/open and finish live instruction or start/record/end self-paced study; record durable completion against pinned activity.

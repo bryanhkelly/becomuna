@@ -30,6 +30,10 @@ A class whose course came from a curriculum plan starts with that plan's assignm
 
 Published work can be corrected without losing what was handed in or recorded, and its points never go below a score already given. Assignments and offline work can be removed from a class and put back; while removed they are hidden from learners and do not count. An assignment for the whole class also goes to learners who join while it is open, and work already past due when they join never counts as missing. Comments on parts of a submission are shown once its grade is released or the work is returned. ([published work, not yet released](../development/log/2026-12/2026-12-30-gradebook-published-work.md))
 
+Extra days for a learner give a later date, by the school's calendar, for each assignment of the class that is still open and for those published, given to them or moved afterwards. Choosing fewer days takes no date back, and work already late is opened by hand. A later date given before the due time is a due date and not work opened again. Extra days do not reach quizzes: a quiz closes at the same time for everyone.
+
+A teacher copies an assignment's title and instructions, and a rubric's criteria, from another class they teach. Files, due dates and points are not copied.
+
 ## Lifecycle
 
 Author/publish, submit attempts, score and revise, finalize/review/adopt where required, release and read back.
