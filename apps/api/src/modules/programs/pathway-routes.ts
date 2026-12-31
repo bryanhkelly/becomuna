@@ -72,6 +72,7 @@ const step = recordSchemaOf({
     type: 'string',
     enum: [
       'completed',
+      'recognized',
       'waived',
       'in_progress',
       'registered',
@@ -80,7 +81,7 @@ const step = recordSchemaOf({
       'not_needed',
     ],
     description:
-      'registered: the class has not started. waiting: an earlier requirement comes first. not_needed: the learner already chose enough in this section.',
+      'recognized: staff counted learning done elsewhere; no class was taken here. registered: the class has not started. waiting: an earlier requirement comes first. not_needed: the learner already chose enough in this section.',
   },
   waitingFor: {
     type: 'array',
@@ -102,6 +103,15 @@ const step = recordSchemaOf({
   },
   dueOn: day,
   completedOn: day,
+  plannedOn: {
+    ...day,
+    description: 'When the learner means to take it. Not a due date.',
+  },
+  recognizedFrom: {
+    ...nullableText,
+    description: 'Where recognized learning was done.',
+  },
+  recognizedOn: day,
 });
 
 const pathway = recordSchemaOf({
@@ -205,6 +215,8 @@ const progressStatus = {
   enum: [
     'on_track',
     'late',
+    'behind_plan',
+    'paused',
     'stalled',
     'not_started',
     'completed',
@@ -229,11 +241,19 @@ const progress = recordSchemaOf({
       enrolledOn: day,
       currentTitle: nullableText,
       lateTitle: nullableText,
+      returnsOn: {
+        ...day,
+        description: 'When a paused learner is expected back.',
+      },
+      plannedTitle: nullableText,
+      plannedOn: day,
     }),
   },
   counts: recordSchemaOf({
     on_track: count,
     late: count,
+    behind_plan: count,
+    paused: count,
     stalled: count,
     not_started: count,
     completed: count,
@@ -554,7 +574,7 @@ export function registerPathwayRoutes(
         operationId: 'listProgramProgress',
         tags: ['Programs'],
         description:
-          'Everyone in an offered program and whether they are on track. late: a due date or the last day of their class has passed. stalled: nothing under way and nothing finished for 30 days. For staff who manage enrollment.',
+          'Everyone in an offered program and whether they are on track. late: a due date or the last day of their class has passed. behind_plan: a day the learner planned has passed and they have not started. paused: staff put the enrollment off to a later date. stalled: nothing under way, nothing planned and nothing finished for 30 days. For staff who manage enrollment.',
         security,
         params: recordSchemaOf({ deploymentId: uuidSchema }),
         querystring: {
@@ -583,11 +603,15 @@ export function registerPathwayRoutes(
             enrolled_on: string | null;
             current_title: string | null;
             late_title: string | null;
+            returns_on: string | null;
+            planned_title: string | null;
+            planned_on: string | null;
             counts: Partial<Record<ProgressStatus, number>>;
           }>(
             `SELECT enrollment_id, person_id, given_name, family_name, status, met, needed,
-                    last_completed_on::text, enrolled_on::text, current_title, late_title, counts
-             FROM becomuna_auth.deployment_program_progress($1,$2,$3,$4)`,
+                    last_completed_on::text, enrolled_on::text, current_title, late_title,
+                    returns_on::text, planned_title, planned_on::text, counts
+             FROM becomuna_auth.deployment_learner_standing($1,$2,$3,$4)`,
             [
               request.params.deploymentId,
               request.query.status ?? null,
@@ -620,10 +644,15 @@ export function registerPathwayRoutes(
               enrolledOn: row.enrolled_on,
               currentTitle: row.current_title,
               lateTitle: row.late_title,
+              returnsOn: row.returns_on,
+              plannedTitle: row.planned_title,
+              plannedOn: row.planned_on,
             })),
             counts: {
               on_track: number('on_track'),
               late: number('late'),
+              behind_plan: number('behind_plan'),
+              paused: number('paused'),
               stalled: number('stalled'),
               not_started: number('not_started'),
               completed: number('completed'),
