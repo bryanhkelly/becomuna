@@ -54711,7 +54711,7 @@
     "learning_requirement_sections": {
       "domain": "02 Distribution and curriculum",
       "meaning": "A named part of a program where a learner completes every requirement or chooses some",
-      "introduced_by_forward": "0286-program-pathways.sql",
+      "introduced_by_forward": "0287-program-pathways.sql",
       "columns": [
         {
           "name": "id",
@@ -54790,7 +54790,7 @@
     "learning_requirement_placements": {
       "domain": "02 Distribution and curriculum",
       "meaning": "Where a requirement sits in its program",
-      "introduced_by_forward": "0286-program-pathways.sql",
+      "introduced_by_forward": "0287-program-pathways.sql",
       "columns": [
         {
           "name": "id",
@@ -54854,7 +54854,7 @@
     "learning_requirement_prerequisites": {
       "domain": "02 Distribution and curriculum",
       "meaning": "A requirement that waits for another of the same program",
-      "introduced_by_forward": "0286-program-pathways.sql",
+      "introduced_by_forward": "0287-program-pathways.sql",
       "columns": [
         {
           "name": "id",
@@ -54914,7 +54914,7 @@
     "credential_version_pathways": {
       "domain": "04 Learning and credentials",
       "meaning": "A program award earned by finishing the program pathway",
-      "introduced_by_forward": "0286-program-pathways.sql",
+      "introduced_by_forward": "0287-program-pathways.sql",
       "columns": [
         {
           "name": "id",

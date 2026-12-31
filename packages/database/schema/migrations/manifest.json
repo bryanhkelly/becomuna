@@ -2914,14 +2914,24 @@
       "skippedMessage": "skipped 0285-curriculum-planned-work; recorded checksum matches the forward artifact"
     },
     {
-      "version": "0286-program-pathways",
-      "sql": "0286-program-pathways.sql",
-      "modelSha256": "19b8812a0084f188416c7d8a8e4680f8f83cde0b24f7eb698028b951d54c1c1a",
-      "schemaSha256": "793d2c5d493b2bb83ffd3f6047417495680bd3d72fe72d72b86e95df5f4e07dc",
-      "artifact": "../forward/0286-program-pathways.sql",
+      "version": "0286-finish-launch-and-retire-room",
+      "sql": "0286-finish-launch-and-retire-room.sql",
+      "modelSha256": "89cb14f23449e7561eff2e7c2def796ccd583189a056fccfc86216cb6c6c328d",
+      "schemaSha256": "52e192c04197fa0571f74142e442f91d3fd0daa84792bca9bfa250361660996e",
+      "artifact": "../forward/0286-finish-launch-and-retire-room.sql",
       "recordChecksums": true,
-      "appliedMessage": "applied 0286-program-pathways and recorded its artifact checksum",
-      "skippedMessage": "skipped 0286-program-pathways; recorded checksum matches the forward artifact"
+      "appliedMessage": "applied 0286-finish-launch-and-retire-room and recorded its artifact checksum",
+      "skippedMessage": "skipped 0286-finish-launch-and-retire-room; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0287-program-pathways",
+      "sql": "0287-program-pathways.sql",
+      "modelSha256": "e930315b522d1d7a4762c6703bf68aa9286e432e4671d90d1bafb77fda94b135",
+      "schemaSha256": "229177ab5eb00177274f40b1f82be1c1b0f87ee8343d175eec1185a546b7629d",
+      "artifact": "../forward/0287-program-pathways.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0287-program-pathways and recorded its artifact checksum",
+      "skippedMessage": "skipped 0287-program-pathways; recorded checksum matches the forward artifact"
     }
   ]
 }

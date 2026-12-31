@@ -288,6 +288,26 @@ export function establishSpace(
   );
 }
 
+export function retireSpace(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    organizationId: string;
+    spaceId: string;
+  },
+) {
+  return sql.query<SpaceRow>(
+    `SELECT id, site_id, name, kind, status, capacity
+     FROM becomuna_auth.retire_space($1, $2, $3, $4)`,
+    [
+      ...sessionArgs(input.sessionId, input.digest),
+      input.organizationId,
+      input.spaceId,
+    ],
+  );
+}
+
 export function inviteStaff(
   sql: Sql,
   input: {

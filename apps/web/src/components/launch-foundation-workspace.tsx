@@ -59,6 +59,9 @@ export function LaunchFoundationWorkspace({
     ),
   );
   const current = workspace.data;
+  // A finished launch is read-only: the server refuses changes to it.
+  const editable =
+    current?.launchState === 'draft' || current?.launchState === 'in_progress';
   return (
     <Panel title="Launch Studio">
       <QueryState
@@ -68,7 +71,10 @@ export function LaunchFoundationWorkspace({
         }
         onRetry={() => void workspace.refetch()}
       >
-        {current && !current.opened ? (
+        {current && !current.opened && !editable ? (
+          <p>Nothing was answered in Launch Studio for this launch.</p>
+        ) : null}
+        {current && !current.opened && editable ? (
           <OperationForm
             fields={[]}
             submitLabel="Open Launch Studio"
@@ -85,18 +91,21 @@ export function LaunchFoundationWorkspace({
         ) : null}
         {current?.opened ? (
           <Stack>
-            <Notice tone="info">
-              Work on these private briefs in any order. Approving a brief does
-              not publish a website, enroll a learner or authorize opening.
-              {studioHref ? (
-                <>
-                  {' '}
-                  <Link to={studioHref}>
-                    Continue in the guided Launch Studio
-                  </Link>
-                </>
-              ) : null}
-            </Notice>
+            {editable ? (
+              <Notice tone="info">
+                Work on these private briefs in any order. Approving a brief
+                does not publish a website, enroll a learner or authorize
+                opening.
+                {studioHref ? (
+                  <>
+                    {' '}
+                    <Link to={studioHref}>
+                      Continue in the guided Launch Studio
+                    </Link>
+                  </>
+                ) : null}
+              </Notice>
+            ) : null}
             <Panel title="Workstreams">
               <ul className="workspace-list">
                 {current.workstreams.map((stream) => (
@@ -135,7 +144,7 @@ export function LaunchFoundationWorkspace({
                 ))}
               </ul>
             </Panel>
-            {selected === 'website_brand' ? (
+            {selected === 'website_brand' && editable ? (
               <Notice tone="info">
                 <Link
                   to={`/organizations/${target.organizationId}/operations/${target.operationId}/sites/${target.siteId}/website?launchId=${target.launchId}`}
@@ -150,12 +159,14 @@ export function LaunchFoundationWorkspace({
               key={`${key}:${selected}`}
               target={{ ...target, workstream: selected }}
               title={labels[selected]}
+              editable={editable}
               refreshWorkspace={workspace.refetch}
             />
             <LaunchInputs
               key={key}
               target={target}
               selected={selected}
+              editable={editable}
               labels={labels}
             />
           </Stack>

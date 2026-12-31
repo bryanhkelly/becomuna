@@ -1,6 +1,6 @@
 # Program pathways, from setup to certificate
 
-Date: 2026-12-31. Base revision `646c144a8`, merged with `9c3db25d0`.
+Date: 2026-12-31. Base revision `646c144a8`, merged with `0ed7f5680`.
 
 The owner asked for one finished task: an author sets up a program with required, elective and earlier classes, an adult sees the pathway with true progress, staff see who is on track, and finishing it earns the certificate through the existing award path. The first program is for South Hayward University adults.
 
@@ -13,7 +13,7 @@ The owner asked for one finished task: an author sets up a program with required
 - The program has a Learner progress tab for enrollment staff: a count and a filter for each status, and pages.
 - Learners who enrolled before a requirement was added are given it by staff. Classes they already finished count.
 - A program certificate can follow the pathway. It uses the same draft, approval, automatic issue, public check and correction as other program awards.
-- Migration `0286-program-pathways` adds four tables and replaces seven functions. It changes no existing row. The coordinator gives it its final id.
+- Migration `0287-program-pathways` adds four tables and replaces seven functions. It changes no existing row. The coordinator gives it its final id.
 
 ## Verification
 

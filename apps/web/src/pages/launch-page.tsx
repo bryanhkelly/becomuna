@@ -7,6 +7,7 @@ import { iterateCollection } from '@becomuna/sdk';
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { referenceEntry } from '../components/form-pickers.js';
+import { LaunchCompletion } from '../components/launch-completion.js';
 import { LaunchFoundationWorkspace } from '../components/launch-foundation-workspace.js';
 import {
   formErrors,
@@ -351,6 +352,9 @@ function LaunchWorkspace({
   });
 
   const loaded = Boolean(overview.data && !overview.error);
+  const state = overview.data?.state ?? '';
+  // A finished launch takes no more changes.
+  const open = state === 'draft' || state === 'in_progress';
   const nextCursor = tasks.data?.nextCursor;
   const historyNext = history.data?.nextCursor;
   const view: LaunchOverview = {
@@ -371,16 +375,33 @@ function LaunchWorkspace({
     ...(loaded
       ? {
           studio: (
-            <LaunchFoundationWorkspace
-              target={params.path}
-              studioHref={launchHref(scope, launchId) + '/studio'}
-            />
+            <>
+              <LaunchCompletion
+                target={params.path}
+                state={state}
+                tasksLeft={
+                  readiness.data &&
+                  readiness.data.totalTasks - readiness.data.completedTasks
+                }
+                refresh={[overview.refetch, readiness.refetch]}
+              />
+              <LaunchFoundationWorkspace
+                target={params.path}
+                {...(open
+                  ? { studioHref: launchHref(scope, launchId) + '/studio' }
+                  : {})}
+              />
+            </>
           ),
-          dependencyForm: {
-            ...dependencyForm,
-            choices: { taskId: taskChoices, prerequisiteId: taskChoices },
-          },
-          taskForm,
+          ...(open
+            ? {
+                dependencyForm: {
+                  ...dependencyForm,
+                  choices: { taskId: taskChoices, prerequisiteId: taskChoices },
+                },
+                taskForm,
+              }
+            : {}),
         }
       : {}),
     readiness: queryView(readiness, 'Loading readiness.'),

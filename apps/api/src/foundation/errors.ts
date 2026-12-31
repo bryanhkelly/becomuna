@@ -431,6 +431,25 @@ const studyGroupPolicyRefusals: readonly (readonly [string, string])[] = [
   ],
 ];
 
+const siteSetupRefusals: readonly (readonly [string, string])[] = [
+  [
+    'launch approval is not in force',
+    'A Becomuna administrator approves the site before its launch can finish. Ask for launch approval first.',
+  ],
+  [
+    'launch tasks are not finished',
+    'Some launch tasks are not done yet. Complete them, then finish the launch.',
+  ],
+  [
+    'room is retired',
+    'This room is retired. Cancel the session and schedule a new one in another room.',
+  ],
+  [
+    'room still has bookings ahead',
+    'Classes or events still use this room. Move or cancel them first, then retire the room.',
+  ],
+];
+
 const programRefusals: readonly (readonly [string, string])[] = [
   [
     'earlier program classes come first',
@@ -764,6 +783,7 @@ function translateKnownDatabaseError(error: unknown): ApiError {
       ...studyGroupPolicyRefusals,
       ...minorRefusals,
       ...schoolOfficeRefusals,
+      ...siteSetupRefusals,
       ...familySaleRefusals,
     ].find(([text]) => message.includes(text));
     if (completionRefusal) {
