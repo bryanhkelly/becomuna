@@ -4,7 +4,7 @@ import {
   type WorkspaceRow,
 } from '../../foundation/context.js';
 import type { Sql } from '../../foundation/database.js';
-import type { Principal } from '../../foundation/context.js';
+import type { Principal, Workspace } from '../../foundation/context.js';
 
 export interface OpenedSession extends QueryResultRow {
   session_id: string;
@@ -549,6 +549,26 @@ export async function actorParticipation(sql: Sql): Promise<Participation> {
     'SELECT family, learner FROM becomuna_auth.actor_participation()',
   );
   return result.rows[0] ?? { family: false, learner: false };
+}
+
+/** The time zone of the workspace, or null when none is resolved. */
+export async function workspaceTimeZone(
+  sql: Sql,
+  workspace: Pick<
+    Workspace,
+    'organizationId' | 'operationId' | 'siteId' | 'siteScoped'
+  >,
+): Promise<string | null> {
+  if (!workspace.organizationId) return null;
+  const result = await sql.query<{ time_zone: string | null }>(
+    'SELECT becomuna_auth.workspace_time_zone($1, $2, $3) AS time_zone',
+    [
+      workspace.organizationId,
+      workspace.operationId,
+      workspace.siteScoped ? workspace.siteId : null,
+    ],
+  );
+  return result.rows[0]?.time_zone ?? null;
 }
 
 export async function issueEmailChallenge(

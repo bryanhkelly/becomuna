@@ -1040,6 +1040,13 @@
       "note": "Which letter each student is due, who is told, and coding why a student left; rolls back."
     },
     {
+      "path": "packages/database/schema/scenarios/institution_time_zones.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Which zone decides a day or an event's clock, classes across both clock changes, and who is told a workspace's zone; rolls back."
+    },
+    {
       "path": "packages/database/schema/candidates/attendance-operations-scenario.sql",
       "layer": "database_function",
       "disposition": "keep",
@@ -1250,6 +1257,13 @@
       "rawWriteBaseline": 3,
       "ownHarness": false,
       "note": "WS-03 facilitated delivery; storage and scanner are controlled providers."
+    },
+    {
+      "path": "apps/api/tests/integration/institution-time-zones.test.ts",
+      "layer": "api_integration",
+      "rawWriteBaseline": 0,
+      "ownHarness": false,
+      "note": ""
     },
     {
       "path": "apps/api/tests/integration/integrity-closure.test.ts",

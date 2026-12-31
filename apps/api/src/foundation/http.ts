@@ -124,6 +124,9 @@ export const workspaceSchema = {
     // A site leader's program runs at their site only, so they may work on
     // the whole of it.
     siteRunsOperation: { type: 'boolean' },
+    // The zone that decides which day it is here: the site's when authority
+    // is narrowed to one, else the program's, else the organization's.
+    timeZone: { type: 'string', nullable: true },
     roles: { type: 'array', items: { type: 'string' } },
     capabilities: { type: 'array', items: { type: 'string' } },
     // Operations this session may select; the directory can list others.
