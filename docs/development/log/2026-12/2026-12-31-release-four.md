@@ -1,0 +1,26 @@
+# Release four: messages about records, documents, related records, saved views and administrator access
+
+Date: 2026-12-31. Base revision `b9fdba121`.
+
+## Meaningful changes
+
+- Primary has migrations `0274` to `0279`. `0274` followed the live API `b9fdba121`; the others only add, so they went before the release that uses them. Each file was read in full first. None changes or removes an existing row.
+- `0280-administrators-highest-access` is release first and waits for this release to be live.
+- The browser suite now follows wording and access this release changed on purpose: "Withdraw approval" instead of "Revoke", the shared request statuses instead of codes in brackets, a record opened before listed among the recent ones in search, and a site leader managing seats by grade.
+
+## Verification
+
+- API integration suite at `ac24d2555`: 137 tests, none failed or skipped, and the operation evidence check passed. The commits after it change only browser scripts, the evidence gap list and records.
+- Full browser suite at `34f1b7281`: 10 personas, 60 destinations, 222 persona-route checks.
+- All database scenarios passed on the merged chain of 280 migrations.
+- Web 742 and API 495 unit tests, lint, type checks, `migrations:check`, `docs:check`, `db:verify`, `architecture:check` and `features:check` passed.
+
+## Remaining work
+
+- Apply `0280` once the API release is live and record it.
+- Slice 8, end-to-end journeys across the shared capabilities.
+
+## References
+
+- [Administrators and site leaders](2026-12-31-administrators-highest-access.md)
+- [Primary migration sequence](../../../api/phases/PRIMARY-MIGRATION-SEQUENCE.md)
