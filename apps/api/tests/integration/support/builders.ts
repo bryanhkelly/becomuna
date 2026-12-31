@@ -563,12 +563,14 @@ export async function platformOperator(
   return { credential, personId };
 }
 
-/** An administrator grants an organization-wide role, and its holder accepts. */
+/** An administrator grants a role in the organization, and its holder accepts. */
 export async function giveOrganizationRole(
   api: Pick<DisposableApi, 'client' | 'credentials'>,
   input: {
     organizationId: string;
     roleCode: RoleGrant['roleCode'];
+    /** Limits the role to one site. */
+    siteId?: string;
     administrator: { credential: string };
     person: { credential: string; personId: string };
   },
@@ -585,8 +587,8 @@ export async function giveOrganizationRole(
         assignmentId,
         personId: input.person.personId,
         roleCode: input.roleCode,
-        scopeKind: 'organization',
-        scopeId: input.organizationId,
+        scopeKind: input.siteId ? 'site' : 'organization',
+        scopeId: input.siteId ?? input.organizationId,
       },
     },
   );
@@ -866,4 +868,147 @@ export async function revokeRoles(
     );
     ok(`revoke ${roleCode}`, revoked, 200);
   }
+}
+
+/** The signed-in learner joins a class that is open to anyone. */
+export async function joinClass(
+  api: Pick<DisposableApi, 'client'>,
+  input: { classId: string; personId: string; key: string },
+): Promise<{ classEnrollmentId: string }> {
+  const joined = await api.client.POST('/api/v1/class-enrollments', {
+    body: {
+      classId: input.classId,
+      personId: input.personId,
+      creditMode: 'noncredit',
+      idempotencyKey: `${input.key}-join`,
+    },
+  });
+  ok('class enrollment', joined, 200);
+  const classEnrollmentId = joined.data?.classEnrollmentId;
+  assert.ok(classEnrollmentId, 'enrollment returned no id');
+  return { classEnrollmentId };
+}
+
+/**
+ * A 15-year-old signs up naming a parent, who approves the account. The
+ * parent signs up with the address that the teenager named.
+ */
+export async function createTeenager(
+  api: Pick<DisposableApi, 'client' | 'credentials'>,
+  mailbox: ReturnType<typeof accountMailbox>,
+  input: {
+    familyName: string;
+    teenager: { email: string; givenName: string };
+    parent: { email: string; givenName: string };
+  },
+) {
+  const { familyName } = input;
+  const born = new Date();
+  born.setUTCFullYear(born.getUTCFullYear() - 15, 0, 1);
+  const teenager = await createAccount(api, mailbox, {
+    ...input.teenager,
+    familyName,
+    purpose: 'personal',
+    birthDate: born.toISOString().slice(0, 10),
+    guardianEmail: input.parent.email,
+  });
+  const parent = await createAccount(api, mailbox, {
+    ...input.parent,
+    familyName,
+    purpose: 'family',
+  });
+  api.credentials.replace(parent.credential ?? '');
+  const waiting = await api.client.GET('/api/v1/me/guardian-requests');
+  ok('guardian requests', waiting, 200);
+  const approved = await api.client.PUT(
+    '/api/v1/me/guardian-requests/{requestId}/decision',
+    {
+      params: { path: { requestId: waiting.data?.items[0]?.requestId ?? '' } },
+      body: { decision: 'approved', relationship: 'parent' },
+    },
+  );
+  ok('guardian approval', approved, 200);
+  const session = (person: typeof parent) => ({
+    credential: person.credential ?? '',
+    personId: person.personId,
+  });
+  return { teenager: session(teenager), parent: session(parent) };
+}
+
+/** A teenager asks to join a program, and their parent approves it. */
+export async function approveProgram(
+  api: Pick<DisposableApi, 'client' | 'credentials'>,
+  family: Awaited<ReturnType<typeof createTeenager>>,
+  deploymentId: string,
+): Promise<void> {
+  api.credentials.replace(family.teenager.credential);
+  const asked = await api.client.PUT(
+    '/api/v1/me/program-approvals/programs/{deploymentId}',
+    { params: { path: { deploymentId } } },
+  );
+  ok('program request', asked, 200);
+  api.credentials.replace(family.parent.credential);
+  const waiting = await api.client.GET('/api/v1/me/program-approvals');
+  ok('program approvals', waiting, 200);
+  const approvalId = waiting.data?.items.find(
+    (item) => item.deploymentId === deploymentId,
+  )?.approvalId;
+  assert.ok(approvalId, 'the parent has the request');
+  const decided = await api.client.PUT(
+    '/api/v1/me/program-approvals/{approvalId}/decision',
+    {
+      params: { path: { approvalId } },
+      body: { decision: 'approved' },
+    },
+  );
+  ok('program approval', decided, 200);
+}
+
+/**
+ * A teenager joins a class with their parent's approval, and the school
+ * confirms what the parent may do for them there.
+ */
+export async function enrollTeenager(
+  api: Pick<DisposableApi, 'client' | 'credentials'>,
+  input: {
+    family: Awaited<ReturnType<typeof createTeenager>>;
+    administrator: { credential: string };
+    organizationId: string;
+    deploymentId: string;
+    classId: string;
+    key: string;
+    scope: Body<
+      '/api/v1/organizations/{organizationId}/guardian-declarations/{declarationId}/confirmation',
+      'post'
+    >['scope'];
+  },
+): Promise<{ classEnrollmentId: string }> {
+  const { family, organizationId, classId, key } = input;
+  await approveProgram(api, family, input.deploymentId);
+  api.credentials.replace(family.teenager.credential);
+  const enrolled = await joinClass(api, {
+    classId,
+    personId: family.teenager.personId,
+    key,
+  });
+  api.credentials.replace(input.administrator.credential);
+  const waiting = await api.client.GET(
+    '/api/v1/organizations/{organizationId}/guardian-declarations',
+    { params: { path: { organizationId } } },
+  );
+  ok('guardian declarations', waiting, 200);
+  const confirmed = await api.client.POST(
+    '/api/v1/organizations/{organizationId}/guardian-declarations/{declarationId}/confirmation',
+    {
+      params: {
+        path: {
+          organizationId,
+          declarationId: waiting.data?.items[0]?.declarationId ?? '',
+        },
+      },
+      body: { authorityId: randomUUID(), scope: input.scope },
+    },
+  );
+  ok('guardian confirmation', confirmed, 200);
+  return enrolled;
 }

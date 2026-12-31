@@ -91,28 +91,13 @@ void test(
         administrator: harbor,
         person: colleague,
       });
-      credentials.replace(harbor.credential);
-      const assignmentId = randomUUID();
-      const leads = await client.POST(
-        '/api/v1/organizations/{organizationId}/role-assignments',
-        {
-          headers,
-          params: { path },
-          body: {
-            assignmentId,
-            personId: harbor.personId,
-            roleCode: 'site_leader',
-            scopeKind: 'site',
-            scopeId: harbor.siteId,
-          },
-        },
-      );
-      assert.equal(leads.response.status, 201, JSON.stringify(leads.error));
-      const accepted = await client.POST(
-        '/api/v1/role-assignments/{assignmentId}/acceptance',
-        { headers, params: { path: { assignmentId } } },
-      );
-      assert.equal(accepted.response.status, 200);
+      await giveOrganizationRole(api, {
+        organizationId,
+        roleCode: 'site_leader',
+        siteId: harbor.siteId,
+        administrator: harbor,
+        person: harbor,
+      });
       credentials.replace(colleague.credential);
       await revokeRoles(api, {
         organizationId,
