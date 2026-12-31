@@ -1,3 +1,5 @@
+import { transferStatus } from '../../lib/request-status.js';
+import { RequestSummary } from '../request-summary.js';
 import {
   Button,
   DashboardPanel,
@@ -287,9 +289,14 @@ function RecordsTransfers({
         empty="No records-transfer requests."
       >
         {(item) => (
-          <p key={item.id}>
-            To {item.destinationName} ({item.state})
-          </p>
+          <Stack key={item.id} gap="compact">
+            <p>To {item.destinationName}</p>
+            <RequestSummary
+              status={transferStatus(item.state)}
+              askedAt={item.createdAt}
+              next={transferStatus(item.state).next}
+            />
+          </Stack>
         )}
       </LoadedRecords>
       {mayRequest ? (

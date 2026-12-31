@@ -2828,6 +2828,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0277-submitted-file-names and recorded its artifact checksum",
       "skippedMessage": "skipped 0277-submitted-file-names; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0279-related-records-and-history",
+      "sql": "0279-related-records-and-history.sql",
+      "modelSha256": "d7fefa18deaad862c1dfea4be4dd1d2bca802b2da9fd0890ccdf8db0bda6cd0d",
+      "schemaSha256": "a6d2a27d2e0dd3f6231ccc5d004a98a8ec704c83622d38c02b9b2208fefc7ce7",
+      "artifact": "../forward/0279-related-records-and-history.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0279-related-records-and-history and recorded its artifact checksum",
+      "skippedMessage": "skipped 0279-related-records-and-history; recorded checksum matches the forward artifact"
     }
   ]
 }

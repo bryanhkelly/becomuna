@@ -16,7 +16,9 @@ import {
   useRegistrarDeploymentApplications,
   type RegistrarApplication,
 } from '../lib/admission-queries.js';
-import { codeLabel, formatDateTime } from '../lib/format.js';
+import { admissionStatus } from '../lib/admission-workflow.js';
+import { formatDateTime } from '../lib/format.js';
+import { requestStatus } from '../lib/request-status.js';
 import { LearnerName } from './learner-name.js';
 import { EnterApplicant } from './enter-applicant.js';
 import { AdmissionReviewDrawer } from './admission-review-drawer.js';
@@ -48,13 +50,12 @@ const columns: DirectoryColumn<RegistrarApplication>[] = [
   {
     id: 'state',
     title: 'Application',
-    render: (item) => codeLabel(item.state),
+    render: (item) => admissionStatus(item.state).label,
   },
   {
     id: 'decision',
     title: 'Decision',
-    render: (item) =>
-      item.decision ? codeLabel(item.decision) : 'Not decided',
+    render: (item) => requestStatus(item.decision).label,
   },
   {
     id: 'reason',
@@ -65,7 +66,7 @@ const columns: DirectoryColumn<RegistrarApplication>[] = [
     id: 'offer',
     title: 'Offer',
     render: (item) =>
-      item.offerState ? codeLabel(item.offerState) : 'No offer',
+      item.offerState ? admissionStatus(item.offerState).label : 'No offer',
   },
   {
     id: 'expires',

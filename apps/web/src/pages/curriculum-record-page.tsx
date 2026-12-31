@@ -18,6 +18,8 @@ import {
   type CurriculumVersionStep,
 } from '../components/curriculum-version-actions.js';
 import { LessonContentDrawer } from '../components/lesson-content.js';
+import { historyTab } from '../components/record-history.js';
+import { RelatedRecords } from '../components/related-records.js';
 import { requestErrorMessage } from '../lib/api-error.js';
 import { formatDateTime } from '../lib/format.js';
 import {
@@ -28,6 +30,7 @@ import {
 } from '../lib/organization-curriculum.js';
 import { percent } from '../lib/program-detail.js';
 import { recordPath } from '../lib/record-routes.js';
+import { requestStatus } from '../lib/request-status.js';
 import { useUrlChoice } from '../lib/url-state.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 
@@ -95,7 +98,7 @@ export function CurriculumRecordPage() {
   const measures = useCurriculumMeasures(courseId);
   const [tab, setTab] = useUrlChoice<string>(
     'tab',
-    ['overview', 'units', 'versions', 'adoptions', 'intelligence'],
+    ['overview', 'units', 'versions', 'adoptions', 'intelligence', 'history'],
     'overview',
   );
   const record = query.data;
@@ -244,7 +247,9 @@ export function CurriculumRecordPage() {
                 tone: version.state === 'published' ? 'success' : 'neutral',
               },
               revision: String(version.revision),
-              review: version.reviewDecision ?? 'Not reviewed',
+              review: version.reviewDecision
+                ? requestStatus(version.reviewDecision).label
+                : 'Not reviewed',
             })),
             description:
               'Published versions are immutable; a change makes a new version.',
@@ -353,6 +358,8 @@ export function CurriculumRecordPage() {
             <span aria-current="page">{record?.title ?? 'Curriculum'}</span>
           </>
         }
+        rail={<RelatedRecords kind="curriculum" recordId={courseId} />}
+        additionalTabs={record ? [historyTab('curriculum', courseId, tab)] : []}
         actions={
           <Button asChild variant="outline">
             <Link to={curriculumCreatePath}>Create curriculum</Link>

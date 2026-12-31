@@ -16,7 +16,7 @@ import { admissionStatus } from '../lib/admission-workflow.js';
 import { familySections } from '../lib/family.js';
 import { formatDateTime } from '../lib/format.js';
 import { queryView } from '../lib/page-state.js';
-import { readableCode } from '../lib/person-record.js';
+import { requestStatus } from '../lib/request-status.js';
 import { recordPath } from '../lib/record-routes.js';
 import { useUrlChoice } from '../lib/url-state.js';
 
@@ -25,7 +25,7 @@ function nextStep(item: MyAdmissionApplication): string {
     return 'The registrar needs more information.';
   if (item.offerState === 'pending') return 'An offer is waiting for a reply.';
   if (item.state === 'draft') return 'Not submitted yet.';
-  if (item.decision) return `Decision: ${readableCode(item.decision)}.`;
+  if (item.decision) return `Decision: ${requestStatus(item.decision).label}.`;
   return 'Waiting for the registrar.';
 }
 

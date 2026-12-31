@@ -41,10 +41,10 @@ const decisionCopy: Record<
     accepted: 'Revenue share accepted.',
   },
   rejected: {
-    action: 'Reject revenue share',
+    action: 'Decline revenue share',
     description:
       'The supplier can propose a new revision with different terms.',
-    accepted: 'Revenue share rejected.',
+    accepted: 'Revenue share declined.',
   },
   withdrawn: {
     action: 'Withdraw proposal',

@@ -2,6 +2,12 @@ import { Select, Stack } from '@becomuna/brentwood';
 import { unwrap } from '../lib/api.js';
 import { useMyCourseChanges } from '../lib/family-queries.js';
 import { useSdkQuery } from '../lib/query.js';
+import {
+  courseChangeNextStep,
+  decisionLabels,
+  requestStatus,
+} from '../lib/request-status.js';
+import { RequestSummary } from './request-summary.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { OperationForm, formText } from './operation-form.js';
 import { RecordAction, RecordList } from './school-operations.js';
@@ -164,16 +170,18 @@ export function CourseChangeRequests({
         <Stack key={item.id}>
           <p>
             {kinds[item.kind as keyof typeof kinds] ?? item.kind},{' '}
-            {item.classTitle} ({item.state})
-            {item.state === 'open' && item.guardianState === 'pending'
-              ? '. Waiting for guardian approval.'
-              : ''}
+            {item.classTitle}
           </p>
+          <RequestSummary
+            status={requestStatus(item.state)}
+            askedAt={item.createdAt}
+            next={courseChangeNextStep(item)}
+          />
           {item.canApprove
             ? (['approved', 'declined'] as const).map((decision) => (
                 <RecordAction
                   key={decision}
-                  label={`${decision === 'approved' ? 'Approve' : 'Decline'} ${item.classTitle} for ${item.givenName}`}
+                  label={`${decision === 'approved' ? decisionLabels.approve : decisionLabels.decline} ${item.classTitle} for ${item.givenName}`}
                   accepted={`Request ${decision}.`}
                   secondary={decision === 'declined'}
                   refresh={[requests.refetch]}

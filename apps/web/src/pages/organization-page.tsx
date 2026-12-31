@@ -31,6 +31,8 @@ import { useSdkQuery } from '../lib/query.js';
 import { useRecentDestinationScope } from '../lib/recent-destination-scope.js';
 import { useRecordRecentDestination } from '../lib/recent-destinations.js';
 import { codeLabel } from '../lib/format.js';
+import { historyTab } from '../components/record-history.js';
+import { RelatedRecords } from '../components/related-records.js';
 import {
   organizationAccess,
   organizationSections,
@@ -347,7 +349,17 @@ export function OrganizationPage() {
           </>
         ) : null
       }
-      additionalTabs={sectionTabs(organizationId, access, tab)}
+      rail={
+        access.current ? (
+          <RelatedRecords kind="organization" recordId={organizationId} />
+        ) : null
+      }
+      additionalTabs={[
+        ...sectionTabs(organizationId, access, tab),
+        ...(access.manageWide
+          ? [historyTab('organization', organizationId, tab)]
+          : []),
+      ]}
       {...(canEstablish
         ? {
             commands: {

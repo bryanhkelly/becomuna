@@ -128,6 +128,35 @@ void test(
         assert.equal(joined.response.status, 200, JSON.stringify(joined.error));
         await api.signIn('outsider');
         assert.deepEqual(await received(), ['Story']);
+        // Staff see what the class belongs to and what happened to it.
+        const record = {
+          params: {
+            path: { kind: 'class' as const, recordId: WRITING },
+            query: { organizationId: HARBOR },
+          },
+        };
+        const connections = async () => [
+          await client.GET(
+            '/api/v1/me/records/{kind}/{recordId}/related',
+            record,
+          ),
+          await client.GET(
+            '/api/v1/me/records/{kind}/{recordId}/history',
+            record,
+          ),
+        ];
+        for (const refused of await connections())
+          assert.equal(refused.response.status, 404);
+        await as('staff-a');
+        const [related, history] = await connections();
+        assert.equal(related?.response.status, 200, JSON.stringify(related));
+        assert.equal(history?.response.status, 200, JSON.stringify(history));
+        assert.ok(
+          history.data?.items.some(
+            (step) =>
+              'event' in step && step.event === 'class.registration_opened',
+          ),
+        );
 
         await as('teacher-a');
         chosen = await publish('Chosen', [

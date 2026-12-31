@@ -1,12 +1,15 @@
 import {
   ActionFooter,
+  DisclosureSection,
   Notice,
   Panel,
   RecordFacts,
   Stack,
   StatusBadge,
 } from '@becomuna/brentwood';
+import { useState } from 'react';
 import { unwrap } from '../lib/api.js';
+import { RecordHistory } from './record-history.js';
 import type { AdmissionApplication } from '../lib/admission-queries.js';
 import {
   admissionStatus,
@@ -14,7 +17,7 @@ import {
   applicantNextStep,
 } from '../lib/admission-workflow.js';
 import { formatDateTime } from '../lib/format.js';
-import { readableCode } from '../lib/person-record.js';
+import { requestStatus } from '../lib/request-status.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { AdmissionOfferResponse } from './admission-offer-response.js';
 import { AdmissionReviewItems } from './admission-review-items.js';
@@ -41,6 +44,7 @@ export function AdmissionApplicantRecord({
 }) {
   const { client, headers } = useScopedSdk();
   const { applicationId } = application;
+  const [history, setHistory] = useState(false);
   const status = admissionStatus(application.state);
   const actions = applicantActions(application.state);
   return (
@@ -69,7 +73,7 @@ export function AdmissionApplicantRecord({
             {
               label: 'Decision',
               value: application.decision
-                ? readableCode(application.decision)
+                ? requestStatus(application.decision).label
                 : 'Not decided',
             },
             {
@@ -152,6 +156,14 @@ export function AdmissionApplicantRecord({
           staff={false}
           refresh={refresh}
         />
+        <DisclosureSection
+          title="History"
+          collapsedSummary="What happened with this application"
+          open={history}
+          onOpenChange={setHistory}
+        >
+          <RecordHistory kind="application" recordId={applicationId} own />
+        </DisclosureSection>
         {application.offerId ? (
           <AdmissionOfferResponse
             key={application.offerId}
