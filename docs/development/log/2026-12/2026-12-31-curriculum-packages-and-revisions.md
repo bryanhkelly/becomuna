@@ -21,7 +21,7 @@ Date: 2026-12-31. The product owner directed: "do 3-7 now", for five recommended
 
 ## Remaining work
 
-- Release this API and web app, then apply 0282, 0283 and 0284 to primary in order. Each needs the product owner's authorization. Until 0283 is applied, plans with links are refused, and until 0284 is applied, revisions are refused.
+- None for the release: it went live on December 31, and 0282, 0283 and 0284 were then applied to primary in order (register).
 - A hand-written course still cannot get a new version once it is published.
 
 ## References

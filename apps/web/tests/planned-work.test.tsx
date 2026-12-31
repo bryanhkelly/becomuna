@@ -36,6 +36,8 @@ const { PlannedAssessments, PlannedAssignments } =
   await import('../src/components/class-planned-work.js');
 const { CoursePlannedWorkPanels } =
   await import('../src/components/course-planned-work.js');
+const { ClassResultSetup } =
+  await import('../src/components/class-result-setup.js');
 const { useClassPlannedWork } = await import('../src/lib/planned-work.js');
 
 const realFetch = globalThis.fetch;
@@ -343,4 +345,56 @@ void test('an author reads the questions, answers, rubric and grading', async ()
   assert.match(shown, /Where we get the index \(5\)/);
   assert.match(shown, /Complete: 70 · Not yet: 0/);
   assert.match(shown, /Quizzes 40%, Smoke-day plan 60%/);
+});
+
+void test('saving the class result keeps its form and confirmation', async () => {
+  let saved = false;
+  let finishPlan = () => undefined as void;
+  let plansAfterSaving = 0;
+  const view = open(
+    <ClassResultSetup classId={CLASS} onSaved={() => Promise.resolve()} />,
+    async (request) => {
+      if (request.method === 'POST') {
+        saved = true;
+        return Response.json({ checkpointId: id(3) });
+      }
+      const { pathname } = new URL(request.url);
+      if (pathname.endsWith('/planned-work')) {
+        if (saved) {
+          plansAfterSaving += 1;
+          await new Promise<void>((resolve) => (finishPlan = resolve));
+        }
+        return Response.json(planned);
+      }
+      if (pathname.endsWith('/class-result'))
+        return Response.json({
+          checkpointId: saved ? id(3) : null,
+          title: saved ? 'Class result' : null,
+          startsAt: saved ? '2026-12-01T09:00:00.000Z' : null,
+          endsAt: saved ? '2026-12-20T09:00:00.000Z' : null,
+          bands: saved ? grading.bands : [],
+          settings: saved ? grading.settings : null,
+          finalized: false,
+          institutionManaged: false,
+          defaultSettings: grading.settings,
+          defaultsLocked: false,
+        });
+      return Response.json(
+        { code: 'not_found', message: 'Not part of this test.' },
+        { status: 404 },
+      );
+    },
+  );
+  const from = await view.findByLabelText(/^Count work due from/);
+  fireEvent.change(from, { target: { value: '2026-12-01T09:00' } });
+  fireEvent.change(view.getByLabelText(/^Count work due before/), {
+    target: { value: '2026-12-20T09:00' },
+  });
+  fireEvent.click(view.getByRole('button', { name: 'Save class result' }));
+  // The plan is read again after saving. The form stays while it is.
+  await waitFor(() => assert.equal(plansAfterSaving, 1));
+  assert.equal(from.isConnected, true);
+  finishPlan();
+  await view.findByText('Class result saved.');
+  assert.equal(from.isConnected, true);
 });
