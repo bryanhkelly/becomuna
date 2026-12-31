@@ -2904,14 +2904,24 @@
       "skippedMessage": "skipped 0284-curriculum-plan-revisions; recorded checksum matches the forward artifact"
     },
     {
-      "version": "0285-program-pathways",
-      "sql": "0285-program-pathways.sql",
-      "modelSha256": "0d7dab6bf864ebe6610ff90335380e6bd594eae79311953ecc75a9cd7f37b1c1",
-      "schemaSha256": "b92536c163c28e9a5beb90d635da329865bb37c845467dbab99820fff02b3947",
-      "artifact": "../forward/0285-program-pathways.sql",
+      "version": "0285-curriculum-planned-work",
+      "sql": "0285-curriculum-planned-work.sql",
+      "modelSha256": "89cb14f23449e7561eff2e7c2def796ccd583189a056fccfc86216cb6c6c328d",
+      "schemaSha256": "66045e28fc39824c7c40020196ad9f6fb03e224dff6a7a3e3539b52b697edc10",
+      "artifact": "../forward/0285-curriculum-planned-work.sql",
       "recordChecksums": true,
-      "appliedMessage": "applied 0285-program-pathways and recorded its artifact checksum",
-      "skippedMessage": "skipped 0285-program-pathways; recorded checksum matches the forward artifact"
+      "appliedMessage": "applied 0285-curriculum-planned-work and recorded its artifact checksum",
+      "skippedMessage": "skipped 0285-curriculum-planned-work; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0286-program-pathways",
+      "sql": "0286-program-pathways.sql",
+      "modelSha256": "19b8812a0084f188416c7d8a8e4680f8f83cde0b24f7eb698028b951d54c1c1a",
+      "schemaSha256": "793d2c5d493b2bb83ffd3f6047417495680bd3d72fe72d72b86e95df5f4e07dc",
+      "artifact": "../forward/0286-program-pathways.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0286-program-pathways and recorded its artifact checksum",
+      "skippedMessage": "skipped 0286-program-pathways; recorded checksum matches the forward artifact"
     }
   ]
 }

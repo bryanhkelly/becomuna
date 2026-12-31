@@ -68,6 +68,13 @@ Migration `0284-curriculum-plan-revisions` changes published courses:
 
 Migration `0283-lesson-links-and-plans` lets an activity hold an `https` link beside its instructions. Learners see both. Staff who can read a course's lessons also see their objectives and the plan's sessions; learners do not.
 
+Migration `0285-curriculum-planned-work` lets a plan hold assignments with rubrics, assessments with questions and answer keys, and recommended grading rules:
+
+- Publishing the course puts its assessments, as published versions, in one item bank per package, owned by the organization. Unchanged questions and assessments are reused by the next revision; a changed one is a new version.
+- `getCoursePlannedWork` shows authors all of it with the answers. `getClassPlannedWork` shows a class's teachers and graders, and the staff who set its grading rules, the same work without questions or answers, and what the class already has.
+- `addClassPlannedAssignments` creates drafts in the class. Publishing one with its planned points puts the planned rubric on it, once. The planned grading category follows for assignments and for assessments when the class's grading rules have it.
+- Planned grading rules only fill in the grading form. A person saves them.
+
 Curriculum Studio's Import curriculum plan step takes one zip file with the plan, `content-map.json` and the files, or a plan on its own. It checks the package, shows every problem, asks once for the rights, then imports the plan and loads the files in batches. A file can still be loaded by hand later.
 
 ## Acceptance
@@ -85,6 +92,7 @@ Follow the [ingestion execution brief](../development/intake/curriculum-ingestio
 - A class that has started cannot move to a newer version.
 - A package zip is at most 4 GB and 2,000 files.
 - Readings, guides, transcripts and assessments load as PDF, text or HTML. Videos load as MP4 or WebM, audio as MP3, MP4 or WebM, images as PNG, JPEG or WebP, presentations as PDF or PowerPoint, and captions as WebVTT or plain text. A reading activity can hold a reading, guide, transcript, captions or assessment. A video activity can hold a video or audio file. Exercise, discussion, project, practice and other activities can hold a presentation, image, guide, assessment, activity, other file or reading.
+- Planned assignments and grading rules are read from the import record. A course written by hand cannot plan work for its classes.
 - Lesson objectives and delivery sessions are read from the import record, not from native lesson or schedule records, so they can only be changed with a plan revision.
 - No primary migration or publishing is authorized by this document.
 

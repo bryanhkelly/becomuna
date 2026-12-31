@@ -23,6 +23,7 @@ import {
   requireVisibleResult,
 } from '../../foundation/errors.js';
 import { deterministicId } from '../../foundation/identity.js';
+import { applyPlannedGrading } from './planned-work-service.js';
 import { recordRubricScores, type RubricScore } from './rubric-scores.js';
 import {
   instant,
@@ -1526,6 +1527,9 @@ export function createLearningService(database: Database) {
               [principal.sessionId, principal.digest, assignmentId],
             );
           }
+          await applyPlannedGrading(sql, principal, context.class_id, {
+            assignmentId,
+          });
           return {
             assignmentId,
             revisionId: body.revisionId,
@@ -2954,6 +2958,9 @@ export function createLearningService(database: Database) {
             administrationId,
             (item) => item.id,
           );
+          await applyPlannedGrading(sql, principal, context.class_id, {
+            administrationId,
+          });
           return { administrationId, state: 'open' as const };
         },
       );

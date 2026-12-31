@@ -1,0 +1,719 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import test from 'node:test';
+import type { GradingSettings } from '../../src/foundation/grading-settings.js';
+import {
+  accountMailbox,
+  allowGrading,
+  appointTeacher,
+  approveLaunch,
+  createAccount,
+  foundSite,
+  giveOrganizationRole,
+  offerProgram,
+  openClass,
+  platformOperator,
+} from './support/builders.js';
+import {
+  curriculumAuthor,
+  curriculumStore,
+  exampleFiles,
+  examplePlan,
+} from './support/curriculum-package.js';
+import {
+  disposableRun,
+  startDisposableApi,
+  type DisposableApi,
+} from './support/disposable-api.js';
+
+const DAY = 24 * 60 * 60 * 1000;
+const inDays = (days: number) =>
+  new Date(Date.now() + days * DAY).toISOString();
+
+/** The data of an accepted request, or its refusal as the failure. */
+function accepted<T>(result: { data?: T | undefined; error?: unknown }): T {
+  assert.ok(result.data, JSON.stringify(result.error));
+  return result.data;
+}
+
+void test(
+  'The quiz, assignment, rubric and grading rules of the example package reach a class: a learner takes the quiz and hands in the plan, a teacher scores both, and the grade follows the planned weights; answer keys stay with authors and scorers',
+  disposableRun,
+  async (context) => {
+    const store = curriculumStore();
+    const mailbox = accountMailbox();
+    let api: DisposableApi | undefined;
+    try {
+      api = await startDisposableApi({
+        database: 'becomuna_test_curriculum_planned_work',
+        poolMax: 2,
+        app: { ...store.options, ...mailbox.options },
+      });
+      store.start();
+      const { client, credentials, database } = api;
+      const as = (person: { credential: string }) =>
+        credentials.replace(person.credential);
+
+      const founder = await foundSite(api, mailbox, {
+        email: 'founder@example.test',
+        siteName: 'Harbor Site',
+      });
+      const stranger = await foundSite(api, mailbox, {
+        email: 'stranger@example.test',
+        siteName: 'Other Site',
+      });
+      await approveLaunch(api, founder, await platformOperator(api));
+      for (const person of [stranger, founder]) {
+        await giveOrganizationRole(api, {
+          organizationId: person.organizationId,
+          roleCode: 'registrar',
+          administrator: person,
+          person,
+        });
+      }
+      const account = async (email: string, givenName: string) => {
+        const { personId, credential } = await createAccount(api!, mailbox, {
+          email,
+          purpose: 'personal',
+          givenName,
+          familyName: 'Hopper',
+        });
+        return { personId, credential: credential ?? '' };
+      };
+      const teacher = await account('teacher@example.test', 'Grace');
+      const learner = await account('learner@example.test', 'Ada');
+
+      const { organizationId, operationId } = founder;
+      const headers = { 'X-Becomuna-Organization': organizationId };
+      const plan = examplePlan();
+      const quiz = plan.lessons[0]!.assessments![0]!;
+      const task = plan.lessons[1]!.assignments![0]!;
+      const { bands, ...rules } = plan.courses[0]!.grading!;
+
+      as(founder);
+      const author = curriculumAuthor(api, store, founder);
+      const { importId } = accepted(
+        await author.importPlan(await author.uploadJson(plan)),
+      );
+      const [draft] = (await author.view(importId)).courses;
+      assert.deepEqual(
+        [draft?.assignmentCount, draft?.assessmentCount],
+        [1, 1],
+      );
+      const courseVersionId = draft!.courseVersionId;
+      const plannedWork = () =>
+        client.GET(
+          '/api/v1/curriculum/versions/{courseVersionId}/planned-work',
+          { headers, params: { path: { courseVersionId } } },
+        );
+
+      await context.test('an author reads the plan with its keys', async () => {
+        const work = accepted(await plannedWork());
+        assert.deepEqual(
+          work.lessons.map((lesson) => [
+            lesson.title,
+            lesson.assignments.map((item) => item.title),
+            lesson.assessments.map((item) => [item.title, item.points]),
+          ]),
+          [
+            ['Read the Air Quality Index', [], [[quiz.title, '10']]],
+            ['Make a smoke-day plan', [task.title], []],
+          ],
+        );
+        assert.deepEqual(
+          work.lessons[0]!.assessments[0]!.questions.map((asked) => [
+            asked.kind,
+            asked.answers,
+          ]),
+          [
+            ['numeric', ['301']],
+            ['single-choice', ['Orange']],
+            ['multiple-choice', ['People with asthma', 'Older adults']],
+            ['true-false', ['True']],
+            [
+              'long-text',
+              ['Stay indoors, close the windows, and follow their care plan.'],
+            ],
+          ],
+        );
+        assert.deepEqual(work.grading?.bands, bands);
+        assert.equal(work.grading?.settings.missing, 'zero');
+        assert.equal(work.grading?.settings.ungraded, 'block');
+        // Authors elsewhere and learners cannot tell that the course exists.
+        for (const person of [stranger, learner]) {
+          as(person);
+          const refused = await client.GET(
+            '/api/v1/curriculum/versions/{courseVersionId}/planned-work',
+            { params: { path: { courseVersionId } } },
+          );
+          assert.equal(refused.response.status, 404);
+        }
+        as(founder);
+      });
+
+      // Nothing reaches the question bank before the course is published.
+      const banked = () =>
+        database.read(
+          `SELECT (SELECT count(*) FROM item_banks WHERE owner_id='${organizationId}')||' '||
+             (SELECT count(*) FROM item_versions WHERE state='published')||' '||
+             (SELECT count(*) FROM assessment_versions WHERE state='published')`,
+        );
+      assert.equal(banked(), '0 0 0');
+      await author.loadFiles(importId, 'files', exampleFiles());
+      await author.release(importId);
+      assert.equal(banked(), '1 5 1');
+      accepted(await author.publish(courseVersionId));
+      assert.equal(banked(), '1 5 1');
+
+      const { deploymentId } = await offerProgram(api, {
+        operationId,
+        title: plan.title,
+        key: 'planned-work',
+      });
+      const { classId } = await openClass(api, {
+        deploymentId,
+        title: plan.title,
+        key: 'planned-work',
+      });
+      const inClass = { headers, params: { path: { classId } } };
+      const classWork = () =>
+        client.GET('/api/v1/classes/{classId}/planned-work', inClass);
+      const add = (assignmentIds: string[]) =>
+        client.POST('/api/v1/classes/{classId}/planned-work/assignments', {
+          ...inClass,
+          body: { assignmentIds },
+        });
+
+      // A class without the course has no planned work.
+      const nothing = accepted(await classWork());
+      assert.deepEqual(
+        [nothing.grading, nothing.assignments, nothing.assessments],
+        [null, [], []],
+      );
+      accepted(
+        await client.POST('/api/v1/classes/{classId}/curriculum-adoptions', {
+          ...inClass,
+          body: { courseVersionId, idempotencyKey: 'planned-work-adopt' },
+        }),
+      );
+
+      // A teacher of the class, appointed by its administrator.
+      const roleAssignmentId = await appointTeacher(api, {
+        organizationId,
+        operationId,
+        classId,
+        administrator: founder,
+        teacher,
+      });
+      as(learner);
+      const { classEnrollmentId } = accepted(
+        await client.POST('/api/v1/class-enrollments', {
+          body: {
+            classId,
+            personId: learner.personId,
+            creditMode: 'noncredit',
+            idempotencyKey: 'planned-work-join',
+          },
+        }),
+      );
+
+      await context.test('the office sets the planned grading', async () => {
+        as(founder);
+        accepted(
+          await client.PUT(
+            '/api/v1/organizations/{organizationId}/official-records/{operationId}',
+            {
+              headers,
+              params: { path: { organizationId, operationId } },
+              body: {
+                enabled: true,
+                reviewerName: 'Mary Jackson',
+                reviewerRole: 'Registrar',
+                reviewedOn: new Date().toISOString().slice(0, 10),
+                idempotencyKey: 'planned-work-records',
+              },
+            },
+          ),
+        );
+        const { grading, gradingConfigured } = accepted(await classWork());
+        assert.equal(gradingConfigured, false);
+        assert.deepEqual(grading?.bands, bands);
+        accepted(
+          await client.POST(
+            '/api/v1/classes/{classId}/period-grading-policies',
+            {
+              ...inClass,
+              body: {
+                operationId,
+                name: 'Air quality basics',
+                bands: bands!,
+                validFrom: inDays(-1),
+                validTo: inDays(40),
+                settings: rules as GradingSettings,
+                idempotencyKey: 'planned-work-grading',
+              },
+            },
+          ),
+        );
+        assert.equal(accepted(await classWork()).gradingConfigured, true);
+      });
+
+      let assignmentId = '';
+      await context.test(
+        'a teacher sees and adds the planned work',
+        async () => {
+          as(teacher);
+          const work = await classWork();
+          const { assignments, assessments } = accepted(work);
+          assert.deepEqual(
+            assignments.map((item) => [
+              item.title,
+              item.points,
+              item.gradeCategory,
+              item.state,
+              item.rubric.map((criterion) => criterion.points),
+            ]),
+            [[task.title, '20', 'plan', 'planned', ['5', '10', '5']]],
+          );
+          assert.deepEqual(
+            assessments.map((item) => [
+              item.title,
+              item.points,
+              item.questionCount,
+              item.administrationCount,
+            ]),
+            [[quiz.title, '10', 5, 0]],
+          );
+          // Neither questions nor keys are part of what a teacher reads here.
+          assert.doesNotMatch(JSON.stringify(work.data), /301|care plan/);
+          assert.equal((await plannedWork()).response.status, 404);
+
+          assignmentId = assignments[0]!.assignmentId;
+          for (const person of [learner, stranger]) {
+            as(person);
+            assert.equal(
+              (
+                await client.GET('/api/v1/classes/{classId}/planned-work', {
+                  params: { path: { classId } },
+                })
+              ).response.status,
+              404,
+            );
+            const refused = await client.POST(
+              '/api/v1/classes/{classId}/planned-work/assignments',
+              {
+                params: { path: { classId } },
+                body: { assignmentIds: [assignmentId] },
+              },
+            );
+            assert.ok([403, 404].includes(refused.response.status));
+          }
+          as(teacher);
+          // One unknown assignment adds none of them.
+          assert.equal(
+            (await add([assignmentId, randomUUID()])).response.status,
+            404,
+          );
+          assert.equal(
+            accepted(await classWork()).assignments[0]?.state,
+            'planned',
+          );
+          assert.deepEqual(accepted(await add([assignmentId])), {
+            addedAssignmentIds: [assignmentId],
+          });
+          assert.deepEqual(accepted(await add([assignmentId])), {
+            addedAssignmentIds: [],
+          });
+          assert.equal(
+            accepted(await classWork()).assignments[0]?.state,
+            'draft',
+          );
+        },
+      );
+
+      const staffAssignment = async () =>
+        accepted(
+          await client.GET(
+            '/api/v1/classes/{classId}/staff-assignments',
+            inClass,
+          ),
+        ).items[0]!;
+      let rubric: { itemId: string; criteria: { id: string }[] };
+      await context.test('publishing applies the rubric once', async () => {
+        const added = await staffAssignment();
+        assert.deepEqual(
+          [added.title, added.instructions, added.dueAt],
+          [task.title, task.instructions, null],
+        );
+        const publish = () =>
+          client.POST('/api/v1/assignments/{assignmentId}/publish', {
+            headers,
+            params: { path: { assignmentId } },
+            body: {
+              revisionId: added.revisionId,
+              maxPoints: '20',
+              idempotencyKey: 'planned-work-publish',
+            },
+          });
+        const { gradebookItemId } = accepted(await publish());
+        const rubrics = async () =>
+          accepted(
+            await client.GET('/api/v1/classes/{classId}/rubrics', inClass),
+          ).items;
+        const [given] = await rubrics();
+        assert.deepEqual(
+          given?.criteria.map(({ title, description, points }) => ({
+            title,
+            description,
+            points: Number(points),
+          })),
+          task.rubric,
+        );
+        const category = async () =>
+          accepted(
+            await client.GET(
+              '/api/v1/classes/{classId}/gradebook-items',
+              inClass,
+            ),
+          ).items.find((item) => item.id === gradebookItemId)?.gradeCategory;
+        assert.equal(await category(), 'plan');
+
+        // A rubric the teacher takes off stays off when publishing repeats.
+        const setRubric = (criteria: { title: string; points: string }[]) =>
+          client.PUT(
+            '/api/v1/classes/{classId}/gradebook-items/{itemId}/rubric',
+            {
+              headers,
+              params: { path: { classId, itemId: gradebookItemId } },
+              body: { criteria, idempotencyKey: `rubric-${criteria.length}` },
+            },
+          );
+        accepted(await setRubric([]));
+        accepted(await publish());
+        assert.deepEqual(await rubrics(), []);
+        accepted(
+          await setRubric(
+            task.rubric!.map((criterion) => ({
+              ...criterion,
+              points: String(criterion.points),
+            })),
+          ),
+        );
+        rubric = (await rubrics())[0]!;
+      });
+
+      await context.test('the plan is handed in and scored', async () => {
+        as(learner);
+        const { submissionId } = accepted(
+          await client.POST('/api/v1/assignments/{assignmentId}/submissions', {
+            params: { path: { assignmentId } },
+            body: {
+              response: { text: 'We check the index at breakfast.' },
+              idempotencyKey: 'planned-work-hand-in',
+            },
+          }),
+        );
+        const grade = (rubricPoints: string[]) =>
+          client.POST('/api/v1/submissions/{submissionId}/grades', {
+            headers,
+            params: { path: { submissionId } },
+            body: {
+              points: '15',
+              feedback: 'Add who to check on first.',
+              expectedHead: 0,
+              rubricScores: rubric.criteria.map(({ id }, index) => ({
+                criterionId: id,
+                points: rubricPoints[index]!,
+              })),
+              idempotencyKey: 'planned-work-grade',
+            },
+          });
+        // Teaching the class is not enough to grade a learner in it.
+        as(teacher);
+        assert.equal((await grade(['5', '10', '0'])).response.status, 404);
+        await allowGrading(api!, store, {
+          organizationId,
+          operationId,
+          classEnrollmentId,
+          administrator: founder,
+          teacherId: teacher.personId,
+          roleAssignmentId,
+          key: 'planned-work',
+        });
+        as(teacher);
+        // More than the plan gives a criterion is refused, and nothing is kept.
+        assert.equal((await grade(['6', '9', '0'])).response.status, 422);
+        const graded = accepted(await grade(['5', '10', '0']));
+        accepted(
+          await client.POST('/api/v1/grade-revisions/{revisionId}/release', {
+            headers,
+            params: { path: { revisionId: graded.revisionId } },
+          }),
+        );
+      });
+
+      await context.test('the quiz is given, taken and scored', async () => {
+        const { assessmentVersionId } = accepted(await classWork())
+          .assessments[0]!;
+        const { administrationId } = accepted(
+          await client.POST(
+            '/api/v1/classes/{classId}/assessment-administrations',
+            {
+              ...inClass,
+              body: {
+                assessmentVersionId,
+                opensAt: inDays(-1),
+                purpose: quiz.purpose,
+                requiresAccessGrant: false,
+                requiresResultReview: true,
+                idempotencyKey: 'planned-work-quiz',
+              },
+            },
+          ),
+        );
+        accepted(
+          await client.POST(
+            '/api/v1/assessment-administrations/{administrationId}/open',
+            { headers, params: { path: { administrationId } } },
+          ),
+        );
+        assert.equal(
+          accepted(await classWork()).assessments[0]?.administrationCount,
+          1,
+        );
+        const { scoringAssignmentId } = accepted(
+          await client.POST(
+            '/api/v1/assessment-administrations/{administrationId}/scorers',
+            {
+              headers,
+              params: { path: { administrationId } },
+              body: {
+                scorerId: teacher.personId,
+                roleAssignmentId,
+                validFrom: inDays(-1),
+                idempotencyKey: 'planned-work-scorer',
+              },
+            },
+          ),
+        );
+
+        as(learner);
+        const { attemptId } = accepted(
+          await client.POST(
+            '/api/v1/assessment-administrations/{administrationId}/attempts',
+            {
+              params: { path: { administrationId } },
+              body: {
+                enrollmentId: classEnrollmentId,
+                idempotencyKey: 'planned-work-attempt',
+              },
+            },
+          ),
+        );
+        const { items } = accepted(
+          await client.GET('/api/v1/assessment-attempts/{attemptId}/items', {
+            params: { path: { attemptId } },
+          }),
+        );
+        assert.deepEqual(
+          items.map((item) => (item.prompt as { text: string }).text),
+          quiz.questions.map((asked) => asked.prompt),
+        );
+        assert.doesNotMatch(
+          JSON.stringify(items),
+          /scoringKey|301|care plan|names one thing/,
+        );
+        const answers = [
+          '301',
+          'orange',
+          ['asthma', 'older'],
+          'false',
+          'Stay inside.',
+        ];
+        for (const [index, value] of answers.entries()) {
+          accepted(
+            await client.POST(
+              '/api/v1/assessment-attempts/{attemptId}/items/{itemId}/responses',
+              {
+                params: {
+                  path: { attemptId, itemId: items[index]!.itemId },
+                },
+                body: {
+                  expectedRevision: 0,
+                  response: { value },
+                  idempotencyKey: `planned-work-answer-${index}`,
+                },
+              },
+            ),
+          );
+        }
+        accepted(
+          await client.POST('/api/v1/assessment-attempts/{attemptId}/submit', {
+            params: { path: { attemptId } },
+          }),
+        );
+
+        // The planned keys score everything but the written answer.
+        as(teacher);
+        const scoring = {
+          headers,
+          params: { path: { scoringAssignmentId } },
+        };
+        assert.deepEqual(
+          accepted(
+            await client.POST(
+              '/api/v1/assessment-scoring-assignments/{scoringAssignmentId}/key-scores',
+              scoring,
+            ),
+          ),
+          { scored: 4, remaining: 1 },
+        );
+        const queue = accepted(
+          await client.GET(
+            '/api/v1/assessment-scoring-assignments/{scoringAssignmentId}/responses',
+            scoring,
+          ),
+        ).items;
+        const ordered = [...queue].sort(
+          (a, b) => a.itemPosition - b.itemPosition,
+        );
+        assert.deepEqual(
+          ordered.map(({ points }) =>
+            points === null ? null : Number(points),
+          ),
+          [2, 2, 2, 0, null],
+        );
+        assert.deepEqual(ordered[4]?.scoringKey, {
+          answer:
+            'Stay indoors, close the windows, and follow their care plan.',
+          criteria: quiz.questions[4]!.criteria,
+        });
+        accepted(
+          await client.POST(
+            '/api/v1/assessment-responses/{responseId}/scores',
+            {
+              headers,
+              params: { path: { responseId: ordered[4].responseId } },
+              body: {
+                scoringAssignmentId,
+                expectedRevision: 0,
+                points: '2',
+                idempotencyKey: 'planned-work-score',
+              },
+            },
+          ),
+        );
+        const { resultId } = accepted(
+          await client.POST('/api/v1/assessment-attempts/{attemptId}/results', {
+            headers,
+            params: { path: { attemptId } },
+            body: {
+              expectedRevision: 0,
+              idempotencyKey: 'planned-work-result',
+            },
+          }),
+        );
+        const { reviewId } = accepted(
+          await client.POST('/api/v1/assessment-results/{resultId}/reviews', {
+            headers,
+            params: { path: { resultId } },
+            body: {
+              roleAssignmentId,
+              decision: 'accepted',
+              idempotencyKey: 'planned-work-review',
+            },
+          }),
+        );
+        const adopted = accepted(
+          await client.POST('/api/v1/assessment-results/{resultId}/adopt', {
+            headers,
+            params: { path: { resultId } },
+            body: {
+              reviewId,
+              expectedHead: 0,
+              idempotencyKey: 'planned-work-adopt-result',
+            },
+          }),
+        );
+        accepted(
+          await client.POST('/api/v1/grade-revisions/{revisionId}/release', {
+            headers,
+            params: { path: { revisionId: adopted.revisionId } },
+          }),
+        );
+      });
+
+      await context.test('the grade follows the planned weights', async () => {
+        as(learner);
+        const grade = accepted(
+          await client.GET(
+            '/api/v1/learners/{learnerId}/classes/{classId}/current-grade',
+            { params: { path: { learnerId: learner.personId, classId } } },
+          ),
+        );
+        // 8 of 10 at 40 percent, and 15 of 20 at 60 percent.
+        assert.deepEqual(
+          [Number(grade.percentage), grade.label],
+          [77, 'Complete'],
+        );
+        assert.deepEqual(
+          grade.breakdown?.categories.map(({ key, percentage }) => [
+            key,
+            Number(percentage),
+          ]),
+          [
+            ['quizzes', 80],
+            ['plan', 75],
+          ],
+        );
+      });
+
+      await context.test('a revision reuses an unchanged quiz', async () => {
+        as(founder);
+        const next = {
+          ...plan,
+          revision: 2,
+          lessons: plan.lessons.map((lesson) => ({
+            ...lesson,
+            objectives: [...lesson.objectives, 'Tell one other person'],
+          })),
+        };
+        const revised = accepted(
+          await author.importPlan(await author.uploadJson(next)),
+        );
+        await author.release(revised.importId);
+        assert.equal(banked(), '1 5 1');
+        const changed = {
+          ...next,
+          revision: 3,
+          lessons: next.lessons.map((lesson, index) =>
+            index
+              ? lesson
+              : {
+                  ...lesson,
+                  assessments: [
+                    {
+                      ...quiz,
+                      questions: quiz.questions.map((asked) =>
+                        asked.kind === 'numeric'
+                          ? { ...asked, points: 3 }
+                          : asked,
+                      ),
+                    },
+                  ],
+                },
+          ),
+        };
+        const third = accepted(
+          await author.importPlan(await author.uploadJson(changed)),
+        );
+        await author.release(third.importId);
+        // One new question and one new quiz; classes keep the ones they have.
+        assert.equal(banked(), '1 6 2');
+      });
+    } finally {
+      store.stop();
+      await api?.close();
+    }
+  },
+);

@@ -5857,6 +5857,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/curriculum/versions/{courseVersionId}/planned-work": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The assignments, assessments and grading a course plans
+         * @description What the imported plan of a course version calls for: the assignments of each lesson with their rubrics, its assessments with every question and answer key, and the grading rules it recommends. Lessons without planned work are left out. Only for the authors of the course; class staff read the planned work of their class instead, without answer keys.
+         */
+        get: operations["getCoursePlannedWork"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/classes/{classId}/planned-work": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The work the course of a class plans, and what is set up
+         * @description The assignments and assessments the imported plan of the class’s course calls for, in teaching order, and the grading rules it recommends. An assignment is planned until a teacher adds it to the class; an assessment is given to the class with the usual administration command. For current teachers and graders of the class, and for the staff who set its grading rules. Questions and answer keys are not included.
+         */
+        get: operations["getClassPlannedWork"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/classes/{classId}/planned-work/assignments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add planned assignments to a class as drafts
+         * @description Creates a draft for each named planned assignment, with its planned title and instructions. A teacher then sets the due date and publishes it; when it is published with the planned points, the planned rubric is put on it. An assignment the class already has stays as it is, so the request can be repeated.
+         */
+        post: operations["addClassPlannedAssignments"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/learner-requests": {
         parameters: {
             query?: never;
@@ -76290,6 +76350,466 @@ export interface operations {
                 content: {
                     "application/json": {
                         lessonId: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getCoursePlannedWork: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                courseVersionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        grading: {
+                            settings: {
+                                /**
+                                 * @description Every point counts the same, or each category counts for its weight.
+                                 * @enum {string}
+                                 */
+                                method: "total_points" | "weighted_categories";
+                                categories: {
+                                    key: string;
+                                    name: string;
+                                    weight: number | null;
+                                    dropLowest: number;
+                                    kinds: ("assignment" | "assessment" | "offline_work" | "participation" | "presentation" | "other")[];
+                                }[];
+                                /**
+                                 * @description Missing work: the teacher decides, counts as zero, counts as missingPercent, or is left out.
+                                 * @enum {string}
+                                 */
+                                missing: "block" | "zero" | "percent" | "exclude";
+                                missingPercent: number | null;
+                                missingGraceDays: number;
+                                /** @enum {string} */
+                                ungraded: "block" | "exclude";
+                                /** @enum {string} */
+                                undated: "block" | "exclude";
+                            };
+                            bands: {
+                                label: string;
+                                minPercent: number;
+                            }[];
+                        } | null;
+                        lessons: {
+                            lessonId: string;
+                            title: string;
+                            assignments: {
+                                title: string;
+                                instructions: string;
+                                points: string;
+                                gradeCategory: string | null;
+                                rubric: {
+                                    title: string;
+                                    description: string | null;
+                                    points: string;
+                                }[];
+                            }[];
+                            assessments: {
+                                title: string;
+                                /** @enum {string} */
+                                purpose: "assessed" | "formative";
+                                points: string;
+                                gradeCategory: string | null;
+                                questions: {
+                                    prompt: string;
+                                    kind: string;
+                                    instructions: string | null;
+                                    options: string[];
+                                    answers: string[];
+                                    criteria: string | null;
+                                    points: string;
+                                }[];
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getClassPlannedWork: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                classId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        grading: {
+                            settings: {
+                                /**
+                                 * @description Every point counts the same, or each category counts for its weight.
+                                 * @enum {string}
+                                 */
+                                method: "total_points" | "weighted_categories";
+                                categories: {
+                                    key: string;
+                                    name: string;
+                                    weight: number | null;
+                                    dropLowest: number;
+                                    kinds: ("assignment" | "assessment" | "offline_work" | "participation" | "presentation" | "other")[];
+                                }[];
+                                /**
+                                 * @description Missing work: the teacher decides, counts as zero, counts as missingPercent, or is left out.
+                                 * @enum {string}
+                                 */
+                                missing: "block" | "zero" | "percent" | "exclude";
+                                missingPercent: number | null;
+                                missingGraceDays: number;
+                                /** @enum {string} */
+                                ungraded: "block" | "exclude";
+                                /** @enum {string} */
+                                undated: "block" | "exclude";
+                            };
+                            bands: {
+                                label: string;
+                                minPercent: number;
+                            }[];
+                        } | null;
+                        gradingConfigured: boolean;
+                        assignments: {
+                            assignmentId: string;
+                            lessonTitle: string;
+                            title: string;
+                            instructions: string;
+                            points: string;
+                            gradeCategory: string | null;
+                            rubric: {
+                                title: string;
+                                description: string | null;
+                                points: string;
+                            }[];
+                            /** @enum {string} */
+                            state: "planned" | "draft" | "published" | "closed" | "withdrawn";
+                        }[];
+                        assessments: {
+                            assessmentVersionId: string;
+                            lessonTitle: string;
+                            title: string;
+                            /** @enum {string} */
+                            purpose: "assessed" | "formative";
+                            points: string;
+                            gradeCategory: string | null;
+                            questionCount: number;
+                            administrationCount: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    addClassPlannedAssignments: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                classId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    assignmentIds: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        addedAssignmentIds: string[];
                     };
                 };
             };
@@ -154072,6 +154592,8 @@ export interface operations {
                             unitCount: number;
                             lessonCount: number;
                             activityCount: number;
+                            assignmentCount: number;
+                            assessmentCount: number;
                             release: {
                                 contentDigest: string;
                                 ready: boolean;

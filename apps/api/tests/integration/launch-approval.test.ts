@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { accountMailbox } from './support/builders.js';
+import {
+  accountMailbox,
+  PLATFORM_ORGANIZATION,
+  platformOperator,
+} from './support/builders.js';
 import {
   disposableRun,
   startDisposableApi,
@@ -55,7 +59,7 @@ void test(
       };
 
       const founder = await signUp('founder@example.test', 'Test 01');
-      const reviewer = await signUp('reviewer@example.test', 'Platform');
+      const reviewer = await platformOperator(api);
       const other = await signUp('other@example.test', 'Other Site');
       const site = founder.site;
       const as = (credential: string | undefined) =>
@@ -93,15 +97,6 @@ void test(
         client.GET('/api/v1/platform/launch-approvals', {
           params: { query: { state } },
         });
-
-      // The reviewer is a platform operator in their own organization.
-      database.admin(
-        `INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from)
-         SELECT gen_random_uuid(),'${reviewer.personId}',r.id,e.id,now()-interval '1 minute'
-         FROM roles r, entity_refs e
-         WHERE r.code='platform_operator' AND e.kind='organization'
-           AND e.organization_id='${reviewer.site.organizationId}'`,
-      );
 
       // Nothing asked yet; the founder reads it, another tenant cannot.
       as(founder.credential);
@@ -191,11 +186,11 @@ void test(
       );
       assert.equal(approved.response.status, 200);
       assert.equal(approved.data?.state, 'approved');
-      assert.equal(approved.data?.decidedBy, 'Grace Hopper');
+      assert.equal(approved.data?.decidedBy, 'Sam Staff');
       assert.equal(approved.data?.authorization?.state, 'approved');
       assert.equal(
         database.read(
-          `SELECT kind||':'||state||':'||(issuer_id='${reviewer.site.organizationId}')
+          `SELECT kind||':'||state||':'||(issuer_id='${PLATFORM_ORGANIZATION}')
            FROM operating_authorizations WHERE operation_id='${site.operationId}'`,
         ),
         'institutional:approved:true',

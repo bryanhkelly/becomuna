@@ -1,4 +1,4 @@
--- 0285-program-pathways: a program's requirements arranged as a pathway.
+-- 0286-program-pathways: a program's requirements arranged as a pathway.
 -- 1. Requirements may sit in a named section, where a learner completes all of
 --    them or chooses some, and may wait for earlier ones. The requirement
 --    engine is unchanged: learning_requirements and their assignments.

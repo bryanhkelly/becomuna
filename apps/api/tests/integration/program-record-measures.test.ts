@@ -1,7 +1,19 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
-import { accountMailbox } from './support/builders.js';
+import {
+  accountMailbox,
+  approveLaunch,
+  giveOrganizationRole,
+  offerProgram,
+  platformOperator,
+} from './support/builders.js';
+import {
+  curriculumAuthor,
+  curriculumStore,
+  exampleFiles,
+  examplePlan,
+} from './support/curriculum-package.js';
 import {
   disposableRun,
   startDisposableApi,
@@ -15,14 +27,16 @@ void test(
   disposableRun,
   async () => {
     const mailbox = accountMailbox();
+    const store = curriculumStore();
     let api: DisposableApi | undefined;
     try {
       api = await startDisposableApi({
         database: DATABASE,
         poolMax: 2,
-        app: mailbox.options,
+        app: { ...store.options, ...mailbox.options },
       });
       const { client, credentials, database } = api;
+      store.start();
 
       /** A new person signs up and creates a site in a new organization. */
       const signUp = async (email: string, siteName: string) => {
@@ -54,14 +68,7 @@ void test(
         assert.ok(created.data);
         return created.data;
       };
-      /** The only person holding a role in an organization: its founder. */
-      const founderOf = (organizationId: string) =>
-        database.read(
-          `SELECT DISTINCT ra.person_id FROM role_assignments ra
-           JOIN entity_refs er ON er.id=ra.scope_id
-           WHERE er.organization_id='${organizationId}' AND er.kind='organization'`,
-        );
-      /** Grant a synthetic role with the given permissions in an organization. */
+      /** No role that a school can give reads the catalog and nothing else. */
       const grant = (
         personId: string,
         organizationId: string,
@@ -90,11 +97,17 @@ void test(
       const operationId = harbor.site.operationId;
       const otherOrg = other.site.organizationId;
       const harborHeaders = { 'X-Becomuna-Organization': harborOrg };
-      const harborFounder = founderOf(harborOrg);
-      // The founder also authors curriculum for the organization.
-      grant(harborFounder, harborOrg, 'test_curriculum_author', [
-        'write_catalog',
-      ]);
+      const operator = await platformOperator(api);
+      for (const { credential, personId, site } of [harbor, other]) {
+        const person = { ...site, credential: credential ?? '', personId };
+        await approveLaunch(api, person, operator);
+        await giveOrganizationRole(api, {
+          organizationId: site.organizationId,
+          roleCode: 'registrar',
+          administrator: person,
+          person,
+        });
+      }
       credentials.replace(harbor.credential ?? '');
 
       /** Author, review and publish a one-unit course through the API. */
@@ -161,28 +174,28 @@ void test(
         return { courseId: draft.data.courseId, courseVersionId };
       };
 
-      const workshop = await publishCourse(
-        'Workshop curriculum',
-        'AI-WORKSHOP',
-      );
+      // The example package is the workshop's first revision.
+      const plan = examplePlan();
+      const author = curriculumAuthor(api, store, harbor.site);
+      const imported = await author.importPlan(await author.uploadJson(plan));
+      assert.ok(imported.data, JSON.stringify(imported.error));
+      const { importId } = imported.data;
+      await author.loadFiles(importId, 'files', exampleFiles());
+      const workshop = await author.release(importId);
       const garden = await publishCourse('Garden basics', 'GARDEN-1');
       const robotics = await publishCourse('Robotics club', 'ROBO');
 
       // A second revision of the workshop course is still a draft.
-      const revisionTwo = randomUUID();
-      database.admin(
-        `INSERT INTO course_versions(id,course_id,revision,title,state,created_at)
-           VALUES ('${revisionTwo}','${workshop.courseId}',2,'Workshop curriculum','draft',now()+interval '1 minute');
-         INSERT INTO course_units(id,course_version_id,title,position)
-           VALUES ('${randomUUID()}','${revisionTwo}','Only unit',1);`,
+      const revised = await author.importPlan(
+        await author.uploadJson({ ...plan, revision: 2 }),
+      );
+      assert.ok(revised.data, JSON.stringify(revised.error));
+      assert.equal(
+        (await author.view(revised.data.importId)).courses[0]?.courseId,
+        workshop.courseId,
       );
 
       // A class in the organization's own operation adopts the workshop.
-      const authorizationId = randomUUID();
-      database.admin(
-        `INSERT INTO operating_authorizations(id,operation_id,issuer_id,kind,valid_from,state)
-           VALUES ('${authorizationId}','${operationId}','${harborOrg}','institutional',now()-interval '1 day','approved')`,
-      );
       const offering = await client.POST('/api/v1/offerings/publications', {
         headers: harborHeaders,
         body: {
@@ -205,7 +218,6 @@ void test(
         body: {
           operationId,
           offeringVersionId: offering.data?.offeringVersionId ?? '',
-          authorizationId,
           name: 'Workshop delivery',
           startsAt: new Date(Date.now() - 60_000).toISOString(),
           endsAt: new Date(Date.now() + 86_400_000).toISOString(),
@@ -339,11 +351,17 @@ void test(
       void robotics;
 
       // Another organization's program is not found, nor is a stray id.
-      const foreignProgram = randomUUID();
-      database.admin(
-        `INSERT INTO programs(id,publisher_id,title,status)
-           VALUES ('${foreignProgram}','${otherOrg}','Elsewhere','active')`,
+      credentials.replace(other.credential ?? '');
+      await offerProgram(api, {
+        operationId: other.site.operationId,
+        title: 'Elsewhere',
+        key: 'elsewhere',
+      });
+      const foreignProgram = database.read(
+        `SELECT id FROM programs WHERE title='Elsewhere' AND publisher_id='${otherOrg}'`,
       );
+      assert.ok(foreignProgram);
+      credentials.replace(harbor.credential ?? '');
       assert.equal(
         (await readProgram(harborOrg, foreignProgram)).response.status,
         404,
@@ -355,9 +373,7 @@ void test(
 
       // A catalog reader sees the program and its measures, but neither the
       // learners nor the attendance rate.
-      grant(founderOf(otherOrg), harborOrg, 'test_catalog_reader', [
-        'read_catalog',
-      ]);
+      grant(other.personId, harborOrg, 'test_catalog_reader', ['read_catalog']);
       credentials.replace(other.credential ?? '');
       const asReader = await readProgram();
       assert.equal(
@@ -373,6 +389,7 @@ void test(
       credentials.replace('');
       assert.equal((await readProgram()).response.status, 401);
     } finally {
+      store.stop();
       await api?.close();
     }
   },

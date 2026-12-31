@@ -331,7 +331,7 @@ EXPECTED_TRIGGERS = {
     ("session_delivery_runs", "session_delivery_runs_close_devices"),
     ("payment_line_allocations", "payment_line_allocations_payment_total"),
     ("refunds", "refunds_payment_total"),
-    # Forward 0285 program pathways.
+    # Forward 0286 program pathways.
     ("class_enrollments", "class_enrollments_prerequisites"),
     ("waitlist_entries", "waitlist_entries_prerequisites"),
     ("learner_requirement_assignments", "requirement_change_issues_awards"),

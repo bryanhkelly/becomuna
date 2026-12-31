@@ -14,6 +14,7 @@ import { readableCode } from '../lib/person-record.js';
 import { queryView } from '../lib/page-state.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { CoursePlannedWorkPanels } from './course-planned-work.js';
 import { SessionPlans } from './lesson-session-plans.js';
 import { OperationForm, formText } from './operation-form.js';
 
@@ -142,6 +143,9 @@ function Lessons({
           </Notice>
         ) : null}
         {query.data ? <SessionPlans content={query.data} /> : null}
+        {writing ? (
+          <CoursePlannedWorkPanels courseVersionId={courseVersionId} />
+        ) : null}
         {query.data?.items.map((lesson) => (
           <Panel
             key={lesson.lessonId}

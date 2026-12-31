@@ -256,6 +256,15 @@ export function curriculumPlanImportView(
   const titles = new Map(plan.assets.map((asset) => [asset.key, asset.title]));
   const release = new Map(releases.map((row) => [row.course_version_id, row]));
   const items = new Map(receipt.inventory.map((item) => [item.assetKey, item]));
+  const lessons = new Map(plan.lessons.map((lesson) => [lesson.key, lesson]));
+  const modules = new Map(plan.modules.map((module) => [module.key, module]));
+  const lessonsOf = (course: (typeof plan.courses)[number]) =>
+    [
+      ...new Set(
+        course.lessonKeys ??
+          course.moduleKeys.flatMap((key) => modules.get(key)!.lessonKeys),
+      ),
+    ].map((key) => lessons.get(key)!);
   const loaded = (keys: readonly string[]) =>
     keys.filter((key) => contentState(items.get(key)!) === 'loaded').length;
   return {
@@ -269,6 +278,12 @@ export function curriculumPlanImportView(
     courses: receipt.courses.map((course, index) => ({
       ...course,
       release: releaseView(release.get(course.courseVersionId), titles),
+      assignmentCount: lessonsOf(plan.courses[index]!).flatMap(
+        (lesson) => lesson.assignments ?? [],
+      ).length,
+      assessmentCount: lessonsOf(plan.courses[index]!).flatMap(
+        (lesson) => lesson.assessments ?? [],
+      ).length,
       deliveryPlans: plan.courses[index]!.deliveryPlans.map((delivery) => ({
         key: delivery.key,
         mode: delivery.mode,

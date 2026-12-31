@@ -10,6 +10,7 @@ import {
   Stack,
   StatusBadge,
 } from '@becomuna/brentwood';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { unwrap } from '../../lib/api.js';
 import { requirementDefinition } from '../../lib/learning-requirements.js';
@@ -131,6 +132,7 @@ export function OfferingRequirementsPanel({
     Boolean(session?.workspace.capabilities.includes(capability as never));
   const edits = Boolean(operationId) && may('write_catalog');
   const refresh = query.refetch;
+  const [given, setGiven] = useState(false);
   return (
     <QueryState
       state={queryView(query, 'Loading program requirements.')}
@@ -139,10 +141,11 @@ export function OfferingRequirementsPanel({
       {setup ? (
         <Stack gap="relaxed">
           <RequirementList setup={setup} edits={edits} refresh={refresh} />
-          {setup.learnersMissing && may('write_enrollment') ? (
+          {(setup.learnersMissing || given) && may('write_enrollment') ? (
             <GiveRequirements
               deploymentId={deploymentId}
               missing={setup.learnersMissing}
+              onGiven={() => setGiven(true)}
               refresh={refresh}
             />
           ) : null}
@@ -412,8 +415,12 @@ function AddToPathway({
   const { client, headers, operationId, session } = useScopedSdk();
   const save = useSaveSection(setup);
   const place = placeFields(setup);
+  // Each form starts empty once the new item is listed, so what was added is
+  // said here instead of in a form that is gone.
+  const [added, setAdded] = useState('');
   return (
     <>
+      {added ? <Notice tone="success">{added}</Notice> : null}
       <Panel
         title="Add a requirement"
         description="Choose the course a learner completes. Any class of this program that teaches it counts."
@@ -428,8 +435,9 @@ function AddToPathway({
           successLabel="Requirement added."
           refresh={[refresh]}
           renderResult={() => null}
-          onSubmit={async (values) =>
-            unwrap(
+          onSubmit={async (values) => {
+            setAdded('');
+            const saved = unwrap(
               await client.POST('/api/v1/learning-requirements', {
                 headers,
                 body: {
@@ -443,8 +451,10 @@ function AddToPathway({
                   idempotencyKey: formText(values.idempotencyKey),
                 },
               }),
-            )
-          }
+            );
+            setAdded(`${formText(values['title']).trim()} is a requirement.`);
+            return saved;
+          }}
         />
       </Panel>
       <Panel
@@ -460,13 +470,16 @@ function AddToPathway({
           renderResult={() => null}
           refresh={[refresh]}
           // The key stays the same when a failed save is sent again.
-          onSubmit={(values) =>
-            save(
+          onSubmit={async (values) => {
+            setAdded('');
+            const saved = await save(
               formText(values.idempotencyKey),
               values,
               nextPosition(setup.sections),
-            )
-          }
+            );
+            setAdded(`${formText(values['title']).trim()} is a section.`);
+            return saved;
+          }}
         />
       </Panel>
     </>
@@ -476,17 +489,24 @@ function AddToPathway({
 function GiveRequirements({
   deploymentId,
   missing,
+  onGiven,
   refresh,
 }: {
   deploymentId: string;
   missing: number;
+  /** Keeps this panel, and its confirmation, once nobody is missing one. */
+  onGiven: () => void;
   refresh: () => Promise<void>;
 }) {
   const { client, headers } = useScopedSdk();
   return (
     <Panel
       title="Enrolled learners"
-      description={`${missing} enrolled ${missing === 1 ? 'learner does' : 'learners do'} not have every requirement. Classes they already finished count.`}
+      description={
+        missing
+          ? `${missing} enrolled ${missing === 1 ? 'learner does' : 'learners do'} not have every requirement. Classes they already finished count.`
+          : 'Everyone enrolled has every requirement.'
+      }
     >
       <OperationForm
         compact
@@ -494,6 +514,7 @@ function GiveRequirements({
         draftKey={`give-requirements:${deploymentId}`}
         submitLabel="Give them the requirements"
         successLabel="Requirements given."
+        onSuccess={onGiven}
         renderResult={(result) => (
           <p>
             {`${result.updated} ${result.updated === 1 ? 'learner' : 'learners'} updated.`}
