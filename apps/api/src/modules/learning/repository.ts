@@ -1,3 +1,5 @@
+import { hasDatabaseFunction } from '../../foundation/installed-function.js';
+import type { AssessmentResultStep } from './contracts.js';
 import type { QueryResultRow } from 'pg';
 import type { Sql } from '../../foundation/database.js';
 
@@ -479,6 +481,37 @@ export function scoringResponses(
      FROM becomuna_auth.assessment_scoring_responses($1, $2, $3)`,
     [scoringAssignmentId, limit, after],
   );
+}
+
+export async function scoredAttemptResults(
+  sql: Sql,
+  scoringAssignmentId: string,
+  attemptIds: string[],
+) {
+  // Migration 0316 follows the release that reads it.
+  if (
+    !attemptIds.length ||
+    !(await hasDatabaseFunction(
+      sql,
+      'becomuna_auth.scored_attempt_results(uuid,uuid[])',
+    ))
+  )
+    return [];
+  const { rows } = await sql.query<{
+    attempt_id: string;
+    revision: number;
+    points: string;
+    max_points: string;
+    step: AssessmentResultStep;
+    reason: string | null;
+    scores_changed: boolean;
+  }>(
+    `SELECT attempt_id, revision, points::text, max_points::text, step, reason,
+            scores_changed
+     FROM becomuna_auth.scored_attempt_results($1, $2)`,
+    [scoringAssignmentId, attemptIds],
+  );
+  return rows;
 }
 
 export function scoreAssessmentResponse(

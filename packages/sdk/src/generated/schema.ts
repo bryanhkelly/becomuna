@@ -4936,6 +4936,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Make the scores of an attempt final
+         * @description expectedRevision is the attemptResult revision that was read with the answers, or 0 before the first result. A result that changed since is refused with 409.
+         */
         post: operations["finalizeAssessmentResult"];
         delete?: never;
         options?: never;
@@ -4968,6 +4972,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Put an accepted result in the gradebook, once
+         * @description Asked again, by anyone, it answers with the grade that is already there. A result that is no longer the newest, or was returned since, is refused with 409.
+         */
         post: operations["adoptAssessmentResultIntoGradebook"];
         delete?: never;
         options?: never;
@@ -6985,6 +6993,26 @@ export interface paths {
          * @description Creates a draft for each named planned assignment, with its planned title and instructions. A teacher then sets the due date and publishes it; when it is published with the planned points, the planned rubric is put on it. An assignment the class already has stays as it is, so the request can be repeated.
          */
         post: operations["addClassPlannedAssignments"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/classes/{classId}/assessment-results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The newest result of each scored attempt in a class
+         * @description For the people who may review and record results in the class, with what each result needs next. Their own results are left out. Results with nothing left to do are only for those who see the points.
+         */
+        get: operations["listClassAssessmentResults"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -11275,7 +11303,7 @@ export interface paths {
         };
         /**
          * What is waiting for the signed-in person
-         * @description Staff work in the selected workspace, the person’s own assignments, applications and invitations, and decisions about the children they are guardian of. An item is listed only while its record needs this person, and goes when the record is done. Dated work comes first, soonest first; then work without a date, oldest first.
+         * @description Staff work in the selected workspace, the person’s own assignments, quizzes, applications, seats held for them and invitations, and decisions about the children they are guardian of. Health, support, custody, reported messages, age exceptions and inquiries are only counted. An item is listed only while its record needs this person, and goes when the record is done. Dated work comes first, soonest first; then work without a date, oldest first.
          */
         get: operations["listMyWorkItems"];
         put?: never;
@@ -67300,6 +67328,21 @@ export interface operations {
                             /** @description The current score revision; 0 when not scored. */
                             scoreRevision: number;
                             points: string | null;
+                            /** @description The newest final result of the whole attempt. Null before the first. */
+                            attemptResult: {
+                                /** @description What finalizing the attempt again expects. */
+                                revision: number;
+                                points: string;
+                                maxPoints: string;
+                                /**
+                                 * @description review: waits for a decision. returned: its scorer corrects it. add: accepted, not yet in the gradebook. release: in the gradebook, not shown to the learner.
+                                 * @enum {string}
+                                 */
+                                step: "review" | "returned" | "rejected" | "add" | "release" | "done";
+                                returnReason: string | null;
+                                /** @description A score was given after this result was made final. */
+                                scoresChanged: boolean;
+                            } | null;
                         }[];
                         nextCursor: string | null;
                     };
@@ -88426,6 +88469,155 @@ export interface operations {
             };
         };
     };
+    listClassAssessmentResults: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+            };
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                classId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            attemptId: string;
+                            administrationId: string;
+                            classEnrollmentId: string;
+                            givenName: string;
+                            familyName: string;
+                            title: string;
+                            /** @enum {string} */
+                            purpose: "formative" | "assessed";
+                            resultId: string;
+                            revision: number;
+                            /** @description Null for someone who neither scores this assessment nor may read this learner’s grades. */
+                            points: string | null;
+                            maxPoints: string;
+                            /** Format: date-time */
+                            finalizedAt: string;
+                            /**
+                             * @description review: waits for a decision. returned: its scorer corrects it. add: accepted, not yet in the gradebook. release: in the gradebook, not shown to the learner.
+                             * @enum {string}
+                             */
+                            step: "review" | "returned" | "rejected" | "add" | "release" | "done";
+                            reviewId: string | null;
+                            reviewReason: string | null;
+                            /** @description What releasing the grade names. */
+                            gradeRevisionId: string | null;
+                            /** @description The newest revision of the learner’s grade for this assessment, which adding the result expects; 0 when there is none. */
+                            gradeRevision: number;
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
     listMyAssessmentResults: {
         parameters: {
             query?: never;
@@ -89267,7 +89459,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        /** @description Everything there is. A list below that is shorter than its total holds the first of them. */
+                        /** @description Everything there is, in every class: work missed in the last year or due in the next, sessions in the next year, and all valid awards. A list below that is shorter than its total holds the first of them. */
                         totals: {
                             classes: number;
                             active: number;
@@ -89324,6 +89516,13 @@ export interface operations {
                                 at: string;
                                 /** @description It still has to be handed in. */
                                 open: boolean;
+                            } | null;
+                            /** @description The quiz they started, can still finish and worked on last. Null when there is none. */
+                            lastAssessment: {
+                                administrationId: string;
+                                title: string;
+                                /** Format: date-time */
+                                at: string;
                             } | null;
                             nextSession: {
                                 /** Format: date-time */
@@ -131021,7 +131220,7 @@ export interface operations {
         parameters: {
             query: {
                 operationId?: string;
-                kind?: "grade" | "release" | "grade-reviews" | "session-attendance" | "room-duties" | "tutoring-sessions" | "applications" | "absence-calls" | "absence-notices" | "excuses" | "course-changes" | "tutoring" | "transfers" | "record-corrections" | "guardians" | "site-setup" | "websites" | "attendance-gaps" | "learning-hours" | "launch-approvals" | "assignments" | "my-applications" | "field-trips" | "family-course-changes" | "guardian-requests" | "program-approvals" | "study-groups" | "role-invitations";
+                kind?: "grade" | "release" | "grade-reviews" | "session-attendance" | "room-duties" | "tutoring-sessions" | "applications" | "absence-calls" | "absence-notices" | "excuses" | "course-changes" | "tutoring" | "transfers" | "record-corrections" | "guardians" | "site-setup" | "websites" | "attendance-gaps" | "learning-hours" | "launch-approvals" | "scoring" | "results" | "study-group-requests" | "class-check-ins" | "earlier-learning" | "seats-to-offer" | "deferrals" | "inquiries" | "attendance-letters" | "age-exceptions" | "message-reports" | "care-requests" | "qualifications" | "site-documents" | "disputes" | "supplier-payables" | "assignments" | "assessments" | "seat-offers" | "my-applications" | "field-trips" | "family-course-changes" | "guardian-requests" | "program-approvals" | "study-groups" | "role-invitations";
                 /** @description The reader’s own date. */
                 today: string;
                 /** @description When that day starts for the reader. */
@@ -131052,12 +131251,12 @@ export interface operations {
                             /** @description The same for this work every time it is read. */
                             key: string;
                             /** @enum {string} */
-                            kind: "grade" | "release" | "grade-reviews" | "session-attendance" | "room-duties" | "tutoring-sessions" | "applications" | "absence-calls" | "absence-notices" | "excuses" | "course-changes" | "tutoring" | "transfers" | "record-corrections" | "guardians" | "site-setup" | "websites" | "attendance-gaps" | "learning-hours" | "launch-approvals" | "assignments" | "my-applications" | "field-trips" | "family-course-changes" | "guardian-requests" | "program-approvals" | "study-groups" | "role-invitations";
+                            kind: "grade" | "release" | "grade-reviews" | "session-attendance" | "room-duties" | "tutoring-sessions" | "applications" | "absence-calls" | "absence-notices" | "excuses" | "course-changes" | "tutoring" | "transfers" | "record-corrections" | "guardians" | "site-setup" | "websites" | "attendance-gaps" | "learning-hours" | "launch-approvals" | "scoring" | "results" | "study-group-requests" | "class-check-ins" | "earlier-learning" | "seats-to-offer" | "deferrals" | "inquiries" | "attendance-letters" | "age-exceptions" | "message-reports" | "care-requests" | "qualifications" | "site-documents" | "disputes" | "supplier-payables" | "assignments" | "assessments" | "seat-offers" | "my-applications" | "field-trips" | "family-course-changes" | "guardian-requests" | "program-approvals" | "study-groups" | "role-invitations";
                             /**
                              * @description The part the person plays in this work.
                              * @enum {string}
                              */
-                            role: "teacher" | "facilitator" | "tutor" | "registrar" | "site-leader" | "platform" | "learner" | "guardian" | "invitee";
+                            role: "teacher" | "facilitator" | "tutor" | "registrar" | "site-leader" | "student-services" | "finance" | "platform" | "learner" | "guardian" | "invitee";
                             /**
                              * @description Overdue, today and upcoming follow the due date and the day asked for. Work with no due date is waiting, however old it is.
                              * @enum {string}
@@ -131101,7 +131300,7 @@ export interface operations {
                         /** @description How much of each kind is waiting, on every page. */
                         kinds: {
                             /** @enum {string} */
-                            kind: "grade" | "release" | "grade-reviews" | "session-attendance" | "room-duties" | "tutoring-sessions" | "applications" | "absence-calls" | "absence-notices" | "excuses" | "course-changes" | "tutoring" | "transfers" | "record-corrections" | "guardians" | "site-setup" | "websites" | "attendance-gaps" | "learning-hours" | "launch-approvals" | "assignments" | "my-applications" | "field-trips" | "family-course-changes" | "guardian-requests" | "program-approvals" | "study-groups" | "role-invitations";
+                            kind: "grade" | "release" | "grade-reviews" | "session-attendance" | "room-duties" | "tutoring-sessions" | "applications" | "absence-calls" | "absence-notices" | "excuses" | "course-changes" | "tutoring" | "transfers" | "record-corrections" | "guardians" | "site-setup" | "websites" | "attendance-gaps" | "learning-hours" | "launch-approvals" | "scoring" | "results" | "study-group-requests" | "class-check-ins" | "earlier-learning" | "seats-to-offer" | "deferrals" | "inquiries" | "attendance-letters" | "age-exceptions" | "message-reports" | "care-requests" | "qualifications" | "site-documents" | "disputes" | "supplier-payables" | "assignments" | "assessments" | "seat-offers" | "my-applications" | "field-trips" | "family-course-changes" | "guardian-requests" | "program-approvals" | "study-groups" | "role-invitations";
                             count: number;
                             overdue: number;
                             today: number;

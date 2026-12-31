@@ -72,6 +72,7 @@ export function ClassWorkspacePage() {
         else if (activityId) next.set('activity', activityId);
         else next.delete('activity');
         if (view !== 'assignments') next.delete('assignment');
+        if (view !== 'assessment') next.delete('administration');
         return next;
       }),
     );

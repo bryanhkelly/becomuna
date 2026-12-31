@@ -914,7 +914,7 @@ export function registerWorkspaceRoutes(
         tags: ['Workspaces'],
         summary: 'What is waiting for the signed-in person',
         description:
-          'Staff work in the selected workspace, the person’s own assignments, applications and invitations, and decisions about the children they are guardian of. An item is listed only while its record needs this person, and goes when the record is done. Dated work comes first, soonest first; then work without a date, oldest first.',
+          'Staff work in the selected workspace, the person’s own assignments, quizzes, applications, seats held for them and invitations, and decisions about the children they are guardian of. Health, support, custody, reported messages, age exceptions and inquiries are only counted. An item is listed only while its record needs this person, and goes when the record is done. Dated work comes first, soonest first; then work without a date, oldest first.',
         security: [{ bearerAuth: [] }],
         querystring: workItemsQuery,
         response: {

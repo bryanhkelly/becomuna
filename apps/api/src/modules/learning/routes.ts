@@ -2724,6 +2724,9 @@ export function registerLearningRoutes(
     {
       schema: {
         operationId: 'finalizeAssessmentResult',
+        summary: 'Make the scores of an attempt final',
+        description:
+          'expectedRevision is the attemptResult revision that was read with the answers, or 0 before the first result. A result that changed since is refused with 409.',
         tags: ['Learning'],
         security: [{ bearerAuth: [] }],
         params: {
@@ -2816,6 +2819,9 @@ export function registerLearningRoutes(
     {
       schema: {
         operationId: 'adoptAssessmentResultIntoGradebook',
+        summary: 'Put an accepted result in the gradebook, once',
+        description:
+          'Asked again, by anyone, it answers with the grade that is already there. A result that is no longer the newest, or was returned since, is refused with 409.',
         tags: ['Learning'],
         security: [{ bearerAuth: [] }],
         params: {

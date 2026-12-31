@@ -3224,6 +3224,17 @@
       "appliedMessage": "applied 0315-documents-and-course-versions and recorded its artifact checksum",
       "skippedMessage": "skipped 0315-documents-and-course-versions; recorded checksum matches the forward artifact",
       "releaseFirst": true
+    },
+    {
+      "version": "0316-next-things",
+      "sql": "0316-next-things.sql",
+      "modelSha256": "dc9719cdc5059ec4eeeb7e4fd96e29d505b6308ecdea27006584fc0234defa94",
+      "schemaSha256": "dc13ecab4dc17b496dbaaadbd432d648737ba4db3db30f64eea87c811a78153a",
+      "artifact": "../forward/0316-next-things.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0316-next-things and recorded its artifact checksum",
+      "skippedMessage": "skipped 0316-next-things; recorded checksum matches the forward artifact"
     }
   ]
 }

@@ -430,6 +430,13 @@
       "layer": "database_integrity",
       "disposition": "keep",
       "dependents": [],
+      "path": "packages/database/schema/scenarios/next_things.sql",
+      "note": "Each kind of waiting work shows to the person who can finish it, goes when it is done and names nobody it should not; My Learning totals count everything; rolls back."
+    },
+    {
+      "layer": "database_integrity",
+      "disposition": "keep",
+      "dependents": [],
       "path": "packages/database/schema/scenarios/saved_views_and_favorites.sql",
       "note": "Saved views and favorites belong to one person and give no access."
     },

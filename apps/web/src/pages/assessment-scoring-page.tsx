@@ -3,10 +3,15 @@ import { AssessmentScoringPage as AssessmentScoringView } from '@becomuna/brentw
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { AssessmentResultGovernance } from '../components/assessment-result-governance.js';
+import { iterateCollection } from '@becomuna/sdk';
 import {
-  AssessmentResultGovernance,
-  type FinalizedResult,
-} from '../components/assessment-result-governance.js';
+  attemptLabel,
+  isChangedSince,
+  resultStepLabels,
+  stepsToFinish,
+} from '../lib/assessment-governance.js';
+import { classResultsKey } from '../lib/class-grade-queries.js';
 import { useDirectoryOrganization } from '../lib/directory-organization.js';
 import { recordPath } from '../lib/record-routes.js';
 import {
@@ -16,8 +21,16 @@ import {
   pointsText,
 } from '../lib/assessment-question.js';
 import { requestId, unwrap } from '../lib/api.js';
-import { useSdkQuery } from '../lib/query.js';
+import {
+  invalidateSdkQuery,
+  refreshSdkResources,
+  useSdkQuery,
+} from '../lib/query.js';
+import { workItemsResource } from '../lib/work-items-resource.js';
 import { recordWindow } from '../lib/window-state.js';
+
+/** Shown only while there are some, so that the answers come first. */
+const resultsToFinish = [...stepsToFinish];
 
 type ScoreDraft = {
   points: string;
@@ -31,7 +44,6 @@ export function AssessmentScoringPage() {
   const { client, headers, scopeKey } = useScopedSdk();
   const organizationId = useDirectoryOrganization();
   const classId = useSearchParams()[0].get('classId') ?? '';
-  const [finalized, setFinalized] = useState<FinalizedResult[]>([]);
   const [selected, setSelected] = useState('');
   const [scores, setScores] = useState<Record<string, ScoreDraft>>({});
   const [pendingAttempt, setPendingAttempt] = useState<string>();
@@ -41,23 +53,43 @@ export function AssessmentScoringPage() {
   const [error, setError] = useState<string>();
   const responses = useSdkQuery(
     `${scopeKey}:assessment-scoring:${scoringAssignmentId}`,
-    async (signal) =>
-      unwrap(
-        await client.GET(
-          '/api/v1/assessment-scoring-assignments/{scoringAssignmentId}/responses',
-          {
-            headers,
-            signal,
-            params: {
-              path: { scoringAssignmentId },
-              query: { limit: 99 },
-            },
-          },
-        ),
+    (signal) =>
+      iterateCollection(
+        async (cursor) =>
+          unwrap(
+            await client.GET(
+              '/api/v1/assessment-scoring-assignments/{scoringAssignmentId}/responses',
+              {
+                headers,
+                signal,
+                params: {
+                  path: { scoringAssignmentId },
+                  query: { limit: 99, ...(cursor ? { cursor } : {}) },
+                },
+              },
+            ),
+          ),
+        { maxPages: 40, signal },
       ),
   );
-  const items = responses.data?.items ?? [];
-  const attemptIds = Array.from(new Set(items.map((item) => item.attemptId)));
+  // One attempt after the other, each in the order of its questions.
+  const items = [...(responses.data?.items ?? [])].sort(
+    (a, b) =>
+      a.attemptId.localeCompare(b.attemptId) || a.itemPosition - b.itemPosition,
+  );
+  const firstOpen = items.find((item) => item.points === null) ?? items[0];
+  // Each attempt with its answers, and the newest result they were read with.
+  const attempts = Array.from(
+    new Map(items.map((item) => [item.attemptId, item.attemptResult])),
+    ([id, final]) => ({
+      id,
+      final,
+      scored: items.every(
+        (item) => item.attemptId !== id || item.points !== null,
+      ),
+    }),
+  );
+  const returned = attempts.filter(({ final }) => final?.step === 'returned');
   const updateScore = (responseId: string, next: Partial<ScoreDraft>) =>
     setScores((current) => ({
       ...current,
@@ -132,31 +164,40 @@ export function AssessmentScoringPage() {
   async function finalize(attemptId: string) {
     setPendingAttempt(attemptId);
     setError(undefined);
+    setResult(undefined);
     try {
       const next = unwrap(
         await client.POST('/api/v1/assessment-attempts/{attemptId}/results', {
           headers,
           params: { path: { attemptId } },
-          body: { expectedRevision: 0, idempotencyKey: requestId() },
+          body: {
+            // The result this page shows, so that a newer one is never missed.
+            expectedRevision:
+              attempts.find(({ id }) => id === attemptId)?.final?.revision ?? 0,
+            idempotencyKey: requestId(),
+          },
         }),
       );
       setResult(
-        `Result ${next.resultId} finalized: ${Number(next.points)} / ${Number(next.maxPoints)} at revision ${next.revision}.`,
+        `${attemptLabel(attemptId)} is final: ${pointsText(next.points)} of ${pointsText(next.maxPoints)}.`,
       );
-      setFinalized((current) => [
-        ...current.filter((item) => item.resultId !== next.resultId),
-        {
-          resultId: next.resultId,
-          label: `Attempt ${attemptId}`,
-          points: next.points,
-          maxPoints: next.maxPoints,
-        },
+      void refreshSdkResources(workItemsResource);
+      await Promise.allSettled([
+        responses.refetch(),
+        invalidateSdkQuery(classResultsKey(scopeKey, classId)),
       ]);
     } catch (cause) {
+      if (isChangedSince(cause))
+        await Promise.allSettled([
+          responses.refetch(),
+          invalidateSdkQuery(classResultsKey(scopeKey, classId)),
+        ]);
       setError(
-        cause instanceof Error
-          ? cause.message
-          : 'The assessment result could not be finalized.',
+        isChangedSince(cause)
+          ? 'Someone else changed this result, so nothing was saved. The page now shows the newest scores. Check them, then make the result final.'
+          : cause instanceof Error
+            ? cause.message
+            : 'The result could not be made final.',
       );
     } finally {
       setPendingAttempt(undefined);
@@ -166,8 +207,8 @@ export function AssessmentScoringPage() {
   return (
     <AssessmentScoringView
       frameId="main-content"
-      title="Scoring assignment"
-      context="Score exact response revisions, preserve answer-key secrecy, and finalize only complete accepted attempts."
+      title="Score answers"
+      context="Score every answer of an attempt, then make its result final. A teacher of the class reviews it before the learner sees it."
       actions={
         <>
           <Button
@@ -195,16 +236,14 @@ export function AssessmentScoringPage() {
           </Button>
         </>
       }
-      notices={
-        <Notice tone="info">
-          Scoring-assignment discovery is not available in the accepted SDK.
-          This route requires an exact authorized assignment link, offered from
-          the Class Assessments view when a scorer is appointed. Review and
-          gradebook adoption of finalized results follow below.
-        </Notice>
-      }
       notice={
         <>
+          {returned.map(({ id, final }) => (
+            <Notice key={id} tone="attention">
+              {attemptLabel(id)} was returned: {final?.returnReason} Correct the
+              scores, then make the result final again.
+            </Notice>
+          ))}
           <Notice tone="info">
             Choice and number answers with a clear key can be scored together.
             Check the rest yourself; a score you gave is never replaced.
@@ -214,17 +253,19 @@ export function AssessmentScoringPage() {
               {keyNotice}
             </Notice>
           ) : null}
-          <AssessmentResultGovernance
-            results={finalized}
-            organizationId={organizationId}
-            classId={classId || undefined}
-          />
+          {classId ? (
+            <AssessmentResultGovernance
+              organizationId={organizationId}
+              classId={classId}
+              steps={resultsToFinish}
+            />
+          ) : null}
         </>
       }
       state={recordWindow(
         responses,
-        (data) =>
-          data.items.map((item) => {
+        () =>
+          items.map((item) => {
             const draft = scores[item.responseId];
             const question = assessmentQuestion({
               id: item.responseId,
@@ -235,7 +276,7 @@ export function AssessmentScoringPage() {
               id: item.responseId,
               label: `Item ${item.itemPosition}`,
               revision: `Response revision ${item.responseRevision}`,
-              learner: `Attempt ${item.attemptId}`,
+              learner: attemptLabel(item.attemptId),
               prompt: (
                 <>
                   <p>{question.title}</p>
@@ -259,8 +300,8 @@ export function AssessmentScoringPage() {
               scoringKey: (
                 <>
                   <Typography as="p">
-                    Visible only in this authenticated scorer assignment. Do not
-                    copy it into learner or shared views.
+                    Only people who score this can see it. Do not share it with
+                    learners.
                   </Typography>
                   <RecordFacts
                     columns={1}
@@ -283,19 +324,32 @@ export function AssessmentScoringPage() {
             };
           }),
         'The responses could not be loaded.',
+        (data) =>
+          data.complete
+            ? undefined
+            : 'There are more answers than are shown here.',
       )}
       onRetry={() => void responses.refetch()}
-      selected={selected || items[0]?.responseId || ''}
+      selected={selected || firstOpen?.responseId || ''}
       onSelect={setSelected}
       onPointsChange={(responseId, points) =>
         updateScore(responseId, { points, error: undefined })
       }
       onRecordScore={(responseId) => void score(responseId)}
-      attempts={attemptIds.map((attemptId) => ({
-        id: attemptId,
-        label: attemptId,
-        finalizeAllowed: true,
-        pending: pendingAttempt === attemptId,
+      attempts={attempts.map(({ id, final, scored }) => ({
+        id,
+        label: `${attemptLabel(id)}${
+          final
+            ? ` · ${resultStepLabels[final.step]}, ${pointsText(final.points)} of ${pointsText(final.maxPoints)}${final.scoresChanged ? ' · Scores changed since' : ''}`
+            : scored
+              ? ' · Ready to make final'
+              : ' · Answers left to score'
+        }`,
+        // Final once, and again only after a return or a changed score.
+        finalizeAllowed:
+          scored &&
+          (!final || final.step === 'returned' || final.scoresChanged),
+        pending: pendingAttempt === id,
       }))}
       confirmFinalize
       onFinalize={(attemptId) => void finalize(attemptId)}
