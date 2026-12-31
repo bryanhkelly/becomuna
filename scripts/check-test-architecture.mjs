@@ -42,7 +42,7 @@ export const RAW_WRITE_CEILINGS = {
   'apps/api/tests/integration/reference-workflows.test.ts': 73,
   'apps/api/tests/integration/session-activity-recording.test.ts': 1,
   'apps/api/tests/integration/session-security.test.ts': 10,
-  'apps/api/tests/integration/shcu-setup.test.ts': 4,
+  'apps/api/tests/integration/shcu-setup.test.ts': 1,
   'apps/api/tests/integration/site-compliance-documents.test.ts': 2,
   'apps/api/tests/integration/website-template-install.test.ts': 4,
   'packages/database/schema/fixtures/api_foundation_seed.sql': 64,
