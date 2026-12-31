@@ -2764,6 +2764,10 @@ try {
           await cancelForm
             .getByRole('button', { name: 'Cancel session', exact: true })
             .click();
+          await managerPage
+            .getByRole('dialog', { name: 'Cancel this session?' })
+            .getByRole('button', { name: 'Cancel session', exact: true })
+            .click();
           const cancelledResponse = await cancelled;
           assert.equal(
             cancelledResponse.status(),
@@ -7127,7 +7131,7 @@ try {
       .first()
       .click();
     await siteLeaderPage
-      .getByRole('heading', { name: 'Buy this curriculum' })
+      .getByRole('heading', { name: 'Get this course' })
       .waitFor();
     assert.equal(
       await siteLeaderPage.getByText(/needs finance permission/).count(),
@@ -7671,11 +7675,11 @@ try {
       .getByRole('link', { name: /Northstar geometry/ })
       .first()
       .click();
-    await market.getByRole('button', { name: 'Request purchase' }).click();
     await market
-      .getByRole('button', { name: 'Confirm purchase request' })
+      .getByRole('button', { name: 'Get this course for free' })
       .click();
-    await market.getByText('Purchase request recorded.').waitFor();
+    await market.getByRole('button', { name: 'Confirm the request' }).click();
+    await market.getByText('License requested.').waitFor();
     await leaderPage.goto(webUrl + '/marketplace');
     await market
       .getByRole('list', { name: 'Curriculum purchases' })
