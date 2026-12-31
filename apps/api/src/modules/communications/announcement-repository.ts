@@ -83,6 +83,40 @@ export function postClassAnnouncement(
   );
 }
 
+export function scheduleClassAnnouncement(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    classId: string;
+    announcementId: string;
+    title: string;
+    body: string;
+    sendAt: string;
+  },
+) {
+  return sql.query<{ id: string }>(
+    'SELECT becomuna_auth.schedule_class_announcement($1,$2,$3,$4,$5,$6,$7) AS id',
+    [
+      input.sessionId,
+      input.digest,
+      input.classId,
+      input.announcementId,
+      input.title,
+      input.body,
+      input.sendAt,
+    ],
+  );
+}
+
+/** The class's announcements whose time has not come. */
+export function waitingClassAnnouncements(sql: Sql, classId: string) {
+  return sql.query<{ id: string }>(
+    'SELECT becomuna_auth.waiting_class_announcements($1) AS id',
+    [classId],
+  );
+}
+
 export function withdrawClassAnnouncement(
   sql: Sql,
   input: { sessionId: string; digest: string; announcementId: string },

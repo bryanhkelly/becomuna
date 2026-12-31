@@ -18,6 +18,7 @@ export type DraftForm =
   | 'assignment'
   | 'assignment-answer'
   | 'class-announcement'
+  | 'organization-announcement'
   | 'new-message'
   | 'message-reply';
 

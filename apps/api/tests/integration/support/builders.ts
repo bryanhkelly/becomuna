@@ -254,6 +254,8 @@ export async function openClass(
     title: string;
     key: string;
     capacity?: number;
+    /** Days from today to the first day; it has started when left out. */
+    startsInDays?: number;
   },
 ): Promise<{ classId: string }> {
   const placed = await api.client.POST('/api/v1/classes', {
@@ -262,7 +264,7 @@ export async function openClass(
       title: input.title,
       deliveryMode: 'self_paced',
       sessionCount: 0,
-      startsAt: day(0),
+      startsAt: day(input.startsInDays ?? 0),
       endsAt: day(30),
       ...(input.capacity ? { capacity: input.capacity } : {}),
       idempotencyKey: `${input.key}-class`,

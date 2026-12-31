@@ -69,6 +69,10 @@ export function notificationDestination(
         classId: subject.classId,
         assignmentId: subject.assignmentId,
       });
+    case 'class_starting':
+      return subject.family
+        ? familySessionPath(subject.startsAt)
+        : `/learning/classes/${encodeURIComponent(subject.classId)}?view=schedule`;
     case 'site_compliance':
       return `/organizations/${encodeURIComponent(subject.organizationId)}/sites/${encodeURIComponent(subject.siteId)}/settings/documents`;
     case 'launch_approval':
@@ -161,6 +165,8 @@ export function notificationDestination(
     case 'admission_decided':
     case 'admission_offer_changed':
     case 'admission_information_requested':
+    case 'application_waiting':
+    case 'offer_ending':
       return subject.family
         ? '/family?section=applications'
         : '/learning?section=applications';
@@ -200,6 +206,8 @@ export function notificationDestination(
       return '/me/settings/security';
     case 'class_announcement':
       return `/classes/${encodeURIComponent(subject.classId)}/announcements`;
+    case 'organization_announcement':
+      return `/messages?${new URLSearchParams({ box: 'announcements', announcement: subject.announcementId }).toString()}`;
     case 'organization_alert':
       return recordPath({ kind: 'alert', alertId: subject.alertId });
     case 'safeguarding_report':
@@ -322,7 +330,15 @@ function presentedTitle(
       return learnerName
         ? `More information needed for ${learnerName}'s application`
         : title;
+    case 'class_starting':
+      return context.className
+        ? `${context.className} starts ${calendarStart(subject.startsAt)}`
+        : title;
+    case 'application_waiting':
+    case 'offer_ending':
+      return context.title ? `${title}: ${context.title}` : title;
     case 'class_announcement':
+    case 'organization_announcement':
     case 'organization_alert':
     case 'assignment_due':
     case 'work_reopened':
@@ -404,6 +420,18 @@ function notificationBody(
     }
     case 'assignment_due':
       return `An assignment${inClass} is due ${calendarStart(subject.dueAt)}.`;
+    case 'class_starting':
+      return subject.family
+        ? `A class of a learner you support starts ${calendarStart(subject.startsAt)}. Check where it meets and what to bring.`
+        : `Your class starts ${calendarStart(subject.startsAt)}. Check where it meets and what to bring.`;
+    case 'application_waiting':
+      return subject.family
+        ? `The application${toProgram} for ${learner} waits for information the registrar asked for. Add it and send the application again.`
+        : `Your application${toProgram} waits for information the registrar asked for. Add it and send the application again.`;
+    case 'offer_ending':
+      return subject.family
+        ? `Answer the admission offer${toProgram} for ${learner} before ${calendarStart(subject.endsAt)}.`
+        : `Answer your admission offer${toProgram} before ${calendarStart(subject.endsAt)}.`;
     case 'work_reopened':
       return `${subject.returned ? 'Your work was returned with a note. Send it again' : 'You can still send this work'} by ${calendarStart(subject.submitBy)}.`;
     case 'site_compliance':
@@ -527,6 +555,8 @@ function notificationBody(
         : subject.family
           ? 'A learner you support has a new class announcement.'
           : 'Your class posted an announcement.';
+    case 'organization_announcement':
+      return context.preview ?? 'Your organization posted an announcement.';
     case 'organization_alert':
       return context.preview ?? 'Read this urgent notice now.';
     case 'health_update_submitted':
@@ -579,6 +609,12 @@ function actionLabel(subject: NotificationSubject): string {
       return 'View conferences';
     case 'assignment_due':
       return 'View assignments';
+    case 'class_starting':
+      return subject.family ? 'Open calendar' : 'View schedule';
+    case 'application_waiting':
+      return 'Update application';
+    case 'offer_ending':
+      return 'Answer offer';
     case 'work_reopened':
       return 'Open assignment';
     case 'site_compliance':
@@ -675,6 +711,7 @@ function actionLabel(subject: NotificationSubject): string {
     case 'account_signed_out_by_administrator':
       return 'Review sign-ins';
     case 'class_announcement':
+    case 'organization_announcement':
       return 'Read announcement';
     case 'organization_alert':
       return 'Read alert';

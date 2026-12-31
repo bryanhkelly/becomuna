@@ -576,6 +576,13 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
           manages,
         ],
         [
+          'organization-announcements',
+          'Announcements',
+          'notifications',
+          '?section=communications&view=announcements',
+          manages,
+        ],
+        [
           'organization-alerts',
           'Urgent alerts',
           'notifications',

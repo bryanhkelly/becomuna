@@ -10,6 +10,7 @@ export type AnnouncementInput = {
   body: string;
   idempotencyKey: string;
 };
+export type ClassAnnouncementInput = AnnouncementInput & { sendAt?: string };
 export type AlertInput = AnnouncementInput & { siteId?: string };
 
 function receipt(rows: { id: string }[], expected: string) {
@@ -19,7 +20,10 @@ function receipt(rows: { id: string }[], expected: string) {
   });
 }
 
-function announcement(row: repository.AnnouncementRow) {
+function announcement(
+  row: repository.AnnouncementRow,
+  waiting: ReadonlySet<string>,
+) {
   return {
     announcementId: row.announcement_id,
     classId: row.class_id,
@@ -29,6 +33,7 @@ function announcement(row: repository.AnnouncementRow) {
     body: row.body,
     publishedAt: instant(row.published_at) ?? '',
     withdrawnAt: instant(row.withdrawn_at),
+    waiting: waiting.has(row.announcement_id),
     canManage: row.can_manage,
   };
 }
@@ -102,9 +107,17 @@ export function createAnnouncementService(database: Database) {
             query.before ?? null,
           )
         ).rows;
+        const canPost = access === 'manage';
+        const waiting = new Set(
+          canPost
+            ? (
+                await repository.waitingClassAnnouncements(sql, classId)
+              ).rows.map((row) => row.id)
+            : [],
+        );
         return {
-          items: rows.map(announcement),
-          canPost: access === 'manage',
+          items: rows.map((row) => announcement(row, waiting)),
+          canPost,
         };
       });
     },
@@ -112,7 +125,7 @@ export function createAnnouncementService(database: Database) {
     postClassAnnouncement(
       credential: string,
       classId: string,
-      body: AnnouncementInput,
+      body: ClassAnnouncementInput,
     ) {
       return withActor(database, credential, false, async (sql, principal) => {
         const announcementId = deterministicId([
@@ -121,14 +134,20 @@ export function createAnnouncementService(database: Database) {
           classId,
           body.idempotencyKey,
         ]);
-        const result = await repository.postClassAnnouncement(sql, {
+        const input = {
           sessionId: principal.sessionId,
           digest: principal.digest,
           classId,
           announcementId,
           title: body.title,
           body: body.body,
-        });
+        };
+        const result = body.sendAt
+          ? await repository.scheduleClassAnnouncement(sql, {
+              ...input,
+              sendAt: body.sendAt,
+            })
+          : await repository.postClassAnnouncement(sql, input);
         receipt(result.rows, announcementId);
         return { announcementId };
       });

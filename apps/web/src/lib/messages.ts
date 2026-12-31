@@ -16,7 +16,40 @@ export type MessageThread = Items<'/api/v1/me/communication-threads'>;
 export type ThreadMessage =
   Items<'/api/v1/me/communication-threads/{threadId}/messages'>;
 export type MessageClass = Items<'/api/v1/me/message-classes'>;
-export type MessageAnnouncement = Items<'/api/v1/me/class-announcements'>;
+type ClassAnnouncement = Items<'/api/v1/me/class-announcements'>;
+type OrganizationAnnouncement = Items<'/api/v1/me/organization-announcements'>;
+
+/** An announcement of a class, or of an organization, a site or a program. */
+export type MessageAnnouncement = Omit<
+  ClassAnnouncement,
+  'classId' | 'classTitle'
+> & {
+  /** Set for a class announcement. */
+  classId: string | null;
+  /** The class, or the place an organization's announcement was for. */
+  placeName: string;
+};
+
+/** Both kinds in one list, the newest first. */
+export function mergeAnnouncements(
+  classes: readonly ClassAnnouncement[],
+  organizations: readonly OrganizationAnnouncement[],
+): MessageAnnouncement[] {
+  return [
+    ...classes.map(({ classTitle, ...item }) => ({
+      ...item,
+      placeName: classTitle,
+    })),
+    ...organizations.map(({ organizationName, placeName, ...item }) => ({
+      ...item,
+      classId: null,
+      placeName:
+        placeName === organizationName
+          ? organizationName
+          : `${placeName}, ${organizationName}`,
+    })),
+  ].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
+}
 
 /** Said before writing and in the conversation, to both people. */
 export const guardiansCanReadText = 'Guardians can read this conversation.';

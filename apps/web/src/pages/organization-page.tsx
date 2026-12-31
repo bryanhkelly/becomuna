@@ -7,8 +7,10 @@ import {
 } from '@becomuna/brentwood/pages';
 import { useMemo, type ReactNode } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { MessageTemplates } from '../components/message-templates.js';
 import { OrganizationAlerts } from '../components/organization-alerts.js';
 import { OrganizationAttention } from '../components/organization-attention.js';
+import { OrganizationAnnouncements } from '../components/organization-announcements.js';
 import { OrganizationCampaigns } from '../components/organization-campaigns.js';
 import { OrganizationClassification } from '../components/organization-classification.js';
 import { OrganizationFunding } from '../components/organization-funding.js';
@@ -403,6 +405,10 @@ function sectionTabs(
           label="Communications"
           views={organizationViews.communications}
           tabs={{
+            announcements: {
+              label: 'Announcements',
+              content: <OrganizationAnnouncements {...props} />,
+            },
             campaigns: {
               label: 'Campaigns',
               content: <OrganizationCampaigns {...props} />,
@@ -414,6 +420,10 @@ function sectionTabs(
             alerts: {
               label: 'Urgent alerts',
               content: <OrganizationAlerts {...props} />,
+            },
+            templates: {
+              label: 'Message templates',
+              content: <MessageTemplates {...props} />,
             },
           }}
         />

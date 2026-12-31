@@ -1,3 +1,4 @@
+import { hasWorkspaceExperience } from '@becomuna/sdk';
 import { Notice } from '@becomuna/brentwood';
 import type { MessageCompose } from '@becomuna/brentwood/pages';
 import { useState } from 'react';
@@ -26,6 +27,7 @@ import { useMessageRecord } from '../../lib/use-message-record.js';
 import { useScopedSdk } from '../../lib/use-scoped-sdk.js';
 import { useSdkMutation } from '../../lib/use-sdk-mutation.js';
 import { RecoveredDraftNotice } from '../recovered-draft-notice.js';
+import { TemplatePicker } from '../template-picker.js';
 import { ComposeRecord } from './message-record.js';
 
 /** A new message to one person, or a new post to a class. */
@@ -43,7 +45,7 @@ export function useCompose(input: {
   onSent: (threadId: string, recipient: Recipient) => void;
 }): MessageCompose | undefined {
   const { open, personId, classId, classes } = input;
-  const { client, headers } = useScopedSdk();
+  const { client, headers, session } = useScopedSdk();
   const [chosen, setChosen] = useState<Recipient>();
   const [cleared, setCleared] = useState(false);
   const [query, setQuery] = useState('');
@@ -269,6 +271,22 @@ export function useCompose(input: {
         }}
       />
     ) : undefined;
+  const templates = (
+    <TemplatePicker
+      organizationId={
+        hasWorkspaceExperience(session?.workspace, 'instructional') ||
+        hasWorkspaceExperience(session?.workspace, 'administrative')
+          ? (session?.workspace.organizationId ?? undefined)
+          : undefined
+      }
+      disabled={send.pending}
+      written={written}
+      onPick={(template) => {
+        setSubject(template.title);
+        setBody(template.body);
+      }}
+    />
+  );
   const partial = !about && !classId && Boolean(contacts.data?.nextCursor);
   const composeNotice = input.about ? (
     <ComposeRecord
@@ -347,14 +365,12 @@ export function useCompose(input: {
     error: send.error
       ? `Not sent. ${requestErrorMessage(send.error, 'Check your connection and try again.')}`
       : undefined,
-    notice:
-      composeNotice && recoveredNotice ? (
-        <>
-          {recoveredNotice}
-          {composeNotice}
-        </>
-      ) : (
-        (composeNotice ?? recoveredNotice)
-      ),
+    notice: (
+      <>
+        {recoveredNotice}
+        {composeNotice}
+        {templates}
+      </>
+    ),
   });
 }

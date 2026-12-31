@@ -116,6 +116,19 @@ export function announcements(
   );
 }
 
+export function organizationAnnouncements(
+  sql: Sql,
+  context: ActorContext,
+  announcementIds: string[],
+) {
+  return sql.query<{ announcement_id: string; title: string; body: string }>(
+    `SELECT announcement_id, title, body
+     FROM becomuna_auth.list_my_organization_announcements($1, $2, 100, NULL)
+     WHERE announcement_id = ANY($3::uuid[])`,
+    [...context, announcementIds],
+  );
+}
+
 export function organizationAlerts(sql: Sql, alertIds: string[]) {
   return sql.query<{ alert_id: string; title: string; body: string }>(
     `SELECT alert.alert_id, alert.title, alert.body

@@ -354,14 +354,13 @@ void test('email titles and purposes in SQL match the SDK vocabulary', () => {
   // The latest definitions of the email purpose and title functions.
   // Only the purpose function's body: a migration may also redefine other
   // notification functions that name security events.
+  const bodyEnd = /\$(?:function)?\$;/;
   const purposeFile = definitions('notification_email_purpose').at(-1) ?? '';
   const purposeStart = purposeFile.lastIndexOf(
     'FUNCTION becomuna_auth.notification_email_purpose(',
   );
-  const source = purposeFile.slice(
-    purposeStart,
-    purposeFile.indexOf('$$;', purposeStart),
-  );
+  const purpose = purposeFile.slice(purposeStart);
+  const source = purpose.slice(0, purpose.search(bodyEnd));
   const titleSources = definitions('notification_email_title');
   const latestTitles = titleSources.at(-1) ?? '';
   const titles = latestTitles.slice(
@@ -373,7 +372,7 @@ void test('email titles and purposes in SQL match the SDK vocabulary', () => {
     previous.indexOf('FUNCTION becomuna_auth.notification_email_title'),
   );
   for (const match of previousTitles
-    .slice(0, previousTitles.indexOf('$$;'))
+    .slice(0, previousTitles.search(bodyEnd))
     .matchAll(/THEN '([^']+)'/g))
     assert.ok(titles.includes(`THEN '${match[1]}'`), match[1]);
   const id = '550e8400-e29b-41d4-a716-446655440000';
@@ -446,6 +445,21 @@ void test('email titles and purposes in SQL match the SDK vocabulary', () => {
       family: false,
     })),
     { type: 'assignment_due', assignmentId: id, classId: id, dueAt: startsAt },
+    { type: 'class_starting', classId: id, startsAt, family: false },
+    {
+      type: 'application_waiting',
+      applicationId: id,
+      deploymentId: id,
+      family: false,
+    },
+    {
+      type: 'offer_ending',
+      applicationId: id,
+      deploymentId: id,
+      offerId: id,
+      endsAt: startsAt,
+      family: false,
+    },
     {
       type: 'work_reopened',
       assignmentId: id,
@@ -536,6 +550,11 @@ void test('email titles and purposes in SQL match the SDK vocabulary', () => {
       classId: id,
       announcementId: id,
       family: false,
+    },
+    {
+      type: 'organization_announcement',
+      organizationId: id,
+      announcementId: id,
     },
     { type: 'organization_alert', organizationId: id, alertId: id },
     { type: 'safeguarding_report', operationId: id, reportId: id },

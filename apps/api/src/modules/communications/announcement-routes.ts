@@ -42,6 +42,8 @@ const announcementProjection = recordSchemaOf({
   body: text,
   publishedAt: instantSchema,
   withdrawnAt: nullableInstant,
+  /** Its time has not come; only those who may post see it. */
+  waiting: { type: 'boolean' },
   canManage: { type: 'boolean' },
 });
 const alertFields = {
@@ -60,6 +62,8 @@ const announcementBody = {
   properties: {
     title: { type: 'string', minLength: 1, maxLength: 160 },
     body: { type: 'string', minLength: 1, maxLength: 5000 },
+    /** Posted at once when left out. */
+    sendAt: instantSchema,
     idempotencyKey: idempotencyKeySchema,
   },
 } as const;

@@ -96,6 +96,29 @@ export type NotificationSubject =
       dueAt: string;
     }
   | {
+      /** A class the learner is in begins within a week. */
+      type: 'class_starting';
+      classId: string;
+      startsAt: string;
+      family: boolean;
+    }
+  | {
+      /** The registrar's request for information has had no answer for days. */
+      type: 'application_waiting';
+      applicationId: string;
+      deploymentId: string;
+      family: boolean;
+    }
+  | {
+      /** An admission offer nobody has answered yet. */
+      type: 'offer_ending';
+      applicationId: string;
+      deploymentId: string;
+      offerId: string;
+      endsAt: string;
+      family: boolean;
+    }
+  | {
       type: 'work_reopened';
       assignmentId: string;
       classId: string;
@@ -160,6 +183,11 @@ export type NotificationSubject =
       classId: string;
       announcementId: string;
       family: boolean;
+    }
+  | {
+      type: 'organization_announcement';
+      organizationId: string;
+      announcementId: string;
     }
   | { type: 'organization_alert'; organizationId: string; alertId: string }
   | {
@@ -456,6 +484,24 @@ export const notificationTypes: Readonly<
     category: 'Learning',
     messageClass: 'action_required',
   },
+  class_starting: {
+    kind: 'reminder',
+    producerKey: { field: 'source', value: 'class_starting' },
+    category: 'Learning',
+    messageClass: 'action_required',
+  },
+  application_waiting: {
+    kind: 'reminder',
+    producerKey: { field: 'source', value: 'application_waiting' },
+    category: 'Learning',
+    messageClass: 'action_required',
+  },
+  offer_ending: {
+    kind: 'reminder',
+    producerKey: { field: 'source', value: 'offer_ending' },
+    category: 'Learning',
+    messageClass: 'action_required',
+  },
   work_reopened: {
     kind: 'academic',
     producerKey: { field: 'source', value: 'work_reopened' },
@@ -537,6 +583,12 @@ export const notificationTypes: Readonly<
   class_announcement: {
     kind: 'announcement',
     producerKey: { field: 'source', value: 'class_announcement' },
+    category: 'Communications',
+    messageClass: 'activity',
+  },
+  organization_announcement: {
+    kind: 'announcement',
+    producerKey: { field: 'source', value: 'organization_announcement' },
     category: 'Communications',
     messageClass: 'activity',
   },
@@ -854,6 +906,34 @@ export function classifyNotification(notification: {
     const dueAt = text(payload['dueAt']);
     return assignmentId && classId && dueAt
       ? { type: 'assignment_due', assignmentId, classId, dueAt }
+      : undefined;
+  }
+  if (kind === 'reminder' && source === 'class_starting') {
+    const classId = text(payload['classId']);
+    const startsAt = text(payload['startsAt']);
+    return classId && startsAt
+      ? {
+          type: 'class_starting',
+          classId,
+          startsAt,
+          family: payload['family'] === true,
+        }
+      : undefined;
+  }
+  if (
+    kind === 'reminder' &&
+    (source === 'application_waiting' || source === 'offer_ending')
+  ) {
+    const applicationId = text(payload['applicationId']);
+    const deploymentId = text(payload['deploymentId']);
+    if (!applicationId || !deploymentId) return undefined;
+    const family = payload['family'] === true;
+    if (source === 'application_waiting')
+      return { type: source, applicationId, deploymentId, family };
+    const offerId = text(payload['offerId']);
+    const endsAt = text(payload['endsAt']);
+    return offerId && endsAt
+      ? { type: source, applicationId, deploymentId, offerId, endsAt, family }
       : undefined;
   }
   if (kind === 'academic' && source === 'work_reopened') {
@@ -1300,6 +1380,13 @@ export function classifyNotification(notification: {
         }
       : undefined;
   }
+  if (kind === 'announcement' && source === 'organization_announcement') {
+    const organizationId = text(payload['organizationId']);
+    const announcementId = text(payload['announcementId']);
+    return organizationId && announcementId
+      ? { type: 'organization_announcement', organizationId, announcementId }
+      : undefined;
+  }
   if (kind === 'safety' && source === 'organization_alert') {
     const organizationId = text(payload['organizationId']);
     const alertId = text(payload['alertId']);
@@ -1410,6 +1497,12 @@ export function notificationTitle(subject: NotificationSubject): string {
       return `Upcoming ${calendarSubjectNames[subject.context].toLowerCase()}`;
     case 'assignment_due':
       return 'Assignment due tomorrow';
+    case 'class_starting':
+      return 'Your class starts soon';
+    case 'application_waiting':
+      return 'Your application still needs information';
+    case 'offer_ending':
+      return 'Your offer ends soon';
     case 'work_reopened':
       return 'Your teacher reopened an assignment';
     case 'launch_approval':
@@ -1468,6 +1561,8 @@ export function notificationTitle(subject: NotificationSubject): string {
       return 'Message reported';
     case 'class_announcement':
       return 'New class announcement';
+    case 'organization_announcement':
+      return 'New announcement';
     case 'organization_alert':
       return 'Urgent notice';
     case 'safeguarding_report':

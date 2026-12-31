@@ -42643,6 +42643,16 @@
           "name": "withdrawn_at",
           "type": "timestamptz",
           "nullable": true
+        },
+        {
+          "name": "scheduled_for",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "announced_at",
+          "type": "timestamptz",
+          "nullable": true
         }
       ],
       "unique": [],
@@ -42667,6 +42677,11 @@
           "columns": [
             "class_id",
             "published_at"
+          ]
+        },
+        {
+          "columns": [
+            "scheduled_for"
           ]
         }
       ],
@@ -54707,6 +54722,256 @@
       "verbs": "Mark and unmark a favorite",
       "history": "Deleted when its owner unmarks it",
       "security": "No direct table access; only its owner reads or changes it, and it gives no access to the record"
+    },
+    "organization_announcements": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "An announcement to an organization, one of its sites or one of its programs",
+      "introduced_by_forward": "0287-announcements-templates-follow-up.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "organization_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "site_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "sites.id"
+        },
+        {
+          "name": "deployment_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "deployments.id"
+        },
+        {
+          "name": "audience",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "author_person_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "body",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "scheduled_for",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "published_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "withdrawn_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "unique": [],
+      "structured_constraints": [
+        {
+          "name": "organization_announcements_one_place",
+          "kind": "check",
+          "expression": "num_nonnulls(site_id, deployment_id) <= 1"
+        },
+        {
+          "name": "organization_announcements_audience_check",
+          "kind": "check",
+          "expression": "audience IN ('everyone', 'learners', 'staff')"
+        },
+        {
+          "name": "organization_announcements_title_check",
+          "kind": "check",
+          "expression": "char_length(title) BETWEEN 1 AND 160"
+        },
+        {
+          "name": "organization_announcements_body_check",
+          "kind": "check",
+          "expression": "char_length(body) BETWEEN 1 AND 5000"
+        },
+        {
+          "name": "organization_announcements_time_check",
+          "kind": "check",
+          "expression": "scheduled_for IS NOT NULL OR published_at IS NOT NULL"
+        }
+      ],
+      "constraints": [
+        "Posted, scheduled and withdrawn only through governed functions by whoever manages the organization or the site. The audience is resolved once, when it is announced"
+      ],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "name": "organization_announcements_organization_idx",
+          "columns": [
+            "organization_id",
+            "created_at"
+          ]
+        },
+        {
+          "name": "organization_announcements_site_idx",
+          "columns": [
+            "site_id"
+          ]
+        },
+        {
+          "name": "organization_announcements_deployment_idx",
+          "columns": [
+            "deployment_id"
+          ]
+        },
+        {
+          "name": "organization_announcements_author_idx",
+          "columns": [
+            "author_person_id"
+          ]
+        },
+        {
+          "name": "organization_announcements_scheduled_idx",
+          "columns": [
+            "scheduled_for"
+          ]
+        }
+      ],
+      "verbs": "Post, schedule, withdraw and read through governed functions",
+      "history": "Withdrawn announcements are kept with their withdrawal time",
+      "security": "No direct table access; managers of the place read all of them, notified people read the ones they were told of"
+    },
+    "message_templates": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Reusable message text, shared by an organization or kept by one person",
+      "introduced_by_forward": "0287-announcements-templates-follow-up.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "organization_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "owner_person_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "body",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "updated_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "removed_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "unique": [],
+      "structured_constraints": [
+        {
+          "name": "message_templates_name_check",
+          "kind": "check",
+          "expression": "char_length(name) BETWEEN 1 AND 80"
+        },
+        {
+          "name": "message_templates_title_check",
+          "kind": "check",
+          "expression": "char_length(title) BETWEEN 1 AND 120"
+        },
+        {
+          "name": "message_templates_body_check",
+          "kind": "check",
+          "expression": "char_length(body) BETWEEN 1 AND 4000"
+        }
+      ],
+      "constraints": [
+        "Shared when no owner is named; at most 100 shared and 100 per person. Text only, so using one never changes who a message goes to"
+      ],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "name": "message_templates_organization_idx",
+          "columns": [
+            "organization_id",
+            "owner_person_id"
+          ]
+        },
+        {
+          "name": "message_templates_owner_idx",
+          "columns": [
+            "owner_person_id"
+          ]
+        },
+        {
+          "name": "message_templates_updated_by_idx",
+          "columns": [
+            "updated_by"
+          ]
+        }
+      ],
+      "verbs": "Add, change, remove and list through governed functions",
+      "history": "Removed templates are kept with their removal time",
+      "security": "No direct table access; staff read shared templates and their own, and only managers change shared ones"
     }
   },
   "generated_from": "V0.4.6 f659b4231b853af470b7dc1350f56edc7792cf75",
@@ -55179,6 +55444,8 @@
     "exit_codes": "module",
     "communication_thread_records": "module",
     "saved_views": "module",
-    "record_favorites": "module"
+    "record_favorites": "module",
+    "organization_announcements": "module",
+    "message_templates": "module"
   }
 }

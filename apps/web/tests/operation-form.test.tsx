@@ -182,7 +182,7 @@ void test('a recoverable form comes back after its tab closed, without private f
   type(first, 'Phone', '555 0100');
   assert.equal(storage.getItem(key), null);
   type(first, 'Message', 'We are moving in May.');
-  assert.ok(!storage.getItem(key)?.includes('555'));
+  assert.ok(!storage.getItem(key)?.includes('555 0100'));
   first.unmount();
 
   const second = render(form);

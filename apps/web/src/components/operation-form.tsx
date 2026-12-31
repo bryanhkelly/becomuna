@@ -46,6 +46,16 @@ interface OperationFormProps<TName extends string, TResult> {
   compact?: boolean;
   /** Where people usually go after this change succeeds. */
   nextActions?: (result: TResult) => readonly NextAction[];
+  /** Shown above the fields, and can fill them, such as a list of templates. */
+  before?: (form: OperationFormContents) => ReactNode;
+  /** Shown under the fields and follows them, such as who will be told. */
+  after?: (form: OperationFormContents) => ReactNode;
+}
+
+export interface OperationFormContents {
+  values: Readonly<Record<string, unknown>>;
+  update: (name: string, value: unknown) => void;
+  pending: boolean;
 }
 
 export interface NextAction {
@@ -77,6 +87,8 @@ function OperationFormInstance<TName extends string, TResult>({
   compact = false,
   nextActions,
   recover,
+  before,
+  after,
 }: OperationFormProps<TName, TResult>) {
   const formId = useId();
   const keep = (values: Readonly<Record<string, unknown>>) =>
@@ -137,6 +149,7 @@ function OperationFormInstance<TName extends string, TResult>({
   return (
     <form onSubmit={(event) => void submit(event)}>
       <Stack>
+        {before?.({ values: draft.values, update, pending })}
         {fieldRows(fields).map((row) => (
           <Grid key={row[0]?.name} columns={compact || row[0]?.wide ? 1 : 2}>
             {row.map((field) => {
@@ -159,6 +172,7 @@ function OperationFormInstance<TName extends string, TResult>({
             })}
           </Grid>
         ))}
+        {after?.({ values: draft.values, update, pending })}
         {showRecovered && dirty ? (
           <RecoveredDraftNotice
             onStartOver={() => {
