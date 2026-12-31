@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   checkoutDestination,
+  formatAmount,
   formatPrice,
   isZeroAmount,
   paymentStatus,
@@ -20,6 +21,7 @@ void test('prices are formatted from exact decimals', () => {
     'USD 9,007,199,254,740,993.123456',
   );
   assert.equal(formatPrice('0.000000', 'USD'), 'Free');
+  assert.equal(formatAmount('0.000000', 'USD'), 'USD 0.00');
   assert.equal(isZeroAmount('0.000001'), false);
   assert.equal(isZeroAmount(''), false);
 });

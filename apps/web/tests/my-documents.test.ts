@@ -44,11 +44,11 @@ void test('a document says what it is and where it comes from', () => {
   assert.equal(documentFile(item('official-record')), 'PDF');
   assert.equal(
     documentFile(item('submission', { size: 1_250_000, versions: 2 })),
-    'PDF, 1.3 MB, version 2',
+    'PDF, 1.2 MB, version 2',
   );
   assert.equal(
     documentFile(item('material', { contentType: 'image/png', size: 200 })),
-    'Image, 1 KB',
+    'Image, 200 bytes',
   );
   assert.equal(
     documentFile(item('material', { contentType: 'application/x-odd' })),

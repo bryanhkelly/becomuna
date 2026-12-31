@@ -158,9 +158,9 @@ const classDays = ({ startsAt, endsAt, sessions, timeZone }: ClassMeetings) => {
   if (!startsAt) return undefined;
   const zone = { timeZone };
   if (sessions === 1) return formatDateTime(startsAt, zone);
-  return endsAt
-    ? `${formatDate(startsAt, zone)} to ${formatDate(endsAt, zone)}`
-    : `From ${formatDate(startsAt, zone)}`;
+  if (!endsAt) return `From ${formatDate(startsAt, zone)}`;
+  const [first, last] = [formatDate(startsAt, zone), formatDate(endsAt, zone)];
+  return first === last ? first : `${first} to ${last}`;
 };
 
 type ProgramClass = DeploymentDetail['classes'][number];
