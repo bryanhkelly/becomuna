@@ -1,4 +1,5 @@
 import type { Sql } from '../../foundation/database.js';
+import { hasDatabaseFunction } from '../../foundation/installed-function.js';
 
 type ActorContext = readonly [string, string];
 type ThreadContext = readonly [string, string, string];
@@ -93,10 +94,24 @@ export function postMessage(
   eventId: string,
   body: string,
   replyToId: string | null,
+  fileIds?: readonly string[],
 ) {
+  if (fileIds)
+    return sql.query<{ id: string }>(
+      'SELECT becomuna_auth.post_message_with_files($1,$2,$3,$4,$5,$6,$7,$8) AS id',
+      [...context, messageId, eventId, body, replyToId, fileIds],
+    );
   return sql.query<{ id: string }>(
     'SELECT becomuna_auth.post_internal_thread_message($1,$2,$3,$4,$5,$6,$7) AS id',
     [...context, messageId, eventId, body, replyToId],
+  );
+}
+
+/** Whether the database takes files in a conversation (migration 0315). */
+export function takesMessageFiles(sql: Sql) {
+  return hasDatabaseFunction(
+    sql,
+    'becomuna_auth.post_message_with_files(uuid,text,uuid,uuid,uuid,text,uuid,uuid[])',
   );
 }
 

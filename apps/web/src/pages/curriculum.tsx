@@ -187,7 +187,7 @@ function CurriculumWorkspace() {
           ),
         },
       }}
-      unavailable="Blueprint authoring, plan revisions, publishing imported courses, export, teacher guides, and standards mapping require additional registered API operations."
+      unavailable="Exporting a course and matching it to learning standards are not available yet."
     />
   );
 }

@@ -36,6 +36,8 @@ const sourceLabels: Record<MyDocument['source'], string> = {
   'student-work': 'Student work',
   'site-document': 'Site document',
   'uploaded-document': 'Uploaded document',
+  'issued-credential': 'Certificate or badge',
+  'course-plan-file': 'Course plan file',
 };
 
 /** Where it comes from, such as "Assignment, Biology, for Ada Fixture". */
@@ -176,6 +178,14 @@ export function documentRecordPath(
             launchId: recordId,
           })
         : null;
+    // The person holds it; its class or program is where it was issued.
+    case 'issued-credential':
+      return organizationId && personId
+        ? recordPath({ kind: 'person', organizationId, personId })
+        : null;
+    // A plan is worked on where courses are imported; it has no page.
+    case 'course-plan-file':
+      return null;
     case 'site-document':
       return organizationId && item.siteId
         ? recordPath({
@@ -203,7 +213,8 @@ export const documentCanBeRead = (item: MyDocument) =>
 export const documentIsSaved = ({ source }: MyDocument) =>
   source === 'official-record' ||
   source === 'released-record' ||
-  source === 'credential';
+  source === 'credential' ||
+  source === 'issued-credential';
 
 interface DocumentAccess {
   client: ReturnType<typeof createBecomunaClient>;
@@ -283,6 +294,33 @@ export async function openDocument(
             },
           })
           .then(unwrap),
+      );
+    case 'issued-credential':
+      return save(
+        client
+          .GET('/api/v1/credential-issuances/{issuanceId}/file', {
+            headers,
+            params: { path: { issuanceId: documentId } },
+          })
+          .then(unwrap),
+      );
+    case 'course-plan-file':
+      return open(async () =>
+        unwrap(
+          await client.POST(
+            '/api/v1/curriculum/plan-imports/{importId}/content/{assetKey}/download',
+            {
+              headers,
+              params: {
+                path: {
+                  importId: item.recordId,
+                  assetKey: needed(item.assetKey),
+                },
+              },
+              body: { operationId: needed(item.operationId) },
+            },
+          ),
+        ),
       );
     case 'application-document':
       return open(async () =>

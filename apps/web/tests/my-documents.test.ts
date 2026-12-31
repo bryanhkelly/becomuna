@@ -34,6 +34,7 @@ const item = (
   classId: 'c',
   siteId: 's',
   revisionId: 'v',
+  assetKey: 'k',
   ...change,
 });
 const everyone = { personId: 'me', learner: true, family: true };
@@ -97,6 +98,7 @@ void test('each document opens the record it belongs to', () => {
       item('uploaded-document', staff),
       '/organizations/o/operations/p/sites/s/launches/r',
     ],
+    [item('issued-credential', staff), '/organizations/o/people/kid'],
     [
       item('site-document', staff),
       '/organizations/o/sites/s/settings/documents',
@@ -151,6 +153,9 @@ void test('every file opens through the download of its own record', async () =>
       'POST /api/v1/classes/c/staff-assignments/r/files/d/download',
     'class-curriculum':
       'POST /api/v1/classes/c/staff-curriculum/activities/r/files/d/download',
+    'issued-credential': 'GET /api/v1/credential-issuances/d/file',
+    'course-plan-file':
+      'POST /api/v1/curriculum/plan-imports/r/content/k/download',
     'uploaded-document': 'POST /api/v1/files/document-versions/d/download',
     'site-document':
       'GET /api/v1/organizations/o/sites/s/compliance-documents/d/file',

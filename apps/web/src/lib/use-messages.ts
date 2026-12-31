@@ -106,6 +106,24 @@ export function useThreadMessages(threadId: string | undefined) {
   );
 }
 
+/** The files of a private conversation, and whether it takes new ones. */
+export function useMessageFiles(threadId: string | undefined) {
+  const { client, headers, scopeKey } = useScopedSdk();
+  return useSdkQuery(
+    `${scopeKey}:message-files:${threadId ?? 'none'}`,
+    async (signal) =>
+      threadId
+        ? unwrap(
+            await client.GET(
+              '/api/v1/me/communication-threads/{threadId}/files',
+              { headers, signal, params: { path: { threadId } } },
+            ),
+          )
+        : undefined,
+    { retainOnTransientError: true },
+  );
+}
+
 /** People the reader may write to in each class, read once for the whole page. */
 export function useClassPeople(classIds: readonly string[], enabled: boolean) {
   const { client, headers, scopeKey } = useScopedSdk();

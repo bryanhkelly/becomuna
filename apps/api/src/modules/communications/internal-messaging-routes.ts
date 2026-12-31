@@ -115,6 +115,15 @@ const postSchema = {
   properties: {
     body: { type: 'string', minLength: 1, maxLength: 4000 },
     replyToId: uuidSchema,
+    fileIds: {
+      type: 'array',
+      minItems: 1,
+      maxItems: 5,
+      uniqueItems: true,
+      items: uuidSchema,
+      description:
+        'Files to send with it, each uploaded and checked for this conversation.',
+    },
     idempotencyKey: idempotencyKeySchema,
   },
 } as const;

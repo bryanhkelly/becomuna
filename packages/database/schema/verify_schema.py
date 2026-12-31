@@ -165,6 +165,8 @@ PRIVATE_EVIDENCE = {"learner_class_positions", "class_session_patterns", "class_
     "registration_policies", "program_invitations",
     # Forward 0312 learning done elsewhere and a learner's plan: restricted commands only.
     "requirement_recognitions", "requirement_recognition_files", "enrollment_plan_steps",
+    # Forward 0315 files of a private conversation: restricted commands only.
+    "communication_message_files",
     # Forwards 0309 to 0311 the records and staff files of a course: governed functions only.
     "lesson_objectives", "course_delivery_plans", "course_plan_sessions", "course_plan_session_lessons",
     "lesson_planned_assignments", "lesson_planned_assessments", "course_grading_plans",
