@@ -56,6 +56,12 @@ One evaluator, `becomuna_auth.program_pathway_items`, says where a learner stand
 
 Enrollment staff see everyone in a program on its Learner progress tab: on track, past due (a due date or the last day of their class has passed), stalled (nothing under way and nothing finished for 30 days), not started, finished or left.
 
+Two more answers come before stalled: paused (staff put the enrollment off, with the day they are expected back) and behind their plan. Someone who planned what comes next, or whose earlier learning was recognized in the last 30 days, is not stalled.
+
+**Earlier learning.** A learner, whoever enrolls for them, or enrollment staff ask that a requirement counts because of learning done elsewhere. They say what was learned and where and add files, or choose a class already finished, or learning already recognized, in another program or version of the organization. Enrollment staff decide with a reason the learner reads, from the Earlier learning queue in Enrollment. Counting it needs a file, such a class or recognition, or papers staff say they saw. Nobody decides about themselves or their own family. The requirement then reads Recognized, with where it was learned, never Completed. It writes no class outcome, grade, credit or academic record; [academic recognition](ACADEMIC-RECORDS-AND-CREDENTIALS.md) is separate. It opens the classes that wait for that requirement and counts toward finishing the program. The certificate still needs at least one class completed in the program. A recognition stays with the person when they leave and return, and stops counting when staff end it or the class behind it is taken back. Neither happens while a certificate rests on it.
+
+**Plans.** The learner, whoever enrolls for them, and enrollment staff keep one day for each requirement still to do, in an order the pathway allows. It is not a registration or a due date, and progress never counts it.
+
 **Drafts from AI.** In Program Studio a program author can ask for a draft of the description of a new program and of the page's headline, summary, highlights, what people will learn and what they need. It is made from the saved answers of the studio, the text on the page and their note, and lists figures they did not give. It fills the page only when they put it there; saving, review and publishing are unchanged. Applications are never sent: what one still misses comes from its checklist.
 
 ## Lifecycle
@@ -78,7 +84,7 @@ Identity, commerce, learning and SIS.
 
 ## Acceptance
 
-Start with [programs-enrollment integration scenarios](../../apps/api/tests/integration/programs-enrollment.test.ts), the [program pathway chain](../../apps/api/tests/integration/program-pathways.test.ts), the [business scenario index](../scenarios/README.md) and relevant canonical database scenarios. Verify actual business outcomes, denied operations, persisted readback, replay/corrections and applicable browser workflows. Use the existing capability registry for evidence status.
+Start with [programs-enrollment integration scenarios](../../apps/api/tests/integration/programs-enrollment.test.ts), the [program pathway chain](../../apps/api/tests/integration/program-pathways.test.ts), the [earlier learning chain](../../apps/api/tests/integration/prior-learning.test.ts), the [business scenario index](../scenarios/README.md) and relevant canonical database scenarios. Verify actual business outcomes, denied operations, persisted readback, replay/corrections and applicable browser workflows. Use the existing capability registry for evidence status.
 
 ## Limitations
 
