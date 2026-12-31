@@ -27,6 +27,7 @@ import { CurriculumPanel } from '../components/class-curriculum-panel.js';
 import { ClassAnnouncementsPanel } from '../components/class-announcements-panel.js';
 import { AssignmentsPanel } from '../components/class-assignments-panel.js';
 import { AssessmentPanel } from '../components/class-assessment-panel.js';
+import { AssessmentResults } from '../components/class-assessment-results.js';
 import { GradesPanel } from '../components/class-grades-panel.js';
 import {
   SchedulePanel,
@@ -212,6 +213,7 @@ export function ClassWorkspacePage() {
                   enrollmentId={workspace.data.progress.classEnrollmentId}
                   key={`${scopeKey}:${classId}`}
                   activities={curriculum.data.activities}
+                  language={curriculum.data.curriculum?.language}
                   complete={curriculum.data.activitiesComplete}
                   requestedActivityId={searchParams.get('activity')}
                   onSelect={(id) => setTab('curriculum', id)}
@@ -240,10 +242,16 @@ export function ClassWorkspacePage() {
           id: 'assessment',
           label: 'Assessment',
           content: (
-            <AssessmentPanel
-              classId={classId}
-              enrollmentId={workspace.data.progress.classEnrollmentId}
-            />
+            <div className="page-stack">
+              <AssessmentPanel
+                classId={classId}
+                enrollmentId={workspace.data.progress.classEnrollmentId}
+              />
+              <AssessmentResults
+                classId={classId}
+                language={curriculum.data?.curriculum?.language}
+              />
+            </div>
           ),
         },
         {

@@ -90,6 +90,10 @@ export function useSessionRooms(occurrenceId: string) {
   };
 }
 
+/** Somebody who was there needs no reason. An absence does, excused or not. */
+export const needsAbsenceReason = (state: string | undefined) =>
+  state === 'absent' || state === 'excused';
+
 export interface WaitingMark {
   participantId: string;
   revisionId: string;
@@ -100,14 +104,14 @@ export interface WaitingMark {
   /** Sent at least once, so the server may already hold it. */
   tried?: boolean;
   /** What the person chose after this one was sent. */
-  next?: MarkState;
+  next?: { state: MarkState; explanation?: string };
   /** The server turned it down; it is not sent again. */
   problem?: string;
 }
 
 function without(
   mark: WaitingMark,
-  ...keys: readonly ('next' | 'tried')[]
+  ...keys: readonly ('next' | 'tried' | 'explanation')[]
 ): WaitingMark {
   const copy = { ...mark };
   for (const key of keys) delete copy[key];
@@ -128,9 +132,12 @@ export function addMark(
   );
   if (!held?.tried) return [...others, mark];
   const sent = without(held, 'next');
+  if (held.state === mark.state && held.explanation === mark.explanation)
+    return [...others, sent];
+  const { state, explanation } = mark;
   return [
     ...others,
-    held.state === mark.state ? sent : { ...sent, next: mark.state },
+    { ...sent, next: { state, ...(explanation ? { explanation } : {}) } },
   ];
 }
 
@@ -145,8 +152,8 @@ export function acceptMark(
     if (!item.next) return [];
     return [
       {
-        ...without(item, 'next', 'tried'),
-        state: item.next,
+        ...without(item, 'next', 'tried', 'explanation'),
+        ...item.next,
         expectedHead: revisionId,
         revisionId: newId(),
       },
@@ -168,8 +175,8 @@ const stored = (value: unknown): WaitingMark[] =>
 
 /**
  * Attendance marks on their way to the server. Each keeps one revision id until
- * it is answered, so sending it again never records it twice. Marks without an
- * explanation also survive a reload of this device's page.
+ * it is answered, so sending it again never records it twice. Marks without a
+ * reason also survive a reload; a reason is never kept on the device.
  */
 export function useWaitingMarks(
   occurrenceId: string,
@@ -190,7 +197,9 @@ export function useWaitingMarks(
       latest.current = change(latest.current);
       setMarks(latest.current);
       if (!draftKey) return;
-      const kept = latest.current.filter((item) => !item.explanation);
+      const kept = latest.current.filter(
+        (item) => !item.explanation && !item.next?.explanation,
+      );
       if (kept.length)
         writeDeviceDraft(draftKey, occurrenceId, { marks: kept });
       else removeDeviceDraft(draftKey);
@@ -226,8 +235,9 @@ export function useWaitingMarks(
                   revisionId: mark.revisionId,
                   expectedHead: mark.expectedHead,
                   state: mark.state,
-                  ...(mark.explanation && mark.runId
-                    ? { runId: mark.runId, explanation: mark.explanation }
+                  ...(mark.runId ? { runId: mark.runId } : {}),
+                  ...(mark.explanation
+                    ? { explanation: mark.explanation }
                     : {}),
                 },
               },

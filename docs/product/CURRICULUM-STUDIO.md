@@ -72,10 +72,23 @@ Migration `0283-lesson-links-and-plans` lets an activity hold an `https` link be
 
 Migration `0285-curriculum-planned-work` lets a plan hold assignments with rubrics, assessments with questions and answer keys, and recommended grading rules:
 
-- Publishing the course puts its assessments, as published versions, in one item bank per package, owned by the organization. Unchanged questions and assessments are reused by the next revision; a changed one is a new version.
+- An import puts its assessments as drafts, and publishing the course publishes them, in one item bank per package, owned by the organization. Unchanged questions and assessments are reused by the next revision; a changed one is a new version.
 - `getCoursePlannedWork` shows authors all of it with the answers. `getClassPlannedWork` shows a class's teachers and graders, and the staff who set its grading rules, the same work without questions or answers, and what the class already has.
 - `addClassPlannedAssignments` creates drafts in the class. Publishing one with its planned points puts the planned rubric on it, once. The planned grading category follows for assignments and for assessments when the class's grading rules have it.
 - Planned grading rules only fill in the grading form. A person saves them.
+
+Migration `0310-course-staff-files` (not applied to primary) lets a lesson hold what its staff need:
+
+- `facilitatorGuide` is a second guide, for whoever runs the room when the teacher is online or away. `staffAssetKeys` names planned files for staff. No activity holds them, a delivery plan can require them, and they load with the other files.
+- One file is for staff or for learners. The plan check refuses a key used both ways, and the database refuses a staff file as an activity, assignment, supplement, document, material, website, brand, presentation or knowledge file, and the reverse.
+- The review digest and the published manifest cover them, so a license to the course does too. A course without them keeps the digest and approval it had.
+- `listCourseLessonContent` shows authors and current staff of a class that uses the course both guides and the staff files. `createCourseStaffFileDownload` opens one, under the conditions a learner's file has. Everyone else gets not found.
+
+Migration `0311-course-details` (not applied to primary) lets a course say more about itself:
+
+- A course has a language, English unless the plan says otherwise, and optional `details`: description, audience, what to know first, estimated minutes, recommended credit and whether AI helped write it. A class takes the language of its course.
+- A lesson with `required: false` may be left out. A delivery plan can estimate its minutes, and a blended session can say whether it is online or in the room.
+- A question can hold an `explanation` and name the `objectives` it checks. `listMyAssessmentResults` gives a learner the explanation with a released result, never the answer key.
 
 Curriculum Studio's Import curriculum plan step takes one zip file with the plan, `content-map.json` and the files, or a plan on its own. It checks the package, shows every problem, asks once for the rights, then imports the plan and loads the files in batches. A file can still be loaded by hand later.
 
@@ -85,6 +98,7 @@ Follow the [ingestion execution brief](../development/intake/curriculum-ingestio
 
 ## Limitations
 
+- A proposed design for curriculum builders, staff-only files, commissioning and class set-up waits for approval: [from curriculum to classroom](../development/intake/curriculum-to-classroom/DESIGN.md).
 - A course imported before that check, whose plan requires content that cannot be loaded, stays unpublishable until it is discarded and corrected.
 - Until migration `0282-class-curriculum-order` is applied, a class lists its activities by id. The learner page restores lesson and activity order, but not unit order.
 - Readiness covers a whole course. A course with several delivery plans is not published for one of them alone.
@@ -94,8 +108,7 @@ Follow the [ingestion execution brief](../development/intake/curriculum-ingestio
 - A class that has started cannot move to a newer version.
 - A package zip is at most 4 GB and 2,000 files.
 - Readings, guides, transcripts and assessments load as PDF, text or HTML. Videos load as MP4 or WebM, audio as MP3, MP4 or WebM, images as PNG, JPEG or WebP, presentations as PDF or PowerPoint, and captions as WebVTT or plain text. A reading activity can hold a reading, guide, transcript, captions or assessment. A video activity can hold a video or audio file. Exercise, discussion, project, practice and other activities can hold a presentation, image, guide, assessment, activity, other file or reading.
-- Planned assignments and grading rules are read from the import record. A course written by hand cannot plan work for its classes.
-- Lesson objectives and delivery sessions are read from the import record, not from native lesson or schedule records, so they can only be changed with a plan revision.
+- Goals, sessions, planned work and grading rules are records of the course version (migration `0309-course-records`, not applied to primary), written by an import. There is no form for them yet, so a course written by hand still cannot have them.
 - No primary migration or publishing is authorized by this document.
 
 See [learning and instruction](LEARNING-AND-INSTRUCTION.md), [knowledge production persistence](../engineering/KNOWLEDGE-PRODUCTION-PERSISTENCE.md), and [application implementation](../application/APP-02-IMPLEMENTATION.md).

@@ -407,7 +407,7 @@ export interface ClassStaffInput {
 export interface OccurrenceInput {
   occurrenceId: string;
   eventId: string;
-  calendarId: string;
+  calendarId?: string | null;
   title: string;
   startsAt: string;
   endsAt: string;
@@ -541,7 +541,7 @@ export function scheduleOccurrence(
       classId,
       input.occurrenceId,
       input.eventId,
-      input.calendarId,
+      input.calendarId ?? null,
       input.title,
       input.startsAt,
       input.endsAt,
@@ -1058,6 +1058,15 @@ export function facilitatedSessions(
             actual_start,actual_end,operation_id,site_id
     FROM becomuna_auth.my_facilitated_sessions($1,$2)`,
     [limit, after],
+  );
+}
+
+export function staffedSession(sql: Sql, occurrenceId: string) {
+  return sql.query<FacilitatedSessionRow & { delivery_mode: string }>(
+    `SELECT session_id,class_id,run_id,state,title,starts_at,ends_at,
+            actual_start,actual_end,operation_id,site_id,delivery_mode
+    FROM becomuna_auth.my_staffed_session($1)`,
+    [occurrenceId],
   );
 }
 

@@ -327,6 +327,7 @@ export function CurriculumPanel({
   classId,
   enrollmentId,
   activities,
+  language,
   complete,
   requestedActivityId,
   onSelect,
@@ -335,6 +336,8 @@ export function CurriculumPanel({
   classId: string;
   enrollmentId: string;
   activities: CurriculumActivity[];
+  /** What the course is written in, so a screen reader reads it right. */
+  language: string | undefined;
   complete: boolean;
   requestedActivityId: string | null;
   onSelect: (id?: string) => void;
@@ -443,7 +446,7 @@ export function CurriculumPanel({
                   }
                   onClick={() => onSelect(activity.activityId)}
                 >
-                  <span>
+                  <span lang={language}>
                     {lessonPlace(activity)}
                     <br />
                     <strong>{activity.title}</strong>
@@ -475,8 +478,18 @@ export function CurriculumPanel({
                 <RecordFacts
                   columns={1}
                   items={[
-                    { label: 'Lesson', value: selected.lessonTitle },
-                    { label: 'Unit', value: selected.unitTitle },
+                    {
+                      label: 'Lesson',
+                      value: (
+                        <span lang={language}>{selected.lessonTitle}</span>
+                      ),
+                    },
+                    {
+                      label: 'Unit',
+                      value: (
+                        <span lang={language}>{selected.unitTitle}</span>
+                      ),
+                    },
                     {
                       label: 'Completion',
                       value: selected.completedAt
@@ -499,7 +512,7 @@ export function CurriculumPanel({
                           {item.value}
                         </a>
                       ) : (
-                        item.value
+                        <span lang={language}>{item.value}</span>
                       ),
                     }))}
                   />

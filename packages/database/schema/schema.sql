@@ -136576,9 +136576,10 @@ END $privileges$;
 
 -- forward/0306-classroom-connect-rooms.sql
 -- 0306-classroom-connect-rooms: running one class across several rooms.
--- 1. Everyone who leads a session can open it and take its attendance, by the
---    same rule that already lets them read it. Before, writing needed a grant
---    for each learner that nothing in the product gives out.
+-- 1. Everyone who leads a session can open it and take its attendance, until
+--    96 hours after it ends. Before, writing needed a grant for each learner
+--    that nothing in the product gives out. The office may correct it at any
+--    time, nobody records their own, and only an absence needs a reason.
 -- 2. The rooms of a session: who is in charge of each room, which learners sit
 --    where, and what somebody in the room last reported about its connection
 --    and equipment. Nothing here claims that a room is on a call.
@@ -136811,18 +136812,75 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
       AND becomuna_auth.has_role_permission(d.operation_id,d.id,c.id,'manage_delivery'))
 $$;
 
--- Who takes and reads a learner's attendance in this session: its teaching
--- staff, whoever runs the learner's room, or its checked-in supervisor.
+-- Runs the learner's room of this session, or is its checked-in supervisor.
+CREATE FUNCTION becomuna_auth.takes_room_attendance(p_session uuid,p_enrollment uuid)
+RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT EXISTS(SELECT 1 FROM becomuna_auth.session_learner_room(p_session,p_enrollment) r
+    WHERE r.space_id IS NOT NULL AND (becomuna_auth.runs_session_room(p_session,r.space_id,true)
+      OR becomuna_auth.supervises_session_room(p_session,r.space_id)))
+$$;
+
+-- Who reads a learner's attendance in this session: its teaching staff,
+-- whoever runs the learner's room, or its checked-in supervisor.
 CREATE FUNCTION becomuna_auth.takes_session_attendance(p_session uuid,p_enrollment uuid)
 RETURNS boolean
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
-DECLARE v_room uuid;
 BEGIN
-  IF becomuna_auth.leads_session(p_session) THEN RETURN true; END IF;
-  SELECT r.space_id INTO v_room FROM becomuna_auth.session_learner_room(p_session,p_enrollment) r;
-  RETURN v_room IS NOT NULL AND (becomuna_auth.runs_session_room(p_session,v_room,true)
-    OR becomuna_auth.supervises_session_room(p_session,v_room));
+  RETURN becomuna_auth.leads_session(p_session) OR becomuna_auth.takes_room_attendance(p_session,p_enrollment);
 END $$;
+
+-- What the caller may do with a session's attendance now. Every attendance
+-- command, roster and reminder decides by this.
+--   staff   teaches the session, and still teaches the class or was arranged as
+--           a substitute: everyone in it, until 96 hours after it ends
+--   office  may write attendance for the class (registrar, administrator or
+--           site leader): everyone in it, at any time
+--   room    runs or supervises a room: only its learners, until two days after
+-- whole_class says the first two are open, may_record any of the three. A
+-- supervised session also needs its run, the caller's own unless they are the
+-- office or in charge of a room.
+CREATE FUNCTION becomuna_auth.session_attendance_access(p_occurrence uuid)
+RETURNS TABLE(staff boolean, office boolean, room boolean, facilitated boolean, run_id uuid, ended_at timestamptz,
+  closes_at timestamptz, whole_class boolean, may_record boolean)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  WITH known AS MATERIALIZED (
+    SELECT cs.id,cs.state,cs.delivery_mode='facilitated' AS facilitated,ev.ends_at,
+      coalesce(cs.actual_end,ev.ends_at) AS session_end,
+      becomuna_auth.leads_session(cs.id) AND (EXISTS(SELECT 1 FROM class_staff_assignments a
+          WHERE a.class_id=c.id AND a.person_id=becomuna_auth.actor() AND a.role IN ('teacher','instructor','facilitator')
+            AND a.valid_from<=now() AND (a.valid_to IS NULL OR a.valid_to>now()))
+        OR EXISTS(SELECT 1 FROM session_staff_substitutions x
+          WHERE x.session_id=cs.id AND x.incoming_id=becomuna_auth.actor())) AS staff,
+      becomuna_auth.has_role_permission(d.operation_id,d.id,c.id,'write_attendance') AS office
+    FROM class_sessions cs JOIN calendar_events ev ON ev.id=cs.event_id
+    JOIN classes c ON c.id=cs.class_id JOIN deployments d ON d.id=c.deployment_id
+    WHERE cs.id=p_occurrence
+  ), held AS MATERIALIZED (
+    SELECT k.*,CASE WHEN k.facilitated OR NOT (k.staff OR k.office)
+      THEN becomuna_auth.runs_session_room(k.id,NULL,true) OR becomuna_auth.supervises_session_room(k.id,NULL)
+      ELSE false END AS room
+    FROM known k
+  ), decided AS (
+    SELECT h.*,r.id AS run_id,CASE WHEN h.facilitated THEN r.ended ELSE h.session_end END AS ended_at,
+      h.state IN ('in_progress','completed') AND (NOT h.facilitated OR r.id IS NOT NULL) AS ready
+    FROM held h LEFT JOIN LATERAL (
+      SELECT run.id,
+        least(coalesce(run.ended_at,run.started_at+interval '8 hours'),run.started_at+interval '8 hours') AS ended
+      FROM session_delivery_runs run
+      WHERE h.facilitated AND run.session_id=h.id AND run.delivery_mode='facilitated'
+        AND (h.office OR h.room OR run.facilitator_id=becomuna_auth.actor())
+        AND run.state IN ('running','ended') AND run.started_at<=now()
+      ORDER BY run.started_at DESC,run.id LIMIT 1
+    ) r ON true
+  ), timed AS (
+    SELECT x.*,x.ready AND (x.office OR (x.staff AND now()<x.ended_at+interval '96 hours')) AS whole_class FROM decided x
+  )
+  SELECT t.staff,t.office,t.room,t.facilitated,t.run_id,t.ended_at,
+    CASE WHEN t.office THEN NULL WHEN t.staff THEN t.ended_at+interval '96 hours' WHEN t.room THEN t.ends_at+interval '2 days' END,
+    t.whole_class,t.whole_class OR (t.ready AND t.room)
+  FROM timed t
+$$;
 
 -- ---------------------------------------------------------------------------
 -- 2. Leading a session: opening it, attendance, answers and the meeting link
@@ -136861,9 +136919,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
  LIMIT greatest(1,least(coalesce(p_limit,50),100))
 $$;
 
--- As before, and written by the people who may read it. A supervised session
--- still takes its exact run and an explanation; after a handoff the person who
--- took over the room records it, not only whoever opened the run.
+-- A supervised session still takes its exact run; after a handoff the person
+-- who took over the room records it, not only whoever opened the run.
 CREATE OR REPLACE FUNCTION becomuna_auth.record_attendance(
  p_session uuid,p_token_digest text,p_participant uuid,p_revision uuid,
  p_expected_head uuid,p_state text,p_run uuid,p_reason text,p_site uuid
@@ -136873,41 +136930,34 @@ DECLARE
  v_actor uuid:=becomuna_auth.require_command_actor(p_session,p_token_digest);
  ce class_enrollments%ROWTYPE; sp session_participants%ROWTYPE;
  cs class_sessions%ROWTYPE; prior session_attendance%ROWTYPE;
- existing session_attendance%ROWTYPE; r session_delivery_runs%ROWTYPE;
- receipt audit_events%ROWTYPE; v_end timestamptz; v_now timestamptz:=clock_timestamp();
- reason_text text:=nullif(btrim(p_reason),''); audit_key uuid;
+ existing session_attendance%ROWTYPE; access record;
+ receipt audit_events%ROWTYPE; v_now timestamptz:=clock_timestamp();
+ reason_text text:=nullif(btrim(p_reason),''); in_room boolean; audit_key uuid;
 BEGIN
  IF p_revision IS NULL OR p_state IS NULL OR p_state NOT IN ('present','absent','late','excused','partial')
  THEN RAISE EXCEPTION 'invalid session attendance decision' USING ERRCODE='check_violation'; END IF;
  SELECT * INTO sp FROM session_participants WHERE id=p_participant FOR UPDATE;
  SELECT * INTO ce FROM class_enrollments WHERE id=sp.class_enrollment_id;
  SELECT * INTO cs FROM class_sessions WHERE id=sp.session_id;
- IF ce.id IS NULL OR NOT (becomuna_auth.takes_session_attendance(sp.session_id,ce.id)
-   OR (becomuna_auth.effective_grant(ce.person_id,ce.operation_id,ce.deployment_id,ce.class_id,'write_attendance')
-     AND EXISTS(SELECT 1 FROM session_staff ss WHERE ss.session_id=sp.session_id
-       AND ss.person_id=v_actor AND ss.role IN ('teacher','instructor','facilitator'))))
+ SELECT * INTO access FROM becomuna_auth.session_attendance_access(sp.session_id);
+ in_room:=coalesce(access.room,false) AND becomuna_auth.takes_room_attendance(sp.session_id,ce.id);
+ -- Nobody records their own attendance.
+ IF ce.id IS NULL OR ce.person_id=v_actor OR NOT coalesce(access.staff OR access.office OR in_room,false)
  THEN RAISE EXCEPTION 'attendance command not authorized' USING ERRCODE='insufficient_privilege'; END IF;
  PERFORM becomuna_auth.require_workspace_operation(ce.operation_id);
  IF p_site IS NOT NULL AND (
-   NOT (becomuna_auth.takes_session_attendance(sp.session_id,ce.id)
-     OR becomuna_auth.site_attendance_authorized(ce.operation_id,p_site,ce.deployment_id,ce.class_id,ce.person_id,'write_attendance'))
+   (NOT access.staff AND NOT in_room AND NOT becomuna_auth.site_attendance_authorized(
+     ce.operation_id,p_site,ce.deployment_id,ce.class_id,ce.person_id,'write_attendance'))
    OR NOT EXISTS(SELECT 1 FROM resource_reservations rr JOIN spaces s ON s.id=rr.space_id
      WHERE rr.event_id=cs.event_id AND rr.state IN ('confirmed','released') AND s.site_id=p_site AND s.kind<>'virtual')
    OR EXISTS(SELECT 1 FROM resource_reservations rr JOIN spaces s ON s.id=rr.space_id
      WHERE rr.event_id=cs.event_id AND rr.state IN ('confirmed','released') AND s.site_id<>p_site)
  ) THEN RAISE EXCEPTION 'attendance outside authorized site' USING ERRCODE='insufficient_privilege'; END IF;
- IF cs.delivery_mode='facilitated' OR p_run IS NOT NULL THEN
-   SELECT * INTO r FROM session_delivery_runs WHERE id=p_run AND session_id=cs.id FOR SHARE;
-   IF r.id IS NULL OR r.delivery_mode<>'facilitated' OR NOT (r.facilitator_id=v_actor
-        OR becomuna_auth.runs_session_room(cs.id,(SELECT x.space_id FROM becomuna_auth.session_learner_room(cs.id,ce.id) x),true)
-        OR becomuna_auth.supervises_session_room(cs.id,(SELECT x.space_id FROM becomuna_auth.session_learner_room(cs.id,ce.id) x)))
-      OR r.started_at IS NULL OR r.state NOT IN ('running','ended')
-   THEN RAISE EXCEPTION 'exact facilitated run and host required' USING ERRCODE='insufficient_privilege'; END IF;
-   IF reason_text IS NULL OR length(reason_text)>2000
-   THEN RAISE EXCEPTION 'independent verification explanation required' USING ERRCODE='check_violation'; END IF;
- ELSIF reason_text IS NOT NULL THEN
-   RAISE EXCEPTION 'verification explanation requires an exact run' USING ERRCODE='check_violation';
- END IF;
+ IF access.facilitated AND (p_run IS NULL OR access.run_id IS DISTINCT FROM p_run) OR NOT access.facilitated AND p_run IS NOT NULL
+ THEN RAISE EXCEPTION 'exact facilitated run and host required' USING ERRCODE='insufficient_privilege'; END IF;
+ -- Somebody who was there needs no reason. An absence does, excused or not.
+ IF p_state IN ('absent','excused') AND reason_text IS NULL OR length(reason_text)>2000
+ THEN RAISE EXCEPTION 'absence needs a reason' USING ERRCODE='check_violation'; END IF;
  audit_key:=md5('session-attendance-verification:'||p_revision::text)::uuid;
  SELECT * INTO existing FROM session_attendance WHERE id=p_revision;
  IF FOUND THEN
@@ -136915,29 +136965,26 @@ BEGIN
       OR existing.supersedes_id IS DISTINCT FROM p_expected_head
    THEN RAISE EXCEPTION 'session attendance replay conflict' USING ERRCODE='unique_violation'; END IF;
    SELECT * INTO receipt FROM audit_events WHERE id=audit_key;
-   IF p_run IS NOT NULL AND (receipt.id IS NULL OR receipt.details->>'runId' IS DISTINCT FROM p_run::text
-      OR receipt.details->>'explanation' IS DISTINCT FROM reason_text)
+   IF receipt.details->>'runId' IS DISTINCT FROM p_run::text OR receipt.details->>'explanation' IS DISTINCT FROM reason_text
    THEN RAISE EXCEPTION 'verification replay conflict' USING ERRCODE='unique_violation'; END IF;
    RETURN existing.id;
  END IF;
  IF cs.state NOT IN ('in_progress','completed')
  THEN RAISE EXCEPTION 'attendance requires open or completed session' USING ERRCODE='check_violation'; END IF;
- IF p_run IS NOT NULL THEN
-   v_end:=least(coalesce(r.ended_at,r.started_at+interval '8 hours'),r.started_at+interval '8 hours');
-   IF v_now<r.started_at OR v_now>=v_end+interval '48 hours'
-   THEN RAISE EXCEPTION 'independent verification window closed' USING ERRCODE='check_violation'; END IF;
- END IF;
+ IF NOT (access.whole_class OR (access.may_record AND in_room))
+ THEN RAISE EXCEPTION 'attendance window closed' USING ERRCODE='check_violation'; END IF;
  SELECT * INTO prior FROM session_attendance WHERE participant_id=sp.id AND is_current FOR UPDATE;
  IF prior.id IS DISTINCT FROM p_expected_head
  THEN RAISE EXCEPTION 'attendance revision conflict' USING ERRCODE='serialization_failure'; END IF;
  IF prior.id IS NOT NULL THEN UPDATE session_attendance SET is_current=false WHERE id=prior.id; END IF;
  INSERT INTO session_attendance(id,participant_id,recorded_by,state,observed_at,supersedes_id,is_current)
  VALUES(p_revision,p_participant,v_actor,p_state,v_now,prior.id,true);
- IF p_run IS NOT NULL THEN
+ IF p_run IS NOT NULL OR reason_text IS NOT NULL THEN
    INSERT INTO audit_events(id,actor_id,action,object_type,object_id,occurred_at,details,auth_session_id)
-   VALUES(audit_key,v_actor,'session.attendance.independently_verified','session_attendance',p_revision,v_now,
-     jsonb_build_object('runId',p_run,'participantId',p_participant,'explanation',reason_text,
-       'effectiveEnd',v_end,'windowClosesAt',v_end+interval '48 hours'),p_session);
+   VALUES(audit_key,v_actor,CASE WHEN p_run IS NULL THEN 'session.attendance.explained' ELSE 'session.attendance.independently_verified' END,
+     'session_attendance',p_revision,v_now,
+     jsonb_strip_nulls(jsonb_build_object('runId',p_run,'participantId',p_participant,'explanation',reason_text,
+       'effectiveEnd',access.ended_at,'windowClosesAt',access.closes_at)),p_session);
  END IF;
  RETURN p_revision;
 END $$;
@@ -136979,30 +137026,13 @@ CREATE OR REPLACE FUNCTION becomuna_auth.session_attendance_verification_context
 RETURNS TABLE(requires_verification boolean, run_id uuid, closes_at timestamptz, verification_open boolean)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
   WITH named AS MATERIALIZED (
-    SELECT cs.id,cs.delivery_mode,cs.state,c.id AS class_id,d.id AS deployment_id,d.operation_id
+    SELECT cs.id,d.operation_id
     FROM class_sessions cs JOIN classes c ON c.id=cs.class_id JOIN deployments d ON d.id=c.deployment_id
     WHERE cs.id=p_occurrence
   )
-  SELECT n.delivery_mode='facilitated',r.id,r.closes_at,
-    n.state IN ('in_progress','completed') AND
-    (n.delivery_mode<>'facilitated' OR (r.id IS NOT NULL AND now()>=r.started_at AND now()<r.closes_at))
-  FROM named n
-  LEFT JOIN LATERAL (
-    SELECT run.id,run.started_at,
-      least(coalesce(run.ended_at,run.started_at+interval '8 hours'),run.started_at+interval '8 hours')+interval '48 hours' closes_at
-    FROM session_delivery_runs run
-    WHERE run.session_id=n.id AND run.delivery_mode='facilitated'
-      AND (run.facilitator_id=becomuna_auth.actor() OR becomuna_auth.runs_session_room(n.id,NULL,true)
-        OR becomuna_auth.supervises_session_room(n.id,NULL)) AND run.state IN ('running','ended') AND run.started_at IS NOT NULL
-    ORDER BY run.started_at DESC,run.id LIMIT 1
-  ) r ON true
-  WHERE becomuna_auth.require_workspace_operation(n.operation_id)=n.operation_id
-    AND (becomuna_auth.runs_session_room(n.id,NULL,true) OR becomuna_auth.supervises_session_room(n.id,NULL)
-      OR EXISTS(SELECT 1 FROM session_staff ss WHERE ss.session_id=n.id AND ss.person_id=becomuna_auth.actor()
-      AND ss.role IN ('teacher','instructor','facilitator'))
-    AND (becomuna_auth.has_role_permission(n.operation_id,n.deployment_id,n.class_id,'manage_delivery')
-      OR EXISTS(SELECT 1 FROM session_participants sp JOIN class_enrollments ce ON ce.id=sp.class_enrollment_id
-        WHERE sp.session_id=n.id AND becomuna_auth.effective_grant(ce.person_id,n.operation_id,n.deployment_id,n.class_id,'write_attendance'))))
+  SELECT a.facilitated,a.run_id,a.closes_at,a.may_record
+  FROM named n CROSS JOIN LATERAL becomuna_auth.session_attendance_access(n.id) a
+  WHERE becomuna_auth.require_workspace_operation(n.operation_id)=n.operation_id AND (a.staff OR a.office OR a.room)
 $$;
 
 -- An answer given aloud in a room can be entered by whoever runs that room.
@@ -137287,9 +137317,7 @@ BEGIN
     'readAt',clock_timestamp(),'runId',v_run.id,'running',coalesce(v_run.state='running',false),
     'role',v_role,'canPlaceStaff',v_place,'teaches',v_leads,
     'learnersShown',v_leads OR EXISTS(SELECT 1 FROM rooms r WHERE r.taught),
-    'explanationNeeded',s.delivery_mode='facilitated',
-    'attendanceOpen',s.state IN ('in_progress','completed') AND (s.delivery_mode<>'facilitated'
-      OR now()<least(coalesce(v_run.ended_at,v_run.started_at+interval '8 hours'),v_run.started_at+interval '8 hours')+interval '48 hours'),
+    'attendanceOpen',coalesce((SELECT x.may_record FROM becomuna_auth.session_attendance_access(p_session) x),false),
     'lead',coalesce((SELECT jsonb_agg(DISTINCT concat_ws(' ',coalesce(nullif(btrim(p.preferred_name),''),p.given_name),p.family_name))
       FROM session_staff ss JOIN persons p ON p.id=ss.person_id
       WHERE ss.session_id=s.id AND ss.role IN ('teacher','instructor','facilitator')),'[]'::jsonb),
@@ -137321,7 +137349,7 @@ BEGIN
     'learners',coalesce((SELECT jsonb_agg(jsonb_build_object('classEnrollmentId',x.class_enrollment_id,
         'participantId',x.participant_id,'personId',x.person_id,
         'name',concat_ws(' ',coalesce(nullif(btrim(p.preferred_name),''),p.given_name),p.family_name),
-        'spaceId',x.space_id,'placed',coalesce(x.known,false),'canMark',x.taught,
+        'spaceId',x.space_id,'placed',coalesce(x.known,false),'canMark',x.taught AND x.person_id<>becomuna_auth.actor(),
         'attendance',CASE WHEN x.marks_shown AND x.revision_id IS NOT NULL THEN jsonb_build_object('revisionId',x.revision_id,'state',x.mark) END)
         ORDER BY p.family_name,p.given_name,x.class_enrollment_id)
       FROM seen x JOIN persons p ON p.id=x.person_id WHERE x.named),'[]'::jsonb),
@@ -137965,14 +137993,11 @@ CREATE OR REPLACE FUNCTION becomuna_auth.site_session_attendance_rows(
 )
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
  SELECT sp.id,cs.id,c.id,c.title,e.id,e.person_id,p.given_name,p.family_name,
-   ev.starts_at,ev.ends_at,cs.state,a.id,a.state,run.id,run.closes_at,
-   (cs.state IN ('in_progress','completed')
-    AND (cs.delivery_mode<>'facilitated' OR (run.id IS NOT NULL AND now()<run.closes_at AND now()>=run.started_at))
-    AND (becomuna_auth.takes_session_attendance(cs.id,ce.id)
-     OR (becomuna_auth.site_attendance_authorized(p_operation,p_site,d.id,c.id,e.person_id,'write_attendance')
-      AND becomuna_auth.effective_grant(e.person_id,p_operation,d.id,c.id,'write_attendance')
-      AND EXISTS(SELECT 1 FROM session_staff ss WHERE ss.session_id=cs.id
-       AND ss.person_id=becomuna_auth.actor() AND ss.role IN ('teacher','instructor','facilitator')))))
+   ev.starts_at,ev.ends_at,cs.state,a.id,a.state,access.run_id,access.closes_at,
+   e.person_id<>becomuna_auth.actor() AND coalesce(
+     access.whole_class AND (access.staff
+       OR becomuna_auth.site_attendance_authorized(p_operation,p_site,d.id,c.id,e.person_id,'write_attendance'))
+     OR access.may_record AND access.room AND becomuna_auth.takes_room_attendance(cs.id,ce.id),false)
  FROM session_participants sp
  JOIN class_sessions cs ON cs.id=sp.session_id
  JOIN classes c ON c.id=cs.class_id
@@ -137984,17 +138009,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
  JOIN calendars cal ON cal.id=ev.calendar_id AND cal.operation_id=p_operation
  JOIN sites site ON site.id=p_site
  LEFT JOIN session_attendance a ON a.participant_id=sp.id AND a.is_current
- LEFT JOIN LATERAL (
-   SELECT r.id,r.started_at,
-     least(coalesce(r.ended_at,r.started_at+interval '8 hours'),r.started_at+interval '8 hours')+interval '48 hours' AS closes_at
-   FROM session_delivery_runs r
-   WHERE r.session_id=cs.id AND r.delivery_mode='facilitated'
-     AND (r.facilitator_id=becomuna_auth.actor()
-      OR becomuna_auth.runs_session_room(cs.id,(SELECT x.space_id FROM becomuna_auth.session_learner_room(cs.id,ce.id) x),true)
-      OR becomuna_auth.supervises_session_room(cs.id,(SELECT x.space_id FROM becomuna_auth.session_learner_room(cs.id,ce.id) x)))
-     AND r.state IN ('running','ended') AND r.started_at IS NOT NULL
-   ORDER BY r.started_at DESC,r.id LIMIT 1
- ) run ON true
+ LEFT JOIN LATERAL becomuna_auth.session_attendance_access(cs.id) access ON true
  WHERE d.operation_id=p_operation AND p_date IS NOT NULL
    AND cs.delivery_mode IN ('onsite','facilitated')
    AND cs.state IN ('scheduled','in_progress','completed')
@@ -138111,22 +138126,17 @@ BEGIN
             AND ss.role IN ('teacher','instructor','facilitator'))
           OR EXISTS (SELECT 1 FROM session_room_staff rs WHERE rs.session_id=cs.id AND rs.person_id=v_actor AND rs.ended_at IS NULL))
     )
-    SELECT 'session-attendance:'||s.id,'session-attendance','facilitator',s.id,s.title,s.class_title,NULL::uuid,NULL::text,n.missing,n.learners,
+    SELECT 'session-attendance:'||s.id,'session-attendance',
+      CASE WHEN EXISTS (SELECT 1 FROM session_staff ss WHERE ss.session_id=s.id AND ss.person_id=v_actor
+        AND ss.role IN ('teacher','instructor')) THEN 'teacher' ELSE 'facilitator' END,s.id,s.title,s.class_title,NULL::uuid,NULL::text,n.missing,n.learners,
       s.ends_at,NULL::date,s.ends_at,s.operation_id,s.class_id,NULL::uuid,NULL::uuid,NULL::uuid
-    FROM ended s JOIN LATERAL becomuna_auth.session_attendance_verification_context(s.id) v ON v.verification_open
+    FROM ended s JOIN LATERAL becomuna_auth.session_attendance_access(s.id) v ON v.may_record AND (v.staff OR v.room)
     CROSS JOIN LATERAL (
       SELECT count(*)::integer AS learners,
         (count(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM session_attendance a WHERE a.participant_id=sp.id AND a.is_current)))::integer AS missing
       FROM session_participants sp JOIN class_enrollments ce ON ce.id=sp.class_enrollment_id
-      WHERE sp.session_id=s.id AND ((becomuna_auth.takes_session_attendance(s.id,ce.id)
-          -- Somebody who no longer teaches the class is not reminded.
-          AND (EXISTS (SELECT 1 FROM class_staff_assignments ca WHERE ca.class_id=s.class_id AND ca.person_id=v_actor
-              AND ca.valid_from<=now() AND (ca.valid_to IS NULL OR ca.valid_to>now()))
-            OR EXISTS (SELECT 1 FROM session_staff_substitutions x WHERE x.session_id=s.id AND x.incoming_id=v_actor)
-            OR EXISTS (SELECT 1 FROM session_room_staff rs WHERE rs.session_id=s.id AND rs.person_id=v_actor AND rs.ended_at IS NULL)))
-        OR (becomuna_auth.effective_grant(ce.person_id,s.operation_id,s.deployment_id,s.class_id,'write_attendance')
-          AND EXISTS (SELECT 1 FROM session_staff ss WHERE ss.session_id=s.id AND ss.person_id=v_actor
-            AND ss.role IN ('teacher','instructor','facilitator'))))) n
+      WHERE sp.session_id=s.id AND ce.person_id<>v_actor
+        AND (v.staff AND v.whole_class OR v.room AND becomuna_auth.takes_room_attendance(s.id,ce.id))) n
     WHERE n.missing>0;
 
     -- Room duties for today that are not over or released.
@@ -138646,6 +138656,8 @@ REVOKE ALL ON FUNCTION becomuna_auth.session_room_staff_blocker(uuid, uuid) FROM
 REVOKE ALL ON FUNCTION becomuna_auth.runs_session_room(uuid, uuid, boolean) FROM PUBLIC;
 REVOKE ALL ON FUNCTION becomuna_auth.supervises_session_room(uuid, uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION becomuna_auth.leads_session(uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.takes_room_attendance(uuid,uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.session_attendance_access(uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION becomuna_auth.takes_session_attendance(uuid, uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION becomuna_auth.session_room_access(uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION becomuna_auth.session_room_overview(uuid) FROM PUBLIC;
@@ -138747,5 +138759,3267 @@ BEGIN
     coalesce(x.status <> 'closed' AND x.next_on <= v_today, false), x.followed_at, x.applied, x.enrolled, v_may
   FROM page x ORDER BY x.asked_at DESC, x.id DESC;
 END $function$;
+
+-- forward/0308-session-staff-attendance.sql
+-- What the people on a session's staff need to run it.
+--
+-- One session can be read by the people on its staff, whatever way it is
+-- taught. A new school gets its calendar when its first class needs one. Who
+-- takes attendance is decided in 0306-classroom-connect-rooms.
+--
+-- Changes no rows but the room facilitator role, which gains the permission to
+-- open, run and finish the sessions it is on the staff of. Every command that
+-- reads that permission also requires a place on the session's or class's staff.
+
+-- One session for the people on its staff, whatever way it is taught.
+CREATE FUNCTION becomuna_auth.my_staffed_session(p_occurrence uuid)
+RETURNS TABLE(session_id uuid,class_id uuid,run_id uuid,state text,title text,
+  starts_at timestamptz,ends_at timestamptz,actual_start timestamptz,actual_end timestamptz,
+  operation_id uuid,site_id uuid,delivery_mode text)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT s.id,s.class_id,r.id,s.state,e.title,e.starts_at,e.ends_at,s.actual_start,s.actual_end,
+    scope.operation_id,scope.site_id,s.delivery_mode
+  FROM class_sessions s JOIN calendar_events e ON e.id=s.event_id
+  CROSS JOIN LATERAL becomuna_auth.instruction_resource_scope('occurrence',s.id) scope
+  LEFT JOIN LATERAL (
+    SELECT run.id FROM session_delivery_runs run WHERE run.session_id=s.id
+    ORDER BY run.started_at DESC NULLS LAST,run.id DESC LIMIT 1
+  ) r ON true
+  WHERE s.id=p_occurrence AND EXISTS (SELECT 1 FROM session_staff ss WHERE ss.session_id=s.id
+    AND ss.person_id=becomuna_auth.actor() AND ss.role IN ('teacher','instructor','facilitator'))
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.my_staffed_session(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.my_staffed_session(uuid) TO becomuna_app;
+
+-- The room facilitator role as it is granted from now on, then where it already exists.
+CREATE OR REPLACE FUNCTION becomuna_auth.staff_role(p_code text, p_scope_kind text)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+DECLARE role_id uuid;
+BEGIN
+  -- Separate delegated award duties, never implicitly widen existing staff roles.
+  IF p_code IN ('credential_author','credential_approver','credential_issuer','credential_revoker') THEN
+    IF p_scope_kind IS DISTINCT FROM 'operation' THEN
+      RAISE EXCEPTION 'credential responsibility requires operation scope' USING ERRCODE='check_violation';
+    END IF;
+    role_id:=becomuna_auth.ensure_role(p_code,CASE p_code
+      WHEN 'credential_author' THEN 'Credential author'
+      WHEN 'credential_approver' THEN 'Credential approver'
+      WHEN 'credential_issuer' THEN 'Credential issuer'
+      ELSE 'Credential revoker' END);
+    PERFORM becomuna_auth.ensure_role_permission(role_id,CASE p_code
+      WHEN 'credential_author' THEN 'author_learning_credential'
+      WHEN 'credential_approver' THEN 'approve_learning_credential'
+      WHEN 'credential_issuer' THEN 'issue_learning_credential'
+      ELSE 'revoke_learning_credential' END);
+    RETURN role_id;
+  END IF;
+  IF p_code = 'organization_administrator' THEN
+    IF p_scope_kind IS DISTINCT FROM 'organization' THEN
+      RAISE EXCEPTION 'scope is not valid' USING ERRCODE = 'check_violation';
+    END IF;
+    role_id := becomuna_auth.ensure_role('organization_administrator', 'Organization administrator');
+    PERFORM becomuna_auth.ensure_role_permission(role_id, 'manage_organization');
+    PERFORM becomuna_auth.ensure_role_permission(role_id, 'manage_completion');
+    PERFORM becomuna_auth.ensure_role_permission(role_id, 'manage_supervision');
+    PERFORM becomuna_auth.ensure_role_permission(role_id, 'manage_devices');
+    PERFORM becomuna_auth.ensure_role_permission(role_id, 'read_directory');
+    -- What the registrar, the teacher and the finance role do, anywhere in the
+    -- organization. Never safeguarding, health, support, custody or awards.
+    PERFORM becomuna_auth.ensure_role_permission(role_id, permission) FROM unnest(ARRAY[
+      'read_catalog', 'write_catalog', 'write_enrollment', 'read_attendance', 'write_attendance',
+      'read_academic_record', 'issue_academic_record', 'write_conference', 'write_event',
+      'read_gradebook', 'write_gradebook', 'read_submission', 'record_completion', 'manage_delivery',
+      'read_finance', 'write_finance']) permission;
+    RETURN role_id;
+  END IF;
+  IF p_code = 'partner_administrator' THEN
+    IF p_scope_kind IS DISTINCT FROM 'organization' THEN
+      RAISE EXCEPTION 'scope is not valid' USING ERRCODE = 'check_violation';
+    END IF;
+    role_id := becomuna_auth.ensure_role('partner_administrator', 'Partner administrator');
+    PERFORM becomuna_auth.ensure_role_permission(role_id, 'read_directory');
+    PERFORM becomuna_auth.ensure_role_permission(role_id, 'coordinate_partner');
+    RETURN role_id;
+  END IF;
+  IF p_code = 'registrar' THEN
+    IF p_scope_kind NOT IN ('organization', 'operation', 'site', 'network') THEN
+      RAISE EXCEPTION 'scope is not valid' USING ERRCODE = 'check_violation';
+    END IF;
+    role_id := becomuna_auth.ensure_role('registrar', 'Registrar');
+    PERFORM becomuna_auth.ensure_role_permission(role_id, 'read_directory');
+    PERFORM becomuna_auth.ensure_role_permission(role_id, 'read_catalog');
+    PERFORM becomuna_auth.ensure_role_permission(role_id, 'write_catalog');
+    PERFORM becomuna_auth.ensure_role_permission(role_id, 'write_enrollment');
+    PERFORM becomuna_auth.ensure_role_permission(role_id, 'write_conference');
+    PERFORM becomuna_auth.ensure_role_permission(role_id, 'write_attendance');
+    PERFORM becomuna_auth.ensure_role_permission(role_id, 'read_attendance');
+    PERFORM becomuna_auth.ensure_role_permission(role_id, 'issue_academic_record');
+    PERFORM becomuna_auth.ensure_role_permission(role_id, 'read_academic_record');
+    RETURN role_id;
+  END IF;
+  IF p_code = 'site_leader' THEN
+    IF p_scope_kind IS DISTINCT FROM 'site' THEN
+      RAISE EXCEPTION 'scope is not valid' USING ERRCODE = 'check_violation';
+    END IF;
+    role_id := becomuna_auth.ensure_role('site_leader', 'Site leader');
+    PERFORM becomuna_auth.ensure_role_permission(role_id, 'manage_organization');
+    PERFORM becomuna_auth.ensure_role_permission(role_id, 'manage_devices');
+    -- The same at the site, but for money, which is the organization's.
+    -- site_leader_reaches keeps every one of these to the site.
+    PERFORM becomuna_auth.ensure_role_permission(role_id, permission) FROM unnest(ARRAY[
+      'read_directory', 'read_catalog', 'write_catalog', 'write_enrollment', 'read_attendance',
+      'write_attendance', 'read_academic_record', 'issue_academic_record', 'write_conference', 'write_event',
+      'read_gradebook', 'write_gradebook', 'read_submission', 'record_completion', 'manage_delivery']) permission;
+    RETURN role_id;
+  END IF;
+  IF p_code = 'room_facilitator' THEN
+    IF p_scope_kind NOT IN ('operation', 'site') THEN
+      RAISE EXCEPTION 'scope is not valid' USING ERRCODE = 'check_violation';
+    END IF;
+    role_id := becomuna_auth.ensure_role('room_facilitator', 'Room facilitator');
+    PERFORM becomuna_auth.ensure_role_permission(role_id, 'facilitate_room');
+    PERFORM becomuna_auth.ensure_role_permission(role_id, 'write_presence');
+    -- Opening, running and finishing the sessions they are on the staff of.
+    PERFORM becomuna_auth.ensure_role_permission(role_id, 'manage_delivery');
+    RETURN role_id;
+  END IF;
+  -- Safeguarding, health and support records open only to people given one of
+  -- these, for the whole organization or one program. Each finds learners in
+  -- the directory.
+  IF p_code IN ('safeguarding_team', 'health_staff', 'support_coordinator') THEN
+    IF p_scope_kind IS NULL OR p_scope_kind NOT IN ('organization', 'operation') THEN
+      RAISE EXCEPTION 'scope is not valid' USING ERRCODE = 'check_violation';
+    END IF;
+    role_id := becomuna_auth.ensure_role(p_code, CASE p_code
+      WHEN 'safeguarding_team' THEN 'Safeguarding team'
+      WHEN 'health_staff' THEN 'Health staff'
+      ELSE 'Support coordinator' END);
+    PERFORM becomuna_auth.ensure_role_permission(role_id, permission) FROM unnest(CASE p_code
+      WHEN 'safeguarding_team' THEN ARRAY['read_directory', 'read_custody_status', 'read_safeguarding', 'write_safeguarding']
+      WHEN 'health_staff' THEN ARRAY['read_directory', 'read_student_health', 'write_student_health']
+      ELSE ARRAY['read_directory', 'read_student_support', 'write_student_support'] END) permission;
+    RETURN role_id;
+  END IF;
+  -- Billing, purchases, sales and payouts, for the organization or one program.
+  IF p_code = 'finance' THEN
+    IF p_scope_kind IS NULL OR p_scope_kind NOT IN ('organization', 'operation') THEN
+      RAISE EXCEPTION 'scope is not valid' USING ERRCODE = 'check_violation';
+    END IF;
+    role_id := becomuna_auth.ensure_role('finance', 'Finance');
+    PERFORM becomuna_auth.ensure_role_permission(role_id, 'read_finance');
+    PERFORM becomuna_auth.ensure_role_permission(role_id, 'write_finance');
+    RETURN role_id;
+  END IF;
+  IF p_code = 'teacher' THEN
+    IF p_scope_kind NOT IN ('operation', 'site', 'class') THEN
+      RAISE EXCEPTION 'scope is not valid' USING ERRCODE = 'check_violation';
+    END IF;
+    role_id := becomuna_auth.ensure_role('teacher', 'Teacher');
+    PERFORM becomuna_auth.ensure_role_permission(role_id, 'read_learner');
+    PERFORM becomuna_auth.ensure_role_permission(role_id, 'read_gradebook');
+    PERFORM becomuna_auth.ensure_role_permission(role_id, 'write_gradebook');
+    PERFORM becomuna_auth.ensure_role_permission(role_id, 'read_submission');
+    PERFORM becomuna_auth.ensure_role_permission(role_id, 'record_completion');
+    PERFORM becomuna_auth.ensure_role_permission(role_id, 'write_conference');
+    PERFORM becomuna_auth.ensure_role_permission(role_id, 'write_event');
+    PERFORM becomuna_auth.ensure_role_permission(role_id, 'manage_delivery');
+    RETURN role_id;
+  END IF;
+  IF p_code = 'learner' THEN
+    IF p_scope_kind NOT IN ('operation', 'site', 'class') THEN
+      RAISE EXCEPTION 'scope is not valid' USING ERRCODE = 'check_violation';
+    END IF;
+    role_id := becomuna_auth.ensure_role('learner', 'Learner');
+    PERFORM becomuna_auth.ensure_role_permission(role_id, 'read_learner');
+    RETURN role_id;
+  END IF;
+  IF p_code = 'guardian' THEN
+    IF p_scope_kind NOT IN ('organization', 'operation') THEN
+      RAISE EXCEPTION 'scope is not valid' USING ERRCODE = 'check_violation';
+    END IF;
+    role_id := becomuna_auth.ensure_role('guardian', 'Guardian');
+    PERFORM becomuna_auth.ensure_role_permission(role_id, 'guardian_relationship');
+    RETURN role_id;
+  END IF;
+  RAISE EXCEPTION 'operation is not valid' USING ERRCODE = 'check_violation';
+END $function$;
+
+SELECT becomuna_auth.ensure_role_permission(role.id, 'manage_delivery')
+FROM public.roles role WHERE role.code = 'room_facilitator';
+
+-- Staff of another class who also teach may manage a session's online meeting.
+-- A room facilitator manages only the meetings of their own classes.
+CREATE OR REPLACE FUNCTION becomuna_auth.class_session_native_meeting_manager(
+  p_actor uuid,p_occurrence uuid,p_operation uuid
+) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT EXISTS(
+      SELECT 1 FROM public.session_staff ss
+      WHERE ss.session_id=p_occurrence AND ss.person_id=p_actor
+        AND ss.role IN ('teacher','instructor','facilitator'))
+    OR EXISTS(
+      SELECT 1 FROM public.class_sessions s JOIN public.class_staff_assignments a ON a.class_id=s.class_id
+      WHERE s.id=p_occurrence AND a.person_id=p_actor AND a.role IN ('teacher','instructor','facilitator')
+        AND a.valid_from<=clock_timestamp() AND (a.valid_to IS NULL OR a.valid_to>clock_timestamp()))
+    OR EXISTS(
+      SELECT 1 FROM public.class_sessions s JOIN public.classes c ON c.id=s.class_id
+      WHERE s.id=p_occurrence
+        AND becomuna_auth.has_role_permission(p_operation,c.deployment_id,c.id,'manage_delivery')
+        AND becomuna_auth.has_role_permission(p_operation,c.deployment_id,c.id,'read_gradebook'));
+$$;
+
+-- The school's calendar that holds its classes, in its own time zone when it
+-- has one. A new school has none until its first class needs it, and could not
+-- schedule that class. The key is the one the school's closures use.
+CREATE FUNCTION becomuna_auth.class_calendar_id(p_operation uuid)
+RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_zone text := becomuna_auth.school_office_timezone(p_operation); v_calendar uuid;
+BEGIN
+  SELECT c.id INTO v_calendar FROM calendars c
+  WHERE c.operation_id=p_operation AND c.owner_person_id IS NULL
+  ORDER BY (c.timezone=v_zone) DESC,c.id LIMIT 1;
+  IF v_calendar IS NULL THEN
+    v_calendar := md5('school-calendar:'||p_operation::text||':'||v_zone)::uuid;
+    INSERT INTO calendars(id,operation_id,name,timezone,owner_person_id)
+    VALUES(v_calendar,p_operation,'School calendar',v_zone,NULL) ON CONFLICT DO NOTHING;
+  END IF;
+  RETURN v_calendar;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.class_calendar_id(uuid) FROM PUBLIC;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.place_class(p_session uuid, p_digest text, p_deployment uuid, p_class uuid, p_title text, p_delivery_mode text, p_capacity integer, p_starts timestamp with time zone, p_ends timestamp with time zone, p_session_count integer, p_session_ids uuid[], p_event_ids uuid[])
+ RETURNS TABLE(class_id uuid, deployment_id uuid, delivery_mode text, session_count integer, state text, capacity integer)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+#variable_conflict use_column
+
+DECLARE
+  actor_id uuid;
+  dep deployments%ROWTYPE;
+  calendar_id uuid;
+  v_zone text;
+  existing classes%ROWTYPE;
+  placed integer;
+  i integer;
+BEGIN
+  SELECT * INTO dep FROM deployments WHERE id = p_deployment;
+  IF dep.id IS NULL THEN
+    RAISE EXCEPTION 'catalog action not authorized' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  actor_id := becomuna_auth.require_operation_actor(p_session, p_digest, dep.operation_id, dep.id, NULL, 'write_catalog');
+  IF dep.state <> 'active' OR btrim(p_title) = '' OR p_capacity IS NOT NULL AND p_capacity < 1 THEN
+    RAISE EXCEPTION 'class placement is invalid' USING ERRCODE = 'check_violation';
+  END IF;
+  IF becomuna_auth.operating_authorization_for(dep.operation_id, dep.id) IS NULL THEN
+    RAISE EXCEPTION 'operating authorization is required' USING ERRCODE = 'check_violation';
+  END IF;
+  IF p_delivery_mode = 'self_paced' THEN
+    IF p_session_count <> 0 OR cardinality(p_session_ids) <> 0 OR cardinality(p_event_ids) <> 0 THEN
+      RAISE EXCEPTION 'self-paced class has no sessions' USING ERRCODE = 'check_violation';
+    END IF;
+  ELSIF p_delivery_mode NOT IN ('onsite', 'online_live', 'blended', 'facilitated')
+     OR p_session_count < 0
+     OR cardinality(p_session_ids) <> p_session_count
+     OR cardinality(p_event_ids) <> p_session_count
+     OR p_starts IS NULL OR p_ends IS NULL OR p_ends <= p_starts THEN
+    RAISE EXCEPTION 'session placement does not match the class' USING ERRCODE = 'check_violation';
+  ELSE
+    -- The organization's calendar in the program's own time zone, when it has
+    -- one. A person's calendar never holds a class.
+    v_zone := becomuna_auth.school_office_timezone(dep.operation_id);
+    PERFORM becomuna_auth.class_calendar_id(dep.operation_id);
+    SELECT c.id, c.timezone INTO calendar_id, v_zone FROM calendars c
+    WHERE c.operation_id = dep.operation_id AND c.owner_person_id IS NULL
+    ORDER BY (c.timezone = v_zone) DESC, c.id LIMIT 1;
+    -- Days are counted on that calendar's clock, so a class at 3 PM stays at
+    -- 3 PM when clocks change.
+    IF calendar_id IS NOT NULL AND p_session_count > 0
+       AND ((p_starts AT TIME ZONE v_zone) + (p_session_count - 1) * interval '1 day') AT TIME ZONE v_zone
+         + interval '1 hour' > p_ends THEN
+      RAISE EXCEPTION 'session placement does not match the class' USING ERRCODE = 'check_violation';
+    END IF;
+  END IF;
+  SELECT * INTO existing FROM classes WHERE id = p_class;
+  IF NOT FOUND THEN
+    INSERT INTO classes (id, deployment_id, title, state, delivery_mode, capacity, starts_at, ends_at)
+    VALUES (p_class, dep.id, p_title, 'active', p_delivery_mode, p_capacity, p_starts, p_ends);
+  ELSIF existing.deployment_id <> dep.id OR existing.title <> p_title OR existing.delivery_mode <> p_delivery_mode
+     OR existing.capacity IS DISTINCT FROM p_capacity OR existing.state <> 'active'
+     OR existing.starts_at IS DISTINCT FROM p_starts OR existing.ends_at IS DISTINCT FROM p_ends THEN
+    RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
+  END IF;
+  -- Class scope identity is not an access grant; create it atomically with placement.
+  INSERT INTO entity_refs(id,kind,class_id)
+  VALUES(gen_random_uuid(),'class',p_class)
+  ON CONFLICT (class_id) WHERE class_id IS NOT NULL DO NOTHING;
+  SELECT count(*) INTO placed FROM class_sessions WHERE class_id = p_class;
+  IF placed <> 0 AND placed <> p_session_count THEN
+    RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
+  END IF;
+  IF p_session_count > 0 AND placed = 0 THEN
+    IF calendar_id IS NULL THEN
+      RAISE EXCEPTION 'operation calendar is required' USING ERRCODE = 'check_violation';
+    END IF;
+    FOR i IN 1..p_session_count LOOP
+      INSERT INTO calendar_events (id, calendar_id, title, kind, starts_at, ends_at, state)
+      VALUES (
+        p_event_ids[i], calendar_id, p_title || ' session ' || i, 'instruction',
+        ((p_starts AT TIME ZONE v_zone) + (i - 1) * interval '1 day') AT TIME ZONE v_zone,
+        ((p_starts AT TIME ZONE v_zone) + (i - 1) * interval '1 day') AT TIME ZONE v_zone + interval '1 hour',
+        'scheduled'
+      );
+      INSERT INTO class_sessions (id, class_id, delivery_mode, event_id, state)
+      VALUES (p_session_ids[i], p_class, p_delivery_mode, p_event_ids[i], 'scheduled');
+    END LOOP;
+  END IF;
+  RETURN QUERY
+  SELECT p_class, dep.id, p_delivery_mode, p_session_count, 'active'::text, p_capacity;
+END $function$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.instruction_schedule_occurrence(
+ p_session uuid,p_digest text,p_class uuid,p_occurrence uuid,p_event uuid,p_calendar uuid,
+ p_title text,p_start timestamptz,p_end timestamptz,p_organization uuid,p_operation uuid
+) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE c classes%ROWTYPE; d deployments%ROWTYPE; cal calendars%ROWTYPE;
+ prior class_sessions%ROWTYPE; ev calendar_events%ROWTYPE;
+BEGIN
+ PERFORM becomuna_auth.require_command_actor(p_session,p_digest);
+ SELECT * INTO c FROM classes WHERE id=p_class FOR UPDATE;
+ SELECT * INTO d FROM deployments WHERE id=c.deployment_id;
+ IF c.id IS NULL OR d.operation_id IS DISTINCT FROM p_operation OR NOT EXISTS(
+  SELECT 1 FROM operations o WHERE o.id=d.operation_id AND o.operator_id=p_organization
+ ) THEN RAISE EXCEPTION 'class not authorized' USING ERRCODE='insufficient_privilege'; END IF;
+ PERFORM becomuna_auth.require_operation_actor(p_session,p_digest,d.operation_id,d.id,c.id,'write_catalog');
+ p_calendar:=coalesce(p_calendar,becomuna_auth.class_calendar_id(d.operation_id));
+ SELECT * INTO cal FROM calendars WHERE id=p_calendar AND operation_id=d.operation_id;
+ IF cal.id IS NULL THEN RAISE EXCEPTION 'calendar not authorized' USING ERRCODE='insufficient_privilege'; END IF;
+ IF c.state NOT IN ('planned','active') OR c.delivery_mode='self_paced'
+   OR d.state NOT IN ('planned','active') OR p_start IS NULL OR p_end IS NULL OR p_end<=p_start
+   OR p_title IS NULL OR btrim(p_title)='' OR p_start<c.starts_at OR p_end>c.ends_at
+   OR p_start<d.starts_at OR p_end>d.ends_at THEN
+   RAISE EXCEPTION 'occurrence unavailable' USING ERRCODE='check_violation';
+ END IF;
+ SELECT * INTO prior FROM class_sessions WHERE id=p_occurrence;
+ IF prior.id IS NOT NULL THEN
+  SELECT * INTO ev FROM calendar_events WHERE id=prior.event_id;
+  IF prior.class_id=c.id AND prior.event_id=p_event AND ev.calendar_id=cal.id
+    AND ev.title=p_title AND ev.starts_at=p_start AND ev.ends_at=p_end THEN RETURN prior.id; END IF;
+  RAISE EXCEPTION 'occurrence replay mismatch' USING ERRCODE='unique_violation';
+ END IF;
+ IF EXISTS(
+  SELECT 1 FROM class_sessions cs JOIN calendar_events e ON e.id=cs.event_id
+  WHERE cs.class_id=c.id AND cs.state IN ('scheduled','in_progress')
+   AND e.state='scheduled' AND e.starts_at<p_end AND e.ends_at>p_start
+ ) THEN RAISE EXCEPTION 'class occurrence overlaps' USING ERRCODE='unique_violation'; END IF;
+ IF NOT EXISTS(
+  SELECT 1 FROM class_staff_assignments a WHERE a.class_id=c.id
+   AND a.role IN ('teacher','instructor','facilitator')
+   AND a.valid_from<=p_start AND (a.valid_to IS NULL OR a.valid_to>=p_end)
+ ) THEN RAISE EXCEPTION 'session staffing unavailable' USING ERRCODE='check_violation'; END IF;
+ INSERT INTO calendar_events(id,calendar_id,title,kind,starts_at,ends_at,state)
+ VALUES(p_event,cal.id,p_title,'instruction',p_start,p_end,'scheduled');
+ INSERT INTO class_sessions(id,class_id,delivery_mode,event_id,state)
+ VALUES(p_occurrence,c.id,c.delivery_mode,p_event,'scheduled');
+ INSERT INTO session_staff(id,session_id,person_id,role)
+ SELECT gen_random_uuid(),p_occurrence,a.person_id,a.role
+ FROM class_staff_assignments a
+ WHERE a.class_id=c.id AND a.role IN ('teacher','instructor','facilitator','assistant')
+  AND a.valid_from<=p_start AND (a.valid_to IS NULL OR a.valid_to>=p_end)
+ ON CONFLICT (session_id,person_id,role) DO NOTHING;
+ RETURN p_occurrence;
+END $$;
+
+-- forward/0309-course-records.sql
+-- 0309-course-records: what a course teaches, how, and with what work, as
+-- records of the course version instead of a part of its import record.
+-- 1. Tables for learning goals, ways to teach the course and their sessions,
+--    planned assignments and quizzes, and recommended grading.
+-- 2. An import writes them. Quizzes go to the question bank as drafts, and
+--    publishing the course publishes them.
+-- 3. course_version_plan builds the plan from the records in the shape it had,
+--    so every read of it stays as it is.
+-- 4. Every course imported so far is copied, published ones included. A plan
+--    that would read differently afterwards stops the migration.
+-- The import record stays as evidence of what was uploaded and still decides
+-- which of its files a course waits for.
+
+-- ---------------------------------------------------------------------------
+-- 1. Records of a course version.
+-- ---------------------------------------------------------------------------
+CREATE TABLE public.lesson_objectives (
+  lesson_id uuid NOT NULL REFERENCES public.lessons(id),
+  position integer NOT NULL CHECK (position>=1),
+  body text NOT NULL CHECK (length(body) BETWEEN 1 AND 2000),
+  competency_version_id uuid REFERENCES public.competency_versions(id),
+  PRIMARY KEY (lesson_id,position)
+);
+CREATE INDEX lesson_objectives_competency_idx ON public.lesson_objectives(competency_version_id)
+  WHERE competency_version_id IS NOT NULL;
+COMMENT ON TABLE public.lesson_objectives IS 'What a learner can do after a lesson, one goal per row';
+
+CREATE TABLE public.course_delivery_plans (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  course_version_id uuid NOT NULL REFERENCES public.course_versions(id),
+  key text NOT NULL CHECK (key ~ '^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$'),
+  position integer NOT NULL CHECK (position>=1),
+  mode text NOT NULL CHECK (mode IN ('onsite','online_live','self_paced','blended','facilitated')),
+  required_asset_keys text[] NOT NULL DEFAULT '{}',
+  optional_asset_keys text[] NOT NULL DEFAULT '{}',
+  UNIQUE (course_version_id,key),
+  UNIQUE (course_version_id,position)
+);
+COMMENT ON TABLE public.course_delivery_plans IS 'One way to teach a course version';
+
+CREATE TABLE public.course_plan_sessions (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  delivery_plan_id uuid NOT NULL REFERENCES public.course_delivery_plans(id),
+  key text NOT NULL CHECK (key ~ '^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$'),
+  position integer NOT NULL CHECK (position>=1),
+  title text NOT NULL CHECK (length(title) BETWEEN 1 AND 300),
+  minutes integer NOT NULL CHECK (minutes BETWEEN 1 AND 1440),
+  UNIQUE (delivery_plan_id,key),
+  UNIQUE (delivery_plan_id,position)
+);
+COMMENT ON TABLE public.course_plan_sessions IS 'A planned session of one way to teach a course, without a date';
+
+CREATE TABLE public.course_plan_session_lessons (
+  session_id uuid NOT NULL REFERENCES public.course_plan_sessions(id),
+  lesson_id uuid NOT NULL REFERENCES public.lessons(id),
+  position integer NOT NULL CHECK (position>=1),
+  PRIMARY KEY (session_id,lesson_id)
+);
+CREATE INDEX course_plan_session_lessons_lesson_idx ON public.course_plan_session_lessons(lesson_id);
+
+-- planned_id is the same in every version and course of a package that has the
+-- assignment, so a class is never given it twice.
+CREATE TABLE public.lesson_planned_assignments (
+  lesson_id uuid NOT NULL REFERENCES public.lessons(id),
+  key text NOT NULL CHECK (key ~ '^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$'),
+  position integer NOT NULL CHECK (position>=1),
+  planned_id uuid NOT NULL,
+  title text NOT NULL CHECK (length(title) BETWEEN 1 AND 300),
+  instructions text NOT NULL CHECK (length(instructions) BETWEEN 1 AND 12000),
+  points numeric NOT NULL CHECK (points>0 AND points<=1000000),
+  grade_category text CHECK (grade_category ~ '^[a-z0-9][a-z0-9-]{0,39}$'),
+  rubric jsonb CHECK (jsonb_typeof(rubric)='array'),
+  PRIMARY KEY (lesson_id,key),
+  UNIQUE (lesson_id,position)
+);
+COMMENT ON TABLE public.lesson_planned_assignments IS 'Work a lesson calls for that a person hands in';
+
+-- The questions are the form's own, in its order, and are kept in the bank.
+CREATE TABLE public.lesson_planned_assessments (
+  lesson_id uuid NOT NULL REFERENCES public.lessons(id),
+  key text NOT NULL CHECK (key ~ '^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$'),
+  position integer NOT NULL CHECK (position>=1),
+  assessment_version_id uuid NOT NULL REFERENCES public.assessment_versions(id),
+  purpose text NOT NULL CHECK (purpose IN ('assessed','formative')),
+  grade_category text CHECK (grade_category ~ '^[a-z0-9][a-z0-9-]{0,39}$'),
+  question_keys text[] NOT NULL CHECK (cardinality(question_keys) BETWEEN 1 AND 99),
+  PRIMARY KEY (lesson_id,key),
+  UNIQUE (lesson_id,position),
+  CHECK (purpose='assessed' OR grade_category IS NULL)
+);
+CREATE INDEX lesson_planned_assessments_version_idx ON public.lesson_planned_assessments(assessment_version_id);
+COMMENT ON TABLE public.lesson_planned_assessments IS 'A quiz or test a lesson calls for';
+
+CREATE TABLE public.course_grading_plans (
+  course_version_id uuid PRIMARY KEY REFERENCES public.course_versions(id),
+  rules jsonb NOT NULL CHECK (jsonb_typeof(rules)='object')
+);
+COMMENT ON TABLE public.course_grading_plans IS 'The grading rules a course recommends to its classes';
+
+ALTER TABLE public.lesson_objectives ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.course_delivery_plans ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.course_plan_sessions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.course_plan_session_lessons ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.lesson_planned_assignments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.lesson_planned_assessments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.course_grading_plans ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.lesson_objectives,public.course_delivery_plans,public.course_plan_sessions,
+  public.course_plan_session_lessons,public.lesson_planned_assignments,
+  public.lesson_planned_assessments,public.course_grading_plans FROM PUBLIC,becomuna_app;
+
+-- ---------------------------------------------------------------------------
+-- 2. Write the records of one compiled course.
+-- ---------------------------------------------------------------------------
+-- For an import and for the copy below; the caller has decided who may.
+CREATE FUNCTION becomuna_auth.store_course_records(p_course_version uuid,p_course jsonb) RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE
+  publisher uuid; lesson jsonb; quiz jsonb; quiz_place bigint; item jsonb; delivery jsonb;
+  delivery_place bigint; planned jsonb; planned_place bigint; plan_id uuid; session_id uuid; bank uuid;
+BEGIN
+  SELECT c.publisher_id INTO STRICT publisher FROM course_versions v JOIN courses c ON c.id=v.course_id
+    WHERE v.id=p_course_version;
+  IF p_course->'grading' IS NOT NULL THEN
+    INSERT INTO course_grading_plans(course_version_id,rules) VALUES(p_course_version,p_course->'grading');
+  END IF;
+  bank:=(p_course#>>'{itemBank,id}')::uuid;
+  IF bank IS NOT NULL THEN
+    -- Two courses of one package can share a lesson and its quizzes.
+    PERFORM pg_advisory_xact_lock(hashtextextended('curriculum-item-bank/'||bank::text,0));
+    INSERT INTO item_banks(id,owner_id,name) VALUES(bank,publisher,p_course#>>'{itemBank,title}')
+      ON CONFLICT(id) DO NOTHING;
+    IF NOT EXISTS(SELECT 1 FROM item_banks b WHERE b.id=bank AND b.owner_id=publisher) THEN
+      RAISE EXCEPTION 'curriculum assessments unavailable' USING ERRCODE='insufficient_privilege';
+    END IF;
+  END IF;
+  FOR lesson IN
+    SELECT l.value FROM jsonb_array_elements(p_course->'units') u
+      CROSS JOIN LATERAL jsonb_array_elements(u.value->'lessons') l
+  LOOP
+    INSERT INTO lesson_objectives(lesson_id,position,body)
+      SELECT (lesson->>'id')::uuid,o.ordinality,o.value
+        FROM jsonb_array_elements_text(coalesce(lesson->'objectives','[]'::jsonb)) WITH ORDINALITY o;
+    INSERT INTO lesson_planned_assignments(lesson_id,key,position,planned_id,title,instructions,points,grade_category,rubric)
+      SELECT (lesson->>'id')::uuid,a.value->>'externalKey',a.ordinality,(a.value->>'id')::uuid,a.value->>'title',
+             a.value->>'instructions',(a.value->>'points')::numeric,a.value->>'gradeCategory',a.value->'rubric'
+        FROM jsonb_array_elements(coalesce(lesson->'assignments','[]'::jsonb)) WITH ORDINALITY a;
+    FOR quiz,quiz_place IN
+      SELECT q.value,q.ordinality FROM jsonb_array_elements(coalesce(lesson->'assessments','[]'::jsonb)) WITH ORDINALITY q
+    LOOP
+      -- The ids come from the content, so a quiz that is there is the same one.
+      IF NOT EXISTS(SELECT 1 FROM assessment_versions v WHERE v.id=(quiz->>'assessmentVersionId')::uuid) THEN
+        FOR item IN SELECT i.value FROM jsonb_array_elements(quiz->'items') i LOOP
+          CONTINUE WHEN EXISTS(SELECT 1 FROM item_versions v WHERE v.id=(item->>'itemVersionId')::uuid);
+          INSERT INTO assessment_items(id,bank_id,kind) VALUES((item->>'itemId')::uuid,bank,item->>'kind');
+          INSERT INTO item_versions(id,item_id,revision,prompt,max_points,state)
+            VALUES((item->>'itemVersionId')::uuid,(item->>'itemId')::uuid,1,item->'prompt',
+              (item->>'maxPoints')::numeric,'draft');
+          INSERT INTO item_secure_keys(id,item_version_id,scoring_key)
+            VALUES((item->>'keyId')::uuid,(item->>'itemVersionId')::uuid,item->'scoringKey');
+        END LOOP;
+        INSERT INTO assessments(id,owner_id,title)
+          VALUES((quiz->>'assessmentId')::uuid,publisher,quiz->>'title');
+        INSERT INTO assessment_versions(id,assessment_id,revision,configuration,state)
+          VALUES((quiz->>'assessmentVersionId')::uuid,(quiz->>'assessmentId')::uuid,1,
+            jsonb_build_object('title',quiz->>'title','delivery','fixed'),'draft');
+        INSERT INTO assessment_version_items(id,assessment_version_id,item_version_id,position)
+          SELECT (i.value->>'versionItemId')::uuid,(quiz->>'assessmentVersionId')::uuid,
+                 (i.value->>'itemVersionId')::uuid,i.ordinality
+            FROM jsonb_array_elements(quiz->'items') WITH ORDINALITY i;
+      END IF;
+      INSERT INTO lesson_planned_assessments(lesson_id,key,position,assessment_version_id,purpose,grade_category,question_keys)
+        VALUES((lesson->>'id')::uuid,quiz->>'externalKey',quiz_place,(quiz->>'assessmentVersionId')::uuid,
+          quiz->>'purpose',quiz->>'gradeCategory',
+          (SELECT array_agg(i.value->>'externalKey' ORDER BY i.ordinality)
+             FROM jsonb_array_elements(quiz->'items') WITH ORDINALITY i));
+    END LOOP;
+  END LOOP;
+  FOR delivery,delivery_place IN
+    SELECT d.value,d.ordinality
+      FROM jsonb_array_elements(coalesce(p_course->'deliveryPlans','[]'::jsonb)) WITH ORDINALITY d
+  LOOP
+    INSERT INTO course_delivery_plans(course_version_id,key,position,mode,required_asset_keys,optional_asset_keys)
+      VALUES(p_course_version,delivery->>'key',delivery_place,delivery->>'mode',
+        ARRAY(SELECT jsonb_array_elements_text(coalesce(delivery->'requiredAssetKeys','[]'::jsonb))),
+        ARRAY(SELECT jsonb_array_elements_text(coalesce(delivery->'optionalAssetKeys','[]'::jsonb))))
+      RETURNING id INTO plan_id;
+    FOR planned,planned_place IN
+      SELECT s.value,s.ordinality FROM jsonb_array_elements(delivery->'sessions') WITH ORDINALITY s
+    LOOP
+      INSERT INTO course_plan_sessions(delivery_plan_id,key,position,title,minutes)
+        VALUES(plan_id,planned->>'key',planned_place,planned->>'title',(planned->>'minutes')::integer)
+        RETURNING id INTO session_id;
+      -- A lesson two units teach is one lesson of the plan and two records.
+      INSERT INTO course_plan_session_lessons(session_id,lesson_id,position)
+        SELECT session_id,(l.value->>'id')::uuid,k.ordinality
+          FROM jsonb_array_elements_text(planned->'lessonKeys') WITH ORDINALITY k
+          CROSS JOIN LATERAL jsonb_array_elements(p_course->'units') u
+          CROSS JOIN LATERAL jsonb_array_elements(u.value->'lessons') l
+         WHERE l.value->>'externalKey'=k.value;
+    END LOOP;
+  END LOOP;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.store_course_records(uuid,jsonb) FROM PUBLIC,becomuna_app;
+
+-- ---------------------------------------------------------------------------
+-- 3. Read them as the plan of a course version.
+-- ---------------------------------------------------------------------------
+-- Internal: it holds answer keys. NULL for a course without a plan.
+CREATE FUNCTION becomuna_auth.course_record_plan(p_course_version uuid) RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+  WITH lesson AS MATERIALIZED (
+    SELECT l.id,l.unit_id,l.position,l.title,
+           (SELECT split_part(r.external_key,'/',6) FROM curriculum_external_refs r WHERE r.lesson_id=l.id LIMIT 1) AS key,
+           (SELECT split_part(r.external_key,'/',4) FROM curriculum_external_refs r WHERE r.lesson_id=l.id LIMIT 1) AS unit_key
+      FROM lessons l JOIN course_units u ON u.id=l.unit_id
+     WHERE u.course_version_id=p_course_version
+  )
+  SELECT jsonb_strip_nulls(jsonb_build_object(
+      'externalKey',(SELECT split_part(r.external_key,'/',2) FROM curriculum_external_refs r
+                      WHERE r.course_version_id=v.id LIMIT 1),
+      'courseId',v.course_id,'courseVersionId',v.id,'title',v.title,'revision',v.revision,
+      'grading',(SELECT g.rules FROM course_grading_plans g WHERE g.course_version_id=v.id)))
+    ||jsonb_build_object(
+      'deliveryPlans',(SELECT coalesce(jsonb_agg(jsonb_build_object('key',d.key,'mode',d.mode,
+          'requiredAssetKeys',to_jsonb(d.required_asset_keys),'optionalAssetKeys',to_jsonb(d.optional_asset_keys),
+          'sessions',(SELECT coalesce(jsonb_agg(jsonb_build_object('key',s.key,'title',s.title,'minutes',s.minutes,
+              'lessonKeys',(SELECT coalesce(jsonb_agg(k.key ORDER BY k.position),'[]'::jsonb)
+                FROM (SELECT DISTINCT lesson.key,x.position FROM course_plan_session_lessons x
+                        JOIN lesson ON lesson.id=x.lesson_id WHERE x.session_id=s.id) k)) ORDER BY s.position),'[]'::jsonb)
+            FROM course_plan_sessions s WHERE s.delivery_plan_id=d.id)) ORDER BY d.position),'[]'::jsonb)
+        FROM course_delivery_plans d WHERE d.course_version_id=v.id),
+      'units',(SELECT coalesce(jsonb_agg(jsonb_build_object('id',u.id,'title',u.title,
+          'externalKey',(SELECT lesson.unit_key FROM lesson WHERE lesson.unit_id=u.id LIMIT 1),
+          'lessons',(SELECT coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object('id',lesson.id,'title',lesson.title,
+              'externalKey',lesson.key,
+              'objectives',(SELECT coalesce(jsonb_agg(o.body ORDER BY o.position),'[]'::jsonb)
+                FROM lesson_objectives o WHERE o.lesson_id=lesson.id),
+              'assignments',(SELECT jsonb_agg(jsonb_build_object('externalKey',a.key,'id',a.planned_id,'title',a.title,
+                  'instructions',a.instructions,'points',a.points,'gradeCategory',a.grade_category,
+                  'rubric',a.rubric) ORDER BY a.position)
+                FROM lesson_planned_assignments a WHERE a.lesson_id=lesson.id),
+              'assessments',(SELECT jsonb_agg(jsonb_build_object('externalKey',q.key,'title',f.title,'purpose',q.purpose,
+                  'gradeCategory',q.grade_category,'assessmentId',f.id,'assessmentVersionId',q.assessment_version_id,
+                  'points',quiz.points,'items',quiz.items) ORDER BY q.position)
+                FROM lesson_planned_assessments q
+                JOIN assessment_versions fv ON fv.id=q.assessment_version_id
+                JOIN assessments f ON f.id=fv.assessment_id
+                CROSS JOIN LATERAL (
+                  SELECT trim_scale(sum(iv.max_points)) AS points,jsonb_agg(jsonb_build_object(
+                      'externalKey',q.question_keys[n.place],'versionItemId',n.id,'itemId',iv.item_id,
+                      'itemVersionId',iv.id,'keyId',k.id,'kind',bi.kind,'prompt',iv.prompt,
+                      'maxPoints',trim_scale(iv.max_points),'scoringKey',k.scoring_key) ORDER BY n.place) AS items
+                    FROM (SELECT vi.*,row_number() OVER (ORDER BY vi.position) AS place
+                            FROM assessment_version_items vi WHERE vi.assessment_version_id=q.assessment_version_id) n
+                    JOIN item_versions iv ON iv.id=n.item_version_id
+                    JOIN assessment_items bi ON bi.id=iv.item_id
+                    JOIN item_secure_keys k ON k.item_version_id=iv.id) quiz
+               WHERE q.lesson_id=lesson.id))) ORDER BY lesson.position),'[]'::jsonb)
+            FROM lesson WHERE lesson.unit_id=u.id)) ORDER BY u.position),'[]'::jsonb)
+        FROM course_units u WHERE u.course_version_id=v.id))
+    FROM course_versions v
+   WHERE v.id=p_course_version AND (
+     EXISTS(SELECT 1 FROM course_delivery_plans d WHERE d.course_version_id=v.id)
+     OR EXISTS(SELECT 1 FROM course_grading_plans g WHERE g.course_version_id=v.id)
+     OR EXISTS(SELECT 1 FROM lesson JOIN lesson_objectives o ON o.lesson_id=lesson.id)
+     OR EXISTS(SELECT 1 FROM lesson JOIN lesson_planned_assignments a ON a.lesson_id=lesson.id)
+     OR EXISTS(SELECT 1 FROM lesson JOIN lesson_planned_assessments q ON q.lesson_id=lesson.id))
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.course_record_plan(uuid) FROM PUBLIC,becomuna_app;
+
+-- ---------------------------------------------------------------------------
+-- 4. Copy every course imported so far, and compare before anything reads it.
+-- ---------------------------------------------------------------------------
+DO $$
+DECLARE imported record; was jsonb; now_is jsonb;
+BEGIN
+  FOR imported IN
+    SELECT DISTINCT v.id FROM public.course_versions v
+      JOIN public.curriculum_external_refs r ON r.course_version_id=v.id
+      JOIN public.curriculum_imports i ON i.id=r.import_id AND i.format='curriculum-plan/v1' AND i.state='imported'
+     ORDER BY v.id
+  LOOP
+    was:=becomuna_auth.course_version_plan(imported.id);
+    IF was IS NULL THEN CONTINUE; END IF;
+    PERFORM becomuna_auth.store_course_records(imported.id,was);
+    now_is:=becomuna_auth.course_record_plan(imported.id);
+    -- Only what no read takes from the plan is left out: the files each lesson
+    -- lists, the activities and guides, which have records of their own, the
+    -- bank, and the course code. An old plan without goals has none.
+    was:=(was-'itemBank'-'code'-'plannedAssetKeys')||jsonb_build_object(
+      'deliveryPlans',coalesce(was->'deliveryPlans','[]'::jsonb),
+      'units',(SELECT jsonb_agg(u.value||jsonb_build_object('lessons',
+          (SELECT jsonb_agg(jsonb_build_object('objectives','[]'::jsonb)
+              ||(l.value-'plannedAssetKeys'-'activities'-'teacherGuide') ORDER BY l.ordinality)
+             FROM jsonb_array_elements(u.value->'lessons') WITH ORDINALITY l)) ORDER BY u.ordinality)
+        FROM jsonb_array_elements(was->'units') WITH ORDINALITY u));
+    IF now_is IS DISTINCT FROM was THEN
+      RAISE EXCEPTION 'course version % would read differently from its records',imported.id
+        USING ERRCODE='check_violation';
+    END IF;
+  END LOOP;
+END $$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.course_version_plan(p_course_version uuid) RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+  SELECT becomuna_auth.course_record_plan(p_course_version)
+$$;
+
+-- ---------------------------------------------------------------------------
+-- 5. A course that is no longer a draft does not change.
+-- ---------------------------------------------------------------------------
+CREATE FUNCTION becomuna_auth.guard_course_records() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE held jsonb; version uuid;
+BEGIN
+  FOR held IN SELECT x FROM unnest(ARRAY[
+    CASE WHEN TG_OP<>'INSERT' THEN to_jsonb(OLD) END,
+    CASE WHEN TG_OP<>'DELETE' THEN to_jsonb(NEW) END]) x WHERE x IS NOT NULL
+  LOOP
+    version:=CASE TG_ARGV[0]
+      WHEN 'version' THEN (held->>'course_version_id')::uuid
+      WHEN 'lesson' THEN (SELECT u.course_version_id FROM lessons l JOIN course_units u ON u.id=l.unit_id
+        WHERE l.id=(held->>'lesson_id')::uuid)
+      WHEN 'plan' THEN (SELECT d.course_version_id FROM course_delivery_plans d
+        WHERE d.id=(held->>'delivery_plan_id')::uuid)
+      WHEN 'session' THEN (SELECT d.course_version_id FROM course_plan_sessions s
+        JOIN course_delivery_plans d ON d.id=s.delivery_plan_id WHERE s.id=(held->>'session_id')::uuid)
+    END;
+    IF NOT EXISTS(SELECT 1 FROM course_versions v WHERE v.id=version AND v.state='draft') THEN
+      RAISE EXCEPTION 'a published course cannot change' USING ERRCODE='check_violation';
+    END IF;
+  END LOOP;
+  IF TG_OP='DELETE' THEN RETURN OLD; END IF;
+  IF TG_ARGV[0]='plan' AND EXISTS(SELECT 1 FROM course_delivery_plans d
+    WHERE d.id=(held->>'delivery_plan_id')::uuid AND d.mode='self_paced') THEN
+    RAISE EXCEPTION 'a self-paced course has no sessions' USING ERRCODE='check_violation';
+  END IF;
+  IF TG_ARGV[0]='session' AND NOT EXISTS(SELECT 1 FROM lessons l JOIN course_units u ON u.id=l.unit_id
+    WHERE l.id=(held->>'lesson_id')::uuid AND u.course_version_id=version) THEN
+    RAISE EXCEPTION 'a session teaches the lessons of its own course' USING ERRCODE='check_violation';
+  END IF;
+  RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.guard_course_records() FROM PUBLIC,becomuna_app;
+CREATE TRIGGER lesson_objectives_draft BEFORE INSERT OR UPDATE OR DELETE ON public.lesson_objectives
+  FOR EACH ROW EXECUTE FUNCTION becomuna_auth.guard_course_records('lesson');
+CREATE TRIGGER lesson_planned_assignments_draft BEFORE INSERT OR UPDATE OR DELETE ON public.lesson_planned_assignments
+  FOR EACH ROW EXECUTE FUNCTION becomuna_auth.guard_course_records('lesson');
+CREATE TRIGGER lesson_planned_assessments_draft BEFORE INSERT OR UPDATE OR DELETE ON public.lesson_planned_assessments
+  FOR EACH ROW EXECUTE FUNCTION becomuna_auth.guard_course_records('lesson');
+CREATE TRIGGER course_delivery_plans_draft BEFORE INSERT OR UPDATE OR DELETE ON public.course_delivery_plans
+  FOR EACH ROW EXECUTE FUNCTION becomuna_auth.guard_course_records('version');
+CREATE TRIGGER course_grading_plans_draft BEFORE INSERT OR UPDATE OR DELETE ON public.course_grading_plans
+  FOR EACH ROW EXECUTE FUNCTION becomuna_auth.guard_course_records('version');
+CREATE TRIGGER course_plan_sessions_draft BEFORE INSERT OR UPDATE OR DELETE ON public.course_plan_sessions
+  FOR EACH ROW EXECUTE FUNCTION becomuna_auth.guard_course_records('plan');
+CREATE TRIGGER course_plan_session_lessons_draft BEFORE INSERT OR UPDATE OR DELETE ON public.course_plan_session_lessons
+  FOR EACH ROW EXECUTE FUNCTION becomuna_auth.guard_course_records('session');
+
+-- ---------------------------------------------------------------------------
+-- 6. Publishing a course publishes its quizzes.
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION becomuna_auth.publish_curriculum_assessments(
+  p_session uuid,p_digest text,p_operation uuid,p_course_version uuid
+) RETURNS integer
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE publisher uuid; form uuid; item uuid; published integer:=0;
+BEGIN
+  PERFORM becomuna_auth.require_operation_actor(p_session,p_digest,p_operation,NULL,NULL,'write_catalog');
+  SELECT o.operator_id INTO publisher FROM public.operations o
+    JOIN public.courses c ON c.publisher_id=o.operator_id
+    JOIN public.course_versions v ON v.course_id=c.id
+    WHERE o.id=p_operation AND o.status='active' AND v.id=p_course_version AND v.state='published';
+  IF publisher IS NULL THEN
+    RAISE EXCEPTION 'curriculum assessments unavailable' USING ERRCODE='insufficient_privilege';
+  END IF;
+  FOR form IN
+    SELECT v.id FROM public.assessment_versions v
+     WHERE v.state='draft' AND v.id IN (
+       SELECT q.assessment_version_id FROM public.lesson_planned_assessments q
+         JOIN public.lessons l ON l.id=q.lesson_id JOIN public.course_units u ON u.id=l.unit_id
+        WHERE u.course_version_id=p_course_version)
+     ORDER BY v.id FOR UPDATE
+  LOOP
+    FOR item IN
+      SELECT vi.item_version_id FROM public.assessment_version_items vi
+       WHERE vi.assessment_version_id=form ORDER BY vi.item_version_id
+    LOOP
+      PERFORM becomuna_auth.publish_assessment_item(p_session,p_digest,item);
+    END LOOP;
+    PERFORM becomuna_auth.publish_assessment_form(p_session,p_digest,form);
+    published:=published+1;
+  END LOOP;
+  RETURN published;
+END $$;
+
+-- ---------------------------------------------------------------------------
+-- 7. An import writes the records, and a discard removes them.
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION becomuna_auth.scaffold_curriculum_plan(
+  p_session uuid,p_digest text,p_operation uuid,p_import uuid,
+  p_source_asset uuid,p_source_digest text,p_rights_grant uuid,
+  p_plan jsonb,p_compiled jsonb
+) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $fn$
+DECLARE
+  actor_id uuid;
+  publisher uuid;
+  package_key text;
+  source_system_key text;
+  plan_revision integer;
+  prior curriculum_imports%ROWTYPE;
+  latest curriculum_imports%ROWTYPE;
+  receipt jsonb;
+  course jsonb;
+  unit jsonb;
+  lesson jsonb;
+  activity jsonb;
+  course_key text;
+  lesson_key text;
+  course_id uuid;
+  version_id uuid;
+  authored record;
+BEGIN
+  actor_id:=becomuna_auth.require_operation_actor(
+    p_session,p_digest,p_operation,NULL,NULL,'write_catalog');
+  SELECT o.operator_id INTO publisher FROM operations o
+    WHERE o.id=p_operation AND o.status='active';
+  -- Scope cannot be supplied by the caller's plan; require organization authority.
+  IF publisher IS NULL
+    OR NOT becomuna_auth.actor_has_organization_permission(publisher,'write_catalog')
+    OR NOT becomuna_auth.knowledge_source_rights_valid(
+      publisher,p_source_asset,p_source_digest,p_rights_grant)
+    OR NOT EXISTS(SELECT 1 FROM assets a WHERE a.id=p_source_asset
+      AND a.mime_type='application/json') THEN
+    RAISE EXCEPTION 'curriculum import unavailable' USING ERRCODE='insufficient_privilege';
+  END IF;
+  PERFORM becomuna_auth.require_curriculum_record_workspace(publisher);
+  PERFORM becomuna_auth.require_curriculum_managed_assets(publisher,
+    jsonb_build_array(jsonb_build_object('assetId',p_source_asset,'digest',p_source_digest,
+      'rightsGrantId',p_rights_grant,'operationId',p_operation)));
+  IF p_import IS NULL OR p_source_digest IS NULL
+    OR p_source_digest !~ '^[a-f0-9]{64}$'
+    OR p_plan IS NULL OR p_compiled IS NULL
+    OR octet_length(p_plan::text)>8000000 OR octet_length(p_compiled::text)>16000000
+    OR p_plan->>'schemaVersion' IS DISTINCT FROM 'curriculum-plan/v1'
+    OR COALESCE(p_plan->>'revision','') !~ '^[1-9][0-9]{0,8}$'
+    OR p_compiled->>'revision' IS DISTINCT FROM p_plan->>'revision'
+    OR p_compiled->>'structurallyComplete' IS DISTINCT FROM 'true'
+    OR p_compiled->>'persisted' IS DISTINCT FROM 'false'
+    OR p_compiled->>'publicationAuthorized' IS DISTINCT FROM 'false'
+    OR COALESCE(p_compiled->>'planDigest','') !~ '^[a-f0-9]{64}$'
+    OR jsonb_typeof(p_compiled->'candidates') IS DISTINCT FROM 'array'
+    OR jsonb_typeof(p_plan->'courses') IS DISTINCT FROM 'array' THEN
+    RAISE EXCEPTION 'invalid curriculum scaffold' USING ERRCODE='check_violation';
+  END IF;
+  IF jsonb_array_length(p_compiled->'candidates') NOT BETWEEN 1 AND 200
+    OR jsonb_array_length(p_compiled->'candidates')<>jsonb_array_length(p_plan->'courses') THEN
+    RAISE EXCEPTION 'invalid course inventory' USING ERRCODE='check_violation';
+  END IF;
+  package_key:=p_plan->>'packageKey';
+  plan_revision:=(p_plan->>'revision')::integer;
+  IF COALESCE(package_key,'') !~ '^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$'
+    OR p_compiled->>'packageKey' IS DISTINCT FROM package_key THEN
+    RAISE EXCEPTION 'invalid package identity' USING ERRCODE='check_violation';
+  END IF;
+  source_system_key:='curriculum-plan/v1/'||package_key;
+  -- Same publisher/package is serialized even when conflicting digests differ.
+  PERFORM pg_advisory_xact_lock(hashtextextended(publisher::text||'/'||source_system_key,0));
+  receipt:=jsonb_build_object(
+    'packageKey',package_key,'revision',plan_revision,'planDigest',p_compiled->>'planDigest',
+    'plan',p_plan,'compiled',p_compiled,'sourceRightsGrantId',p_rights_grant,
+    'releaseBlocked',true);
+  SELECT * INTO prior FROM curriculum_imports i
+    WHERE i.owner_id=publisher AND i.source_system=source_system_key AND i.digest=p_source_digest;
+  IF FOUND THEN
+    IF prior.format='curriculum-plan/v1' AND prior.state='imported'
+      AND prior.source_asset_id=p_source_asset AND prior.report=receipt THEN
+      RETURN jsonb_build_object('importId',prior.id,'state','imported',
+        'releaseBlocked',true,'replayed',true);
+    END IF;
+    RAISE EXCEPTION 'curriculum package revision conflict' USING ERRCODE='unique_violation';
+  END IF;
+  -- A revision follows the one before it, once that one has reached classes.
+  -- Until then the earlier import is discarded and corrected instead.
+  SELECT * INTO latest FROM curriculum_imports i
+    WHERE i.owner_id=publisher AND i.source_system=source_system_key
+    ORDER BY (i.report->>'revision')::integer DESC LIMIT 1;
+  IF latest.id IS NULL AND plan_revision<>1 THEN
+    RAISE EXCEPTION 'the first import of a package is revision 1' USING ERRCODE='check_violation';
+  END IF;
+  IF latest.id IS NOT NULL THEN
+    IF plan_revision<>(latest.report->>'revision')::integer+1 THEN
+      RAISE EXCEPTION 'curriculum package revision conflict' USING ERRCODE='unique_violation';
+    END IF;
+    IF NOT EXISTS(SELECT 1 FROM curriculum_external_refs r
+      JOIN course_versions v ON v.id=r.course_version_id
+      WHERE r.import_id=latest.id AND v.state<>'draft') THEN
+      RAISE EXCEPTION 'the revision before is still a draft' USING ERRCODE='check_violation';
+    END IF;
+  END IF;
+  INSERT INTO curriculum_imports(id,owner_id,source_asset_id,format,source_system,digest,state,report)
+    VALUES(p_import,publisher,p_source_asset,'curriculum-plan/v1',source_system_key,
+      p_source_digest,'validated',receipt);
+  FOR course IN SELECT value FROM jsonb_array_elements(p_compiled->'candidates') LOOP
+    IF COALESCE(course->>'externalKey','') !~ '^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$'
+      OR course->>'revision' IS DISTINCT FROM plan_revision::text
+      OR NOT EXISTS(SELECT 1 FROM jsonb_array_elements(p_plan->'courses') item
+        WHERE item->>'key'=course->>'externalKey' AND item->>'title'=course->>'title') THEN
+      RAISE EXCEPTION 'invalid compiled course' USING ERRCODE='check_violation';
+    END IF;
+    course_id:=(course->>'courseId')::uuid;
+    version_id:=(course->>'courseVersionId')::uuid;
+    -- Never adopt an arbitrary pre-existing native record or the old partial replay path.
+    -- A course that is already here must come from this package.
+    IF EXISTS(SELECT 1 FROM course_versions v WHERE v.id=version_id)
+      OR (EXISTS(SELECT 1 FROM courses c WHERE c.id=course_id)
+        AND NOT EXISTS(SELECT 1 FROM course_versions v
+          JOIN curriculum_external_refs r ON r.course_version_id=v.id
+          JOIN curriculum_imports i ON i.id=r.import_id
+          WHERE v.course_id=(course->>'courseId')::uuid AND i.owner_id=publisher
+            AND i.source_system=source_system_key AND i.state='imported')) THEN
+      RAISE EXCEPTION 'native curriculum identity conflict' USING ERRCODE='unique_violation';
+    END IF;
+    IF jsonb_typeof(course->'units') IS DISTINCT FROM 'array' THEN
+      RAISE EXCEPTION 'invalid compiled units' USING ERRCODE='check_violation';
+    END IF;
+    FOR unit IN SELECT value FROM jsonb_array_elements(course->'units') LOOP
+      IF COALESCE(unit->>'externalKey','') !~ '^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$'
+        OR jsonb_typeof(unit->'lessons') IS DISTINCT FROM 'array' THEN
+        RAISE EXCEPTION 'invalid compiled unit' USING ERRCODE='check_violation';
+      END IF;
+      FOR lesson IN SELECT value FROM jsonb_array_elements(unit->'lessons') LOOP
+        IF COALESCE(lesson->>'externalKey','') !~ '^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$'
+          OR jsonb_typeof(lesson->'activities') IS DISTINCT FROM 'array' THEN
+          RAISE EXCEPTION 'invalid compiled lesson' USING ERRCODE='check_violation';
+        END IF;
+        FOR activity IN SELECT value FROM jsonb_array_elements(lesson->'activities') LOOP
+          IF COALESCE(activity->>'externalKey','') !~ '^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$'
+            OR activity->>'assetId' IS NOT NULL OR activity->>'linkId' IS NOT NULL THEN
+            RAISE EXCEPTION 'scaffold cannot attach content' USING ERRCODE='check_violation';
+          END IF;
+        END LOOP;
+      END LOOP;
+    END LOOP;
+    SELECT * INTO STRICT authored FROM becomuna_auth.author_curriculum(
+      p_session,p_digest,p_operation,course_id,version_id,
+      course->>'title',course->>'code',plan_revision,course->'units');
+    IF authored.course_version_id<>version_id OR authored.state<>'draft' THEN
+      RAISE EXCEPTION 'native curriculum scaffold mismatch' USING ERRCODE='check_violation';
+    END IF;
+    course_key:='course/'||(course->>'externalKey');
+    INSERT INTO curriculum_external_refs(id,import_id,external_key,course_version_id)
+      VALUES(gen_random_uuid(),p_import,course_key,version_id);
+    FOR unit IN SELECT value FROM jsonb_array_elements(course->'units') LOOP
+      FOR lesson IN SELECT value FROM jsonb_array_elements(unit->'lessons') LOOP
+        lesson_key:=course_key||'/module/'||(unit->>'externalKey')||'/lesson/'||(lesson->>'externalKey');
+        INSERT INTO curriculum_external_refs(id,import_id,external_key,lesson_id)
+          VALUES(gen_random_uuid(),p_import,lesson_key,(lesson->>'id')::uuid);
+        FOR activity IN SELECT value FROM jsonb_array_elements(lesson->'activities') LOOP
+          INSERT INTO curriculum_external_refs(id,import_id,external_key,activity_id)
+            VALUES(gen_random_uuid(),p_import,lesson_key||'/activity/'||(activity->>'externalKey'),
+              (activity->>'id')::uuid);
+        END LOOP;
+      END LOOP;
+    END LOOP;
+    PERFORM becomuna_auth.store_course_records(version_id,course);
+  END LOOP;
+  UPDATE curriculum_imports SET state='imported' WHERE id=p_import;
+  INSERT INTO domain_events(id,event_kind,aggregate_type,aggregate_id,occurred_at,payload)
+    VALUES(gen_random_uuid(),'curriculum_plan.scaffolded','curriculum_import',p_import,now(),
+      jsonb_build_object('actorId',actor_id,'publisherId',publisher,'packageKey',package_key,
+        'revision',plan_revision));
+  RETURN jsonb_build_object('importId',p_import,'state','imported',
+    'releaseBlocked',true,'replayed',false);
+END $fn$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.discard_curriculum_plan_import(
+  p_session uuid,p_digest text,p_operation uuid,p_import uuid
+) RETURNS TABLE(import_id uuid,replayed boolean)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $fn$
+#variable_conflict use_column
+DECLARE
+  actor_id uuid;
+  publisher uuid;
+  package_key text;
+  plan_row curriculum_imports%ROWTYPE;
+  versions uuid[];
+  course_ids uuid[];
+  lesson_ids uuid[];
+  activity_ids uuid[];
+  forms uuid[];
+  assessment_ids uuid[];
+  items uuid[];
+  item_ids uuid[];
+  banks uuid[];
+BEGIN
+  actor_id:=becomuna_auth.require_operation_actor(
+    p_session,p_digest,p_operation,NULL,NULL,'write_catalog');
+  SELECT o.operator_id INTO publisher FROM operations o
+    WHERE o.id=p_operation AND o.status='active';
+  IF publisher IS NULL
+    OR NOT becomuna_auth.actor_has_organization_permission(publisher,'write_catalog') THEN
+    RAISE EXCEPTION 'curriculum import unavailable' USING ERRCODE='insufficient_privilege';
+  END IF;
+  PERFORM becomuna_auth.require_curriculum_record_workspace(publisher);
+  SELECT i.report->>'packageKey' INTO package_key FROM curriculum_imports i
+    WHERE i.id=p_import AND i.owner_id=publisher AND i.format='curriculum-plan/v1';
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'curriculum import unavailable' USING ERRCODE='insufficient_privilege';
+  END IF;
+  -- The lock an import of this package takes, then the order publication and
+  -- review use: the course versions, then their import.
+  PERFORM pg_advisory_xact_lock(hashtextextended(
+    publisher::text||'/curriculum-plan/v1/'||package_key,0));
+  PERFORM 1 FROM course_versions v WHERE v.id IN (
+      SELECT r.course_version_id FROM curriculum_external_refs r WHERE r.import_id=p_import)
+    ORDER BY v.id FOR UPDATE;
+  SELECT i.* INTO plan_row FROM curriculum_imports i WHERE i.id=p_import FOR UPDATE;
+  IF plan_row.state='rejected' THEN
+    RETURN QUERY SELECT p_import,true;
+    RETURN;
+  END IF;
+  IF plan_row.state<>'imported' THEN
+    RAISE EXCEPTION 'curriculum import unavailable' USING ERRCODE='insufficient_privilege';
+  END IF;
+  SELECT array_agg(v.id),array_agg(v.course_id) INTO versions,course_ids
+    FROM course_versions v WHERE v.id IN (
+      SELECT r.course_version_id FROM curriculum_external_refs r WHERE r.import_id=p_import);
+  IF EXISTS(SELECT 1 FROM course_versions v WHERE v.id=ANY(versions) AND v.state<>'draft') THEN
+    RAISE EXCEPTION 'a course of this import was published' USING ERRCODE='check_violation';
+  END IF;
+  SELECT array_agg(l.id) INTO lesson_ids FROM lessons l
+    JOIN course_units u ON u.id=l.unit_id WHERE u.course_version_id=ANY(versions);
+  SELECT array_agg(a.id) INTO activity_ids FROM activities a WHERE a.lesson_id=ANY(lesson_ids);
+  -- Its draft quizzes, unless another lesson plans the same one.
+  SELECT array_agg(v.id),array_agg(v.assessment_id) INTO forms,assessment_ids FROM assessment_versions v
+    WHERE v.state='draft'
+      AND v.id IN (SELECT q.assessment_version_id FROM lesson_planned_assessments q WHERE q.lesson_id=ANY(lesson_ids))
+      AND NOT EXISTS(SELECT 1 FROM lesson_planned_assessments q
+        WHERE q.assessment_version_id=v.id AND q.lesson_id<>ALL(lesson_ids));
+  SELECT array_agg(v.id),array_agg(v.item_id),array_agg(DISTINCT i.bank_id) INTO items,item_ids,banks
+    FROM item_versions v JOIN assessment_items i ON i.id=v.item_id
+    WHERE v.state='draft'
+      AND v.id IN (SELECT x.item_version_id FROM assessment_version_items x WHERE x.assessment_version_id=ANY(forms))
+      AND NOT EXISTS(SELECT 1 FROM assessment_version_items x
+        WHERE x.item_version_id=v.id AND x.assessment_version_id<>ALL(forms));
+  BEGIN
+    DELETE FROM curriculum_external_refs r WHERE r.import_id=p_import;
+    DELETE FROM activity_assets x WHERE x.activity_id=ANY(activity_ids);
+    DELETE FROM activity_competencies x WHERE x.activity_id=ANY(activity_ids);
+    DELETE FROM activities a WHERE a.id=ANY(activity_ids);
+    DELETE FROM course_plan_session_lessons x WHERE x.lesson_id=ANY(lesson_ids);
+    DELETE FROM course_plan_sessions s USING course_delivery_plans d
+      WHERE d.id=s.delivery_plan_id AND d.course_version_id=ANY(versions);
+    DELETE FROM course_delivery_plans d WHERE d.course_version_id=ANY(versions);
+    DELETE FROM course_grading_plans g WHERE g.course_version_id=ANY(versions);
+    DELETE FROM lesson_objectives o WHERE o.lesson_id=ANY(lesson_ids);
+    DELETE FROM lesson_planned_assignments a WHERE a.lesson_id=ANY(lesson_ids);
+    DELETE FROM lesson_planned_assessments q WHERE q.lesson_id=ANY(lesson_ids);
+    DELETE FROM assessment_version_items x WHERE x.assessment_version_id=ANY(forms);
+    DELETE FROM assessment_versions v WHERE v.id=ANY(forms);
+    DELETE FROM assessments a WHERE a.id=ANY(assessment_ids);
+    DELETE FROM item_secure_keys k WHERE k.item_version_id=ANY(items);
+    DELETE FROM item_versions v WHERE v.id=ANY(items);
+    DELETE FROM assessment_items i WHERE i.id=ANY(item_ids);
+    DELETE FROM item_banks b WHERE b.id=ANY(banks)
+      AND NOT EXISTS(SELECT 1 FROM assessment_items i WHERE i.bank_id=b.id);
+    DELETE FROM lesson_teacher_guides g WHERE g.lesson_id=ANY(lesson_ids);
+    DELETE FROM lessons l WHERE l.id=ANY(lesson_ids);
+    DELETE FROM course_units u WHERE u.course_version_id=ANY(versions);
+    DELETE FROM publication_review_decisions d WHERE d.course_version_id=ANY(versions);
+    DELETE FROM course_versions v WHERE v.id=ANY(versions);
+    -- Versions an earlier revision published keep their course.
+    DELETE FROM courses c WHERE c.id=ANY(course_ids)
+      AND NOT EXISTS(SELECT 1 FROM course_versions v WHERE v.course_id=c.id);
+  EXCEPTION WHEN foreign_key_violation THEN
+    RAISE EXCEPTION 'a draft of this import is used elsewhere' USING ERRCODE='check_violation';
+  END;
+  UPDATE curriculum_imports i SET state='rejected'
+    WHERE i.owner_id=publisher AND i.format='curriculum-content-batch/v1'
+      AND i.state='imported' AND i.report->>'planImportId'=p_import::text;
+  -- No package key contains '#', so the kept record cannot block a later import.
+  UPDATE curriculum_imports i
+    SET state='rejected',source_system=i.source_system||'#discarded/'||i.id::text
+    WHERE i.id=p_import;
+  INSERT INTO domain_events(id,event_kind,aggregate_type,aggregate_id,occurred_at,payload)
+    VALUES(gen_random_uuid(),'curriculum_plan.discarded','curriculum_import',p_import,now(),
+      jsonb_build_object('actorId',actor_id,'publisherId',publisher,'packageKey',package_key,
+        'courseVersionIds',to_jsonb(versions)));
+  RETURN QUERY SELECT p_import,false;
+END $fn$;
+
+-- forward/0310-course-staff-files.sql
+-- 0310-course-staff-files: what a course gives the people who teach it.
+-- 1. A lesson can have a guide for whoever runs the room beside the one for
+--    its teacher. Guides written so far are the teacher's.
+-- 2. A lesson can have files for staff. They have their own table, are never
+--    part of an activity, and may not be used where learners get files.
+-- 3. An import loads them, a review covers them, and publishing puts them in
+--    the manifest with their rights, so a license to the course covers them.
+
+-- ---------------------------------------------------------------------------
+-- 1. Two guides.
+-- ---------------------------------------------------------------------------
+ALTER TABLE public.lesson_teacher_guides ADD COLUMN kind text NOT NULL DEFAULT 'teacher'
+  CONSTRAINT lesson_teacher_guides_kind_check CHECK (kind IN ('teacher','facilitator'));
+ALTER TABLE public.lesson_teacher_guides DROP CONSTRAINT lesson_teacher_guides_pkey;
+ALTER TABLE public.lesson_teacher_guides ADD CONSTRAINT lesson_teacher_guides_pkey PRIMARY KEY (lesson_id,kind);
+COMMENT ON COLUMN public.lesson_teacher_guides.kind IS
+  'teacher: for whoever teaches the lesson; facilitator: for whoever runs the room';
+
+-- ---------------------------------------------------------------------------
+-- 2. Files for staff.
+-- ---------------------------------------------------------------------------
+CREATE TABLE public.lesson_staff_files (
+  lesson_id uuid NOT NULL REFERENCES public.lessons(id),
+  asset_id uuid NOT NULL REFERENCES public.assets(id),
+  position integer NOT NULL CHECK (position>=1),
+  title text NOT NULL CHECK (length(title) BETWEEN 1 AND 300),
+  kind text NOT NULL CHECK (length(kind) BETWEEN 1 AND 64),
+  PRIMARY KEY (lesson_id,asset_id),
+  UNIQUE (lesson_id,position)
+);
+CREATE INDEX lesson_staff_files_asset_idx ON public.lesson_staff_files(asset_id);
+COMMENT ON TABLE public.lesson_staff_files IS 'Files of a lesson for its staff; learners never receive them';
+ALTER TABLE public.lesson_staff_files ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.lesson_staff_files FROM PUBLIC,becomuna_app;
+
+CREATE TRIGGER lesson_staff_files_draft BEFORE INSERT OR UPDATE OR DELETE ON public.lesson_staff_files
+  FOR EACH ROW EXECUTE FUNCTION becomuna_auth.guard_course_records('lesson');
+
+-- Whether learners, families or the public could get a file some other way.
+CREATE FUNCTION becomuna_auth.asset_reaches_learners(p_asset uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+  SELECT EXISTS(SELECT 1 FROM activity_assets x WHERE x.asset_id=p_asset)
+    OR EXISTS(SELECT 1 FROM assignment_revision_assets x WHERE x.asset_id=p_asset)
+    OR EXISTS(SELECT 1 FROM material_listings x WHERE x.asset_id=p_asset)
+    OR EXISTS(SELECT 1 FROM document_versions x WHERE x.asset_id=p_asset)
+    OR EXISTS(SELECT 1 FROM website_revision_assets x WHERE x.asset_id=p_asset)
+    OR EXISTS(SELECT 1 FROM brand_assets x WHERE x.asset_id=p_asset)
+    OR EXISTS(SELECT 1 FROM knowledge_package_revision_sources x WHERE x.asset_id=p_asset)
+    OR EXISTS(SELECT 1 FROM instructional_presentations x WHERE x.asset_id=p_asset)
+    OR EXISTS(SELECT 1 FROM curriculum_supplement_tasks x WHERE x.asset_id=p_asset)
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.asset_reaches_learners(uuid) FROM PUBLIC,becomuna_app;
+
+-- One file is for staff or for learners. Both sides take the same lock, so
+-- two people cannot use one file both ways at once.
+CREATE FUNCTION becomuna_auth.guard_staff_file_use() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+BEGIN
+  IF NEW.asset_id IS NULL THEN RETURN NEW; END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended('lesson-staff-file/'||NEW.asset_id::text,0));
+  IF TG_TABLE_NAME='lesson_staff_files' THEN
+    IF becomuna_auth.asset_reaches_learners(NEW.asset_id) THEN
+      RAISE EXCEPTION 'a file learners can get cannot be a staff file' USING ERRCODE='check_violation';
+    END IF;
+    IF NOT EXISTS(SELECT 1 FROM lessons l JOIN course_units u ON u.id=l.unit_id
+      JOIN course_versions v ON v.id=u.course_version_id JOIN courses c ON c.id=v.course_id
+      JOIN assets a ON a.owner_id=c.publisher_id WHERE l.id=NEW.lesson_id AND a.id=NEW.asset_id) THEN
+      RAISE EXCEPTION 'a staff file belongs to the publisher of its course' USING ERRCODE='check_violation';
+    END IF;
+  ELSIF EXISTS(SELECT 1 FROM lesson_staff_files s WHERE s.asset_id=NEW.asset_id) THEN
+    RAISE EXCEPTION 'a staff file cannot be used where learners get files' USING ERRCODE='check_violation';
+  END IF;
+  RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.guard_staff_file_use() FROM PUBLIC,becomuna_app;
+CREATE TRIGGER lesson_staff_files_use BEFORE INSERT OR UPDATE OF asset_id,lesson_id ON public.lesson_staff_files
+  FOR EACH ROW EXECUTE FUNCTION becomuna_auth.guard_staff_file_use();
+CREATE TRIGGER activity_assets_no_staff_file BEFORE INSERT OR UPDATE OF asset_id ON public.activity_assets
+  FOR EACH ROW EXECUTE FUNCTION becomuna_auth.guard_staff_file_use();
+CREATE TRIGGER assignment_revision_assets_no_staff_file BEFORE INSERT OR UPDATE OF asset_id ON public.assignment_revision_assets
+  FOR EACH ROW EXECUTE FUNCTION becomuna_auth.guard_staff_file_use();
+CREATE TRIGGER material_listings_no_staff_file BEFORE INSERT OR UPDATE OF asset_id ON public.material_listings
+  FOR EACH ROW EXECUTE FUNCTION becomuna_auth.guard_staff_file_use();
+CREATE TRIGGER document_versions_no_staff_file BEFORE INSERT OR UPDATE OF asset_id ON public.document_versions
+  FOR EACH ROW EXECUTE FUNCTION becomuna_auth.guard_staff_file_use();
+CREATE TRIGGER website_revision_assets_no_staff_file BEFORE INSERT OR UPDATE OF asset_id ON public.website_revision_assets
+  FOR EACH ROW EXECUTE FUNCTION becomuna_auth.guard_staff_file_use();
+CREATE TRIGGER brand_assets_no_staff_file BEFORE INSERT OR UPDATE OF asset_id ON public.brand_assets
+  FOR EACH ROW EXECUTE FUNCTION becomuna_auth.guard_staff_file_use();
+CREATE TRIGGER knowledge_package_revision_sources_no_staff_file BEFORE INSERT OR UPDATE OF asset_id ON public.knowledge_package_revision_sources
+  FOR EACH ROW EXECUTE FUNCTION becomuna_auth.guard_staff_file_use();
+CREATE TRIGGER instructional_presentations_no_staff_file BEFORE INSERT OR UPDATE OF asset_id ON public.instructional_presentations
+  FOR EACH ROW EXECUTE FUNCTION becomuna_auth.guard_staff_file_use();
+CREATE TRIGGER curriculum_supplement_tasks_no_staff_file BEFORE INSERT OR UPDATE OF asset_id ON public.curriculum_supplement_tasks
+  FOR EACH ROW EXECUTE FUNCTION becomuna_auth.guard_staff_file_use();
+
+-- ---------------------------------------------------------------------------
+-- 3. Who reads them: the course's authors and current staff of its classes.
+-- ---------------------------------------------------------------------------
+-- The rule of course_lesson_content, in one place.
+CREATE FUNCTION becomuna_auth.may_read_course_staff_content(p_course_version uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+  SELECT becomuna_auth.may_write_course(p_course_version) OR EXISTS (
+     SELECT 1 FROM course_adoptions ca
+       JOIN class_curriculum_adoptions cca ON cca.adoption_id = ca.id
+        AND cca.valid_from <= now() AND (cca.valid_to IS NULL OR cca.valid_to > now())
+       JOIN class_staff_assignments s ON s.class_id = cca.class_id AND s.person_id = becomuna_auth.actor()
+        AND s.valid_from <= now() AND (s.valid_to IS NULL OR s.valid_to > now())
+      WHERE ca.course_version_id = p_course_version
+        AND ca.valid_from <= now() AND (ca.valid_to IS NULL OR ca.valid_to > now()))
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.may_read_course_staff_content(uuid) FROM PUBLIC,becomuna_app;
+
+CREATE FUNCTION becomuna_auth.course_lesson_staff_content(p_course_version uuid)
+RETURNS TABLE(lesson_id uuid,facilitator_guide text,staff_files jsonb)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+  SELECT l.id,g.body,(SELECT coalesce(jsonb_agg(jsonb_build_object('assetId',f.asset_id,'title',f.title,
+      'kind',f.kind,'contentType',a.mime_type) ORDER BY f.position),'[]'::jsonb)
+      FROM lesson_staff_files f JOIN assets a ON a.id=f.asset_id WHERE f.lesson_id=l.id)
+    FROM course_units u JOIN lessons l ON l.unit_id=u.id
+    LEFT JOIN lesson_teacher_guides g ON g.lesson_id=l.id AND g.kind='facilitator'
+   WHERE u.course_version_id=p_course_version
+     AND (SELECT becomuna_auth.may_read_course_staff_content(p_course_version))
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.course_lesson_staff_content(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.course_lesson_staff_content(uuid) TO becomuna_app;
+
+-- Called after the lesson's other content is written in the same transaction,
+-- which checks the version the author read.
+CREATE FUNCTION becomuna_auth.write_lesson_facilitator_guide(
+  p_session uuid,p_digest text,p_lesson uuid,p_guide text
+) RETURNS uuid
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE
+  v_actor uuid:=becomuna_auth.require_command_actor(p_session,p_digest);
+  v_version uuid;
+  v_guide text:=NULLIF(btrim(p_guide),'');
+BEGIN
+  SELECT u.course_version_id INTO v_version FROM lessons l JOIN course_units u ON u.id=l.unit_id WHERE l.id=p_lesson;
+  IF v_version IS NULL OR NOT becomuna_auth.may_write_course(v_version) THEN
+    RAISE EXCEPTION 'course access denied' USING ERRCODE='insufficient_privilege';
+  END IF;
+  PERFORM 1 FROM course_versions v WHERE v.id=v_version FOR UPDATE;
+  IF NOT becomuna_auth.course_version_editable(v_version) THEN
+    RAISE EXCEPTION 'an approved or published course cannot change' USING ERRCODE='check_violation';
+  END IF;
+  IF length(v_guide)>20000 THEN
+    RAISE EXCEPTION 'lesson content is not valid' USING ERRCODE='check_violation';
+  END IF;
+  IF v_guide IS NULL THEN
+    DELETE FROM lesson_teacher_guides g WHERE g.lesson_id=p_lesson AND g.kind='facilitator';
+  ELSE
+    INSERT INTO lesson_teacher_guides(lesson_id,kind,body,updated_by) VALUES(p_lesson,'facilitator',v_guide,v_actor)
+      ON CONFLICT(lesson_id,kind) DO UPDATE SET body=EXCLUDED.body,updated_by=EXCLUDED.updated_by,updated_at=now();
+  END IF;
+  RETURN p_lesson;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.write_lesson_facilitator_guide(uuid,text,uuid,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.write_lesson_facilitator_guide(uuid,text,uuid,text) TO becomuna_app;
+
+-- Authors open a staff file while its publisher holds the rights. Class staff
+-- open it under every condition a learner's file has, with their assignment
+-- to the class in place of an enrollment.
+CREATE FUNCTION becomuna_auth.read_lesson_staff_file(
+  p_session uuid,p_digest text,p_lesson uuid,p_asset uuid
+) RETURNS SETOF public.file_upload_intents
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE v_actor uuid; v_version uuid; v_publisher uuid;
+BEGIN
+  v_actor:=becomuna_auth.require_command_actor(p_session,p_digest);
+  SELECT v.id,c.publisher_id INTO v_version,v_publisher FROM lesson_staff_files s
+    JOIN lessons l ON l.id=s.lesson_id JOIN course_units u ON u.id=l.unit_id
+    JOIN course_versions v ON v.id=u.course_version_id JOIN courses c ON c.id=v.course_id
+    WHERE s.lesson_id=p_lesson AND s.asset_id=p_asset;
+  IF v_version IS NULL THEN RETURN; END IF;
+  RETURN QUERY
+    SELECT f.* FROM assets asset JOIN file_upload_intents f ON f.activated_asset_id=asset.id
+      AND f.organization_id=asset.owner_id AND f.sha256=asset.digest
+      AND f.content_type=asset.mime_type AND f.state='verified'
+      AND f.recipient_id IS NULL AND f.assignment_revision_id IS NULL
+    WHERE asset.id=p_asset AND asset.owner_id=v_publisher AND (
+      (becomuna_auth.may_write_course(v_version) AND EXISTS(
+        SELECT 1 FROM asset_rights_grants own WHERE own.asset_id=asset.id AND own.grantee_id=v_publisher
+          AND own.purpose='instruction' AND own.revoked_at IS NULL AND own.valid_from<=now()
+          AND (own.valid_to IS NULL OR own.valid_to>now())))
+      OR EXISTS(
+        SELECT 1 FROM class_staff_assignments staff
+        JOIN classes c ON c.id=staff.class_id
+        JOIN deployments d ON d.id=c.deployment_id
+        JOIN operations op ON op.id=d.operation_id AND op.status='active'
+        JOIN class_curriculum_adoptions cca ON cca.class_id=c.id
+          AND cca.valid_from<=now() AND (cca.valid_to IS NULL OR cca.valid_to>now())
+        JOIN course_adoptions ca ON ca.id=cca.adoption_id AND ca.operation_id=op.id
+          AND ca.valid_from<=now() AND (ca.valid_to IS NULL OR ca.valid_to>now())
+        JOIN course_versions cv ON cv.id=ca.course_version_id AND cv.state='published'
+        JOIN LATERAL (
+          SELECT m.id FROM content_manifests m WHERE m.course_version_id=cv.id
+            AND m.published_at<=now() ORDER BY m.published_at DESC,m.id DESC LIMIT 1
+        ) manifest ON true
+        JOIN content_manifest_items item ON item.manifest_id=manifest.id
+          AND item.asset_id=asset.id AND item.digest=asset.digest AND item.usage_kind='instruction'
+        JOIN asset_rights_grants pinned ON pinned.id=item.rights_grant_id
+          AND pinned.asset_id=asset.id AND pinned.purpose=item.usage_kind
+          AND pinned.revoked_at IS NULL AND pinned.valid_from<=now()
+          AND (pinned.valid_to IS NULL OR pinned.valid_to>now())
+        WHERE staff.person_id=v_actor AND staff.valid_from<=now()
+          AND (staff.valid_to IS NULL OR staff.valid_to>now())
+          AND cv.id=v_version
+          AND becomuna_auth.curriculum_adoption_accessible(ca.id,op.id)
+          AND (SELECT review.decision FROM publication_review_decisions review
+            WHERE review.course_version_id=cv.id
+            ORDER BY review.decided_at DESC,review.id DESC LIMIT 1)='approved'
+          AND (becomuna_auth.curriculum_licensed_asset_right(ca.license_id,cv.id,op.operator_id,asset.id,item.usage_kind)
+            OR EXISTS(SELECT 1 FROM asset_rights_grants applicable
+              WHERE applicable.asset_id=asset.id AND applicable.grantee_id=op.operator_id
+                AND applicable.purpose=item.usage_kind AND applicable.revoked_at IS NULL
+                AND applicable.valid_from<=now()
+                AND (applicable.valid_to IS NULL OR applicable.valid_to>now())))
+          AND (ca.license_id IS NULL OR EXISTS(SELECT 1 FROM content_licenses license
+            WHERE license.id=ca.license_id AND license.course_version_id=cv.id
+              AND license.licensee_id=op.operator_id AND license.status='active'
+              AND license.valid_from<=now()
+              AND (license.valid_to IS NULL OR license.valid_to>now())))
+          AND NOT EXISTS(SELECT 1 FROM content_withdrawals w
+            JOIN content_manifests wm ON wm.id=w.manifest_id
+            WHERE wm.course_version_id=cv.id AND w.effective_at<=now()
+              AND (w.item_id IS NULL OR EXISTS(SELECT 1 FROM content_manifest_items wi
+                WHERE wi.id=w.item_id AND wi.asset_id=asset.id)))));
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.read_lesson_staff_file(uuid,text,uuid,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.read_lesson_staff_file(uuid,text,uuid,uuid) TO becomuna_app;
+
+-- ---------------------------------------------------------------------------
+-- 4. Where a plan puts staff files, and every file of a course version.
+-- ---------------------------------------------------------------------------
+-- As curriculum_plan_placements, for lessons instead of activities.
+CREATE FUNCTION becomuna_auth.curriculum_plan_staff_placements(p_import uuid,p_publisher uuid)
+RETURNS TABLE(asset_key text,lesson_id uuid,course_version_id uuid,title text,placement_valid boolean)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+  SELECT k.asset_key,(l->>'id')::uuid,(c->>'courseVersionId')::uuid,a.value->>'title',
+    (lr.lesson_id IS NOT NULL AND cr.course_version_id IS NOT NULL AND nc.id IS NOT NULL)
+  FROM curriculum_imports i
+  CROSS JOIN LATERAL jsonb_array_elements(i.report->'compiled'->'candidates') c
+  CROSS JOIN LATERAL jsonb_array_elements(c->'units') u
+  CROSS JOIN LATERAL jsonb_array_elements(u->'lessons') l
+  CROSS JOIN LATERAL jsonb_array_elements_text(coalesce(l->'staffAssetKeys','[]'::jsonb)) k(asset_key)
+  JOIN LATERAL jsonb_array_elements(i.report->'plan'->'assets') a ON a.value->>'key'=k.asset_key
+  LEFT JOIN curriculum_external_refs cr ON cr.import_id=i.id
+    AND cr.external_key='course/'||(c->>'externalKey') AND cr.course_version_id=(c->>'courseVersionId')::uuid
+  LEFT JOIN curriculum_external_refs lr ON lr.import_id=i.id
+    AND lr.external_key='course/'||(c->>'externalKey')||'/module/'||(u->>'externalKey')
+      ||'/lesson/'||(l->>'externalKey') AND lr.lesson_id=(l->>'id')::uuid
+  LEFT JOIN lessons nl ON nl.id=lr.lesson_id AND nl.unit_id=(u->>'id')::uuid
+  LEFT JOIN course_units nu ON nu.id=nl.unit_id AND nu.course_version_id=(c->>'courseVersionId')::uuid
+  LEFT JOIN course_versions nv ON nv.id=nu.course_version_id AND nv.course_id=(c->>'courseId')::uuid
+  LEFT JOIN courses nc ON nc.id=nv.course_id AND nc.publisher_id=p_publisher
+  WHERE i.id=p_import AND i.owner_id=p_publisher
+    AND i.format='curriculum-plan/v1' AND i.state='imported'
+    AND (nv.state IS NULL OR nv.state='draft' OR EXISTS(
+      SELECT 1 FROM curriculum_imports b
+      CROSS JOIN LATERAL jsonb_array_elements(b.report->'batch'->'assets') x
+      JOIN lesson_staff_files s ON s.asset_id=(x->>'assetId')::uuid AND s.lesson_id=nl.id
+      WHERE b.owner_id=p_publisher AND b.format='curriculum-content-batch/v1'
+        AND b.state='imported' AND b.report->>'planImportId'=p_import::text
+        AND x->>'assetKey'=k.asset_key))
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.curriculum_plan_staff_placements(uuid,uuid) FROM PUBLIC,becomuna_app;
+
+-- One row for each use of a file, so a manifest's digest stays as it was for
+-- a course without staff files.
+CREATE FUNCTION becomuna_auth.course_version_files(p_course_version uuid) RETURNS TABLE(asset_id uuid)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+  SELECT x.asset_id FROM course_units u JOIN lessons l ON l.unit_id=u.id
+    JOIN activities a ON a.lesson_id=l.id JOIN activity_assets x ON x.activity_id=a.id
+   WHERE u.course_version_id=p_course_version
+  UNION ALL
+  SELECT s.asset_id FROM course_units u JOIN lessons l ON l.unit_id=u.id
+    JOIN lesson_staff_files s ON s.lesson_id=l.id WHERE u.course_version_id=p_course_version
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.course_version_files(uuid) FROM PUBLIC,becomuna_app;
+
+-- Add the files an import loaded to the lessons that plan them for staff.
+CREATE FUNCTION becomuna_auth.link_plan_staff_file(
+  p_import uuid,p_publisher uuid,p_asset_key text,p_asset uuid,p_kind text
+) RETURNS integer
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE target record; linked integer:=0;
+BEGIN
+  FOR target IN SELECT DISTINCT p.lesson_id,p.title,p.placement_valid
+    FROM becomuna_auth.curriculum_plan_staff_placements(p_import,p_publisher) p
+    WHERE p.asset_key=p_asset_key ORDER BY p.lesson_id
+  LOOP
+    IF NOT target.placement_valid THEN
+      RAISE EXCEPTION 'incomplete native placement requires reconciliation' USING ERRCODE='check_violation';
+    END IF;
+    PERFORM 1 FROM lessons l WHERE l.id=target.lesson_id FOR UPDATE;
+    IF EXISTS(SELECT 1 FROM lesson_staff_files s WHERE s.lesson_id=target.lesson_id AND s.asset_id=p_asset) THEN
+      RAISE EXCEPTION 'existing native content requires reconciliation' USING ERRCODE='unique_violation';
+    END IF;
+    INSERT INTO lesson_staff_files(lesson_id,asset_id,position,title,kind)
+      SELECT target.lesson_id,p_asset,coalesce(max(s.position),0)+1,target.title,p_kind
+        FROM lesson_staff_files s WHERE s.lesson_id=target.lesson_id;
+    linked:=linked+1;
+  END LOOP;
+  RETURN linked;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.link_plan_staff_file(uuid,uuid,text,uuid,text) FROM PUBLIC,becomuna_app;
+
+-- ---------------------------------------------------------------------------
+-- 5. The functions that read guides, or load, review, carry, publish and
+--    discard the files of a course. Same signatures.
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION becomuna_auth.course_lesson_content(p_course_version uuid)
+RETURNS TABLE (
+  unit_title text, lesson_id uuid, lesson_title text, teacher_guide text,
+  activity_id uuid, activity_title text, activity_kind text, instructions text, editable boolean
+)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  SELECT u.title, l.id, l.title, g.body, a.id, a.title, a.kind,
+         CASE WHEN jsonb_typeof(a.configuration) = 'object' THEN a.configuration->>'instructions' END,
+         access.writes AND becomuna_auth.course_version_editable(p_course_version)
+    FROM (SELECT becomuna_auth.may_write_course(p_course_version) AS writes) access
+    JOIN course_units u ON u.course_version_id = p_course_version
+    JOIN lessons l ON l.unit_id = u.id
+    LEFT JOIN lesson_teacher_guides g ON g.lesson_id = l.id AND g.kind = 'teacher'
+    LEFT JOIN activities a ON a.lesson_id = l.id
+   WHERE (SELECT becomuna_auth.may_read_course_staff_content(p_course_version))
+   ORDER BY u.position, l.position, a.position
+$$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.lesson_content_revision(p_lesson uuid) RETURNS text
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT md5((jsonb_build_array(g.body,COALESCE((
+    SELECT jsonb_agg(jsonb_build_array(a.id,a.configuration->>'instructions',a.configuration->>'link') ORDER BY a.id)
+    FROM activities a WHERE a.lesson_id=l.id
+  ),'[]'::jsonb))||COALESCE((SELECT jsonb_build_array(f.body) FROM lesson_teacher_guides f
+    WHERE f.lesson_id=l.id AND f.kind='facilitator'),'[]'::jsonb))::text)
+  FROM lessons l LEFT JOIN lesson_teacher_guides g ON g.lesson_id=l.id AND g.kind='teacher' WHERE l.id=p_lesson
+$$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.write_lesson_content(
+  p_session uuid, p_digest text, p_lesson uuid, p_guide text, p_activities uuid[], p_instructions text[]
+) RETURNS uuid
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE
+  v_actor uuid := becomuna_auth.require_command_actor(p_session, p_digest);
+  v_version uuid;
+  v_guide text := NULLIF(btrim(p_guide), '');
+BEGIN
+  SELECT u.course_version_id INTO v_version FROM lessons l JOIN course_units u ON u.id = l.unit_id WHERE l.id = p_lesson;
+  IF v_version IS NULL OR NOT becomuna_auth.may_write_course(v_version) THEN
+    RAISE EXCEPTION 'course access denied' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  PERFORM 1 FROM course_versions cv WHERE cv.id = v_version FOR UPDATE;
+  IF NOT becomuna_auth.course_version_editable(v_version) THEN
+    RAISE EXCEPTION 'an approved or published course cannot change' USING ERRCODE = 'check_violation';
+  END IF;
+  IF p_activities IS NULL OR p_instructions IS NULL OR cardinality(p_activities) <> cardinality(p_instructions)
+     OR EXISTS (SELECT 1 FROM unnest(p_instructions) x WHERE length(x) > 20000)
+     OR EXISTS (SELECT 1 FROM unnest(p_activities) x
+                 WHERE NOT EXISTS (SELECT 1 FROM activities a WHERE a.id = x AND a.lesson_id = p_lesson)) THEN
+    RAISE EXCEPTION 'lesson content is not valid' USING ERRCODE = 'check_violation';
+  END IF;
+  UPDATE activities a
+     SET configuration = CASE WHEN NULLIF(btrim(x.body), '') IS NULL THEN a.configuration - 'instructions'
+                              ELSE a.configuration || jsonb_build_object('instructions', btrim(x.body)) END
+    FROM unnest(p_activities, p_instructions) x(id, body)
+   WHERE a.id = x.id AND a.lesson_id = p_lesson AND jsonb_typeof(a.configuration) = 'object';
+  IF v_guide IS NULL THEN
+    DELETE FROM lesson_teacher_guides g WHERE g.lesson_id = p_lesson AND g.kind = 'teacher';
+  ELSE
+    INSERT INTO lesson_teacher_guides (lesson_id, body, updated_by) VALUES (p_lesson, v_guide, v_actor)
+    ON CONFLICT (lesson_id, kind) DO UPDATE SET body = EXCLUDED.body, updated_by = EXCLUDED.updated_by, updated_at = now();
+  END IF;
+  RETURN p_lesson;
+END $$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.curriculum_plan_release_state(
+  p_import uuid,p_publisher uuid,p_course_version uuid DEFAULT NULL
+) RETURNS TABLE(course_version_id uuid,course_state text,content_digest text,
+  ready boolean,blockers jsonb)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $fn$
+  WITH plan_import AS (
+    SELECT i.id,i.report,becomuna_auth.knowledge_source_rights_valid(
+        p_publisher,i.source_asset_id,i.digest,
+        (i.report->>'sourceRightsGrantId')::uuid) IS TRUE AS rights_current
+    FROM curriculum_imports i
+    WHERE i.id=p_import AND i.owner_id=p_publisher
+      AND i.format='curriculum-plan/v1' AND i.state='imported'
+  ), course AS (
+    SELECT v.id,v.state,v.title,c.item AS planned
+    FROM plan_import p
+    CROSS JOIN LATERAL jsonb_array_elements(p.report->'plan'->'courses') c(item)
+    JOIN curriculum_external_refs r ON r.import_id=p.id
+      AND r.external_key='course/'||(c.item->>'key')
+    JOIN course_versions v ON v.id=r.course_version_id
+    WHERE p_course_version IS NULL OR v.id=p_course_version
+  ), loaded AS (
+    SELECT x->>'assetKey' AS asset_key,(x->>'assetId')::uuid AS asset_id,
+      (becomuna_auth.knowledge_source_rights_valid(p_publisher,b.source_asset_id,
+          b.digest,(b.report->>'sourceRightsGrantId')::uuid)
+        AND becomuna_auth.knowledge_source_rights_valid(p_publisher,
+          (x->>'assetId')::uuid,x->>'digest',(x->>'rightsGrantId')::uuid)
+        AND EXISTS(SELECT 1 FROM file_upload_intents f
+          WHERE f.activated_asset_id=(x->>'assetId')::uuid
+            AND f.organization_id=p_publisher AND f.state='verified'
+            AND f.sha256=x->>'digest' AND f.recipient_id IS NULL
+            AND f.assignment_revision_id IS NULL)) IS TRUE AS rights_current
+    FROM plan_import p
+    JOIN curriculum_imports b ON b.owner_id=p_publisher
+      AND b.format='curriculum-content-batch/v1' AND b.state='imported'
+      AND b.report->>'planImportId'=p.id::text
+      AND b.report->'batch'->>'planDigest'=p.report->>'planDigest'
+    CROSS JOIN LATERAL jsonb_array_elements(b.report->'batch'->'assets') x
+  ), placed AS (
+   SELECT s.course_version_id,s.asset_key,bool_and(s.linked) AS linked,bool_and(s.kind_matches) AS kind_matches FROM (
+    SELECT u.course_version_id,e.asset_key,
+      (e.placement_valid AND EXISTS(SELECT 1 FROM activity_assets aa
+        WHERE aa.activity_id=e.activity_id AND aa.asset_id=l.asset_id)) AS linked,
+      becomuna_auth.curriculum_plan_placement_accepts(e.activity_kind, a.item->>'kind') AS kind_matches
+    FROM becomuna_auth.curriculum_plan_placements(p_import,p_publisher) e
+    JOIN activities n ON n.id=e.activity_id
+    JOIN lessons nl ON nl.id=n.lesson_id
+    JOIN course_units u ON u.id=nl.unit_id
+    JOIN course c ON c.id=u.course_version_id
+    CROSS JOIN plan_import p
+    CROSS JOIN LATERAL jsonb_array_elements(p.report->'plan'->'assets') a(item)
+    LEFT JOIN loaded l ON l.asset_key=e.asset_key
+    WHERE a.item->>'key'=e.asset_key
+    UNION ALL
+    SELECT e.course_version_id,e.asset_key,(e.placement_valid AND EXISTS(SELECT 1 FROM lesson_staff_files f
+        WHERE f.lesson_id=e.lesson_id AND f.asset_id=l.asset_id)),true
+    FROM becomuna_auth.curriculum_plan_staff_placements(p_import,p_publisher) e
+    JOIN course c ON c.id=e.course_version_id
+    LEFT JOIN loaded l ON l.asset_key=e.asset_key
+   ) s GROUP BY s.course_version_id,s.asset_key
+  ), required AS (
+    SELECT DISTINCT c.id,k.asset_key
+    FROM course c
+    CROSS JOIN LATERAL jsonb_array_elements(
+      COALESCE(c.planned->'deliveryPlans','[]'::jsonb)) d
+    CROSS JOIN LATERAL jsonb_array_elements_text(
+      COALESCE(d->'requiredAssetKeys','[]'::jsonb)) k(asset_key)
+  ), blocked AS (
+    SELECT c.id,NULL::text AS asset_key,'plan_rights_lapsed' AS reason
+      FROM course c CROSS JOIN plan_import p WHERE NOT p.rights_current
+    UNION ALL
+    SELECT c.id,NULL,'no_delivery_plan' FROM course c
+      WHERE COALESCE(jsonb_array_length(c.planned->'deliveryPlans'),0)=0
+    UNION ALL
+    SELECT q.id,q.asset_key,CASE
+        WHEN l.asset_key IS NULL AND becomuna_auth.curriculum_plan_kind_loadable(a.item->>'kind')
+          AND pc.kind_matches THEN 'not_loaded'
+        WHEN l.asset_key IS NULL THEN 'cannot_be_loaded'
+        WHEN NOT l.rights_current THEN 'rights_lapsed'
+        ELSE 'not_placed' END
+      FROM required q
+      CROSS JOIN plan_import p
+      CROSS JOIN LATERAL jsonb_array_elements(p.report->'plan'->'assets') a(item)
+      LEFT JOIN loaded l ON l.asset_key=q.asset_key
+      LEFT JOIN placed pc ON pc.course_version_id=q.id AND pc.asset_key=q.asset_key
+      WHERE a.item->>'key'=q.asset_key
+        AND (l.rights_current AND pc.linked) IS NOT TRUE
+    UNION ALL
+    -- Optional content need not be loaded, but once in the course its rights count.
+    SELECT pc.course_version_id,pc.asset_key,'rights_lapsed'
+      FROM placed pc JOIN loaded l ON l.asset_key=pc.asset_key
+      WHERE pc.linked AND NOT l.rights_current
+        AND NOT EXISTS(SELECT 1 FROM required q
+          WHERE q.id=pc.course_version_id AND q.asset_key=pc.asset_key)
+  )
+  SELECT c.id,c.state,
+    encode(sha256(convert_to((jsonb_build_object(
+      'planDigest',(SELECT p.report->>'planDigest' FROM plan_import p),
+      'courseVersionId',c.id,'title',c.title,
+      'activities',(SELECT COALESCE(jsonb_agg(jsonb_build_array(
+          u.position,u.title,nl.position,nl.title,n.position,n.id,n.title,n.kind,
+          n.configuration,(SELECT COALESCE(jsonb_agg(jsonb_build_array(
+              aa.position,aa.asset_id,s.digest) ORDER BY aa.position,aa.asset_id),'[]'::jsonb)
+            FROM activity_assets aa JOIN assets s ON s.id=aa.asset_id
+            WHERE aa.activity_id=n.id))
+          ORDER BY u.position,u.id,nl.position,nl.id,n.position,n.id),'[]'::jsonb)
+        FROM course_units u JOIN lessons nl ON nl.unit_id=u.id
+        JOIN activities n ON n.lesson_id=nl.id
+        WHERE u.course_version_id=c.id)
+    )
+    -- Only for a course that has them, so earlier approvals stay current.
+    ||COALESCE((SELECT jsonb_build_object('staffFiles',jsonb_agg(jsonb_build_array(
+          f.lesson_id,f.position,f.title,f.kind,f.asset_id,s.digest) ORDER BY f.lesson_id,f.position))
+        FROM course_units u JOIN lessons nl ON nl.unit_id=u.id
+        JOIN lesson_staff_files f ON f.lesson_id=nl.id JOIN assets s ON s.id=f.asset_id
+        WHERE u.course_version_id=c.id HAVING count(*)>0),'{}'::jsonb)
+    ||COALESCE((SELECT jsonb_build_object('facilitatorGuides',jsonb_agg(jsonb_build_array(
+          g.lesson_id,g.body) ORDER BY g.lesson_id))
+        FROM course_units u JOIN lessons nl ON nl.unit_id=u.id
+        JOIN lesson_teacher_guides g ON g.lesson_id=nl.id AND g.kind='facilitator'
+        WHERE u.course_version_id=c.id HAVING count(*)>0),'{}'::jsonb)
+    )::text,'UTF8')),'hex'),
+    NOT EXISTS(SELECT 1 FROM blocked b WHERE b.id=c.id),
+    (SELECT COALESCE(jsonb_agg(jsonb_build_object('assetKey',b.asset_key,'reason',b.reason)
+        ORDER BY b.asset_key NULLS FIRST,b.reason),'[]'::jsonb)
+      FROM blocked b WHERE b.id=c.id)
+  FROM course c;
+$fn$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.read_curriculum_plan(
+  p_session uuid,p_digest text,p_operation uuid,p_import uuid
+) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $fn$
+DECLARE
+  publisher uuid;
+  plan_row curriculum_imports%ROWTYPE;
+  inventory jsonb;
+  courses_read jsonb;
+  source_current boolean;
+BEGIN
+  PERFORM becomuna_auth.require_operation_actor(
+    p_session,p_digest,p_operation,NULL,NULL,'write_catalog');
+  SELECT o.operator_id INTO publisher FROM operations o
+    WHERE o.id=p_operation AND o.status='active';
+  IF publisher IS NULL OR NOT becomuna_auth.actor_has_organization_permission(publisher,'write_catalog') THEN
+    RAISE EXCEPTION 'curriculum import unavailable' USING ERRCODE='insufficient_privilege';
+  END IF;
+  PERFORM becomuna_auth.require_curriculum_record_workspace(publisher);
+  SELECT * INTO plan_row FROM curriculum_imports i
+    WHERE i.id=p_import AND i.owner_id=publisher
+      AND i.format='curriculum-plan/v1' AND i.state='imported';
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'curriculum import unavailable' USING ERRCODE='insufficient_privilege';
+  END IF;
+  source_current:=becomuna_auth.knowledge_source_rights_valid(
+    publisher,plan_row.source_asset_id,plan_row.digest,
+    (plan_row.report->>'sourceRightsGrantId')::uuid);
+
+  WITH requirements AS (
+    SELECT value AS requirement, ordinality AS position
+    FROM jsonb_array_elements(plan_row.report->'plan'->'assets') WITH ORDINALITY
+  ), batch_items AS (
+    SELECT i.id AS batch_id,i.source_asset_id,i.digest AS source_digest,
+      (i.report->>'sourceRightsGrantId')::uuid AS source_grant,e AS item
+    FROM curriculum_imports i
+    CROSS JOIN LATERAL jsonb_array_elements(i.report->'batch'->'assets') e
+    WHERE i.owner_id=publisher AND i.format='curriculum-content-batch/v1'
+      AND i.state='imported' AND i.report->>'planImportId'=p_import::text
+      AND i.report->'batch'->>'planDigest'=plan_row.report->>'planDigest'
+      AND i.report->'batch'->>'planRevision'=plan_row.report->>'revision'
+      AND i.report->'batch'->>'packageKey'=plan_row.report->>'packageKey'
+  ), placement_counts AS (
+   SELECT s.asset_key,sum(s.expected_count)::bigint AS expected_count,sum(s.linked_count)::bigint AS linked_count,
+     bool_and(s.kind_matches) AS kind_matches FROM (
+    SELECT e.asset_key,count(*) AS expected_count,
+      count(*) FILTER (WHERE e.placement_valid
+        AND EXISTS(SELECT 1 FROM activity_assets aa
+          WHERE aa.activity_id=e.activity_id AND aa.asset_id=(b.item->>'assetId')::uuid))
+        AS linked_count,
+      bool_and(e.placement_valid AND becomuna_auth.curriculum_plan_placement_accepts(e.activity_kind, r.requirement->>'kind')) AS kind_matches
+    FROM becomuna_auth.curriculum_plan_placements(p_import,publisher) e
+    JOIN requirements r ON r.requirement->>'key'=e.asset_key
+    LEFT JOIN batch_items b ON b.item->>'assetKey'=e.asset_key
+    GROUP BY e.asset_key
+    UNION ALL
+    SELECT e.asset_key,count(*),count(*) FILTER (WHERE e.placement_valid AND EXISTS(SELECT 1 FROM lesson_staff_files f
+        WHERE f.lesson_id=e.lesson_id AND f.asset_id=(b.item->>'assetId')::uuid)),bool_and(e.placement_valid)
+    FROM becomuna_auth.curriculum_plan_staff_placements(p_import,publisher) e
+    LEFT JOIN batch_items b ON b.item->>'assetKey'=e.asset_key
+    GROUP BY e.asset_key
+   ) s GROUP BY s.asset_key
+  )
+  SELECT COALESCE(jsonb_agg(jsonb_build_object(
+    'assetKey',r.requirement->>'key','kind',r.requirement->>'kind',
+    'assetId',b.item->>'assetId','digest',b.item->>'digest','batchImportId',b.batch_id,
+    'receiptPresent',b.batch_id IS NOT NULL,
+    'managedActivationVerified',EXISTS(SELECT 1 FROM file_upload_intents f
+      WHERE f.activated_asset_id=(b.item->>'assetId')::uuid
+        AND f.organization_id=publisher AND f.state='verified'
+        AND f.sha256=b.item->>'digest' AND f.recipient_id IS NULL
+        AND f.assignment_revision_id IS NULL),
+    'rightsCurrent',COALESCE(source_current
+      AND becomuna_auth.knowledge_source_rights_valid(
+        publisher,b.source_asset_id,b.source_digest,b.source_grant)
+      AND becomuna_auth.knowledge_source_rights_valid(
+        publisher,(b.item->>'assetId')::uuid,b.item->>'digest',
+        (b.item->>'rightsGrantId')::uuid),false),
+    'expectedPlacements',COALESCE(pc.expected_count,0),
+    'linkedPlacements',COALESCE(pc.linked_count,0),
+    'nativePlacementComplete',COALESCE(pc.expected_count>0
+      AND pc.expected_count=pc.linked_count,false),
+    'loadable',COALESCE(becomuna_auth.curriculum_plan_kind_loadable(r.requirement->>'kind')
+      AND pc.kind_matches AND COALESCE(pc.expected_count,0)>0 AND b.batch_id IS NULL,false),
+    'bytesReverified',false,'editorialApproved',false
+  ) ORDER BY r.position),'[]'::jsonb) INTO inventory
+  FROM requirements r
+  LEFT JOIN batch_items b ON b.item->>'assetKey'=r.requirement->>'key'
+    AND b.item->>'kind'=r.requirement->>'kind'
+  LEFT JOIN placement_counts pc ON pc.asset_key=r.requirement->>'key';
+  SELECT COALESCE(jsonb_agg(jsonb_build_object(
+    'key',c.value->>'externalKey','courseId',v.course_id,'courseVersionId',v.id,
+    'title',v.title,'state',v.state,
+    'unitCount',(SELECT count(*) FROM course_units u WHERE u.course_version_id=v.id),
+    'lessonCount',(SELECT count(*) FROM course_units u
+      JOIN lessons l ON l.unit_id=u.id WHERE u.course_version_id=v.id),
+    'activityCount',(SELECT count(*) FROM course_units u JOIN lessons l ON l.unit_id=u.id
+      JOIN activities a ON a.lesson_id=l.id WHERE u.course_version_id=v.id)
+  ) ORDER BY c.ordinality),'[]'::jsonb) INTO courses_read
+  FROM jsonb_array_elements(plan_row.report->'compiled'->'candidates') WITH ORDINALITY c
+  JOIN curriculum_external_refs ref ON ref.import_id=plan_row.id
+    AND ref.external_key='course/'||(c.value->>'externalKey')
+  JOIN course_versions v ON v.id=ref.course_version_id;
+  RETURN jsonb_build_object(
+    'importId',plan_row.id,'publisherId',publisher,'packageKey',plan_row.report->>'packageKey',
+    'planDigest',plan_row.report->>'planDigest','revision',plan_row.report->'revision',
+    'plan',plan_row.report->'plan','sourceRightsCurrent',source_current,
+    'createdAt',plan_row.created_at,'courses',courses_read,'inventory',inventory,'publicationAuthorized',false,'releaseBlocked',true);
+END $fn$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.fulfill_curriculum_content(
+  p_session uuid,p_digest text,p_operation uuid,p_plan_import uuid,
+  p_batch_import uuid,p_batch_asset uuid,p_batch_source_digest text,
+  p_batch_grant uuid,p_batch jsonb
+) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $fn$
+DECLARE
+  actor_id uuid;
+  publisher uuid;
+  plan_row curriculum_imports%ROWTYPE;
+  prior curriculum_imports%ROWTYPE;
+  batch_key text;
+  source_system_key text;
+  item jsonb;
+  requirement jsonb;
+  v_asset_key text;
+  asset_id_new uuid;
+  asset_mime text;
+  target record;
+  receipt jsonb;
+  linked_count integer:=0;
+  staff_linked integer;
+BEGIN
+  actor_id:=becomuna_auth.require_operation_actor(
+    p_session,p_digest,p_operation,NULL,NULL,'write_catalog');
+  SELECT o.operator_id INTO publisher FROM operations o
+    WHERE o.id=p_operation AND o.status='active';
+  IF publisher IS NULL
+    OR NOT becomuna_auth.actor_has_organization_permission(publisher,'write_catalog')
+    OR NOT becomuna_auth.knowledge_source_rights_valid(
+      publisher,p_batch_asset,p_batch_source_digest,p_batch_grant)
+    OR NOT EXISTS(SELECT 1 FROM assets a WHERE a.id=p_batch_asset
+      AND a.mime_type='application/json') THEN
+    RAISE EXCEPTION 'curriculum fulfillment unavailable' USING ERRCODE='insufficient_privilege';
+  END IF;
+  PERFORM becomuna_auth.require_curriculum_record_workspace(publisher);
+  -- Serialize all batches for one plan. Do not mutate the original scaffold receipt.
+  SELECT * INTO plan_row FROM curriculum_imports i
+    WHERE i.id=p_plan_import AND i.owner_id=publisher
+      AND i.format='curriculum-plan/v1' AND i.state='imported' FOR UPDATE;
+  IF NOT FOUND OR NOT becomuna_auth.knowledge_source_rights_valid(
+      publisher,plan_row.source_asset_id,plan_row.digest,
+      (plan_row.report->>'sourceRightsGrantId')::uuid) THEN
+    RAISE EXCEPTION 'curriculum fulfillment unavailable' USING ERRCODE='insufficient_privilege';
+  END IF;
+  IF p_batch_import IS NULL OR p_batch IS NULL
+    OR octet_length(p_batch::text)>8000000
+    OR p_batch->>'schemaVersion' IS DISTINCT FROM 'curriculum-content-batch/v1'
+    OR p_batch->>'packageKey' IS DISTINCT FROM plan_row.report->>'packageKey'
+    OR p_batch->>'planRevision' IS DISTINCT FROM plan_row.report->>'revision'
+    OR p_batch->>'planDigest' IS DISTINCT FROM plan_row.report->>'planDigest'
+    OR jsonb_typeof(p_batch->'assets') IS DISTINCT FROM 'array' THEN
+    RAISE EXCEPTION 'batch does not match imported plan' USING ERRCODE='check_violation';
+  END IF;
+  IF jsonb_array_length(p_batch->'assets') NOT BETWEEN 1 AND 20
+    OR (SELECT count(DISTINCT e->>'assetKey') FROM jsonb_array_elements(p_batch->'assets') e)
+       <>jsonb_array_length(p_batch->'assets') THEN
+    RAISE EXCEPTION 'invalid or duplicate batch entries' USING ERRCODE='check_violation';
+  END IF;
+  batch_key:=p_batch->>'batchKey';
+  IF COALESCE(batch_key,'') !~ '^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$' THEN
+    RAISE EXCEPTION 'invalid batch key' USING ERRCODE='check_violation';
+  END IF;
+  source_system_key:='curriculum-content-batch/v1/'||p_plan_import::text||'/'||batch_key;
+  receipt:=jsonb_build_object('planImportId',p_plan_import,'batch',p_batch,
+    'sourceRightsGrantId',p_batch_grant,'releaseBlocked',true);
+  SELECT * INTO prior FROM curriculum_imports i
+    WHERE i.owner_id=publisher AND i.source_system=source_system_key;
+  IF FOUND AND (prior.format IS DISTINCT FROM 'curriculum-content-batch/v1'
+    OR prior.state IS DISTINCT FROM 'imported'
+    OR prior.source_asset_id IS DISTINCT FROM p_batch_asset
+    OR prior.digest IS DISTINCT FROM p_batch_source_digest
+    OR prior.report IS DISTINCT FROM receipt) THEN
+    RAISE EXCEPTION 'content batch conflict' USING ERRCODE='unique_violation';
+  END IF;
+  PERFORM becomuna_auth.require_curriculum_managed_assets(publisher,
+    jsonb_build_array(
+      jsonb_build_object('assetId',plan_row.source_asset_id,'digest',plan_row.digest,
+        'rightsGrantId',plan_row.report->>'sourceRightsGrantId'),
+      jsonb_build_object('assetId',p_batch_asset,'digest',p_batch_source_digest,
+        'rightsGrantId',p_batch_grant,'operationId',p_operation)
+    ) || (SELECT jsonb_agg(e||jsonb_build_object('operationId',p_operation))
+      FROM jsonb_array_elements(p_batch->'assets') e));
+  IF (SELECT sum(f.byte_size::bigint)
+    FROM jsonb_array_elements(p_batch->'assets') e
+    JOIN file_upload_intents f ON f.id=(e->>'assetId')::uuid)>209715200 THEN
+    RAISE EXCEPTION 'content verification byte budget exceeded' USING ERRCODE='check_violation';
+  END IF;
+  -- Preflight every item before any native links are created, including replays.
+  FOR item IN SELECT value FROM jsonb_array_elements(p_batch->'assets') LOOP
+    v_asset_key:=item->>'assetKey';
+    SELECT value INTO requirement FROM jsonb_array_elements(plan_row.report->'plan'->'assets')
+      WHERE value->>'key'=v_asset_key;
+    IF NOT FOUND OR requirement->>'kind' IS DISTINCT FROM item->>'kind'
+      OR COALESCE(item->>'digest','') !~ '^[a-f0-9]{64}$' THEN
+      RAISE EXCEPTION 'unplanned or mismatched content' USING ERRCODE='check_violation';
+    END IF;
+    asset_id_new:=(item->>'assetId')::uuid;
+    IF NOT becomuna_auth.knowledge_source_rights_valid(
+      publisher,asset_id_new,item->>'digest',(item->>'rightsGrantId')::uuid) THEN
+      RAISE EXCEPTION 'content rights unavailable' USING ERRCODE='insufficient_privilege';
+    END IF;
+    SELECT a.mime_type INTO asset_mime FROM assets a WHERE a.id=asset_id_new;
+    -- A planned file loads when its kind and stored type can be delivered.
+    IF becomuna_auth.curriculum_plan_content_type_allowed(item->>'kind', asset_mime) IS NOT TRUE THEN
+      RAISE EXCEPTION 'content kind or MIME not supported' USING ERRCODE='check_violation';
+    END IF;
+    -- Every planned placement must resolve to its exact native hierarchy.
+    -- A receipt alone is insufficient for a successful replay.
+    IF NOT EXISTS(
+      SELECT 1 FROM becomuna_auth.curriculum_plan_placements(p_plan_import,publisher) p
+      WHERE p.asset_key=v_asset_key
+    ) AND NOT EXISTS(
+      SELECT 1 FROM becomuna_auth.curriculum_plan_staff_placements(p_plan_import,publisher) p
+      WHERE p.asset_key=v_asset_key
+    ) OR EXISTS(
+      SELECT 1 FROM becomuna_auth.curriculum_plan_staff_placements(p_plan_import,publisher) p
+      WHERE p.asset_key=v_asset_key AND (NOT p.placement_valid
+        OR (prior.id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM lesson_staff_files f
+          WHERE f.lesson_id=p.lesson_id AND f.asset_id=asset_id_new)))
+    ) OR EXISTS(
+      SELECT 1 FROM becomuna_auth.curriculum_plan_placements(p_plan_import,publisher) p
+      WHERE p.asset_key=v_asset_key AND (
+        NOT p.placement_valid OR becomuna_auth.curriculum_plan_placement_accepts(p.activity_kind, item->>'kind') IS NOT TRUE
+        OR (prior.id IS NOT NULL AND NOT EXISTS(
+          SELECT 1 FROM activity_assets aa WHERE aa.activity_id=p.activity_id
+            AND aa.asset_id=asset_id_new))
+      )
+    ) THEN
+      RAISE EXCEPTION 'incomplete native placement requires reconciliation' USING ERRCODE='check_violation';
+    END IF;
+    IF prior.id IS NULL AND EXISTS(
+      SELECT 1 FROM curriculum_imports i
+      CROSS JOIN LATERAL jsonb_array_elements(i.report->'batch'->'assets') e
+      WHERE i.owner_id=publisher AND i.format='curriculum-content-batch/v1'
+        AND i.state='imported' AND i.report->>'planImportId'=p_plan_import::text
+        AND e->>'assetKey'=v_asset_key
+    ) THEN
+      RAISE EXCEPTION 'planned asset already fulfilled; revision required' USING ERRCODE='unique_violation';
+    END IF;
+  END LOOP;
+  IF prior.id IS NOT NULL THEN
+    RETURN jsonb_build_object('importId',prior.id,'replayed',true,'releaseBlocked',true);
+  END IF;
+  INSERT INTO curriculum_imports(id,owner_id,source_asset_id,format,source_system,digest,state,report)
+    VALUES(p_batch_import,publisher,p_batch_asset,'curriculum-content-batch/v1',source_system_key,
+      p_batch_source_digest,'validated',receipt);
+  FOR item IN SELECT value FROM jsonb_array_elements(p_batch->'assets') LOOP
+    v_asset_key:=item->>'assetKey';
+    asset_id_new:=(item->>'assetId')::uuid;
+    -- Resolve placements from the persisted compiler report and native mapping,
+    -- never from caller-provided target UUIDs. Preserve unrelated native assets.
+    FOR target IN
+      SELECT DISTINCT p.activity_id,p.placement_valid,p.activity_kind
+      FROM becomuna_auth.curriculum_plan_placements(p_plan_import,publisher) p
+      WHERE p.asset_key=v_asset_key
+      ORDER BY p.activity_id
+    LOOP
+      IF NOT target.placement_valid OR becomuna_auth.curriculum_plan_placement_accepts(target.activity_kind, item->>'kind') IS NOT TRUE THEN
+        RAISE EXCEPTION 'incomplete native placement requires reconciliation' USING ERRCODE='check_violation';
+      END IF;
+      -- Lock native activity before selecting the append position.
+      PERFORM 1 FROM activities a WHERE a.id=target.activity_id FOR UPDATE;
+      IF NOT EXISTS(SELECT 1 FROM activity_assets aa WHERE aa.activity_id=target.activity_id
+          AND aa.asset_id=asset_id_new) THEN
+        INSERT INTO activity_assets(id,activity_id,asset_id,position)
+        SELECT gen_random_uuid(),target.activity_id,asset_id_new,COALESCE(max(aa.position),0)+1
+          FROM activity_assets aa WHERE aa.activity_id=target.activity_id;
+        linked_count:=linked_count+1;
+      ELSE
+        RAISE EXCEPTION 'existing native content requires reconciliation' USING ERRCODE='unique_violation';
+      END IF;
+    END LOOP;
+    IF FOUND THEN
+      CONTINUE;
+    END IF;
+    staff_linked:=becomuna_auth.link_plan_staff_file(p_plan_import,publisher,v_asset_key,asset_id_new,item->>'kind');
+    linked_count:=linked_count+staff_linked;
+    IF staff_linked=0 THEN
+      RAISE EXCEPTION 'no eligible native activity for planned asset' USING ERRCODE='check_violation';
+    END IF;
+  END LOOP;
+  UPDATE curriculum_imports SET state='imported' WHERE id=p_batch_import;
+  INSERT INTO domain_events(id,event_kind,aggregate_type,aggregate_id,occurred_at,payload)
+    VALUES(gen_random_uuid(),'curriculum_plan.content_fulfilled','curriculum_import',p_batch_import,now(),
+      jsonb_build_object('actorId',actor_id,'planImportId',p_plan_import,'linkedCount',linked_count));
+  RETURN jsonb_build_object('importId',p_batch_import,'replayed',false,
+    'linkedCount',linked_count,'releaseBlocked',true);
+END $fn$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.carry_curriculum_plan_content(
+  p_session uuid,p_digest text,p_operation uuid,p_import uuid,p_replaced text[]
+) RETURNS integer
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $fn$
+DECLARE
+  actor_id uuid;
+  publisher uuid;
+  plan_row curriculum_imports%ROWTYPE;
+  previous uuid;
+  targets jsonb;
+  staff_keys text[];
+  batch_row curriculum_imports%ROWTYPE;
+  kept jsonb;
+  item jsonb;
+  target uuid;
+  carried integer:=0;
+BEGIN
+  actor_id:=becomuna_auth.require_operation_actor(
+    p_session,p_digest,p_operation,NULL,NULL,'write_catalog');
+  publisher:=becomuna_auth.require_curriculum_plan_publisher(
+    p_session,p_digest,p_operation,p_import);
+  SELECT * INTO plan_row FROM curriculum_imports i WHERE i.id=p_import FOR UPDATE;
+  IF EXISTS(SELECT 1 FROM curriculum_imports b
+    WHERE b.owner_id=publisher AND b.format='curriculum-content-batch/v1'
+      AND b.state='imported' AND b.report->>'planImportId'=p_import::text) THEN
+    RAISE EXCEPTION 'content batch conflict' USING ERRCODE='unique_violation';
+  END IF;
+  SELECT i.id INTO previous FROM curriculum_imports i
+    WHERE i.owner_id=publisher AND i.source_system=plan_row.source_system AND i.state='imported'
+      AND (i.report->>'revision')::integer=(plan_row.report->>'revision')::integer-1;
+  IF previous IS NULL THEN RETURN 0; END IF;
+  -- Where the new revision places each file it can hold, resolved once.
+  SELECT COALESCE(jsonb_object_agg(p.asset_key,p.activities),'{}'::jsonb) INTO targets FROM (
+    SELECT e.asset_key,jsonb_agg(DISTINCT e.activity_id) AS activities
+      FROM becomuna_auth.curriculum_plan_placements(p_import,publisher) e
+      JOIN jsonb_array_elements(plan_row.report->'plan'->'assets') a ON a.value->>'key'=e.asset_key
+     GROUP BY e.asset_key
+    HAVING bool_and(e.placement_valid AND becomuna_auth.curriculum_plan_placement_accepts(
+      e.activity_kind,a.value->>'kind'))) p;
+  SELECT COALESCE(array_agg(p.asset_key),'{}'::text[]) INTO staff_keys FROM (
+    SELECT e.asset_key FROM becomuna_auth.curriculum_plan_staff_placements(p_import,publisher) e
+     GROUP BY e.asset_key HAVING bool_and(e.placement_valid)) p;
+  FOR batch_row IN SELECT * FROM curriculum_imports b
+    WHERE b.owner_id=publisher AND b.format='curriculum-content-batch/v1'
+      AND b.state='imported' AND b.report->>'planImportId'=previous::text
+    ORDER BY b.created_at,b.id
+  LOOP
+    IF becomuna_auth.knowledge_source_rights_valid(publisher,batch_row.source_asset_id,
+      batch_row.digest,(batch_row.report->>'sourceRightsGrantId')::uuid) IS NOT TRUE THEN
+      CONTINUE;
+    END IF;
+    -- A file whose rights lapsed is left out, and shows as not loaded.
+    SELECT jsonb_agg(x.value ORDER BY x.ordinality) INTO kept
+      FROM jsonb_array_elements(batch_row.report->'batch'->'assets') WITH ORDINALITY x
+     -- A file that was for learners and is now for staff, or the other way
+     -- around, is not carried. It shows as not loaded and is uploaded again.
+     WHERE ((targets ? (x.value->>'assetKey') AND NOT EXISTS(SELECT 1 FROM lesson_staff_files f
+           WHERE f.asset_id=(x.value->>'assetId')::uuid))
+         OR (x.value->>'assetKey'=ANY(staff_keys)
+           AND NOT becomuna_auth.asset_reaches_learners((x.value->>'assetId')::uuid)))
+       AND (x.value->>'assetKey')<>ALL(COALESCE(p_replaced,'{}'::text[]))
+       AND EXISTS(SELECT 1 FROM jsonb_array_elements(plan_row.report->'plan'->'assets') a
+         WHERE a.value->>'key'=x.value->>'assetKey' AND a.value->>'kind'=x.value->>'kind')
+       AND becomuna_auth.knowledge_source_rights_valid(publisher,(x.value->>'assetId')::uuid,
+         x.value->>'digest',(x.value->>'rightsGrantId')::uuid);
+    CONTINUE WHEN kept IS NULL;
+    INSERT INTO curriculum_imports(id,owner_id,source_asset_id,format,source_system,digest,state,report)
+      VALUES(gen_random_uuid(),publisher,batch_row.source_asset_id,'curriculum-content-batch/v1',
+        'curriculum-content-batch/v1/'||p_import::text||'/'||(batch_row.report->'batch'->>'batchKey'),
+        batch_row.digest,'imported',
+        batch_row.report||jsonb_build_object('planImportId',p_import,'carriedFrom',batch_row.id,
+          'batch',(batch_row.report->'batch')||jsonb_build_object(
+            'planRevision',plan_row.report->'revision','planDigest',plan_row.report->>'planDigest',
+            'assets',kept)));
+    FOR item IN SELECT value FROM jsonb_array_elements(kept) LOOP
+      FOR target IN SELECT value::uuid FROM jsonb_array_elements_text(targets->(item->>'assetKey')) LOOP
+        INSERT INTO activity_assets(id,activity_id,asset_id,position)
+          SELECT gen_random_uuid(),target,(item->>'assetId')::uuid,COALESCE(max(aa.position),0)+1
+            FROM activity_assets aa WHERE aa.activity_id=target;
+      END LOOP;
+      PERFORM becomuna_auth.link_plan_staff_file(p_import,publisher,item->>'assetKey',(item->>'assetId')::uuid,item->>'kind');
+      carried:=carried+1;
+    END LOOP;
+  END LOOP;
+  INSERT INTO domain_events(id,event_kind,aggregate_type,aggregate_id,occurred_at,payload)
+    VALUES(gen_random_uuid(),'curriculum_plan.content_carried','curriculum_import',p_import,now(),
+      jsonb_build_object('actorId',actor_id,'previousImportId',previous,'carriedCount',carried));
+  RETURN carried;
+END $fn$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.publish_curriculum(
+  p_session uuid, p_digest text, p_operation uuid, p_course_version uuid, p_manifest uuid
+) RETURNS TABLE (course_version_id uuid, state text, manifest_id uuid, review_decision text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+DECLARE
+  actor_id uuid;
+  operator uuid;
+  version_row course_versions%ROWTYPE;
+  review_decision text;
+  reviewer uuid;
+  asset_count integer;
+  manifest_digest text;
+  existing_manifest content_manifests%ROWTYPE;
+BEGIN
+  actor_id := becomuna_auth.require_operation_actor(p_session, p_digest, p_operation, NULL, NULL, 'write_catalog');
+  SELECT operator_id INTO operator FROM operations WHERE id = p_operation AND status = 'active';
+  SELECT * INTO version_row FROM course_versions WHERE id = p_course_version FOR UPDATE;
+  IF version_row.id IS NULL OR operator IS NULL OR NOT EXISTS (
+    SELECT 1 FROM courses WHERE id = version_row.course_id AND publisher_id = operator
+  ) THEN
+    RAISE EXCEPTION 'curriculum payload is invalid' USING ERRCODE = 'check_violation';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM activities activity
+    JOIN lessons lesson ON lesson.id = activity.lesson_id
+    JOIN course_units unit ON unit.id = lesson.unit_id
+    WHERE unit.course_version_id = version_row.id
+  ) THEN
+    RAISE EXCEPTION 'curriculum payload is invalid' USING ERRCODE = 'check_violation';
+  END IF;
+  SELECT decision.decision, decision.reviewer_id INTO review_decision, reviewer
+  FROM publication_review_decisions decision
+  WHERE decision.course_version_id = version_row.id
+  ORDER BY decision.decided_at DESC, decision.id DESC
+  LIMIT 1;
+  IF review_decision IS DISTINCT FROM 'approved' THEN
+    RAISE EXCEPTION 'content rights are not approved' USING ERRCODE = 'check_violation';
+  END IF;
+  SELECT count(*) INTO asset_count
+  FROM becomuna_auth.course_version_files(version_row.id) link;
+  IF asset_count > 0 AND EXISTS (
+    SELECT 1
+    FROM becomuna_auth.course_version_files(version_row.id) link
+    JOIN assets asset ON asset.id = link.asset_id
+    WHERE NOT EXISTS (
+        SELECT 1 FROM asset_rights_grants grant_row
+        WHERE grant_row.asset_id = asset.id AND grant_row.grantee_id = operator
+          AND grant_row.purpose = 'instruction' AND grant_row.revoked_at IS NULL
+          AND grant_row.valid_from <= now() AND (grant_row.valid_to IS NULL OR grant_row.valid_to > now())
+      )
+  ) THEN
+    RAISE EXCEPTION 'content rights are not approved' USING ERRCODE = 'check_violation';
+  END IF;
+  IF version_row.state = 'draft' THEN
+    UPDATE course_versions SET state = 'published', published_at = now() WHERE id = version_row.id;
+  ELSIF version_row.state <> 'published' THEN
+    RAISE EXCEPTION 'curriculum is withdrawn' USING ERRCODE = 'check_violation';
+  END IF;
+  IF asset_count = 0 THEN
+    -- Native activities need the same publication and withdrawal anchor.
+    -- This digest describes the empty asset list, not the activity content.
+    manifest_digest := 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
+    SELECT * INTO existing_manifest FROM content_manifests
+    WHERE course_version_id=version_row.id ORDER BY published_at DESC,id DESC LIMIT 1;
+    IF FOUND THEN
+      IF existing_manifest.digest IS DISTINCT FROM manifest_digest OR EXISTS (
+        SELECT 1 FROM content_manifest_items WHERE manifest_id=existing_manifest.id
+      ) THEN
+        RAISE EXCEPTION 'content manifest conflict' USING ERRCODE='check_violation';
+      END IF;
+      RETURN QUERY SELECT version_row.id, 'published'::text, existing_manifest.id, 'approved'::text;
+      RETURN;
+    END IF;
+    INSERT INTO content_manifests (id, course_version_id, digest, approved_by, published_at)
+    VALUES (p_manifest, version_row.id, manifest_digest, reviewer, now());
+  ELSE
+    SELECT string_agg(asset.digest, ',' ORDER BY asset.digest) INTO manifest_digest
+    FROM becomuna_auth.course_version_files(version_row.id) link
+    JOIN assets asset ON asset.id = link.asset_id;
+    INSERT INTO content_manifests (id, course_version_id, digest, approved_by, published_at)
+    VALUES (p_manifest, version_row.id, manifest_digest, reviewer, now())
+    ON CONFLICT (id) DO NOTHING;
+    INSERT INTO content_manifest_items (id, manifest_id, asset_id, rights_grant_id, digest, usage_kind)
+    SELECT gen_random_uuid(), p_manifest, asset.id, grant_row.id, asset.digest, 'instruction'
+    FROM (
+      SELECT DISTINCT placed.asset_id
+      FROM becomuna_auth.course_version_files(version_row.id) placed
+    ) link
+    JOIN assets asset ON asset.id = link.asset_id
+    JOIN LATERAL (
+      SELECT grant_row.id
+      FROM asset_rights_grants grant_row
+      WHERE grant_row.asset_id = asset.id AND grant_row.grantee_id = operator
+        AND grant_row.purpose = 'instruction' AND grant_row.revoked_at IS NULL
+        AND grant_row.valid_from <= now() AND (grant_row.valid_to IS NULL OR grant_row.valid_to > now())
+      ORDER BY grant_row.valid_from, grant_row.id
+      LIMIT 1
+    ) grant_row ON true
+    WHERE NOT EXISTS (
+        SELECT 1 FROM content_manifest_items item
+        WHERE item.manifest_id = p_manifest AND item.asset_id = asset.id AND item.usage_kind = 'instruction'
+      );
+  END IF;
+  RETURN QUERY SELECT version_row.id, 'published'::text, p_manifest, 'approved'::text;
+END $$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.discard_curriculum_plan_import(
+  p_session uuid,p_digest text,p_operation uuid,p_import uuid
+) RETURNS TABLE(import_id uuid,replayed boolean)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $fn$
+#variable_conflict use_column
+DECLARE
+  actor_id uuid;
+  publisher uuid;
+  package_key text;
+  plan_row curriculum_imports%ROWTYPE;
+  versions uuid[];
+  course_ids uuid[];
+  lesson_ids uuid[];
+  activity_ids uuid[];
+  forms uuid[];
+  assessment_ids uuid[];
+  items uuid[];
+  item_ids uuid[];
+  banks uuid[];
+BEGIN
+  actor_id:=becomuna_auth.require_operation_actor(
+    p_session,p_digest,p_operation,NULL,NULL,'write_catalog');
+  SELECT o.operator_id INTO publisher FROM operations o
+    WHERE o.id=p_operation AND o.status='active';
+  IF publisher IS NULL
+    OR NOT becomuna_auth.actor_has_organization_permission(publisher,'write_catalog') THEN
+    RAISE EXCEPTION 'curriculum import unavailable' USING ERRCODE='insufficient_privilege';
+  END IF;
+  PERFORM becomuna_auth.require_curriculum_record_workspace(publisher);
+  SELECT i.report->>'packageKey' INTO package_key FROM curriculum_imports i
+    WHERE i.id=p_import AND i.owner_id=publisher AND i.format='curriculum-plan/v1';
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'curriculum import unavailable' USING ERRCODE='insufficient_privilege';
+  END IF;
+  -- The lock an import of this package takes, then the order publication and
+  -- review use: the course versions, then their import.
+  PERFORM pg_advisory_xact_lock(hashtextextended(
+    publisher::text||'/curriculum-plan/v1/'||package_key,0));
+  PERFORM 1 FROM course_versions v WHERE v.id IN (
+      SELECT r.course_version_id FROM curriculum_external_refs r WHERE r.import_id=p_import)
+    ORDER BY v.id FOR UPDATE;
+  SELECT i.* INTO plan_row FROM curriculum_imports i WHERE i.id=p_import FOR UPDATE;
+  IF plan_row.state='rejected' THEN
+    RETURN QUERY SELECT p_import,true;
+    RETURN;
+  END IF;
+  IF plan_row.state<>'imported' THEN
+    RAISE EXCEPTION 'curriculum import unavailable' USING ERRCODE='insufficient_privilege';
+  END IF;
+  SELECT array_agg(v.id),array_agg(v.course_id) INTO versions,course_ids
+    FROM course_versions v WHERE v.id IN (
+      SELECT r.course_version_id FROM curriculum_external_refs r WHERE r.import_id=p_import);
+  IF EXISTS(SELECT 1 FROM course_versions v WHERE v.id=ANY(versions) AND v.state<>'draft') THEN
+    RAISE EXCEPTION 'a course of this import was published' USING ERRCODE='check_violation';
+  END IF;
+  SELECT array_agg(l.id) INTO lesson_ids FROM lessons l
+    JOIN course_units u ON u.id=l.unit_id WHERE u.course_version_id=ANY(versions);
+  SELECT array_agg(a.id) INTO activity_ids FROM activities a WHERE a.lesson_id=ANY(lesson_ids);
+  -- Its draft quizzes, unless another lesson plans the same one.
+  SELECT array_agg(v.id),array_agg(v.assessment_id) INTO forms,assessment_ids FROM assessment_versions v
+    WHERE v.state='draft'
+      AND v.id IN (SELECT q.assessment_version_id FROM lesson_planned_assessments q WHERE q.lesson_id=ANY(lesson_ids))
+      AND NOT EXISTS(SELECT 1 FROM lesson_planned_assessments q
+        WHERE q.assessment_version_id=v.id AND q.lesson_id<>ALL(lesson_ids));
+  SELECT array_agg(v.id),array_agg(v.item_id),array_agg(DISTINCT i.bank_id) INTO items,item_ids,banks
+    FROM item_versions v JOIN assessment_items i ON i.id=v.item_id
+    WHERE v.state='draft'
+      AND v.id IN (SELECT x.item_version_id FROM assessment_version_items x WHERE x.assessment_version_id=ANY(forms))
+      AND NOT EXISTS(SELECT 1 FROM assessment_version_items x
+        WHERE x.item_version_id=v.id AND x.assessment_version_id<>ALL(forms));
+  BEGIN
+    DELETE FROM curriculum_external_refs r WHERE r.import_id=p_import;
+    DELETE FROM activity_assets x WHERE x.activity_id=ANY(activity_ids);
+    DELETE FROM activity_competencies x WHERE x.activity_id=ANY(activity_ids);
+    DELETE FROM activities a WHERE a.id=ANY(activity_ids);
+    DELETE FROM course_plan_session_lessons x WHERE x.lesson_id=ANY(lesson_ids);
+    DELETE FROM course_plan_sessions s USING course_delivery_plans d
+      WHERE d.id=s.delivery_plan_id AND d.course_version_id=ANY(versions);
+    DELETE FROM course_delivery_plans d WHERE d.course_version_id=ANY(versions);
+    DELETE FROM course_grading_plans g WHERE g.course_version_id=ANY(versions);
+    DELETE FROM lesson_staff_files s WHERE s.lesson_id=ANY(lesson_ids);
+    DELETE FROM lesson_objectives o WHERE o.lesson_id=ANY(lesson_ids);
+    DELETE FROM lesson_planned_assignments a WHERE a.lesson_id=ANY(lesson_ids);
+    DELETE FROM lesson_planned_assessments q WHERE q.lesson_id=ANY(lesson_ids);
+    DELETE FROM assessment_version_items x WHERE x.assessment_version_id=ANY(forms);
+    DELETE FROM assessment_versions v WHERE v.id=ANY(forms);
+    DELETE FROM assessments a WHERE a.id=ANY(assessment_ids);
+    DELETE FROM item_secure_keys k WHERE k.item_version_id=ANY(items);
+    DELETE FROM item_versions v WHERE v.id=ANY(items);
+    DELETE FROM assessment_items i WHERE i.id=ANY(item_ids);
+    DELETE FROM item_banks b WHERE b.id=ANY(banks)
+      AND NOT EXISTS(SELECT 1 FROM assessment_items i WHERE i.bank_id=b.id);
+    DELETE FROM lesson_teacher_guides g WHERE g.lesson_id=ANY(lesson_ids);
+    DELETE FROM lessons l WHERE l.id=ANY(lesson_ids);
+    DELETE FROM course_units u WHERE u.course_version_id=ANY(versions);
+    DELETE FROM publication_review_decisions d WHERE d.course_version_id=ANY(versions);
+    DELETE FROM course_versions v WHERE v.id=ANY(versions);
+    -- Versions an earlier revision published keep their course.
+    DELETE FROM courses c WHERE c.id=ANY(course_ids)
+      AND NOT EXISTS(SELECT 1 FROM course_versions v WHERE v.course_id=c.id);
+  EXCEPTION WHEN foreign_key_violation THEN
+    RAISE EXCEPTION 'a draft of this import is used elsewhere' USING ERRCODE='check_violation';
+  END;
+  UPDATE curriculum_imports i SET state='rejected'
+    WHERE i.owner_id=publisher AND i.format='curriculum-content-batch/v1'
+      AND i.state='imported' AND i.report->>'planImportId'=p_import::text;
+  -- No package key contains '#', so the kept record cannot block a later import.
+  UPDATE curriculum_imports i
+    SET state='rejected',source_system=i.source_system||'#discarded/'||i.id::text
+    WHERE i.id=p_import;
+  INSERT INTO domain_events(id,event_kind,aggregate_type,aggregate_id,occurred_at,payload)
+    VALUES(gen_random_uuid(),'curriculum_plan.discarded','curriculum_import',p_import,now(),
+      jsonb_build_object('actorId',actor_id,'publisherId',publisher,'packageKey',package_key,
+        'courseVersionIds',to_jsonb(versions)));
+  RETURN QUERY SELECT p_import,false;
+END $fn$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.list_record_choices(
+  p_organization uuid,
+  p_kind text,
+  p_related uuid DEFAULT NULL,
+  p_search text DEFAULT NULL,
+  p_limit integer DEFAULT 50,
+  p_after uuid DEFAULT NULL
+) RETURNS TABLE (
+  id uuid,
+  label text,
+  detail text,
+  state text,
+  related_id uuid,
+  reference text,
+  occurs_at timestamptz
+)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+#variable_conflict use_column
+DECLARE
+  selected text := nullif(current_setting('becomuna.workspace_organization_id', true), '');
+  allowed boolean;
+  manages boolean := becomuna_auth.actor_has_organization_permission(p_organization, 'manage_organization');
+  authors boolean := becomuna_auth.actor_has_organization_permission(p_organization, 'write_catalog');
+BEGIN
+  IF becomuna_auth.actor() IS NULL
+    OR (selected IS NOT NULL AND selected IS DISTINCT FROM p_organization::text)
+    OR NOT EXISTS (SELECT 1 FROM organizations o WHERE o.id = p_organization) THEN
+    RAISE EXCEPTION 'organization access denied' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+
+  -- Kinds a whole-organization role uses are refused; the others return only
+  -- the rows of operations and classes where the actor works.
+  allowed := CASE
+    WHEN p_kind = 'network' THEN becomuna_auth.actor_has_any_directory(p_organization)
+    WHEN p_kind IN ('tag_assignment', 'survey_version', 'survey_question', 'survey_campaign',
+      'sender', 'recruitment_list', 'participation_policy') THEN manages
+    WHEN p_kind IN ('curriculum_file', 'distribution_grant') THEN
+      becomuna_auth.actor_sells_curriculum(p_organization)
+    WHEN p_kind IN ('funding_opportunity', 'funding_application', 'funding_allocation',
+      'funding_claim', 'direct_license') THEN becomuna_auth.actor_handles_finance(p_organization)
+    WHEN p_kind IN ('item_bank', 'item_version') THEN authors
+    WHEN p_kind = 'coverage_proposal' THEN
+      becomuna_auth.actor_has_organization_permission(p_organization, 'reporting_coverage_review')
+    WHEN p_kind = 'coverage_attestation' THEN
+      becomuna_auth.actor_has_organization_permission(p_organization, 'reporting_coverage_prepare')
+    WHEN p_kind = 'metric_observation' THEN
+      becomuna_auth.actor_has_organization_permission(p_organization, 'reporting_capture')
+      OR becomuna_auth.actor_has_organization_permission(p_organization, 'reporting_prepare')
+      OR becomuna_auth.actor_has_organization_permission(p_organization, 'reporting_review')
+    WHEN p_kind IN ('admission_offer', 'class_calendar', 'class_placement', 'class_room', 'class_session',
+      'registered_file') THEN true
+    WHEN p_kind IN ('cohort', 'seat_hold', 'repeat_authorization', 'prior_class_enrollment',
+      'program_enrollment', 'class_grade', 'official_grade', 'graduation_requirement',
+      'graduation_decision', 'assessment_version', 'assessment_administration',
+      'assessment_result', 'document_version', 'brand_version', 'course_version',
+      'competency_version') THEN true
+  END;
+  IF allowed IS NULL THEN
+    RAISE EXCEPTION 'record kind is not listed' USING ERRCODE = 'check_violation';
+  ELSIF NOT allowed THEN
+    RAISE EXCEPTION 'organization access denied' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+
+  RETURN QUERY
+  WITH choice(id, label, detail, state, related_id, reference, occurs_at) AS (
+    SELECT network.id, network.name, NULL::text, network.status, NULL::uuid, NULL::text, network.created_at
+    FROM networks network
+    JOIN entity_refs ref ON ref.network_id = network.id AND ref.kind = 'network'
+    WHERE p_kind = 'network' AND network.owner_id = p_organization
+      AND becomuna_auth.actor_reads_scope(ref.id)
+
+    UNION ALL
+    SELECT assigned.id, tag.label,
+      coalesce(org.name, site.name, operation.name, network.name, program.title,
+        offering.title, deployment.name, class.title, initiative.title),
+      NULL, tag.id, ref.kind, assigned.created_at
+    FROM entity_tags assigned
+    JOIN tags tag ON tag.id = assigned.tag_id
+    JOIN entity_refs ref ON ref.id = assigned.entity_id
+    LEFT JOIN organizations org ON ref.kind = 'organization' AND org.id = ref.organization_id
+    LEFT JOIN sites site ON ref.kind = 'site' AND site.id = ref.site_id
+    LEFT JOIN operations operation ON ref.kind = 'operation' AND operation.id = ref.operation_id
+    LEFT JOIN networks network ON ref.kind = 'network' AND network.id = ref.network_id
+    LEFT JOIN programs program ON ref.kind = 'program' AND program.id = ref.program_id
+    LEFT JOIN offerings offering ON ref.kind = 'offering' AND offering.id = ref.offering_id
+    LEFT JOIN deployments deployment ON ref.kind = 'deployment' AND deployment.id = ref.deployment_id
+    LEFT JOIN classes class ON ref.kind = 'class' AND class.id = ref.class_id
+    LEFT JOIN initiatives initiative ON ref.kind = 'initiative' AND initiative.id = ref.initiative_id
+    WHERE p_kind = 'tag_assignment' AND tag.owner_id = p_organization
+      AND becomuna_auth.organization_of_ref(ref.id) = p_organization
+
+    UNION ALL
+    SELECT version.id, survey.title, 'Version ' || version.revision, version.state,
+      survey.id, version.locale, version.created_at
+    FROM survey_versions version JOIN survey_definitions survey ON survey.id = version.survey_id
+    WHERE p_kind = 'survey_version' AND survey.owner_id = p_organization
+
+    UNION ALL
+    SELECT question.id, question.prompt, question.kind, NULL, version.id,
+      question.position::text, question.created_at
+    FROM survey_questions question
+    JOIN survey_versions version ON version.id = question.version_id
+    JOIN survey_definitions survey ON survey.id = version.survey_id
+    WHERE p_kind = 'survey_question' AND survey.owner_id = p_organization
+
+    UNION ALL
+    SELECT campaign.id, survey.title, campaign.mode, campaign.state, version.id, NULL, campaign.starts_at
+    FROM survey_campaigns campaign
+    JOIN survey_versions version ON version.id = campaign.version_id
+    JOIN survey_definitions survey ON survey.id = version.survey_id
+    WHERE p_kind = 'survey_campaign' AND campaign.owner_id = p_organization
+
+    UNION ALL
+    SELECT sender.id, sender.address, sender.channel, NULL, NULL, NULL, sender.verified_at
+    FROM sender_identities sender
+    WHERE p_kind = 'sender' AND sender.organization_id = p_organization
+      AND sender.verified_at IS NOT NULL
+
+    UNION ALL
+    SELECT list.id, list.name, NULL, NULL, NULL, NULL, list.created_at
+    FROM campaign_lists list
+    WHERE p_kind = 'recruitment_list' AND list.owner_id = p_organization
+
+    UNION ALL
+    SELECT opportunity.id, opportunity.title, opportunity.reference, opportunity.state,
+      opportunity.program_id, NULL, opportunity.created_at
+    FROM funding_opportunities opportunity
+    JOIN funding_programs program ON program.id = opportunity.program_id
+    WHERE p_kind = 'funding_opportunity' AND program.sponsor_id = p_organization
+
+    UNION ALL
+    SELECT application.id, applicant.name,
+      opportunity.title || ' · ' || application.amount || ' ' || application.currency,
+      application.state, opportunity.id, NULL, application.submitted_at
+    FROM funding_applications application
+    JOIN funding_opportunities opportunity ON opportunity.id = application.opportunity_id
+    JOIN funding_programs program ON program.id = opportunity.program_id
+    JOIN organizations applicant ON applicant.id = application.applicant_id
+    WHERE p_kind = 'funding_application' AND program.sponsor_id = p_organization
+
+    UNION ALL
+    SELECT allocation.id, recipient.name,
+      deployment.name || ' · ' || allocation.amount || ' ' || award.currency,
+      award.state, award.id, NULL, allocation.created_at
+    FROM funding_allocations allocation
+    JOIN funding_awards award ON award.id = allocation.award_id
+    JOIN funding_programs program ON program.id = award.program_id
+    JOIN organizations recipient ON recipient.id = award.recipient_id
+    JOIN deployments deployment ON deployment.id = allocation.deployment_id
+    WHERE p_kind = 'funding_allocation' AND program.sponsor_id = p_organization
+
+    UNION ALL
+    SELECT claim.id, recipient.name,
+      deployment.name || ' · ' || claim.amount || ' ' || award.currency,
+      claim.state, claim.allocation_id, NULL, claim.submitted_at
+    FROM funding_claims claim
+    JOIN funding_awards award ON award.id = claim.award_id
+    JOIN funding_programs program ON program.id = award.program_id
+    JOIN organizations recipient ON recipient.id = award.recipient_id
+    JOIN deployments deployment ON deployment.id = claim.deployment_id
+    WHERE p_kind = 'funding_claim' AND program.sponsor_id = p_organization
+
+    UNION ALL
+    SELECT license.id, course.title, 'Version ' || version.revision, license.status,
+      version.id, NULL, license.valid_to
+    FROM content_licenses license
+    JOIN course_versions version ON version.id = license.course_version_id
+    JOIN courses course ON course.id = version.course_id
+    WHERE p_kind = 'direct_license' AND license.licensee_id = p_organization
+      AND NOT license.terms ? 'orderLineId'
+
+    UNION ALL
+    SELECT cohort.id, cohort.title, cohort.code || ' · ' || deployment.name, cohort.state,
+      deployment.id, NULL, cohort.starts_on::timestamptz
+    FROM cohorts cohort
+    JOIN deployments deployment ON deployment.id = cohort.deployment_id
+    JOIN operations operation ON operation.id = deployment.operation_id
+    WHERE p_kind = 'cohort' AND operation.operator_id = p_organization
+      AND becomuna_auth.actor_works_in_operation(operation.id, deployment.id, NULL, 'write_enrollment')
+
+    UNION ALL
+    SELECT hold.id, becomuna_auth.record_choice_person(entry.person_id), class.title,
+      CASE WHEN hold.expires_at <= now() THEN 'expired' ELSE hold.state END,
+      entry.person_id, NULL, hold.expires_at
+    FROM seat_reservations hold
+    JOIN waitlist_entries entry ON entry.id = hold.waitlist_id
+    JOIN registration_windows registration ON registration.id = entry.window_id
+    JOIN classes class ON class.id = registration.class_id
+    JOIN deployments deployment ON deployment.id = registration.deployment_id
+    JOIN operations operation ON operation.id = deployment.operation_id
+    WHERE p_kind = 'seat_hold' AND hold.state = 'held' AND operation.operator_id = p_organization
+      AND becomuna_auth.actor_works_in_operation(operation.id, deployment.id, class.id, 'write_enrollment')
+
+    UNION ALL
+    SELECT repeat.id, becomuna_auth.record_choice_person(repeat.person_id), class.title, NULL,
+      repeat.person_id, NULL, repeat.expires_at
+    FROM class_repeat_authorizations repeat
+    JOIN class_enrollments prior ON prior.id = repeat.prior_enrollment_id
+    JOIN classes class ON class.id = prior.class_id
+    JOIN operations operation ON operation.id = prior.operation_id
+    WHERE p_kind = 'repeat_authorization' AND operation.operator_id = p_organization
+      AND repeat.consumed_by_enrollment_id IS NULL AND repeat.revoked_at IS NULL
+      AND (repeat.expires_at IS NULL OR repeat.expires_at > now())
+      AND becomuna_auth.actor_works_in_operation(
+        prior.operation_id, prior.deployment_id, prior.class_id, 'write_enrollment')
+
+    UNION ALL
+    SELECT prior.id, becomuna_auth.record_choice_person(prior.person_id), class.title, prior.state,
+      prior.person_id, NULL, prior.ends_at
+    FROM class_enrollments prior
+    JOIN classes class ON class.id = prior.class_id
+    JOIN operations operation ON operation.id = prior.operation_id
+    WHERE p_kind = 'prior_class_enrollment' AND operation.operator_id = p_organization
+      AND prior.state NOT IN ('pending', 'active')
+      AND becomuna_auth.actor_works_in_operation(
+        prior.operation_id, prior.deployment_id, prior.class_id, 'write_enrollment')
+
+    UNION ALL
+    SELECT enrollment.id, becomuna_auth.record_choice_person(enrollment.person_id), deployment.name,
+      enrollment.state, enrollment.person_id, deployment.id::text, enrollment.starts_at
+    FROM enrollments enrollment
+    JOIN deployments deployment ON deployment.id = enrollment.deployment_id
+    JOIN operations operation ON operation.id = deployment.operation_id
+    WHERE p_kind = 'program_enrollment' AND operation.operator_id = p_organization
+      AND enrollment.state = 'active'
+      AND becomuna_auth.actor_works_in_operation(operation.id, deployment.id, NULL, 'write_enrollment')
+
+    UNION ALL
+    -- Placements whose credentials or gradebook a manager may share with staff.
+    SELECT placement.id, becomuna_auth.record_choice_person(placement.person_id), class.title,
+      placement.state, operation.id, class.id::text, placement.starts_at
+    FROM class_enrollments placement
+    JOIN classes class ON class.id = placement.class_id
+    JOIN operations operation ON operation.id = placement.operation_id
+    WHERE p_kind = 'class_placement' AND operation.operator_id = p_organization
+      AND placement.state IN ('active', 'completed')
+      AND becomuna_auth.actor_works_in_operation(operation.id, NULL, NULL, 'manage_organization')
+
+    UNION ALL
+    SELECT calendar.id, calendar.name, calendar.timezone, NULL, class.id, NULL, NULL
+    FROM calendars calendar
+    JOIN operations operation ON operation.id = calendar.operation_id
+    JOIN deployments deployment ON deployment.operation_id = operation.id
+    JOIN classes class ON class.deployment_id = deployment.id
+    WHERE p_kind = 'class_calendar' AND operation.operator_id = p_organization
+      AND class.id = p_related
+      AND becomuna_auth.actor_works_in_operation(operation.id, deployment.id, class.id, 'write_catalog')
+
+    UNION ALL
+    -- Sessions that may still be moved, cancelled or given a room. The
+    -- reference is the end, so a command can name the times it was shown.
+    SELECT session.id, event.title, NULL, NULL, class.id,
+      to_char(event.ends_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'), event.starts_at
+    FROM class_sessions session
+    JOIN calendar_events event ON event.id = session.event_id
+    JOIN classes class ON class.id = session.class_id
+    JOIN deployments deployment ON deployment.id = class.deployment_id
+    JOIN operations operation ON operation.id = deployment.operation_id
+    WHERE p_kind = 'class_session' AND operation.operator_id = p_organization
+      AND session.state = 'scheduled' AND event.state = 'scheduled' AND event.ends_at > now()
+      AND becomuna_auth.actor_works_in_operation(operation.id, deployment.id, class.id, 'write_catalog')
+
+    UNION ALL
+    -- Rooms a session of the class may be held in.
+    SELECT space.id, space.name, site.name || coalesce(' · ' || space.capacity || ' places', ''),
+      NULL, class.id, NULL, NULL
+    FROM spaces space
+    JOIN sites site ON site.id = space.site_id
+    JOIN operation_sites placed ON placed.site_id = site.id AND placed.valid_from <= now()
+      AND (placed.valid_to IS NULL OR placed.valid_to > now())
+    JOIN operations operation ON operation.id = placed.operation_id
+    JOIN deployments deployment ON deployment.operation_id = operation.id
+    JOIN classes class ON class.deployment_id = deployment.id
+    WHERE p_kind = 'class_room' AND operation.operator_id = p_organization
+      AND class.id = p_related AND space.status = 'active'
+      AND becomuna_auth.actor_works_in_operation(operation.id, deployment.id, class.id, 'write_catalog')
+
+    UNION ALL
+    SELECT offer.id, becomuna_auth.record_choice_person(application.person_id), deployment.name,
+      offer.state, application.person_id, NULL, offer.expires_at
+    FROM admission_offers offer
+    JOIN admission_decisions decision ON decision.id = offer.decision_id
+    JOIN applications application ON application.id = decision.application_id
+    JOIN deployments deployment ON deployment.id = application.deployment_id
+    JOIN operations operation ON operation.id = deployment.operation_id
+    WHERE p_kind = 'admission_offer' AND operation.operator_id = p_organization
+      AND offer.state IN ('pending', 'accepted') AND (offer.expires_at IS NULL OR offer.expires_at > now())
+      AND becomuna_auth.actor_works_in_operation(operation.id, deployment.id, NULL, 'write_enrollment')
+
+    UNION ALL
+    SELECT policy.id, policy.policy_version, class.title, NULL, class.id, NULL, policy.created_at
+    FROM consent_scopes policy
+    JOIN entity_refs ref ON ref.id = policy.scope_id AND ref.kind = 'class'
+    JOIN classes class ON class.id = ref.class_id
+    WHERE p_kind = 'participation_policy' AND policy.controller_id = p_organization
+      AND policy.purpose = 'study_group_participation'
+      AND (policy.recipient_id IS NULL OR policy.recipient_id = p_organization)
+
+    UNION ALL
+    -- Released grades a registrar has not made official yet.
+    SELECT outcome.id, becomuna_auth.record_choice_person(enrollment.person_id), class.title, NULL,
+      student.id, NULL, outcome.decided_at
+    FROM class_outcomes outcome
+    JOIN class_enrollments enrollment ON enrollment.id = outcome.class_enrollment_id
+    JOIN classes class ON class.id = enrollment.class_id
+    JOIN operations operation ON operation.id = enrollment.operation_id
+    JOIN academic_student_records student ON student.person_id = enrollment.person_id
+      AND student.institution_id = operation.operator_id
+    WHERE p_kind = 'class_grade' AND operation.operator_id = p_organization
+      AND outcome.kind = 'grade' AND outcome.is_current AND enrollment.credit_mode = 'credit'
+      AND EXISTS (SELECT 1 FROM operation_capabilities capability
+        WHERE capability.operation_id = operation.id AND capability.enabled
+          AND capability.capability_code = 'institutional_academic_record')
+      AND NOT EXISTS (SELECT 1 FROM official_academic_grades grade WHERE grade.outcome_id = outcome.id)
+      AND becomuna_auth.actor_works_in_operation(
+        enrollment.operation_id, enrollment.deployment_id, enrollment.class_id, 'issue_academic_record')
+
+    UNION ALL
+    SELECT grade.id, becomuna_auth.record_choice_person(student.person_id), class.title, NULL,
+      student.id, NULL, grade.finalized_at
+    FROM official_academic_grades grade
+    JOIN academic_student_records student ON student.id = grade.student_record_id
+    JOIN class_enrollments enrollment ON enrollment.id = grade.class_enrollment_id
+    JOIN classes class ON class.id = enrollment.class_id
+    JOIN operations operation ON operation.id = grade.operation_id
+    WHERE p_kind = 'official_grade' AND operation.operator_id = p_organization AND grade.is_current
+      AND becomuna_auth.actor_works_in_operation(grade.operation_id, NULL, NULL, 'issue_academic_record')
+
+    UNION ALL
+    SELECT requirement.id, operation.name, 'Version ' || requirement.revision, requirement.state,
+      operation.id, NULL, requirement.created_at
+    FROM graduation_requirements requirement
+    JOIN operations operation ON operation.id = requirement.operation_id
+    WHERE p_kind = 'graduation_requirement' AND operation.operator_id = p_organization
+      AND requirement.state = 'published'
+      AND (becomuna_auth.actor_works_in_operation(operation.id, NULL, NULL, 'read_academic_record')
+        OR becomuna_auth.actor_works_in_operation(operation.id, NULL, NULL, 'issue_academic_record'))
+
+    UNION ALL
+    SELECT decision.id, becomuna_auth.record_choice_person(student.person_id), operation.name,
+      decision.decision, student.id, NULL, decision.decided_at
+    FROM graduation_decisions decision
+    JOIN academic_student_records student ON student.id = decision.student_record_id
+    JOIN graduation_requirements requirement ON requirement.id = decision.requirement_id
+    JOIN operations operation ON operation.id = requirement.operation_id
+    WHERE p_kind = 'graduation_decision' AND operation.operator_id = p_organization
+      AND decision.is_current
+      AND becomuna_auth.actor_works_in_operation(operation.id, NULL, NULL, 'issue_academic_record')
+
+    UNION ALL
+    -- Files registered in Create curriculum that have no rights yet.
+    SELECT asset.id, 'File registered', asset.mime_type, NULL, NULL, NULL, asset.created_at
+    FROM assets asset
+    WHERE p_kind = 'registered_file' AND asset.owner_id = p_organization
+      AND asset.rights_state = 'restricted'
+      AND NOT EXISTS (SELECT 1 FROM asset_rights_grants own WHERE own.asset_id = asset.id)
+      AND NOT EXISTS (SELECT 1 FROM credential_artifact_uploads x WHERE x.upload_id = asset.id)
+      AND NOT EXISTS (SELECT 1 FROM file_upload_intents upload WHERE upload.activated_asset_id = asset.id
+        AND (upload.recipient_id IS NOT NULL OR upload.assignment_revision_id IS NOT NULL))
+      AND (authors OR EXISTS (SELECT 1 FROM operations operation
+        WHERE operation.operator_id = p_organization
+          AND becomuna_auth.actor_works_in_operation(operation.id, NULL, NULL, 'write_catalog')))
+
+    UNION ALL
+    -- Files from Create curriculum that the organization may let others use.
+    SELECT asset.id, coalesce(
+        (SELECT document.title FROM document_versions version
+          JOIN documents document ON document.id = version.document_id
+          WHERE version.asset_id = asset.id ORDER BY version.created_at LIMIT 1),
+        (SELECT activity.title FROM activity_assets used
+          JOIN activities activity ON activity.id = used.activity_id
+          WHERE used.asset_id = asset.id ORDER BY used.created_at LIMIT 1),
+        (SELECT staff.title FROM lesson_staff_files staff WHERE staff.asset_id = asset.id
+          ORDER BY staff.lesson_id LIMIT 1),
+        'Untitled file'),
+      asset.mime_type, NULL, NULL, NULL, asset.created_at
+    FROM assets asset
+    WHERE p_kind = 'curriculum_file' AND asset.owner_id = p_organization
+      AND EXISTS (SELECT 1 FROM asset_rights_grants own
+        WHERE own.asset_id = asset.id AND own.grantee_id = p_organization
+          AND own.purpose = 'instruction' AND own.revoked_at IS NULL AND own.valid_from <= now()
+          AND (own.valid_to IS NULL OR own.valid_to > now()))
+      AND NOT EXISTS (SELECT 1 FROM credential_artifact_uploads x WHERE x.upload_id = asset.id)
+      AND NOT EXISTS (SELECT 1 FROM file_upload_intents upload WHERE upload.activated_asset_id = asset.id
+        AND (upload.recipient_id IS NOT NULL OR upload.assignment_revision_id IS NOT NULL))
+
+    UNION ALL
+    SELECT granted.id, coalesce(
+        (SELECT document.title FROM document_versions version
+          JOIN documents document ON document.id = version.document_id
+          WHERE version.asset_id = asset.id ORDER BY version.created_at LIMIT 1),
+        (SELECT activity.title FROM activity_assets used
+          JOIN activities activity ON activity.id = used.activity_id
+          WHERE used.asset_id = asset.id ORDER BY used.created_at LIMIT 1),
+        (SELECT staff.title FROM lesson_staff_files staff WHERE staff.asset_id = asset.id
+          ORDER BY staff.lesson_id LIMIT 1),
+        'Untitled file'),
+      distributor.name, NULL, distributor.id, NULL, granted.valid_to
+    FROM asset_rights_grants granted
+    JOIN assets asset ON asset.id = granted.asset_id
+    JOIN organizations distributor ON distributor.id = granted.grantee_id
+    WHERE p_kind = 'distribution_grant' AND asset.owner_id = p_organization
+      AND granted.purpose = 'distribution' AND granted.revoked_at IS NULL
+      AND (granted.valid_to IS NULL OR granted.valid_to > now())
+
+    UNION ALL
+    SELECT version.id, assessment.title, 'Version ' || version.revision, version.state,
+      assessment.id, NULL, version.published_at
+    FROM assessment_versions version JOIN assessments assessment ON assessment.id = version.assessment_id
+    WHERE p_kind = 'assessment_version' AND assessment.owner_id = p_organization
+      AND version.state = 'published' AND (authors OR EXISTS (
+        SELECT 1 FROM class_staff_assignments staff
+        JOIN classes class ON class.id = staff.class_id
+        JOIN deployments deployment ON deployment.id = class.deployment_id
+        JOIN operations operation ON operation.id = deployment.operation_id
+        WHERE staff.person_id = becomuna_auth.actor() AND operation.operator_id = p_organization
+          AND becomuna_auth.actor_teaches_class(class.id)))
+
+    UNION ALL
+    SELECT bank.id, bank.name, NULL, NULL, NULL, NULL, bank.created_at
+    FROM item_banks bank WHERE p_kind = 'item_bank' AND bank.owner_id = p_organization
+
+    UNION ALL
+    SELECT version.id,
+      coalesce(version.prompt->>'text', version.prompt->>'prompt', version.prompt->>'stem', bank.name),
+      bank.name || ' · version ' || version.revision, version.state, bank.id, NULL, version.created_at
+    FROM item_versions version
+    JOIN assessment_items item ON item.id = version.item_id
+    JOIN item_banks bank ON bank.id = item.bank_id
+    WHERE p_kind = 'item_version' AND bank.owner_id = p_organization AND version.state = 'published'
+
+    UNION ALL
+    -- The reference carries the settings later steps follow: purpose, then the
+    -- rules that apply.
+    SELECT administration.id, assessment.title, class.title, administration.state, class.id,
+      concat_ws(' ', administration.purpose,
+        CASE WHEN administration.requires_access_grant THEN 'access_grant' END,
+        CASE WHEN administration.requires_result_review THEN 'result_review' END),
+      administration.opens_at
+    FROM assessment_administrations administration
+    JOIN assessment_versions version ON version.id = administration.assessment_version_id
+    JOIN assessments assessment ON assessment.id = version.assessment_id
+    JOIN classes class ON class.id = administration.class_id
+    JOIN deployments deployment ON deployment.id = class.deployment_id
+    JOIN operations operation ON operation.id = deployment.operation_id
+    WHERE p_kind = 'assessment_administration' AND operation.operator_id = p_organization
+      AND administration.state IN ('draft', 'open')
+      AND becomuna_auth.actor_teaches_class(class.id)
+
+    UNION ALL
+    -- Finalized results with no accepted or rejected review.
+    SELECT result.id, becomuna_auth.record_choice_person(enrollment.person_id),
+      assessment.title || ' · attempt ' || attempt.attempt_no, NULL, class.id, NULL, result.finalized_at
+    FROM assessment_results result
+    JOIN assessment_attempts attempt ON attempt.id = result.attempt_id
+    JOIN assessment_administrations administration ON administration.id = attempt.administration_id
+    JOIN assessment_versions version ON version.id = administration.assessment_version_id
+    JOIN assessments assessment ON assessment.id = version.assessment_id
+    JOIN class_enrollments enrollment ON enrollment.id = attempt.class_enrollment_id
+    JOIN classes class ON class.id = attempt.class_id
+    JOIN deployments deployment ON deployment.id = class.deployment_id
+    JOIN operations operation ON operation.id = deployment.operation_id
+    WHERE p_kind = 'assessment_result' AND operation.operator_id = p_organization
+      AND becomuna_auth.actor_teaches_class(class.id)
+      AND NOT EXISTS (SELECT 1 FROM assessment_result_reviews review
+        WHERE review.result_id = result.id AND review.decision IN ('accepted', 'rejected'))
+
+    UNION ALL
+    -- Captured values nothing has replaced yet. The value itself is not here.
+    SELECT observation.id, metric.name,
+      observation.period_start || ' to ' || observation.period_end, NULL, version.id, NULL,
+      observation.computed_at
+    FROM metric_observations observation
+    JOIN metric_versions version ON version.id = observation.metric_version_id
+    JOIN metric_definitions metric ON metric.id = version.metric_id
+    WHERE p_kind = 'metric_observation' AND observation.capture_owner_id = p_organization
+      AND NOT EXISTS (SELECT 1 FROM metric_observations later WHERE later.supersedes_id = observation.id)
+
+    UNION ALL
+    -- Proposals someone else prepared and nobody has decided.
+    SELECT proposal.id, metric.name,
+      observation.period_start || ' to ' || observation.period_end, proposal.state,
+      observation.id, NULL, proposal.covered_through
+    FROM becomuna_reporting.coverage_proposals proposal
+    JOIN metric_observations observation ON observation.id = proposal.observation_id
+    JOIN metric_versions version ON version.id = observation.metric_version_id
+    JOIN metric_definitions metric ON metric.id = version.metric_id
+    WHERE p_kind = 'coverage_proposal' AND proposal.owner_id = p_organization
+      AND proposal.preparer_id IS DISTINCT FROM becomuna_auth.actor()
+      AND NOT EXISTS (SELECT 1 FROM becomuna_reporting.coverage_proposal_decisions decided
+        WHERE decided.proposal_id = proposal.id)
+
+    UNION ALL
+    SELECT attestation.id, metric.name,
+      observation.period_start || ' to ' || observation.period_end, attestation.state,
+      observation.id, NULL, attestation.covered_through
+    FROM becomuna_reporting.coverage_attestations attestation
+    JOIN metric_observations observation ON observation.id = attestation.observation_id
+    JOIN metric_versions version ON version.id = observation.metric_version_id
+    JOIN metric_definitions metric ON metric.id = version.metric_id
+    WHERE p_kind = 'coverage_attestation' AND attestation.owner_id = p_organization
+      AND NOT EXISTS (SELECT 1 FROM becomuna_reporting.coverage_attestations later
+        WHERE later.supersedes_id = attestation.id)
+
+    UNION ALL
+    -- Only documents staff uploaded to an operation the actor works in. Files
+    -- sent to a person, handed in for a class or issued as a credential are not here.
+    SELECT version.id, document.title, 'Version ' || version.revision, NULL,
+      upload.operation_id, version.digest, version.created_at
+    FROM document_versions version
+    JOIN documents document ON document.id = version.document_id
+    JOIN file_upload_intents upload ON upload.activated_asset_id = version.asset_id
+    WHERE p_kind = 'document_version' AND document.owner_id = p_organization
+      AND upload.organization_id = p_organization AND upload.state = 'verified'
+      AND upload.recipient_id IS NULL AND upload.assignment_revision_id IS NULL
+      AND NOT EXISTS (SELECT 1 FROM credential_artifact_uploads x WHERE x.upload_id = upload.id)
+      AND (becomuna_auth.actor_works_in_operation(upload.operation_id, NULL, NULL, 'write_catalog')
+        OR becomuna_auth.actor_leads_operation_site(upload.operation_id)
+        OR becomuna_auth.actor_has_organization_permission(p_organization, 'reporting_coverage_prepare'))
+
+    UNION ALL
+    SELECT version.id, brand.name, 'Version ' || version.revision, version.state, brand.id, NULL,
+      version.created_at
+    FROM brand_versions version JOIN brands brand ON brand.id = version.brand_id
+    WHERE p_kind = 'brand_version' AND brand.owner_id = p_organization AND version.state = 'published'
+      AND (manages OR EXISTS (SELECT 1 FROM operations operation
+        WHERE operation.operator_id = p_organization
+          AND becomuna_auth.actor_leads_operation_site(operation.id)))
+
+    UNION ALL
+    SELECT version.id, course.title, 'Version ' || version.revision, version.state, course.id, NULL,
+      version.published_at
+    FROM course_versions version JOIN courses course ON course.id = version.course_id
+    WHERE p_kind = 'course_version' AND version.state = 'published'
+      AND (course.publisher_id = p_organization OR EXISTS (SELECT 1 FROM content_licenses license
+        WHERE license.course_version_id = version.id AND license.licensee_id = p_organization
+          AND license.status = 'active' AND license.valid_from <= now()
+          AND (license.valid_to IS NULL OR license.valid_to > now())))
+      AND (manages OR authors OR EXISTS (SELECT 1 FROM operations operation
+        WHERE operation.operator_id = p_organization
+          AND becomuna_auth.actor_works_in_operation(operation.id, NULL, NULL, 'write_catalog')))
+
+    UNION ALL
+    SELECT version.id, competency.title, competency.code || ' · version ' || version.revision,
+      version.state, competency.id, NULL, version.created_at
+    FROM competency_versions version JOIN competencies competency ON competency.id = version.competency_id
+    WHERE p_kind = 'competency_version' AND version.state = 'published'
+      AND competency.owner_id = p_organization
+      AND (authors OR EXISTS (SELECT 1 FROM operations operation
+        WHERE operation.operator_id = p_organization
+          AND becomuna_auth.actor_works_in_operation(operation.id, NULL, NULL, 'write_catalog')))
+  )
+  SELECT choice.id, choice.label, choice.detail, choice.state, choice.related_id,
+    choice.reference, choice.occurs_at
+  FROM choice
+  WHERE (p_related IS NULL OR choice.related_id = p_related)
+    AND (p_after IS NULL OR choice.id > p_after)
+    AND (nullif(btrim(p_search), '') IS NULL
+      OR strpos(lower(concat_ws(' ', choice.label, choice.detail)), lower(btrim(p_search))) > 0)
+  ORDER BY choice.id
+  LIMIT greatest(1, least(coalesce(p_limit, 50), 100));
+END $$;
+
+-- forward/0311-course-details.sql
+-- 0311-course-details: what a person needs to know to choose, schedule and
+-- learn from a course.
+-- 1. A course version records its language, and can say whom it is for, what
+--    to know first, how long it takes and whether AI helped write it. A way to
+--    teach it can say how long it takes, and a blended one where each session
+--    is. A lesson can be optional.
+-- 2. A question can name the learning goals it checks and hold an explanation.
+--    The explanation is kept with the answer key. A learner receives it only
+--    with a released result.
+-- 3. A class takes the language of the course it adopts.
+-- Everything written so far is English and every lesson required, as before.
+
+-- ---------------------------------------------------------------------------
+-- 1. Records.
+-- ---------------------------------------------------------------------------
+ALTER TABLE public.course_versions ADD COLUMN language text NOT NULL DEFAULT 'en'
+  CONSTRAINT course_versions_language_check CHECK (length(language)<=35 AND language ~ '^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$');
+ALTER TABLE public.classes ADD COLUMN language text NOT NULL DEFAULT 'en'
+  CONSTRAINT classes_language_check CHECK (length(language)<=35 AND language ~ '^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$');
+ALTER TABLE public.assessments ADD COLUMN language text NOT NULL DEFAULT 'en'
+  CONSTRAINT assessments_language_check CHECK (length(language)<=35 AND language ~ '^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$');
+COMMENT ON COLUMN public.course_versions.language IS 'Language tag of what the course says, such as en or es';
+COMMENT ON COLUMN public.classes.language IS 'Language tag of the class, taken from the course it adopts';
+COMMENT ON COLUMN public.assessments.language IS 'Language tag of its questions';
+
+ALTER TABLE public.lessons ADD COLUMN required boolean NOT NULL DEFAULT true;
+COMMENT ON COLUMN public.lessons.required IS 'False when a class may leave the lesson out';
+
+CREATE TABLE public.course_version_details (
+  course_version_id uuid PRIMARY KEY REFERENCES public.course_versions(id),
+  description text CHECK (length(description) BETWEEN 1 AND 5000),
+  audience text CHECK (length(audience) BETWEEN 1 AND 500),
+  prerequisites text CHECK (length(prerequisites) BETWEEN 1 AND 2000),
+  minutes integer CHECK (minutes BETWEEN 1 AND 600000),
+  recommended_credits numeric(8,2) CHECK (recommended_credits>0),
+  ai_assisted boolean
+);
+COMMENT ON TABLE public.course_version_details IS 'Whom a course version is for, what to know first and how long it takes';
+COMMENT ON COLUMN public.course_version_details.ai_assisted IS 'Whether AI helped write it; empty when nobody said';
+
+ALTER TABLE public.course_delivery_plans ADD COLUMN minutes integer CHECK (minutes BETWEEN 1 AND 600000);
+ALTER TABLE public.course_plan_sessions ADD COLUMN place text CHECK (place IN ('online','room'));
+COMMENT ON COLUMN public.course_delivery_plans.minutes IS 'Estimated time a learner spends, sessions included';
+COMMENT ON COLUMN public.course_plan_sessions.place IS 'In a blended plan: online, or together in a room';
+
+CREATE TABLE public.question_objectives (
+  lesson_id uuid NOT NULL,
+  assessment_key text NOT NULL,
+  question_key text NOT NULL,
+  objective_position integer NOT NULL,
+  PRIMARY KEY (lesson_id,assessment_key,question_key,objective_position),
+  FOREIGN KEY (lesson_id,assessment_key) REFERENCES public.lesson_planned_assessments(lesson_id,key),
+  FOREIGN KEY (lesson_id,objective_position) REFERENCES public.lesson_objectives(lesson_id,position)
+);
+CREATE INDEX question_objectives_goal_idx ON public.question_objectives(lesson_id,objective_position);
+COMMENT ON TABLE public.question_objectives IS 'Which goals of its lesson a planned question checks';
+
+ALTER TABLE public.course_version_details ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.question_objectives ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.course_version_details,public.question_objectives FROM PUBLIC,becomuna_app;
+
+CREATE TRIGGER course_version_details_draft BEFORE INSERT OR UPDATE OR DELETE ON public.course_version_details
+  FOR EACH ROW EXECUTE FUNCTION becomuna_auth.guard_course_records('version');
+CREATE TRIGGER question_objectives_draft BEFORE INSERT OR UPDATE OR DELETE ON public.question_objectives
+  FOR EACH ROW EXECUTE FUNCTION becomuna_auth.guard_course_records('lesson');
+
+-- ---------------------------------------------------------------------------
+-- 2. An import writes them, the plan reads them back, and a discard removes
+--    them. A course without them reads as it did.
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION becomuna_auth.guard_course_records() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE held jsonb; version uuid;
+BEGIN
+  FOR held IN SELECT x FROM unnest(ARRAY[
+    CASE WHEN TG_OP<>'INSERT' THEN to_jsonb(OLD) END,
+    CASE WHEN TG_OP<>'DELETE' THEN to_jsonb(NEW) END]) x WHERE x IS NOT NULL
+  LOOP
+    version:=CASE TG_ARGV[0]
+      WHEN 'version' THEN (held->>'course_version_id')::uuid
+      WHEN 'lesson' THEN (SELECT u.course_version_id FROM lessons l JOIN course_units u ON u.id=l.unit_id
+        WHERE l.id=(held->>'lesson_id')::uuid)
+      WHEN 'plan' THEN (SELECT d.course_version_id FROM course_delivery_plans d
+        WHERE d.id=(held->>'delivery_plan_id')::uuid)
+      WHEN 'session' THEN (SELECT d.course_version_id FROM course_plan_sessions s
+        JOIN course_delivery_plans d ON d.id=s.delivery_plan_id WHERE s.id=(held->>'session_id')::uuid)
+    END;
+    IF NOT EXISTS(SELECT 1 FROM course_versions v WHERE v.id=version AND v.state='draft') THEN
+      RAISE EXCEPTION 'a published course cannot change' USING ERRCODE='check_violation';
+    END IF;
+  END LOOP;
+  IF TG_OP='DELETE' THEN RETURN OLD; END IF;
+  IF TG_ARGV[0]='plan' AND EXISTS(SELECT 1 FROM course_delivery_plans d
+    WHERE d.id=(held->>'delivery_plan_id')::uuid AND d.mode='self_paced') THEN
+    RAISE EXCEPTION 'a self-paced course has no sessions' USING ERRCODE='check_violation';
+  END IF;
+  IF TG_TABLE_NAME='course_plan_sessions' AND held->>'place' IS NOT NULL AND NOT EXISTS(
+    SELECT 1 FROM course_delivery_plans d WHERE d.id=(held->>'delivery_plan_id')::uuid AND d.mode='blended') THEN
+    RAISE EXCEPTION 'only a blended course says where a session is' USING ERRCODE='check_violation';
+  END IF;
+  IF TG_ARGV[0]='session' AND NOT EXISTS(SELECT 1 FROM lessons l JOIN course_units u ON u.id=l.unit_id
+    WHERE l.id=(held->>'lesson_id')::uuid AND u.course_version_id=version) THEN
+    RAISE EXCEPTION 'a session teaches the lessons of its own course' USING ERRCODE='check_violation';
+  END IF;
+  RETURN NEW;
+END $$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.store_course_records(p_course_version uuid,p_course jsonb) RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE
+  publisher uuid; lesson jsonb; quiz jsonb; quiz_place bigint; item jsonb; delivery jsonb;
+  delivery_place bigint; planned jsonb; planned_place bigint; plan_id uuid; session_id uuid; bank uuid;
+BEGIN
+  SELECT c.publisher_id INTO STRICT publisher FROM course_versions v JOIN courses c ON c.id=v.course_id
+    WHERE v.id=p_course_version;
+  UPDATE course_versions v SET language=p_course->>'language'
+    WHERE v.id=p_course_version AND v.language<>p_course->>'language';
+  IF p_course->'details' IS NOT NULL THEN
+    INSERT INTO course_version_details(course_version_id,description,audience,prerequisites,minutes,recommended_credits,ai_assisted)
+      SELECT p_course_version,d.description,d.audience,d.prerequisites,d.minutes,d."recommendedCredits",d."aiAssisted"
+        FROM jsonb_to_record(p_course->'details') AS d(description text,audience text,prerequisites text,
+          minutes integer,"recommendedCredits" numeric,"aiAssisted" boolean);
+  END IF;
+  IF p_course->'grading' IS NOT NULL THEN
+    INSERT INTO course_grading_plans(course_version_id,rules) VALUES(p_course_version,p_course->'grading');
+  END IF;
+  bank:=(p_course#>>'{itemBank,id}')::uuid;
+  IF bank IS NOT NULL THEN
+    -- Two courses of one package can share a lesson and its quizzes.
+    PERFORM pg_advisory_xact_lock(hashtextextended('curriculum-item-bank/'||bank::text,0));
+    INSERT INTO item_banks(id,owner_id,name) VALUES(bank,publisher,p_course#>>'{itemBank,title}')
+      ON CONFLICT(id) DO NOTHING;
+    IF NOT EXISTS(SELECT 1 FROM item_banks b WHERE b.id=bank AND b.owner_id=publisher) THEN
+      RAISE EXCEPTION 'curriculum assessments unavailable' USING ERRCODE='insufficient_privilege';
+    END IF;
+  END IF;
+  FOR lesson IN
+    SELECT l.value FROM jsonb_array_elements(p_course->'units') u
+      CROSS JOIN LATERAL jsonb_array_elements(u.value->'lessons') l
+  LOOP
+    IF lesson->'required'='false'::jsonb THEN
+      UPDATE lessons l SET required=false WHERE l.id=(lesson->>'id')::uuid;
+    END IF;
+    INSERT INTO lesson_objectives(lesson_id,position,body)
+      SELECT (lesson->>'id')::uuid,o.ordinality,o.value
+        FROM jsonb_array_elements_text(coalesce(lesson->'objectives','[]'::jsonb)) WITH ORDINALITY o;
+    INSERT INTO lesson_planned_assignments(lesson_id,key,position,planned_id,title,instructions,points,grade_category,rubric)
+      SELECT (lesson->>'id')::uuid,a.value->>'externalKey',a.ordinality,(a.value->>'id')::uuid,a.value->>'title',
+             a.value->>'instructions',(a.value->>'points')::numeric,a.value->>'gradeCategory',a.value->'rubric'
+        FROM jsonb_array_elements(coalesce(lesson->'assignments','[]'::jsonb)) WITH ORDINALITY a;
+    FOR quiz,quiz_place IN
+      SELECT q.value,q.ordinality FROM jsonb_array_elements(coalesce(lesson->'assessments','[]'::jsonb)) WITH ORDINALITY q
+    LOOP
+      -- The ids come from the content, so a quiz that is there is the same one.
+      IF NOT EXISTS(SELECT 1 FROM assessment_versions v WHERE v.id=(quiz->>'assessmentVersionId')::uuid) THEN
+        FOR item IN SELECT i.value FROM jsonb_array_elements(quiz->'items') i LOOP
+          CONTINUE WHEN EXISTS(SELECT 1 FROM item_versions v WHERE v.id=(item->>'itemVersionId')::uuid);
+          INSERT INTO assessment_items(id,bank_id,kind) VALUES((item->>'itemId')::uuid,bank,item->>'kind');
+          INSERT INTO item_versions(id,item_id,revision,prompt,max_points,state)
+            VALUES((item->>'itemVersionId')::uuid,(item->>'itemId')::uuid,1,item->'prompt',
+              (item->>'maxPoints')::numeric,'draft');
+          INSERT INTO item_secure_keys(id,item_version_id,scoring_key)
+            VALUES((item->>'keyId')::uuid,(item->>'itemVersionId')::uuid,item->'scoringKey');
+        END LOOP;
+        INSERT INTO assessments(id,owner_id,title,language)
+          VALUES((quiz->>'assessmentId')::uuid,publisher,quiz->>'title',coalesce(p_course->>'language','en'));
+        INSERT INTO assessment_versions(id,assessment_id,revision,configuration,state)
+          VALUES((quiz->>'assessmentVersionId')::uuid,(quiz->>'assessmentId')::uuid,1,
+            jsonb_build_object('title',quiz->>'title','delivery','fixed'),'draft');
+        INSERT INTO assessment_version_items(id,assessment_version_id,item_version_id,position)
+          SELECT (i.value->>'versionItemId')::uuid,(quiz->>'assessmentVersionId')::uuid,
+                 (i.value->>'itemVersionId')::uuid,i.ordinality
+            FROM jsonb_array_elements(quiz->'items') WITH ORDINALITY i;
+      END IF;
+      INSERT INTO lesson_planned_assessments(lesson_id,key,position,assessment_version_id,purpose,grade_category,question_keys)
+        VALUES((lesson->>'id')::uuid,quiz->>'externalKey',quiz_place,(quiz->>'assessmentVersionId')::uuid,
+          quiz->>'purpose',quiz->>'gradeCategory',
+          (SELECT array_agg(i.value->>'externalKey' ORDER BY i.ordinality)
+             FROM jsonb_array_elements(quiz->'items') WITH ORDINALITY i));
+      INSERT INTO question_objectives(lesson_id,assessment_key,question_key,objective_position)
+        SELECT (lesson->>'id')::uuid,quiz->>'externalKey',i.value->>'externalKey',g.value::integer
+          FROM jsonb_array_elements(quiz->'items') i
+          CROSS JOIN LATERAL jsonb_array_elements_text(coalesce(i.value->'objectives','[]'::jsonb)) g;
+    END LOOP;
+  END LOOP;
+  FOR delivery,delivery_place IN
+    SELECT d.value,d.ordinality
+      FROM jsonb_array_elements(coalesce(p_course->'deliveryPlans','[]'::jsonb)) WITH ORDINALITY d
+  LOOP
+    INSERT INTO course_delivery_plans(course_version_id,key,position,mode,minutes,required_asset_keys,optional_asset_keys)
+      VALUES(p_course_version,delivery->>'key',delivery_place,delivery->>'mode',(delivery->>'minutes')::integer,
+        ARRAY(SELECT jsonb_array_elements_text(coalesce(delivery->'requiredAssetKeys','[]'::jsonb))),
+        ARRAY(SELECT jsonb_array_elements_text(coalesce(delivery->'optionalAssetKeys','[]'::jsonb))))
+      RETURNING id INTO plan_id;
+    FOR planned,planned_place IN
+      SELECT s.value,s.ordinality FROM jsonb_array_elements(delivery->'sessions') WITH ORDINALITY s
+    LOOP
+      INSERT INTO course_plan_sessions(delivery_plan_id,key,position,title,minutes,place)
+        VALUES(plan_id,planned->>'key',planned_place,planned->>'title',(planned->>'minutes')::integer,planned->>'place')
+        RETURNING id INTO session_id;
+      -- A lesson two units teach is one lesson of the plan and two records.
+      INSERT INTO course_plan_session_lessons(session_id,lesson_id,position)
+        SELECT session_id,(l.value->>'id')::uuid,k.ordinality
+          FROM jsonb_array_elements_text(planned->'lessonKeys') WITH ORDINALITY k
+          CROSS JOIN LATERAL jsonb_array_elements(p_course->'units') u
+          CROSS JOIN LATERAL jsonb_array_elements(u.value->'lessons') l
+         WHERE l.value->>'externalKey'=k.value;
+    END LOOP;
+  END LOOP;
+END $$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.course_record_plan(p_course_version uuid) RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+  WITH lesson AS MATERIALIZED (
+    SELECT l.id,l.unit_id,l.position,l.title,l.required,
+           (SELECT split_part(r.external_key,'/',6) FROM curriculum_external_refs r WHERE r.lesson_id=l.id LIMIT 1) AS key,
+           (SELECT split_part(r.external_key,'/',4) FROM curriculum_external_refs r WHERE r.lesson_id=l.id LIMIT 1) AS unit_key
+      FROM lessons l JOIN course_units u ON u.id=l.unit_id
+     WHERE u.course_version_id=p_course_version
+  )
+  SELECT jsonb_strip_nulls(jsonb_build_object(
+      'externalKey',(SELECT split_part(r.external_key,'/',2) FROM curriculum_external_refs r
+                      WHERE r.course_version_id=v.id LIMIT 1),
+      'courseId',v.course_id,'courseVersionId',v.id,'title',v.title,'revision',v.revision,
+      'language',nullif(v.language,'en'),
+      'details',(SELECT jsonb_strip_nulls(jsonb_build_object('description',i.description,'audience',i.audience,
+          'prerequisites',i.prerequisites,'minutes',i.minutes,'recommendedCredits',trim_scale(i.recommended_credits),
+          'aiAssisted',i.ai_assisted)) FROM course_version_details i WHERE i.course_version_id=v.id),
+      'grading',(SELECT g.rules FROM course_grading_plans g WHERE g.course_version_id=v.id)))
+    ||jsonb_build_object(
+      'deliveryPlans',(SELECT coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object('key',d.key,'mode',d.mode,'minutes',d.minutes,
+          'requiredAssetKeys',to_jsonb(d.required_asset_keys),'optionalAssetKeys',to_jsonb(d.optional_asset_keys),
+          'sessions',(SELECT coalesce(jsonb_agg(jsonb_build_object('key',s.key,'title',s.title,'minutes',s.minutes,'place',s.place,
+              'lessonKeys',(SELECT coalesce(jsonb_agg(k.key ORDER BY k.position),'[]'::jsonb)
+                FROM (SELECT DISTINCT lesson.key,x.position FROM course_plan_session_lessons x
+                        JOIN lesson ON lesson.id=x.lesson_id WHERE x.session_id=s.id) k)) ORDER BY s.position),'[]'::jsonb)
+            FROM course_plan_sessions s WHERE s.delivery_plan_id=d.id))) ORDER BY d.position),'[]'::jsonb)
+        FROM course_delivery_plans d WHERE d.course_version_id=v.id),
+      'units',(SELECT coalesce(jsonb_agg(jsonb_build_object('id',u.id,'title',u.title,
+          'externalKey',(SELECT lesson.unit_key FROM lesson WHERE lesson.unit_id=u.id LIMIT 1),
+          'lessons',(SELECT coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object('id',lesson.id,'title',lesson.title,
+              'externalKey',lesson.key,'required',CASE WHEN NOT lesson.required THEN false END,
+              'objectives',(SELECT coalesce(jsonb_agg(o.body ORDER BY o.position),'[]'::jsonb)
+                FROM lesson_objectives o WHERE o.lesson_id=lesson.id),
+              'assignments',(SELECT jsonb_agg(jsonb_build_object('externalKey',a.key,'id',a.planned_id,'title',a.title,
+                  'instructions',a.instructions,'points',a.points,'gradeCategory',a.grade_category,
+                  'rubric',a.rubric) ORDER BY a.position)
+                FROM lesson_planned_assignments a WHERE a.lesson_id=lesson.id),
+              'assessments',(SELECT jsonb_agg(jsonb_build_object('externalKey',q.key,'title',f.title,'purpose',q.purpose,
+                  'gradeCategory',q.grade_category,'assessmentId',f.id,'assessmentVersionId',q.assessment_version_id,
+                  'points',quiz.points,'items',quiz.items) ORDER BY q.position)
+                FROM lesson_planned_assessments q
+                JOIN assessment_versions fv ON fv.id=q.assessment_version_id
+                JOIN assessments f ON f.id=fv.assessment_id
+                CROSS JOIN LATERAL (
+                  SELECT trim_scale(sum(iv.max_points)) AS points,jsonb_agg(jsonb_build_object(
+                      'externalKey',q.question_keys[n.place],'versionItemId',n.id,'itemId',iv.item_id,
+                      'itemVersionId',iv.id,'keyId',k.id,'kind',bi.kind,'prompt',iv.prompt,
+                      'maxPoints',trim_scale(iv.max_points),'scoringKey',k.scoring_key,
+                      'objectives',(SELECT jsonb_agg(c.objective_position ORDER BY c.objective_position)
+                        FROM question_objectives c WHERE c.lesson_id=q.lesson_id AND c.assessment_key=q.key
+                          AND c.question_key=q.question_keys[n.place])) ORDER BY n.place) AS items
+                    FROM (SELECT vi.*,row_number() OVER (ORDER BY vi.position) AS place
+                            FROM assessment_version_items vi WHERE vi.assessment_version_id=q.assessment_version_id) n
+                    JOIN item_versions iv ON iv.id=n.item_version_id
+                    JOIN assessment_items bi ON bi.id=iv.item_id
+                    JOIN item_secure_keys k ON k.item_version_id=iv.id) quiz
+               WHERE q.lesson_id=lesson.id))) ORDER BY lesson.position),'[]'::jsonb)
+            FROM lesson WHERE lesson.unit_id=u.id)) ORDER BY u.position),'[]'::jsonb)
+        FROM course_units u WHERE u.course_version_id=v.id))
+    FROM course_versions v
+   WHERE v.id=p_course_version AND (
+     EXISTS(SELECT 1 FROM course_delivery_plans d WHERE d.course_version_id=v.id)
+     OR EXISTS(SELECT 1 FROM course_version_details i WHERE i.course_version_id=v.id)
+     OR EXISTS(SELECT 1 FROM course_grading_plans g WHERE g.course_version_id=v.id)
+     OR EXISTS(SELECT 1 FROM lesson JOIN lesson_objectives o ON o.lesson_id=lesson.id)
+     OR EXISTS(SELECT 1 FROM lesson JOIN lesson_planned_assignments a ON a.lesson_id=lesson.id)
+     OR EXISTS(SELECT 1 FROM lesson JOIN lesson_planned_assessments q ON q.lesson_id=lesson.id))
+$$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.course_delivery_plans(p_course_version uuid) RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  WITH course AS MATERIALIZED (
+    SELECT becomuna_auth.course_version_plan(p_course_version) AS plan
+     WHERE EXISTS (SELECT 1 FROM becomuna_auth.course_lesson_content(p_course_version))
+  ), lesson AS MATERIALIZED (
+    SELECT l.value->>'externalKey' AS key,l.value->>'id' AS id,u.ordinality AS unit_place,l.ordinality AS place
+      FROM course c
+      CROSS JOIN LATERAL jsonb_array_elements(c.plan->'units') WITH ORDINALITY u
+      CROSS JOIN LATERAL jsonb_array_elements(u.value->'lessons') WITH ORDINALITY l
+  )
+  SELECT COALESCE(jsonb_agg(jsonb_build_object('mode',d.value->>'mode','minutes',d.value->'minutes','sessions',(
+      SELECT COALESCE(jsonb_agg(jsonb_build_object('title',s.value->>'title','minutes',s.value->'minutes','place',s.value->'place',
+          'lessonIds',(SELECT COALESCE(jsonb_agg(l.id ORDER BY l.unit_place,l.place),'[]'::jsonb)
+            FROM lesson l WHERE s.value->'lessonKeys' ? l.key)) ORDER BY s.ordinality),'[]'::jsonb)
+        FROM jsonb_array_elements(d.value->'sessions') WITH ORDINALITY s)) ORDER BY d.ordinality),'[]'::jsonb)
+    FROM course c CROSS JOIN LATERAL jsonb_array_elements(c.plan->'deliveryPlans') WITH ORDINALITY d
+$$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.discard_curriculum_plan_import(
+  p_session uuid,p_digest text,p_operation uuid,p_import uuid
+) RETURNS TABLE(import_id uuid,replayed boolean)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $fn$
+#variable_conflict use_column
+DECLARE
+  actor_id uuid;
+  publisher uuid;
+  package_key text;
+  plan_row curriculum_imports%ROWTYPE;
+  versions uuid[];
+  course_ids uuid[];
+  lesson_ids uuid[];
+  activity_ids uuid[];
+  forms uuid[];
+  assessment_ids uuid[];
+  items uuid[];
+  item_ids uuid[];
+  banks uuid[];
+BEGIN
+  actor_id:=becomuna_auth.require_operation_actor(
+    p_session,p_digest,p_operation,NULL,NULL,'write_catalog');
+  SELECT o.operator_id INTO publisher FROM operations o
+    WHERE o.id=p_operation AND o.status='active';
+  IF publisher IS NULL
+    OR NOT becomuna_auth.actor_has_organization_permission(publisher,'write_catalog') THEN
+    RAISE EXCEPTION 'curriculum import unavailable' USING ERRCODE='insufficient_privilege';
+  END IF;
+  PERFORM becomuna_auth.require_curriculum_record_workspace(publisher);
+  SELECT i.report->>'packageKey' INTO package_key FROM curriculum_imports i
+    WHERE i.id=p_import AND i.owner_id=publisher AND i.format='curriculum-plan/v1';
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'curriculum import unavailable' USING ERRCODE='insufficient_privilege';
+  END IF;
+  -- The lock an import of this package takes, then the order publication and
+  -- review use: the course versions, then their import.
+  PERFORM pg_advisory_xact_lock(hashtextextended(
+    publisher::text||'/curriculum-plan/v1/'||package_key,0));
+  PERFORM 1 FROM course_versions v WHERE v.id IN (
+      SELECT r.course_version_id FROM curriculum_external_refs r WHERE r.import_id=p_import)
+    ORDER BY v.id FOR UPDATE;
+  SELECT i.* INTO plan_row FROM curriculum_imports i WHERE i.id=p_import FOR UPDATE;
+  IF plan_row.state='rejected' THEN
+    RETURN QUERY SELECT p_import,true;
+    RETURN;
+  END IF;
+  IF plan_row.state<>'imported' THEN
+    RAISE EXCEPTION 'curriculum import unavailable' USING ERRCODE='insufficient_privilege';
+  END IF;
+  SELECT array_agg(v.id),array_agg(v.course_id) INTO versions,course_ids
+    FROM course_versions v WHERE v.id IN (
+      SELECT r.course_version_id FROM curriculum_external_refs r WHERE r.import_id=p_import);
+  IF EXISTS(SELECT 1 FROM course_versions v WHERE v.id=ANY(versions) AND v.state<>'draft') THEN
+    RAISE EXCEPTION 'a course of this import was published' USING ERRCODE='check_violation';
+  END IF;
+  SELECT array_agg(l.id) INTO lesson_ids FROM lessons l
+    JOIN course_units u ON u.id=l.unit_id WHERE u.course_version_id=ANY(versions);
+  SELECT array_agg(a.id) INTO activity_ids FROM activities a WHERE a.lesson_id=ANY(lesson_ids);
+  -- Its draft quizzes, unless another lesson plans the same one.
+  SELECT array_agg(v.id),array_agg(v.assessment_id) INTO forms,assessment_ids FROM assessment_versions v
+    WHERE v.state='draft'
+      AND v.id IN (SELECT q.assessment_version_id FROM lesson_planned_assessments q WHERE q.lesson_id=ANY(lesson_ids))
+      AND NOT EXISTS(SELECT 1 FROM lesson_planned_assessments q
+        WHERE q.assessment_version_id=v.id AND q.lesson_id<>ALL(lesson_ids));
+  SELECT array_agg(v.id),array_agg(v.item_id),array_agg(DISTINCT i.bank_id) INTO items,item_ids,banks
+    FROM item_versions v JOIN assessment_items i ON i.id=v.item_id
+    WHERE v.state='draft'
+      AND v.id IN (SELECT x.item_version_id FROM assessment_version_items x WHERE x.assessment_version_id=ANY(forms))
+      AND NOT EXISTS(SELECT 1 FROM assessment_version_items x
+        WHERE x.item_version_id=v.id AND x.assessment_version_id<>ALL(forms));
+  BEGIN
+    DELETE FROM curriculum_external_refs r WHERE r.import_id=p_import;
+    DELETE FROM activity_assets x WHERE x.activity_id=ANY(activity_ids);
+    DELETE FROM activity_competencies x WHERE x.activity_id=ANY(activity_ids);
+    DELETE FROM activities a WHERE a.id=ANY(activity_ids);
+    DELETE FROM course_plan_session_lessons x WHERE x.lesson_id=ANY(lesson_ids);
+    DELETE FROM course_plan_sessions s USING course_delivery_plans d
+      WHERE d.id=s.delivery_plan_id AND d.course_version_id=ANY(versions);
+    DELETE FROM course_delivery_plans d WHERE d.course_version_id=ANY(versions);
+    DELETE FROM course_version_details i WHERE i.course_version_id=ANY(versions);
+    DELETE FROM course_grading_plans g WHERE g.course_version_id=ANY(versions);
+    DELETE FROM lesson_staff_files s WHERE s.lesson_id=ANY(lesson_ids);
+    DELETE FROM question_objectives c WHERE c.lesson_id=ANY(lesson_ids);
+    DELETE FROM lesson_objectives o WHERE o.lesson_id=ANY(lesson_ids);
+    DELETE FROM lesson_planned_assignments a WHERE a.lesson_id=ANY(lesson_ids);
+    DELETE FROM lesson_planned_assessments q WHERE q.lesson_id=ANY(lesson_ids);
+    DELETE FROM assessment_version_items x WHERE x.assessment_version_id=ANY(forms);
+    DELETE FROM assessment_versions v WHERE v.id=ANY(forms);
+    DELETE FROM assessments a WHERE a.id=ANY(assessment_ids);
+    DELETE FROM item_secure_keys k WHERE k.item_version_id=ANY(items);
+    DELETE FROM item_versions v WHERE v.id=ANY(items);
+    DELETE FROM assessment_items i WHERE i.id=ANY(item_ids);
+    DELETE FROM item_banks b WHERE b.id=ANY(banks)
+      AND NOT EXISTS(SELECT 1 FROM assessment_items i WHERE i.bank_id=b.id);
+    DELETE FROM lesson_teacher_guides g WHERE g.lesson_id=ANY(lesson_ids);
+    DELETE FROM lessons l WHERE l.id=ANY(lesson_ids);
+    DELETE FROM course_units u WHERE u.course_version_id=ANY(versions);
+    DELETE FROM publication_review_decisions d WHERE d.course_version_id=ANY(versions);
+    DELETE FROM course_versions v WHERE v.id=ANY(versions);
+    -- Versions an earlier revision published keep their course.
+    DELETE FROM courses c WHERE c.id=ANY(course_ids)
+      AND NOT EXISTS(SELECT 1 FROM course_versions v WHERE v.course_id=c.id);
+  EXCEPTION WHEN foreign_key_violation THEN
+    RAISE EXCEPTION 'a draft of this import is used elsewhere' USING ERRCODE='check_violation';
+  END;
+  UPDATE curriculum_imports i SET state='rejected'
+    WHERE i.owner_id=publisher AND i.format='curriculum-content-batch/v1'
+      AND i.state='imported' AND i.report->>'planImportId'=p_import::text;
+  -- No package key contains '#', so the kept record cannot block a later import.
+  UPDATE curriculum_imports i
+    SET state='rejected',source_system=i.source_system||'#discarded/'||i.id::text
+    WHERE i.id=p_import;
+  INSERT INTO domain_events(id,event_kind,aggregate_type,aggregate_id,occurred_at,payload)
+    VALUES(gen_random_uuid(),'curriculum_plan.discarded','curriculum_import',p_import,now(),
+      jsonb_build_object('actorId',actor_id,'publisherId',publisher,'packageKey',package_key,
+        'courseVersionIds',to_jsonb(versions)));
+  RETURN QUERY SELECT p_import,false;
+END $fn$;
+
+-- What a course says about itself, for the people who may read its lessons.
+CREATE FUNCTION becomuna_auth.course_version_about(p_course_version uuid) RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+  SELECT jsonb_build_object('language',v.language,'description',i.description,'audience',i.audience,
+      'prerequisites',i.prerequisites,'minutes',i.minutes,
+      'recommendedCredits',trim_scale(i.recommended_credits)::text,'aiAssisted',i.ai_assisted,
+      'optionalLessonIds',(SELECT coalesce(jsonb_agg(l.id ORDER BY u.position,l.position),'[]'::jsonb)
+        FROM course_units u JOIN lessons l ON l.unit_id=u.id
+       WHERE u.course_version_id=v.id AND NOT l.required))
+    FROM course_versions v LEFT JOIN course_version_details i ON i.course_version_id=v.id
+   WHERE v.id=p_course_version AND becomuna_auth.may_read_course_staff_content(v.id)
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.course_version_about(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.course_version_about(uuid) TO becomuna_app;
+
+-- ---------------------------------------------------------------------------
+-- 3. A class speaks the language of its course.
+-- ---------------------------------------------------------------------------
+CREATE FUNCTION becomuna_auth.class_takes_course_language() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+BEGIN
+  UPDATE classes c SET language=v.language
+    FROM course_adoptions a JOIN course_versions v ON v.id=a.course_version_id
+   WHERE a.id=NEW.adoption_id AND c.id=NEW.class_id AND c.language<>v.language;
+  RETURN NULL;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.class_takes_course_language() FROM PUBLIC,becomuna_app;
+CREATE TRIGGER class_curriculum_adoptions_language AFTER INSERT ON public.class_curriculum_adoptions
+  FOR EACH ROW EXECUTE FUNCTION becomuna_auth.class_takes_course_language();
+
+-- For anyone who can read what the class teaches.
+CREATE FUNCTION becomuna_auth.class_language(p_class uuid) RETURNS text
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+  SELECT c.language FROM classes c
+   WHERE c.id=p_class AND EXISTS(SELECT 1 FROM becomuna_auth.class_curriculum(p_class))
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.class_language(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.class_language(uuid) TO becomuna_app;
+
+-- ---------------------------------------------------------------------------
+-- 4. A learner's own released results, with what each question explains. A
+--    graded quiz is released with its grade. A practice quiz has no grade, so
+--    its result is released when it is final and, where a review is asked for,
+--    accepted. The answer key itself is never part of it.
+-- ---------------------------------------------------------------------------
+CREATE FUNCTION becomuna_auth.my_assessment_results(p_class uuid)
+RETURNS TABLE(attempt_id uuid,title text,purpose text,points numeric,max_points numeric,
+  released_at timestamptz,questions jsonb)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+  WITH released AS (
+    SELECT graded.assessment_result_id AS result_id,graded.released_at
+      FROM class_enrollments ce
+      JOIN evaluations e ON e.class_enrollment_id=ce.id
+      JOIN gradebook_items i ON i.id=e.item_id AND i.removed_at IS NULL
+      CROSS JOIN LATERAL (SELECT x.assessment_result_id,x.released_at FROM evaluation_revisions x
+        WHERE x.evaluation_id=e.id AND x.released_at<=now() ORDER BY x.revision DESC LIMIT 1) graded
+     WHERE ce.class_id=p_class AND ce.person_id=becomuna_auth.actor() AND graded.assessment_result_id IS NOT NULL
+    UNION ALL
+    SELECT latest.id,coalesce(review.decided_at,latest.finalized_at)
+      FROM class_enrollments ce
+      JOIN assessment_attempts a ON a.class_enrollment_id=ce.id AND a.purpose='formative' AND a.state='evaluated'
+      JOIN assessment_administrations ad ON ad.id=a.administration_id
+      CROSS JOIN LATERAL (SELECT r.id,r.finalized_at FROM assessment_results r
+        WHERE r.attempt_id=a.id ORDER BY r.revision DESC LIMIT 1) latest
+      LEFT JOIN LATERAL (SELECT w.decision,w.decided_at FROM assessment_result_reviews w
+        WHERE w.result_id=latest.id ORDER BY w.decided_at DESC,w.id DESC LIMIT 1) review ON true
+     WHERE ce.class_id=p_class AND ce.person_id=becomuna_auth.actor()
+       AND CASE WHEN review.decision IS NULL THEN NOT ad.requires_result_review ELSE review.decision='accepted' END
+  )
+  SELECT a.id,s.title,a.purpose,r.points,r.max_points,released.released_at,
+         (SELECT jsonb_agg(jsonb_build_object('position',ai.position,'prompt',iv.prompt,
+              'response',answered.response,'points',scored.points::text,'maxPoints',ai.max_points::text,
+              'explanation',k.scoring_key->>'explanation') ORDER BY ai.position)
+            FROM assessment_result_score_pins pin
+            JOIN assessment_attempt_items ai ON ai.id=pin.attempt_item_id
+            JOIN item_versions iv ON iv.id=ai.item_version_id
+            JOIN assessment_item_scores scored ON scored.id=pin.item_score_id
+            JOIN assessment_responses answered ON answered.id=scored.response_id
+            LEFT JOIN item_secure_keys k ON k.item_version_id=iv.id
+           WHERE pin.result_id=r.id)
+    FROM released
+    JOIN assessment_results r ON r.id=released.result_id
+    JOIN assessment_attempts a ON a.id=r.attempt_id AND a.state<>'voided'
+    JOIN assessment_administrations ad ON ad.id=a.administration_id
+    JOIN assessment_versions v ON v.id=ad.assessment_version_id
+    JOIN assessments s ON s.id=v.assessment_id
+   ORDER BY released.released_at DESC,a.id LIMIT 100
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.my_assessment_results(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.my_assessment_results(uuid) TO becomuna_app;
 
 COMMIT;

@@ -3147,6 +3147,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/class-sessions/{occurrenceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description One class session, for the teachers, instructors and facilitators on its staff. */
+        get: operations["getStaffedClassSession"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/class-sessions/{occurrenceId}/participants": {
         parameters: {
             query?: never;
@@ -5685,6 +5702,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/curriculum/lessons/{lessonId}/staff-files/{assetId}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open a staff file of a lesson
+         * @description A short-lived link to a file a lesson has for its staff, for the authors of its course and for current staff of a class that uses the published course. For anyone else, and when the rights, license or course are no longer current, it is not found.
+         */
+        post: operations["createCourseStaffFileDownload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/classes/{classId}/curriculum/activities/{activityId}/files/{assetId}/download": {
         parameters: {
             query?: never;
@@ -6551,7 +6588,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description The lessons of a course version with their instructions, links and teacher guides, and, when the course was imported from a plan, the objectives of each lesson and the sessions planned for each way of delivering the course. For its authors and for current staff of a class that uses it. Learners never receive the guides, objectives or session plans. */
+        /** @description What a course version says about itself and its lessons with their instructions, links, guides and staff files, and, when the course was imported from a plan, the objectives of each lesson and the sessions planned for each way of delivering the course. For its authors and for current staff of a class that uses it. Language is a tag such as en or es. A lesson that is not required may be left out by a class. Learners never receive the guides, staff files, objectives or session plans. */
         get: operations["listCourseLessonContent"];
         put?: never;
         post?: never;
@@ -6569,7 +6606,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** @description Saves the instructions and links of the named activities and the teacher guide of one lesson, while its course version is a draft nobody has approved. Empty text removes it; a link left out stays as it is. */
+        /** @description Saves the instructions and links of the named activities and the guides of one lesson, while its course version is a draft nobody has approved. Empty text removes it; a link or facilitator guide left out stays as it is. */
         put: operations["writeLessonContent"];
         post?: never;
         delete?: never;
@@ -6632,6 +6669,26 @@ export interface paths {
          * @description Creates a draft for each named planned assignment, with its planned title and instructions. A teacher then sets the due date and publishes it; when it is published with the planned points, the planned rubric is put on it. An assignment the class already has stays as it is, so the request can be repeated.
          */
         post: operations["addClassPlannedAssignments"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/classes/{classId}/my-assessment-results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The learner's released assessment results in a class
+         * @description The caller's own results, newest first, at most 100, with each question, the answer that was scored, its points and its explanation. A graded assessment appears when its grade is released. A practice one appears when its result is final and, if it asks for a review, accepted. Answer keys and scoring criteria are never included. Someone without results here gets an empty list.
+         */
+        get: operations["listMyAssessmentResults"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -47425,7 +47482,7 @@ export interface operations {
                 "application/json": {
                     occurrenceId: string;
                     eventId: string;
-                    calendarId: string;
+                    calendarId?: string;
                     title: string;
                     /** Format: date-time */
                     startsAt: string;
@@ -50584,6 +50641,121 @@ export interface operations {
             };
             /** @description Default Response */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getStaffedClassSession: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                occurrenceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        classId: string;
+                        runId: string | null;
+                        state: string;
+                        title: string;
+                        /** Format: date-time */
+                        startsAt: string;
+                        /** Format: date-time */
+                        endsAt: string;
+                        /** Format: date-time */
+                        actualStart: string | null;
+                        /** Format: date-time */
+                        actualEnd: string | null;
+                        operationId: string;
+                        siteId: string | null;
+                        deliveryMode: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -75440,6 +75612,164 @@ export interface operations {
             };
         };
     };
+    createCourseStaffFileDownload: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                lessonId: string;
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        assetId: string;
+                        url: string;
+                        /** @enum {integer} */
+                        expiresInSeconds: 60;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
     createLearnerCurriculumFileDownload: {
         parameters: {
             query?: never;
@@ -83867,11 +84197,23 @@ export interface operations {
                 content: {
                     "application/json": {
                         editable: boolean;
+                        course: {
+                            language: string;
+                            description: string | null;
+                            audience: string | null;
+                            prerequisites: string | null;
+                            minutes: number | null;
+                            recommendedCredits: string | null;
+                            aiAssisted: boolean | null;
+                        };
                         deliveryPlans: {
                             mode: string;
+                            minutes: number | null;
                             sessions: {
                                 title: string;
                                 minutes: number;
+                                /** @enum {string|null} */
+                                place: "online" | "room" | null;
                                 lessonIds: string[];
                             }[];
                         }[];
@@ -83879,8 +84221,16 @@ export interface operations {
                             lessonId: string;
                             unitTitle: string;
                             title: string;
+                            required: boolean;
                             objectives: string[];
                             teacherGuide: string | null;
+                            facilitatorGuide: string | null;
+                            staffFiles: {
+                                assetId: string;
+                                title: string;
+                                kind: string;
+                                contentType: string;
+                            }[];
                             revision: string | null;
                             activities: {
                                 activityId: string;
@@ -84020,6 +84370,7 @@ export interface operations {
             content: {
                 "application/json": {
                     teacherGuide: string | null;
+                    facilitatorGuide?: string | null;
                     expectedRevision: string | null;
                     activities: {
                         activityId: string;
@@ -84231,6 +84582,8 @@ export interface operations {
                                     options: string[];
                                     answers: string[];
                                     criteria: string | null;
+                                    explanation: string | null;
+                                    objectives: number[];
                                     points: string;
                                 }[];
                             }[];
@@ -84593,6 +84946,87 @@ export interface operations {
             };
             /** @description Default Response */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    listMyAssessmentResults: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                classId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            attemptId: string;
+                            title: string;
+                            /** @enum {string} */
+                            purpose: "formative" | "assessed";
+                            points: string;
+                            maxPoints: string;
+                            /** Format: date-time */
+                            releasedAt: string;
+                            questions: {
+                                position: number;
+                                prompt: unknown;
+                                response: unknown;
+                                points: string;
+                                maxPoints: string;
+                                explanation: string | null;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -153463,6 +153897,7 @@ export interface operations {
                         adoptionId: string | null;
                         classAdoptionId: string | null;
                         courseTitle: string | null;
+                        language: string;
                         pinned: boolean;
                         withdrawn: boolean;
                     };
@@ -167482,6 +167917,7 @@ export interface operations {
                             assetKey: string;
                             title: string;
                             kind: string;
+                            staffOnly: boolean;
                             /** @enum {string} */
                             state: "planned" | "loaded" | "rights_lapsed" | "placement_missing";
                             loadable: boolean;

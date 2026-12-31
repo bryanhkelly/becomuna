@@ -80,7 +80,6 @@ const overviewSchema = recordSchemaOf({
   canPlaceStaff: flag,
   /** False when it is too early or too late to show a room its learners. */
   learnersShown: flag,
-  explanationNeeded: flag,
   attendanceOpen: flag,
   lead: listOf(text),
   rooms: listOf(

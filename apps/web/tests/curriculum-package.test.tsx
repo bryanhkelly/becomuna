@@ -251,8 +251,11 @@ void test('teachers see how the lessons spread over sessions', () => {
     lessonId: 'one',
     title: 'Read the Air Quality Index',
     unitTitle: 'Know your air',
+    required: true,
     objectives: [],
     teacherGuide: null,
+    facilitatorGuide: null,
+    staffFiles: [],
     revision: null,
     activities: [],
   };
@@ -260,21 +263,39 @@ void test('teachers see how the lessons spread over sessions', () => {
     <SessionPlans
       content={{
         editable: false,
+        course: {
+          language: 'en',
+          description: null,
+          audience: null,
+          prerequisites: null,
+          minutes: null,
+          recommendedCredits: null,
+          aiAssisted: null,
+        },
         items: [lesson],
         deliveryPlans: [
-          { mode: 'self_paced', sessions: [] },
+          { mode: 'self_paced', minutes: 300, sessions: [] },
           {
-            mode: 'onsite',
+            mode: 'blended',
+            minutes: 90,
             sessions: [
-              { title: 'First evening', minutes: 60, lessonIds: ['one'] },
+              {
+                title: 'First evening',
+                minutes: 60,
+                place: 'room',
+                lessonIds: ['one'],
+              },
             ],
           },
         ],
       }}
     />,
   );
-  assert.ok(view.getByText('Session plan: On site'));
-  assert.ok(view.getByText('60 minutes · Read the Air Quality Index'));
+  assert.ok(view.getByText(/^Session plan: Blended/));
+  assert.ok(
+    view.getByText('60 minutes · In the room · Read the Air Quality Index'),
+  );
+  assert.ok(view.getByText('About 1 hour 30 minutes in all.'));
   assert.equal(view.queryByText(/Self-paced/), null);
 });
 

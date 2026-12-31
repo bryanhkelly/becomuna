@@ -171,6 +171,7 @@ export const programResponses = {
     adoptionId: nullable(uuidSchema),
     classAdoptionId: nullable(uuidSchema),
     courseTitle: nullable(string),
+    language: string,
     pinned: boolean,
     withdrawn: boolean,
   }),

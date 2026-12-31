@@ -27,6 +27,8 @@ const mode = z.enum([
   'blended',
   'facilitated',
 ]);
+/** Estimated time, up to 10,000 hours. */
+const estimatedMinutes = z.number().int().positive().max(600_000);
 const planSchema = z.strictObject({
   schemaVersion: z.literal('curriculum-plan/v1'),
   packageKey: key,
@@ -43,8 +45,14 @@ const planSchema = z.strictObject({
         title,
         objectives: z.array(z.string().trim().min(1).max(2000)).min(1).max(50),
         assetKeys: keys,
+        // False when a class may leave the lesson out.
+        required: z.boolean().optional(),
         // For staff only; learners never receive it.
         teacherGuide: longText.optional(),
+        // For whoever runs the room when the teacher is online or absent.
+        facilitatorGuide: longText.optional(),
+        // Files for staff. No activity holds them and learners never get them.
+        staffAssetKeys: keys.min(1).optional(),
         activities: z
           .array(
             z.strictObject({
@@ -104,17 +112,52 @@ const planSchema = z.strictObject({
         lessonKeys: keys.min(1).optional(),
         assetKeys: keys.optional(),
         grading: plannedGrading.optional(),
+        // A language tag such as en or es. English when left out.
+        language: z
+          .string()
+          .max(35)
+          .regex(
+            /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/,
+            'Use a language tag such as en or es',
+          )
+          .optional(),
+        details: z
+          .strictObject({
+            description: z.string().trim().min(1).max(5000).optional(),
+            audience: z.string().trim().min(1).max(500).optional(),
+            // What a learner should know or have done first.
+            prerequisites: z.string().trim().min(1).max(2000).optional(),
+            minutes: estimatedMinutes.optional(),
+            recommendedCredits: z
+              .number()
+              .positive()
+              .max(999)
+              .refine(
+                (value) => Number(value.toFixed(2)) === value,
+                'Use at most two decimals',
+              )
+              .optional(),
+            aiAssisted: z.boolean().optional(),
+          })
+          .refine(
+            (details) => Object.keys(details).length > 0,
+            'Say something about the course, or leave details out',
+          )
+          .optional(),
         deliveryPlans: z
           .array(
             z.strictObject({
               key,
               mode,
+              minutes: estimatedMinutes.optional(),
               sessions: z
                 .array(
                   z.strictObject({
                     key,
                     title,
                     minutes: z.number().int().positive().max(1440),
+                    // Only in a blended plan.
+                    place: z.enum(['online', 'room']).optional(),
                     lessonKeys: keys,
                   }),
                 )
@@ -156,6 +199,7 @@ const referenceSchema = z.object({
     z.object({
       key: loose,
       assetKeys: looseKeys,
+      staffAssetKeys: looseKeys.optional(),
       activities: z
         .array(z.object({ key: loose, kind: loose, assetKeys: looseKeys }))
         .optional(),
@@ -172,7 +216,13 @@ const referenceSchema = z.object({
         z.object({
           key: loose,
           mode: loose,
-          sessions: z.array(z.object({ key: loose, lessonKeys: looseKeys })),
+          sessions: z.array(
+            z.object({
+              key: loose,
+              lessonKeys: looseKeys,
+              place: loose.optional(),
+            }),
+          ),
           requiredAssetKeys: looseKeys,
           optionalAssetKeys: looseKeys,
         }),
@@ -232,9 +282,25 @@ function referenceProblems(plan: PlanReferences): CurriculumPlanProblem[] {
   const assets = indexKeys(plan.assets, 'assets', 'assets');
   indexKeys(plan.courses, 'courses', 'courses');
 
+  const forLearners = new Map(
+    plan.lessons.flatMap((lesson) =>
+      lesson.assetKeys.map((id) => [id, lesson.key] as const),
+    ),
+  );
   plan.lessons.forEach((lesson, lessonIndex) => {
     const path = `lessons.${lessonIndex}`;
     checkReferences(lesson.assetKeys, assets, `${path}.assetKeys`, lesson.key);
+    const staffKeys = lesson.staffAssetKeys ?? [];
+    checkReferences(staffKeys, assets, `${path}.staffAssetKeys`, lesson.key);
+    staffKeys.forEach((id, index) => {
+      const shared = forLearners.get(id);
+      if (shared !== undefined) {
+        report(
+          `${path}.staffAssetKeys.${index}`,
+          `${id} is a learner file of lesson ${shared}, so it cannot be a staff file. Give staff their own copy with its own key`,
+        );
+      }
+    });
     const activities = lesson.activities ?? [];
     indexKeys(activities, `${path}.activities`, lesson.key);
     const lessonAssets = new Set(lesson.assetKeys);
@@ -292,7 +358,10 @@ function referenceProblems(plan: PlanReferences): CurriculumPlanProblem[] {
       course.key,
     );
     const courseAssets = new Set([
-      ...[...courseLessons].flatMap((id) => lessons.get(id)?.assetKeys ?? []),
+      ...[...courseLessons].flatMap((id) => [
+        ...(lessons.get(id)?.assetKeys ?? []),
+        ...(lessons.get(id)?.staffAssetKeys ?? []),
+      ]),
       ...(course.assetKeys ?? []),
     ]);
     indexKeys(course.deliveryPlans, `${path}.deliveryPlans`, course.key);
@@ -305,14 +374,20 @@ function referenceProblems(plan: PlanReferences): CurriculumPlanProblem[] {
           'Self-paced delivery cannot define live sessions',
         );
       }
-      delivery.sessions.forEach((session, index) =>
+      delivery.sessions.forEach((session, index) => {
         checkReferences(
           session.lessonKeys,
           courseLessons,
           `${at}.sessions.${index}.lessonKeys`,
           session.key,
-        ),
-      );
+        );
+        if (session.place !== undefined && delivery.mode !== 'blended') {
+          report(
+            `${at}.sessions.${index}.place`,
+            'Only a blended plan says where each session is',
+          );
+        }
+      });
       checkReferences(
         delivery.requiredAssetKeys,
         courseAssets,
@@ -404,8 +479,9 @@ export function reviewCurriculumPlan(input: unknown): {
     ),
   );
   const activities = plan.lessons.flatMap((lesson) => lesson.activities ?? []);
+  const forStaff = staffAssetKeys(plan);
   plan.assets.forEach((asset, index) => {
-    if (required.has(asset.key)) return;
+    if (required.has(asset.key) || forStaff.has(asset.key)) return;
     const holding = activities.filter((activity) =>
       activity.assetKeys.includes(asset.key),
     );
@@ -422,6 +498,34 @@ export function reviewCurriculumPlan(input: unknown): {
   });
   warnings.push(...plannedWorkWarnings(plan));
   return { plan, problems, warnings };
+}
+
+/** Whether a plan says anything migration 0295 added a place for. */
+export function describesCourse(plan: CurriculumPlan): boolean {
+  return (
+    plan.courses.some(
+      (course) =>
+        course.language !== undefined ||
+        course.details !== undefined ||
+        course.deliveryPlans.some(
+          (delivery) =>
+            delivery.minutes !== undefined ||
+            delivery.sessions.some((session) => session.place !== undefined),
+        ),
+    ) ||
+    plan.lessons.some(
+      (lesson) =>
+        lesson.required !== undefined ||
+        lesson.assessments?.some((item) =>
+          item.questions.some((asked) => asked.explanation ?? asked.objectives),
+        ),
+    )
+  );
+}
+
+/** The files of a plan that only staff may open. */
+export function staffAssetKeys(plan: CurriculumPlan): ReadonlySet<string> {
+  return new Set(plan.lessons.flatMap((lesson) => lesson.staffAssetKeys ?? []));
 }
 
 const readingContent = [
@@ -466,9 +570,12 @@ export function unloadableRequiredContent(plan: CurriculumPlan): string[] {
         course.moduleKeys.flatMap((id) => modules.get(id)!.lessonKeys),
     );
     const placed = new Set(
-      [...courseLessons].flatMap((id) =>
-        (lessons.get(id)!.activities ?? []).flatMap((item) => item.assetKeys),
-      ),
+      [...courseLessons].flatMap((id) => [
+        ...(lessons.get(id)!.activities ?? []).flatMap(
+          (item) => item.assetKeys,
+        ),
+        ...(lessons.get(id)!.staffAssetKeys ?? []),
+      ]),
     );
     for (const asset of course.deliveryPlans.flatMap(
       (delivery) => delivery.requiredAssetKeys,

@@ -12,7 +12,7 @@ BEGIN
     ('partner_administrator','organization','coordinate_partner,read_directory'),
     ('registrar','operation','issue_academic_record,read_academic_record,read_attendance,read_catalog,read_directory,write_attendance,write_catalog,write_conference,write_enrollment'),
     ('teacher','class','manage_delivery,read_gradebook,read_learner,read_submission,record_completion,write_conference,write_event,write_gradebook'),
-    ('room_facilitator','site','facilitate_room,write_presence'),
+    ('room_facilitator','site','facilitate_room,manage_delivery,write_presence'),
     ('safeguarding_team','operation','read_custody_status,read_directory,read_safeguarding,write_safeguarding'),
     ('health_staff','operation','read_directory,read_student_health,write_student_health'),
     ('support_coordinator','operation','read_directory,read_student_support,write_student_support'),

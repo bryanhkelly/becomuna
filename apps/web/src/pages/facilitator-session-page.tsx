@@ -36,7 +36,7 @@ import {
   useFacilitatedRunReadiness,
 } from '../components/classroom-supervision-panel.js';
 import { SessionRoomsPanel } from '../components/session-rooms-panel.js';
-import { useSessionRooms } from '../lib/session-rooms.js';
+import { needsAbsenceReason, useSessionRooms } from '../lib/session-rooms.js';
 import { ClassSessionMeeting } from '../components/class-session-meeting.js';
 import {
   classRecordLink,
@@ -180,6 +180,9 @@ function FacilitatorSession({
 }) {
   const { context } = useApiContext();
   const { headers, scopeKey, session: account } = useSession();
+  const teaches = (account?.workspace.roles ?? []).some((role) =>
+    /teacher|instructor|educator/i.test(role),
+  );
   const structure = useOrganizationStructure(
     account?.workspace.organizationId || undefined,
   ).data;
@@ -273,8 +276,8 @@ function FacilitatorSession({
       ),
     [attendanceHistory.data],
   );
-  // Facilitated sessions need the exact run and an independent explanation;
-  // the server decides whether verification applies and when it closes.
+  // The server decides whether this person can record attendance now, until
+  // when, and whether the session needs its exact run.
   const verification = useSdkQuery(
     `${scopeKey}:attendance-verification:${occurrenceId}`,
     async (signal) =>
@@ -290,21 +293,15 @@ function FacilitatorSession({
     () => void rereadHistory(),
     [rereadHistory],
   );
-  const sessions = useSdkQuery(
-    `${scopeKey}:facilitated-session:${occurrenceId}`,
+  const sessionQuery = useSdkQuery(
+    `${scopeKey}:staffed-session:${occurrenceId}`,
     async (signal) =>
-      iterateCollection(
-        async (cursor) =>
-          unwrap(
-            await client.GET('/api/v1/facilitated-sessions', {
-              headers,
-              signal,
-              params: {
-                query: { limit: 99, ...(cursor ? { cursor } : {}) },
-              },
-            }),
-          ),
-        { signal, maxPages: 50 },
+      unwrap(
+        await client.GET('/api/v1/class-sessions/{occurrenceId}', {
+          headers,
+          signal,
+          params: { path: { occurrenceId } },
+        }),
       ),
   );
   const participants = useSdkQuery(
@@ -328,7 +325,7 @@ function FacilitatorSession({
         { signal, maxPages: 50 },
       ),
   );
-  const session = sessions.data?.items.find((item) => item.id === occurrenceId);
+  const session = sessionQuery.data;
   const organizationId = account?.workspace.organizationId;
   const siteLink =
     session?.siteId && organizationId
@@ -427,9 +424,9 @@ function FacilitatorSession({
 
   useEffect(() => {
     if (!running) return;
-    const timer = window.setInterval(() => void sessions.refetch(), 15000);
+    const timer = window.setInterval(() => void sessionQuery.refetch(), 15000);
     return () => window.clearInterval(timer);
-  }, [running, sessions.refetch]);
+  }, [running, sessionQuery.refetch]);
 
   async function showDisplay(element: HTMLElement | null) {
     try {
@@ -528,7 +525,7 @@ function FacilitatorSession({
       setNotice(`Instructional run ${result.runId} is open.`);
       // Opening adds the Class's active learners as session participants.
       await Promise.all([
-        sessions.refetch(),
+        sessionQuery.refetch(),
         participants.refetch(),
         rooms.refetch(),
       ]);
@@ -536,7 +533,7 @@ function FacilitatorSession({
       setError(
         'Run opening was not confirmed. Check the refreshed session or retry the same request.',
       );
-      await Promise.all([sessions.refetch(), participants.refetch()]);
+      await Promise.all([sessionQuery.refetch(), participants.refetch()]);
     } finally {
       setPending(undefined);
     }
@@ -567,12 +564,12 @@ function FacilitatorSession({
       setPairingExpiry(undefined);
       await classroom.refetch();
       setNotice(`Instructional run ${result.runId} is finished.`);
-      await Promise.all([sessions.refetch(), rooms.refetch()]);
+      await Promise.all([sessionQuery.refetch(), rooms.refetch()]);
     } catch {
       setError(
         'Run closure was not confirmed. Check the refreshed session or retry the same request.',
       );
-      await sessions.refetch();
+      await sessionQuery.refetch();
       await classroom.refetch();
     } finally {
       setPending(undefined);
@@ -739,10 +736,18 @@ function FacilitatorSession({
       (item) => item === attendance[participantId],
     );
     if (!state || !attendanceHistory.data) return;
-    const explanation = explanations[participantId]?.trim() ?? '';
-    const required = verification.data?.requiresVerification === true;
-    const verifiedRunId = verification.data?.runId ?? null;
-    if (required && (!verifiedRunId || !explanation)) return;
+    // Somebody who was there needs no reason; an absence does.
+    const explanation = needsAbsenceReason(state)
+      ? (explanations[participantId] ?? '').trim()
+      : null;
+    const runId = verification.data?.requiresVerification
+      ? verification.data.runId
+      : null;
+    if (
+      explanation === '' ||
+      (verification.data?.requiresVerification && !runId)
+    )
+      return;
     const expectedHead =
       currentAttendance.get(participantId)?.revisionId ?? null;
     setAttendanceTarget(participantId);
@@ -761,7 +766,8 @@ function FacilitatorSession({
                 revisionId,
                 expectedHead,
                 state,
-                ...(required ? { runId: verifiedRunId, explanation } : {}),
+                ...(runId ? { runId } : {}),
+                ...(explanation ? { explanation } : {}),
               },
             },
           ),
@@ -771,8 +777,8 @@ function FacilitatorSession({
           participantId,
           state,
           expectedHead,
-          required ? verifiedRunId : null,
-          required ? explanation : null,
+          runId,
+          explanation,
         ]),
         onAccepted: () => {
           setAttendance((current) => {
@@ -824,7 +830,10 @@ function FacilitatorSession({
   const attendanceBusy = attendanceMutation.pending
     ? attendanceTarget
     : undefined;
-  const sessionState = queryView(sessions, 'Loading the authorized session.');
+  const sessionState = queryView(
+    sessionQuery,
+    'Loading the authorized session.',
+  );
 
   return (
     <FacilitatorSessionView
@@ -833,15 +842,17 @@ function FacilitatorSession({
       subtitle="Open and finish the session, release activities, and record participation and attendance."
       actions={
         <Button asChild variant="secondary">
-          <Link to="/facilitation">Back to sessions and room duties</Link>
+          {teaches && session ? (
+            <Link to={`/teaching/classes/${session.classId}?view=schedule`}>
+              Back to class schedule
+            </Link>
+          ) : (
+            <Link to="/facilitation">Back to sessions and room duties</Link>
+          )}
         </Button>
       }
-      state={
-        sessionState.kind === 'ready' && !session
-          ? { kind: 'ready', isEmpty: true }
-          : sessionState
-      }
-      onRetry={() => void sessions.refetch()}
+      state={sessionState}
+      onRetry={() => void sessionQuery.refetch()}
       {...(session
         ? {
             meeting: (
@@ -857,6 +868,27 @@ function FacilitatorSession({
               ...(structure?.multipleOperations === false
                 ? []
                 : [{ label: 'Operation', value: session.operationId }]),
+              ...(verification.data
+                ? [
+                    {
+                      label: 'Attendance',
+                      value: verification.data.verificationOpen
+                        ? 'Can be recorded and corrected'
+                        : verification.data.closesAt &&
+                            Date.parse(verification.data.closesAt) <= now
+                          ? 'Closed. Ask the office to correct it.'
+                          : 'Opens with the session',
+                    },
+                    ...(verification.data.closesAt
+                      ? [
+                          {
+                            label: 'Attendance closes',
+                            value: dateTime(verification.data.closesAt),
+                          },
+                        ]
+                      : []),
+                  ]
+                : []),
               {
                 label: 'Class',
                 value: (
@@ -913,7 +945,7 @@ function FacilitatorSession({
             rooms={rooms}
             onAttendanceRecorded={refreshAttendance}
             onHeld={async () => {
-              await Promise.all([sessions.refetch(), participants.refetch()]);
+              await Promise.all([sessionQuery.refetch(), participants.refetch()]);
             }}
           />
           <ClassroomSupervisionPanel occurrenceId={occurrenceId} />
@@ -1031,26 +1063,6 @@ function FacilitatorSession({
             ),
           }
         : {})}
-      {...(verification.data?.requiresVerification
-        ? {
-            verification: [
-              {
-                label: 'Verification window',
-                value: verification.data.verificationOpen ? 'Open' : 'Closed',
-              },
-              {
-                label: 'Required run',
-                value: verification.data.runId ?? 'Not assigned',
-              },
-              {
-                label: 'Closes',
-                value: verification.data.closesAt
-                  ? dateTime(verification.data.closesAt)
-                  : 'No close time',
-              },
-            ],
-          }
-        : {})}
       attendanceReceipts={(attendanceHistory.data?.items ?? []).map((item) => {
         const participant = participants.data?.items.find(
           (entry) => entry.id === item.participantId,
@@ -1088,8 +1100,12 @@ function FacilitatorSession({
           { value: 'absent', label: 'Absent' },
           { value: 'excused', label: 'Excused' },
         ],
-        ...(verification.data?.requiresVerification
-          ? { verification: { open: verification.data.verificationOpen } }
+        ...(Object.values(attendance).some(needsAbsenceReason)
+          ? {
+              verification: {
+                open: verification.data?.verificationOpen === true,
+              },
+            }
           : {}),
         onAttendanceChange: (id, value) =>
           setAttendance((current) => ({ ...current, [id]: value })),
@@ -1106,8 +1122,6 @@ function FacilitatorSession({
                 state?.connections.filter(
                   (connection) => connection.participantId === participant.id,
                 ) ?? [];
-              const requiresVerification =
-                verification.data?.requiresVerification === true;
               return {
                 id: participant.id,
                 name: `${participant.givenName} ${participant.familyName}`,
@@ -1138,14 +1152,15 @@ function FacilitatorSession({
                 participationPending:
                   pending === `participation:${participant.id}`,
                 canRecordAttendance:
+                  verification.data?.verificationOpen === true &&
                   !pending &&
                   !attendanceBusy &&
                   Boolean(attendanceHistory.data) &&
                   Boolean(attendance[participant.id]) &&
                   !(
-                    requiresVerification &&
-                    (!verification.data?.verificationOpen ||
-                      !verification.data.runId ||
+                    (verification.data.requiresVerification &&
+                      !verification.data.runId) ||
+                    (needsAbsenceReason(attendance[participant.id]) &&
                       !explanations[participant.id]?.trim())
                   ),
                 canRecordParticipation: Boolean(activeRunId) && !pending,

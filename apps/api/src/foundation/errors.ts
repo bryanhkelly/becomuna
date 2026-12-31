@@ -440,6 +440,7 @@ const sessionRoomProblems: readonly (readonly [string, string])[] = [
     'session staffing is closed',
     'This session has ended or was cancelled, so its staff can no longer change.',
   ],
+  ['absence needs a reason', 'Say why they were away.'],
   ['room replacement needs a reason', 'Say why, in up to 500 characters.'],
   [
     'person already has a room in this session',
@@ -639,6 +640,14 @@ const programRefusals: readonly (readonly [string, string])[] = [
   [
     'an approved or published course cannot change',
     'An approved or published course version cannot change.',
+  ],
+  [
+    'a staff file cannot be used where learners get files',
+    'A course uses this file for staff only. Upload a separate copy to share it.',
+  ],
+  [
+    'a file learners can get cannot be a staff file',
+    'Learners can already get this file, so it cannot be a staff file. Upload a separate copy for staff.',
   ],
   ['this request was already answered', 'This request was already answered.'],
   [

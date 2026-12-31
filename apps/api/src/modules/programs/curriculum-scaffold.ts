@@ -42,8 +42,12 @@ export function compileCurriculumScaffold(input: unknown, publisherId: string) {
               id: deterministicId([...lessonScope, 'lesson']),
               title: lesson.title,
               objectives: lesson.objectives,
+              // Required unless the plan says otherwise.
+              required: lesson.required === false ? false : undefined,
               teacherGuide: lesson.teacherGuide,
+              facilitatorGuide: lesson.facilitatorGuide,
               plannedAssetKeys: lesson.assetKeys,
+              staffAssetKeys: lesson.staffAssetKeys,
               ...compilePlannedWork(scope, lesson),
               activities: (lesson.activities ?? []).map((activity) => ({
                 externalKey: activity.key,
@@ -70,6 +74,8 @@ export function compileCurriculumScaffold(input: unknown, publisherId: string) {
       plannedAssetKeys: course.assetKeys ?? [],
       deliveryPlans: course.deliveryPlans,
       grading: course.grading,
+      language: course.language === 'en' ? undefined : course.language,
+      details: course.details,
       itemBank: course.moduleKeys.some((moduleKey) =>
         modules
           .get(moduleKey)!

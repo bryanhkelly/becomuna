@@ -22,6 +22,13 @@ Attendance letters need migration `0268-attendance-letters-and-exit-codes` ([log
 
 No record is not absence. Facilitated attendance requires exact authorized run and independent verification explanation. Corrections require current head; preserve original revisions and replay identity. A device connection is not independent verification.
 
+Session attendance rules (migration `0308-session-staff-attendance`, a provisional number, [log](../development/log/2026-12/2026-12-31-session-staff-attendance.md)):
+
+- A teacher, instructor or facilitator on a session's staff records and corrects its attendance while they are assigned to the class, until four days (96 hours) after the session ends. An assistant does not.
+- A registrar, an administrator or the site's leader may correct it at any time.
+- Nobody records their own attendance.
+- A facilitated session still needs its exact run and a reason for each entry. The reason is to be removed.
+
 Front desk rules:
 
 - Signing in makes an unmarked, absent or excused day late. Signing out makes it partial and closes the room the student was in. Either counts as evidence for present, late or partial, as a room arrival does.
@@ -46,7 +53,7 @@ Read authorized roster/context, record decision, read persisted receipt, correct
 
 ## Authorization
 
-Scoped staff grants and exact session/run authorization; personal/guardian views are purpose-bound.
+A place on the session's staff together with the role's delivery permission, or the office's attendance permission; exact run authorization for facilitated sessions; personal/guardian views are purpose-bound.
 
 ## Dependencies
 

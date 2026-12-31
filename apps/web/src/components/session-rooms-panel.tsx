@@ -20,6 +20,7 @@ import { useSdkQuery } from '../lib/query.js';
 import {
   connectionLabels,
   equipmentLabels,
+  needsAbsenceReason,
   reportText,
   useWaitingMarks,
   type MarkState,
@@ -321,7 +322,7 @@ function RoomAttendance({
   learners: readonly RoomLearner[];
   waiting: Waiting;
 }) {
-  const [explanation, setExplanation] = useState('');
+  const [away, setAway] = useState<{ id: string; reason: string }>();
   if (!learners.length)
     return <p>No learners are placed in this room for this session.</p>;
   if (!session.attendanceOpen)
@@ -344,22 +345,21 @@ function RoomAttendance({
         </ul>
       </Stack>
     );
-  const blocked = session.explanationNeeded && !explanation.trim();
+  const save = (learner: RoomLearner, state: MarkState, reason?: string) => {
+    if (!learner.participantId) return;
+    waiting.mark({
+      participantId: learner.participantId,
+      expectedHead: learner.attendance?.revisionId ?? null,
+      state,
+      ...(session.deliveryMode === 'facilitated' && session.runId
+        ? { runId: session.runId }
+        : {}),
+      ...(reason ? { explanation: reason } : {}),
+    });
+    setAway(undefined);
+  };
   return (
     <Stack gap="compact">
-      {session.explanationNeeded ? (
-        <Field
-          label="How you checked who is here"
-          required
-          description="Kept with each mark you make below. Sent with the mark, so keep this page open until it is saved."
-        >
-          <Input
-            value={explanation}
-            maxLength={500}
-            onChange={(event) => setExplanation(event.target.value)}
-          />
-        </Field>
-      ) : null}
       <ul className="workspace-list" aria-label={`Attendance in ${room.name}`}>
         {learners.map((learner) => {
           const held = waiting.marks.find(
@@ -367,7 +367,7 @@ function RoomAttendance({
           );
           const chosen = held?.problem
             ? undefined
-            : (held?.next ?? held?.state);
+            : (held?.next?.state ?? held?.state);
           const current = chosen ?? learner.attendance?.state;
           return (
             <li key={learner.classEnrollmentId}>
@@ -401,28 +401,51 @@ function RoomAttendance({
                     size="sm"
                     variant={current === state ? 'outline-selected' : 'outline'}
                     aria-pressed={current === state}
-                    disabled={
-                      !learner.participantId || !learner.canMark || blocked
-                    }
+                    disabled={!learner.participantId || !learner.canMark}
                     onClick={() => {
-                      if (!learner.participantId || current === state) return;
-                      waiting.mark({
-                        participantId: learner.participantId,
-                        expectedHead: learner.attendance?.revisionId ?? null,
-                        state,
-                        ...(session.explanationNeeded && session.runId
-                          ? {
-                              runId: session.runId,
-                              explanation: explanation.trim(),
-                            }
-                          : {}),
-                      });
+                      if (current === state) return;
+                      if (needsAbsenceReason(state))
+                        setAway({ id: learner.classEnrollmentId, reason: '' });
+                      else save(learner, state);
                     }}
                   >
                     {label}
                   </Button>
                 ))}
               </div>
+              {away?.id === learner.classEnrollmentId ? (
+                <Stack gap="compact">
+                  <Field label={`Why ${learner.name} is away`} required>
+                    <Input
+                      value={away.reason}
+                      maxLength={500}
+                      onChange={(event) =>
+                        setAway({ ...away, reason: event.target.value })
+                      }
+                    />
+                  </Field>
+                  <div className="action-row">
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={!away.reason.trim()}
+                      onClick={() =>
+                        save(learner, 'absent', away.reason.trim())
+                      }
+                    >
+                      Save as absent
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setAway(undefined)}
+                    >
+                      Cancel
+                    </Button>
+                  </div>
+                </Stack>
+              ) : null}
             </li>
           );
         })}

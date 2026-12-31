@@ -74,7 +74,6 @@ const rooms = () => ({
   teaches: false,
   canPlaceStaff: false,
   learnersShown: true,
-  explanationNeeded: false,
   attendanceOpen: true,
   lead: ['Tess Rivers'],
   rooms: [
@@ -358,10 +357,10 @@ void test('changing a mark that may have arrived follows it instead of replacing
     expectedHead: null,
     state: 'present' as const,
   };
-  const second = { ...first, revisionId: 'two', state: 'absent' as const };
+  const second = { ...first, revisionId: 'two', state: 'absent' as const, explanation: 'Sick' };
   assert.deepEqual(addMark([first], second), [second]);
   const changed = addMark([{ ...first, tried: true }], second);
-  assert.deepEqual(changed, [{ ...first, tried: true, next: 'absent' }]);
+  assert.deepEqual(changed, [{ ...first, tried: true, next: { state: 'absent', explanation: 'Sick' } }]);
   assert.deepEqual(
     acceptMark(changed, 'one', () => 'three'),
     [
@@ -370,6 +369,7 @@ void test('changing a mark that may have arrived follows it instead of replacing
         revisionId: 'three',
         expectedHead: 'one',
         state: 'absent',
+        explanation: 'Sick',
       },
     ],
   );

@@ -901,6 +901,47 @@ export function registerFileUploadRoutes(
   );
 
   app.post(
+    '/api/v1/curriculum/lessons/:lessonId/staff-files/:assetId/download',
+    {
+      schema: {
+        operationId: 'createCourseStaffFileDownload',
+        tags: ['Files'],
+        summary: 'Open a staff file of a lesson',
+        description:
+          'A short-lived link to a file a lesson has for its staff, for the authors of its course and for current staff of a class that uses the published course. For anyone else, and when the rights, license or course are no longer current, it is not found.',
+        security,
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['lessonId', 'assetId'],
+          properties: { lessonId: uuidSchema, assetId: uuidSchema },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['assetId', 'url', 'expiresInSeconds'],
+            properties: {
+              assetId: uuidSchema,
+              url: { type: 'string' },
+              expiresInSeconds: { type: 'integer', const: 60 },
+            },
+          },
+          ...errors,
+        },
+      },
+    },
+    async (request, reply) => {
+      reply.header('Cache-Control', 'no-store');
+      return service.downloadCourseStaffFile(
+        bearerCredential(request.headers.authorization),
+        request.params.lessonId,
+        request.params.assetId,
+      );
+    },
+  );
+
+  app.post(
     '/api/v1/classes/:classId/curriculum/activities/:activityId/files/:assetId/download',
     {
       schema: {

@@ -1,7 +1,8 @@
 -- 0306-classroom-connect-rooms: running one class across several rooms.
--- 1. Everyone who leads a session can open it and take its attendance, by the
---    same rule that already lets them read it. Before, writing needed a grant
---    for each learner that nothing in the product gives out.
+-- 1. Everyone who leads a session can open it and take its attendance, until
+--    96 hours after it ends. Before, writing needed a grant for each learner
+--    that nothing in the product gives out. The office may correct it at any
+--    time, nobody records their own, and only an absence needs a reason.
 -- 2. The rooms of a session: who is in charge of each room, which learners sit
 --    where, and what somebody in the room last reported about its connection
 --    and equipment. Nothing here claims that a room is on a call.
@@ -234,18 +235,75 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
       AND becomuna_auth.has_role_permission(d.operation_id,d.id,c.id,'manage_delivery'))
 $$;
 
--- Who takes and reads a learner's attendance in this session: its teaching
--- staff, whoever runs the learner's room, or its checked-in supervisor.
+-- Runs the learner's room of this session, or is its checked-in supervisor.
+CREATE FUNCTION becomuna_auth.takes_room_attendance(p_session uuid,p_enrollment uuid)
+RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT EXISTS(SELECT 1 FROM becomuna_auth.session_learner_room(p_session,p_enrollment) r
+    WHERE r.space_id IS NOT NULL AND (becomuna_auth.runs_session_room(p_session,r.space_id,true)
+      OR becomuna_auth.supervises_session_room(p_session,r.space_id)))
+$$;
+
+-- Who reads a learner's attendance in this session: its teaching staff,
+-- whoever runs the learner's room, or its checked-in supervisor.
 CREATE FUNCTION becomuna_auth.takes_session_attendance(p_session uuid,p_enrollment uuid)
 RETURNS boolean
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
-DECLARE v_room uuid;
 BEGIN
-  IF becomuna_auth.leads_session(p_session) THEN RETURN true; END IF;
-  SELECT r.space_id INTO v_room FROM becomuna_auth.session_learner_room(p_session,p_enrollment) r;
-  RETURN v_room IS NOT NULL AND (becomuna_auth.runs_session_room(p_session,v_room,true)
-    OR becomuna_auth.supervises_session_room(p_session,v_room));
+  RETURN becomuna_auth.leads_session(p_session) OR becomuna_auth.takes_room_attendance(p_session,p_enrollment);
 END $$;
+
+-- What the caller may do with a session's attendance now. Every attendance
+-- command, roster and reminder decides by this.
+--   staff   teaches the session, and still teaches the class or was arranged as
+--           a substitute: everyone in it, until 96 hours after it ends
+--   office  may write attendance for the class (registrar, administrator or
+--           site leader): everyone in it, at any time
+--   room    runs or supervises a room: only its learners, until two days after
+-- whole_class says the first two are open, may_record any of the three. A
+-- supervised session also needs its run, the caller's own unless they are the
+-- office or in charge of a room.
+CREATE FUNCTION becomuna_auth.session_attendance_access(p_occurrence uuid)
+RETURNS TABLE(staff boolean, office boolean, room boolean, facilitated boolean, run_id uuid, ended_at timestamptz,
+  closes_at timestamptz, whole_class boolean, may_record boolean)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  WITH known AS MATERIALIZED (
+    SELECT cs.id,cs.state,cs.delivery_mode='facilitated' AS facilitated,ev.ends_at,
+      coalesce(cs.actual_end,ev.ends_at) AS session_end,
+      becomuna_auth.leads_session(cs.id) AND (EXISTS(SELECT 1 FROM class_staff_assignments a
+          WHERE a.class_id=c.id AND a.person_id=becomuna_auth.actor() AND a.role IN ('teacher','instructor','facilitator')
+            AND a.valid_from<=now() AND (a.valid_to IS NULL OR a.valid_to>now()))
+        OR EXISTS(SELECT 1 FROM session_staff_substitutions x
+          WHERE x.session_id=cs.id AND x.incoming_id=becomuna_auth.actor())) AS staff,
+      becomuna_auth.has_role_permission(d.operation_id,d.id,c.id,'write_attendance') AS office
+    FROM class_sessions cs JOIN calendar_events ev ON ev.id=cs.event_id
+    JOIN classes c ON c.id=cs.class_id JOIN deployments d ON d.id=c.deployment_id
+    WHERE cs.id=p_occurrence
+  ), held AS MATERIALIZED (
+    SELECT k.*,CASE WHEN k.facilitated OR NOT (k.staff OR k.office)
+      THEN becomuna_auth.runs_session_room(k.id,NULL,true) OR becomuna_auth.supervises_session_room(k.id,NULL)
+      ELSE false END AS room
+    FROM known k
+  ), decided AS (
+    SELECT h.*,r.id AS run_id,CASE WHEN h.facilitated THEN r.ended ELSE h.session_end END AS ended_at,
+      h.state IN ('in_progress','completed') AND (NOT h.facilitated OR r.id IS NOT NULL) AS ready
+    FROM held h LEFT JOIN LATERAL (
+      SELECT run.id,
+        least(coalesce(run.ended_at,run.started_at+interval '8 hours'),run.started_at+interval '8 hours') AS ended
+      FROM session_delivery_runs run
+      WHERE h.facilitated AND run.session_id=h.id AND run.delivery_mode='facilitated'
+        AND (h.office OR h.room OR run.facilitator_id=becomuna_auth.actor())
+        AND run.state IN ('running','ended') AND run.started_at<=now()
+      ORDER BY run.started_at DESC,run.id LIMIT 1
+    ) r ON true
+  ), timed AS (
+    SELECT x.*,x.ready AND (x.office OR (x.staff AND now()<x.ended_at+interval '96 hours')) AS whole_class FROM decided x
+  )
+  SELECT t.staff,t.office,t.room,t.facilitated,t.run_id,t.ended_at,
+    CASE WHEN t.office THEN NULL WHEN t.staff THEN t.ended_at+interval '96 hours' WHEN t.room THEN t.ends_at+interval '2 days' END,
+    t.whole_class,t.whole_class OR (t.ready AND t.room)
+  FROM timed t
+$$;
 
 -- ---------------------------------------------------------------------------
 -- 2. Leading a session: opening it, attendance, answers and the meeting link
@@ -284,9 +342,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
  LIMIT greatest(1,least(coalesce(p_limit,50),100))
 $$;
 
--- As before, and written by the people who may read it. A supervised session
--- still takes its exact run and an explanation; after a handoff the person who
--- took over the room records it, not only whoever opened the run.
+-- A supervised session still takes its exact run; after a handoff the person
+-- who took over the room records it, not only whoever opened the run.
 CREATE OR REPLACE FUNCTION becomuna_auth.record_attendance(
  p_session uuid,p_token_digest text,p_participant uuid,p_revision uuid,
  p_expected_head uuid,p_state text,p_run uuid,p_reason text,p_site uuid
@@ -296,41 +353,34 @@ DECLARE
  v_actor uuid:=becomuna_auth.require_command_actor(p_session,p_token_digest);
  ce class_enrollments%ROWTYPE; sp session_participants%ROWTYPE;
  cs class_sessions%ROWTYPE; prior session_attendance%ROWTYPE;
- existing session_attendance%ROWTYPE; r session_delivery_runs%ROWTYPE;
- receipt audit_events%ROWTYPE; v_end timestamptz; v_now timestamptz:=clock_timestamp();
- reason_text text:=nullif(btrim(p_reason),''); audit_key uuid;
+ existing session_attendance%ROWTYPE; access record;
+ receipt audit_events%ROWTYPE; v_now timestamptz:=clock_timestamp();
+ reason_text text:=nullif(btrim(p_reason),''); in_room boolean; audit_key uuid;
 BEGIN
  IF p_revision IS NULL OR p_state IS NULL OR p_state NOT IN ('present','absent','late','excused','partial')
  THEN RAISE EXCEPTION 'invalid session attendance decision' USING ERRCODE='check_violation'; END IF;
  SELECT * INTO sp FROM session_participants WHERE id=p_participant FOR UPDATE;
  SELECT * INTO ce FROM class_enrollments WHERE id=sp.class_enrollment_id;
  SELECT * INTO cs FROM class_sessions WHERE id=sp.session_id;
- IF ce.id IS NULL OR NOT (becomuna_auth.takes_session_attendance(sp.session_id,ce.id)
-   OR (becomuna_auth.effective_grant(ce.person_id,ce.operation_id,ce.deployment_id,ce.class_id,'write_attendance')
-     AND EXISTS(SELECT 1 FROM session_staff ss WHERE ss.session_id=sp.session_id
-       AND ss.person_id=v_actor AND ss.role IN ('teacher','instructor','facilitator'))))
+ SELECT * INTO access FROM becomuna_auth.session_attendance_access(sp.session_id);
+ in_room:=coalesce(access.room,false) AND becomuna_auth.takes_room_attendance(sp.session_id,ce.id);
+ -- Nobody records their own attendance.
+ IF ce.id IS NULL OR ce.person_id=v_actor OR NOT coalesce(access.staff OR access.office OR in_room,false)
  THEN RAISE EXCEPTION 'attendance command not authorized' USING ERRCODE='insufficient_privilege'; END IF;
  PERFORM becomuna_auth.require_workspace_operation(ce.operation_id);
  IF p_site IS NOT NULL AND (
-   NOT (becomuna_auth.takes_session_attendance(sp.session_id,ce.id)
-     OR becomuna_auth.site_attendance_authorized(ce.operation_id,p_site,ce.deployment_id,ce.class_id,ce.person_id,'write_attendance'))
+   (NOT access.staff AND NOT in_room AND NOT becomuna_auth.site_attendance_authorized(
+     ce.operation_id,p_site,ce.deployment_id,ce.class_id,ce.person_id,'write_attendance'))
    OR NOT EXISTS(SELECT 1 FROM resource_reservations rr JOIN spaces s ON s.id=rr.space_id
      WHERE rr.event_id=cs.event_id AND rr.state IN ('confirmed','released') AND s.site_id=p_site AND s.kind<>'virtual')
    OR EXISTS(SELECT 1 FROM resource_reservations rr JOIN spaces s ON s.id=rr.space_id
      WHERE rr.event_id=cs.event_id AND rr.state IN ('confirmed','released') AND s.site_id<>p_site)
  ) THEN RAISE EXCEPTION 'attendance outside authorized site' USING ERRCODE='insufficient_privilege'; END IF;
- IF cs.delivery_mode='facilitated' OR p_run IS NOT NULL THEN
-   SELECT * INTO r FROM session_delivery_runs WHERE id=p_run AND session_id=cs.id FOR SHARE;
-   IF r.id IS NULL OR r.delivery_mode<>'facilitated' OR NOT (r.facilitator_id=v_actor
-        OR becomuna_auth.runs_session_room(cs.id,(SELECT x.space_id FROM becomuna_auth.session_learner_room(cs.id,ce.id) x),true)
-        OR becomuna_auth.supervises_session_room(cs.id,(SELECT x.space_id FROM becomuna_auth.session_learner_room(cs.id,ce.id) x)))
-      OR r.started_at IS NULL OR r.state NOT IN ('running','ended')
-   THEN RAISE EXCEPTION 'exact facilitated run and host required' USING ERRCODE='insufficient_privilege'; END IF;
-   IF reason_text IS NULL OR length(reason_text)>2000
-   THEN RAISE EXCEPTION 'independent verification explanation required' USING ERRCODE='check_violation'; END IF;
- ELSIF reason_text IS NOT NULL THEN
-   RAISE EXCEPTION 'verification explanation requires an exact run' USING ERRCODE='check_violation';
- END IF;
+ IF access.facilitated AND (p_run IS NULL OR access.run_id IS DISTINCT FROM p_run) OR NOT access.facilitated AND p_run IS NOT NULL
+ THEN RAISE EXCEPTION 'exact facilitated run and host required' USING ERRCODE='insufficient_privilege'; END IF;
+ -- Somebody who was there needs no reason. An absence does, excused or not.
+ IF p_state IN ('absent','excused') AND reason_text IS NULL OR length(reason_text)>2000
+ THEN RAISE EXCEPTION 'absence needs a reason' USING ERRCODE='check_violation'; END IF;
  audit_key:=md5('session-attendance-verification:'||p_revision::text)::uuid;
  SELECT * INTO existing FROM session_attendance WHERE id=p_revision;
  IF FOUND THEN
@@ -338,29 +388,26 @@ BEGIN
       OR existing.supersedes_id IS DISTINCT FROM p_expected_head
    THEN RAISE EXCEPTION 'session attendance replay conflict' USING ERRCODE='unique_violation'; END IF;
    SELECT * INTO receipt FROM audit_events WHERE id=audit_key;
-   IF p_run IS NOT NULL AND (receipt.id IS NULL OR receipt.details->>'runId' IS DISTINCT FROM p_run::text
-      OR receipt.details->>'explanation' IS DISTINCT FROM reason_text)
+   IF receipt.details->>'runId' IS DISTINCT FROM p_run::text OR receipt.details->>'explanation' IS DISTINCT FROM reason_text
    THEN RAISE EXCEPTION 'verification replay conflict' USING ERRCODE='unique_violation'; END IF;
    RETURN existing.id;
  END IF;
  IF cs.state NOT IN ('in_progress','completed')
  THEN RAISE EXCEPTION 'attendance requires open or completed session' USING ERRCODE='check_violation'; END IF;
- IF p_run IS NOT NULL THEN
-   v_end:=least(coalesce(r.ended_at,r.started_at+interval '8 hours'),r.started_at+interval '8 hours');
-   IF v_now<r.started_at OR v_now>=v_end+interval '48 hours'
-   THEN RAISE EXCEPTION 'independent verification window closed' USING ERRCODE='check_violation'; END IF;
- END IF;
+ IF NOT (access.whole_class OR (access.may_record AND in_room))
+ THEN RAISE EXCEPTION 'attendance window closed' USING ERRCODE='check_violation'; END IF;
  SELECT * INTO prior FROM session_attendance WHERE participant_id=sp.id AND is_current FOR UPDATE;
  IF prior.id IS DISTINCT FROM p_expected_head
  THEN RAISE EXCEPTION 'attendance revision conflict' USING ERRCODE='serialization_failure'; END IF;
  IF prior.id IS NOT NULL THEN UPDATE session_attendance SET is_current=false WHERE id=prior.id; END IF;
  INSERT INTO session_attendance(id,participant_id,recorded_by,state,observed_at,supersedes_id,is_current)
  VALUES(p_revision,p_participant,v_actor,p_state,v_now,prior.id,true);
- IF p_run IS NOT NULL THEN
+ IF p_run IS NOT NULL OR reason_text IS NOT NULL THEN
    INSERT INTO audit_events(id,actor_id,action,object_type,object_id,occurred_at,details,auth_session_id)
-   VALUES(audit_key,v_actor,'session.attendance.independently_verified','session_attendance',p_revision,v_now,
-     jsonb_build_object('runId',p_run,'participantId',p_participant,'explanation',reason_text,
-       'effectiveEnd',v_end,'windowClosesAt',v_end+interval '48 hours'),p_session);
+   VALUES(audit_key,v_actor,CASE WHEN p_run IS NULL THEN 'session.attendance.explained' ELSE 'session.attendance.independently_verified' END,
+     'session_attendance',p_revision,v_now,
+     jsonb_strip_nulls(jsonb_build_object('runId',p_run,'participantId',p_participant,'explanation',reason_text,
+       'effectiveEnd',access.ended_at,'windowClosesAt',access.closes_at)),p_session);
  END IF;
  RETURN p_revision;
 END $$;
@@ -402,30 +449,13 @@ CREATE OR REPLACE FUNCTION becomuna_auth.session_attendance_verification_context
 RETURNS TABLE(requires_verification boolean, run_id uuid, closes_at timestamptz, verification_open boolean)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
   WITH named AS MATERIALIZED (
-    SELECT cs.id,cs.delivery_mode,cs.state,c.id AS class_id,d.id AS deployment_id,d.operation_id
+    SELECT cs.id,d.operation_id
     FROM class_sessions cs JOIN classes c ON c.id=cs.class_id JOIN deployments d ON d.id=c.deployment_id
     WHERE cs.id=p_occurrence
   )
-  SELECT n.delivery_mode='facilitated',r.id,r.closes_at,
-    n.state IN ('in_progress','completed') AND
-    (n.delivery_mode<>'facilitated' OR (r.id IS NOT NULL AND now()>=r.started_at AND now()<r.closes_at))
-  FROM named n
-  LEFT JOIN LATERAL (
-    SELECT run.id,run.started_at,
-      least(coalesce(run.ended_at,run.started_at+interval '8 hours'),run.started_at+interval '8 hours')+interval '48 hours' closes_at
-    FROM session_delivery_runs run
-    WHERE run.session_id=n.id AND run.delivery_mode='facilitated'
-      AND (run.facilitator_id=becomuna_auth.actor() OR becomuna_auth.runs_session_room(n.id,NULL,true)
-        OR becomuna_auth.supervises_session_room(n.id,NULL)) AND run.state IN ('running','ended') AND run.started_at IS NOT NULL
-    ORDER BY run.started_at DESC,run.id LIMIT 1
-  ) r ON true
-  WHERE becomuna_auth.require_workspace_operation(n.operation_id)=n.operation_id
-    AND (becomuna_auth.runs_session_room(n.id,NULL,true) OR becomuna_auth.supervises_session_room(n.id,NULL)
-      OR EXISTS(SELECT 1 FROM session_staff ss WHERE ss.session_id=n.id AND ss.person_id=becomuna_auth.actor()
-      AND ss.role IN ('teacher','instructor','facilitator'))
-    AND (becomuna_auth.has_role_permission(n.operation_id,n.deployment_id,n.class_id,'manage_delivery')
-      OR EXISTS(SELECT 1 FROM session_participants sp JOIN class_enrollments ce ON ce.id=sp.class_enrollment_id
-        WHERE sp.session_id=n.id AND becomuna_auth.effective_grant(ce.person_id,n.operation_id,n.deployment_id,n.class_id,'write_attendance'))))
+  SELECT a.facilitated,a.run_id,a.closes_at,a.may_record
+  FROM named n CROSS JOIN LATERAL becomuna_auth.session_attendance_access(n.id) a
+  WHERE becomuna_auth.require_workspace_operation(n.operation_id)=n.operation_id AND (a.staff OR a.office OR a.room)
 $$;
 
 -- An answer given aloud in a room can be entered by whoever runs that room.
@@ -710,9 +740,7 @@ BEGIN
     'readAt',clock_timestamp(),'runId',v_run.id,'running',coalesce(v_run.state='running',false),
     'role',v_role,'canPlaceStaff',v_place,'teaches',v_leads,
     'learnersShown',v_leads OR EXISTS(SELECT 1 FROM rooms r WHERE r.taught),
-    'explanationNeeded',s.delivery_mode='facilitated',
-    'attendanceOpen',s.state IN ('in_progress','completed') AND (s.delivery_mode<>'facilitated'
-      OR now()<least(coalesce(v_run.ended_at,v_run.started_at+interval '8 hours'),v_run.started_at+interval '8 hours')+interval '48 hours'),
+    'attendanceOpen',coalesce((SELECT x.may_record FROM becomuna_auth.session_attendance_access(p_session) x),false),
     'lead',coalesce((SELECT jsonb_agg(DISTINCT concat_ws(' ',coalesce(nullif(btrim(p.preferred_name),''),p.given_name),p.family_name))
       FROM session_staff ss JOIN persons p ON p.id=ss.person_id
       WHERE ss.session_id=s.id AND ss.role IN ('teacher','instructor','facilitator')),'[]'::jsonb),
@@ -744,7 +772,7 @@ BEGIN
     'learners',coalesce((SELECT jsonb_agg(jsonb_build_object('classEnrollmentId',x.class_enrollment_id,
         'participantId',x.participant_id,'personId',x.person_id,
         'name',concat_ws(' ',coalesce(nullif(btrim(p.preferred_name),''),p.given_name),p.family_name),
-        'spaceId',x.space_id,'placed',coalesce(x.known,false),'canMark',x.taught,
+        'spaceId',x.space_id,'placed',coalesce(x.known,false),'canMark',x.taught AND x.person_id<>becomuna_auth.actor(),
         'attendance',CASE WHEN x.marks_shown AND x.revision_id IS NOT NULL THEN jsonb_build_object('revisionId',x.revision_id,'state',x.mark) END)
         ORDER BY p.family_name,p.given_name,x.class_enrollment_id)
       FROM seen x JOIN persons p ON p.id=x.person_id WHERE x.named),'[]'::jsonb),
@@ -1388,14 +1416,11 @@ CREATE OR REPLACE FUNCTION becomuna_auth.site_session_attendance_rows(
 )
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
  SELECT sp.id,cs.id,c.id,c.title,e.id,e.person_id,p.given_name,p.family_name,
-   ev.starts_at,ev.ends_at,cs.state,a.id,a.state,run.id,run.closes_at,
-   (cs.state IN ('in_progress','completed')
-    AND (cs.delivery_mode<>'facilitated' OR (run.id IS NOT NULL AND now()<run.closes_at AND now()>=run.started_at))
-    AND (becomuna_auth.takes_session_attendance(cs.id,ce.id)
-     OR (becomuna_auth.site_attendance_authorized(p_operation,p_site,d.id,c.id,e.person_id,'write_attendance')
-      AND becomuna_auth.effective_grant(e.person_id,p_operation,d.id,c.id,'write_attendance')
-      AND EXISTS(SELECT 1 FROM session_staff ss WHERE ss.session_id=cs.id
-       AND ss.person_id=becomuna_auth.actor() AND ss.role IN ('teacher','instructor','facilitator')))))
+   ev.starts_at,ev.ends_at,cs.state,a.id,a.state,access.run_id,access.closes_at,
+   e.person_id<>becomuna_auth.actor() AND coalesce(
+     access.whole_class AND (access.staff
+       OR becomuna_auth.site_attendance_authorized(p_operation,p_site,d.id,c.id,e.person_id,'write_attendance'))
+     OR access.may_record AND access.room AND becomuna_auth.takes_room_attendance(cs.id,ce.id),false)
  FROM session_participants sp
  JOIN class_sessions cs ON cs.id=sp.session_id
  JOIN classes c ON c.id=cs.class_id
@@ -1407,17 +1432,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
  JOIN calendars cal ON cal.id=ev.calendar_id AND cal.operation_id=p_operation
  JOIN sites site ON site.id=p_site
  LEFT JOIN session_attendance a ON a.participant_id=sp.id AND a.is_current
- LEFT JOIN LATERAL (
-   SELECT r.id,r.started_at,
-     least(coalesce(r.ended_at,r.started_at+interval '8 hours'),r.started_at+interval '8 hours')+interval '48 hours' AS closes_at
-   FROM session_delivery_runs r
-   WHERE r.session_id=cs.id AND r.delivery_mode='facilitated'
-     AND (r.facilitator_id=becomuna_auth.actor()
-      OR becomuna_auth.runs_session_room(cs.id,(SELECT x.space_id FROM becomuna_auth.session_learner_room(cs.id,ce.id) x),true)
-      OR becomuna_auth.supervises_session_room(cs.id,(SELECT x.space_id FROM becomuna_auth.session_learner_room(cs.id,ce.id) x)))
-     AND r.state IN ('running','ended') AND r.started_at IS NOT NULL
-   ORDER BY r.started_at DESC,r.id LIMIT 1
- ) run ON true
+ LEFT JOIN LATERAL becomuna_auth.session_attendance_access(cs.id) access ON true
  WHERE d.operation_id=p_operation AND p_date IS NOT NULL
    AND cs.delivery_mode IN ('onsite','facilitated')
    AND cs.state IN ('scheduled','in_progress','completed')
@@ -1534,22 +1549,17 @@ BEGIN
             AND ss.role IN ('teacher','instructor','facilitator'))
           OR EXISTS (SELECT 1 FROM session_room_staff rs WHERE rs.session_id=cs.id AND rs.person_id=v_actor AND rs.ended_at IS NULL))
     )
-    SELECT 'session-attendance:'||s.id,'session-attendance','facilitator',s.id,s.title,s.class_title,NULL::uuid,NULL::text,n.missing,n.learners,
+    SELECT 'session-attendance:'||s.id,'session-attendance',
+      CASE WHEN EXISTS (SELECT 1 FROM session_staff ss WHERE ss.session_id=s.id AND ss.person_id=v_actor
+        AND ss.role IN ('teacher','instructor')) THEN 'teacher' ELSE 'facilitator' END,s.id,s.title,s.class_title,NULL::uuid,NULL::text,n.missing,n.learners,
       s.ends_at,NULL::date,s.ends_at,s.operation_id,s.class_id,NULL::uuid,NULL::uuid,NULL::uuid
-    FROM ended s JOIN LATERAL becomuna_auth.session_attendance_verification_context(s.id) v ON v.verification_open
+    FROM ended s JOIN LATERAL becomuna_auth.session_attendance_access(s.id) v ON v.may_record AND (v.staff OR v.room)
     CROSS JOIN LATERAL (
       SELECT count(*)::integer AS learners,
         (count(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM session_attendance a WHERE a.participant_id=sp.id AND a.is_current)))::integer AS missing
       FROM session_participants sp JOIN class_enrollments ce ON ce.id=sp.class_enrollment_id
-      WHERE sp.session_id=s.id AND ((becomuna_auth.takes_session_attendance(s.id,ce.id)
-          -- Somebody who no longer teaches the class is not reminded.
-          AND (EXISTS (SELECT 1 FROM class_staff_assignments ca WHERE ca.class_id=s.class_id AND ca.person_id=v_actor
-              AND ca.valid_from<=now() AND (ca.valid_to IS NULL OR ca.valid_to>now()))
-            OR EXISTS (SELECT 1 FROM session_staff_substitutions x WHERE x.session_id=s.id AND x.incoming_id=v_actor)
-            OR EXISTS (SELECT 1 FROM session_room_staff rs WHERE rs.session_id=s.id AND rs.person_id=v_actor AND rs.ended_at IS NULL)))
-        OR (becomuna_auth.effective_grant(ce.person_id,s.operation_id,s.deployment_id,s.class_id,'write_attendance')
-          AND EXISTS (SELECT 1 FROM session_staff ss WHERE ss.session_id=s.id AND ss.person_id=v_actor
-            AND ss.role IN ('teacher','instructor','facilitator'))))) n
+      WHERE sp.session_id=s.id AND ce.person_id<>v_actor
+        AND (v.staff AND v.whole_class OR v.room AND becomuna_auth.takes_room_attendance(s.id,ce.id))) n
     WHERE n.missing>0;
 
     -- Room duties for today that are not over or released.
@@ -2069,6 +2079,8 @@ REVOKE ALL ON FUNCTION becomuna_auth.session_room_staff_blocker(uuid, uuid) FROM
 REVOKE ALL ON FUNCTION becomuna_auth.runs_session_room(uuid, uuid, boolean) FROM PUBLIC;
 REVOKE ALL ON FUNCTION becomuna_auth.supervises_session_room(uuid, uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION becomuna_auth.leads_session(uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.takes_room_attendance(uuid,uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.session_attendance_access(uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION becomuna_auth.takes_session_attendance(uuid, uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION becomuna_auth.session_room_access(uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION becomuna_auth.session_room_overview(uuid) FROM PUBLIC;

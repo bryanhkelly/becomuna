@@ -168,15 +168,18 @@ void test(
       assert.deepEqual((await lessons()).data?.deliveryPlans, [
         {
           mode: 'onsite',
+          minutes: null,
           sessions: [
             {
               title: 'Session 1: Read the air',
               minutes: 60,
+              place: null,
               lessonIds: [written?.[0]?.lessonId],
             },
             {
               title: 'Session 2: Plan for smoke',
               minutes: 60,
+              place: null,
               lessonIds: [written?.[1]?.lessonId],
             },
           ],

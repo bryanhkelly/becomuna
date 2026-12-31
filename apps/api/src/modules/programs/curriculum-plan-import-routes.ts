@@ -122,6 +122,7 @@ const importSchema = recordSchemaOf({
       assetKey: text,
       title: text,
       kind: text,
+      staffOnly: flag,
       state: {
         type: 'string',
         enum: ['planned', 'loaded', 'rights_lapsed', 'placement_missing'],

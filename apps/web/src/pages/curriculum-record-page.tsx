@@ -115,7 +115,7 @@ export function CurriculumRecordPage() {
     record?.versions.find((version) => version.courseVersionId === id);
   /** A step in a version's menu, offered while the version is in that state. */
   const versionStep = (
-    kind: Exclude<CurriculumVersionStep['kind'], 'supplement'>,
+    kind: CurriculumVersionStep['kind'],
     label: string,
     allowed: (version: NonNullable<ReturnType<typeof versionOf>>) => boolean,
   ) => ({
@@ -302,29 +302,6 @@ export function CurriculumRecordPage() {
               href: recordPath({ kind: 'class', classId: adoption.classId }),
             })),
             description: 'Classes teaching from this curriculum.',
-            rowActions: [
-              {
-                id: 'supplement',
-                label: 'Add a supplement',
-                allowed: () => manages,
-                onClick: (row) => {
-                  const adoption = record.adoptions.find(
-                    (item) =>
-                      item.classId + ':' + item.courseVersionId === row.id,
-                  );
-                  if (adoption)
-                    setTarget({
-                      step: {
-                        kind: 'supplement',
-                        classId: adoption.classId,
-                        className: adoption.className,
-                      },
-                      courseVersionId: adoption.courseVersionId,
-                      revision: adoption.revision,
-                    });
-                },
-              },
-            ],
             ...(record.adoptions.length >= 200
               ? { partial: 'Showing up to 200 adoptions. More may exist.' }
               : {}),

@@ -32,6 +32,7 @@ import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 import { formatDateTime } from '../lib/format.js';
 import { deskNote } from '../lib/school-office.js';
+import { needsAbsenceReason } from '../lib/session-rooms.js';
 
 type RosterRow =
   paths['/api/v1/operations/{operationId}/sites/{siteId}/session-attendance']['get']['responses'][200]['content']['application/json']['items'][number];
@@ -244,7 +245,7 @@ function SiteRoster({
         >
           {selected.verificationClosesAt ? (
             <p>
-              Independent verification closes{' '}
+              You can record this until{' '}
               {formatDateTime(selected.verificationClosesAt)}.
             </p>
           ) : null}
@@ -272,16 +273,12 @@ function SiteRoster({
                   { value: 'excused', label: 'Excused' },
                 ],
               },
-              ...(selected.runId
-                ? [
-                    {
-                      name: 'explanation',
-                      label: 'Independent observation',
-                      type: 'textarea' as const,
-                      required: true,
-                    },
-                  ]
-                : []),
+              {
+                name: 'explanation',
+                label: 'Why they were away',
+                description: 'Needed for an absence, excused or not.',
+                type: 'textarea',
+              },
             ]}
             submitLabel="Save attendance decision"
             onSubmit={async (values) => {
@@ -295,10 +292,10 @@ function SiteRoster({
               )
                 throw new Error('Choose an attendance decision.');
               const explanation = formText(values['explanation']).trim();
-              if (selected.runId && (!explanation || explanation.length > 2000))
-                throw new Error(
-                  'An independent explanation of 1–2,000 characters is required.',
-                );
+              if (needsAbsenceReason(state) && !explanation)
+                throw new Error('Say why they were away.');
+              if (explanation.length > 2000)
+                throw new Error('Use up to 2,000 characters for the reason.');
               return unwrap(
                 await client.POST(
                   '/api/v1/session-participants/{participantId}/attendance',
@@ -309,9 +306,8 @@ function SiteRoster({
                       revisionId: formText(values['idempotencyKey']),
                       expectedHead: selected.revisionId,
                       state,
-                      ...(selected.runId
-                        ? { runId: selected.runId, explanation }
-                        : {}),
+                      ...(selected.runId ? { runId: selected.runId } : {}),
+                      ...(explanation ? { explanation } : {}),
                     },
                   },
                 ),

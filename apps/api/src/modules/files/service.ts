@@ -16,6 +16,7 @@ import {
   requireFound,
   requireVisibleResult,
 } from '../../foundation/errors.js';
+import { hasDatabaseFunction } from '../../foundation/installed-function.js';
 import { deterministicId } from '../../foundation/identity.js';
 import {
   assignmentFileNames,
@@ -995,6 +996,41 @@ export function createFileUploadService(
       return {
         assetId: row.id,
         url: link(row),
+        expiresInSeconds: 60,
+      };
+    },
+
+    /** A lesson's file for its staff; never for learners (migration 0294). */
+    async downloadCourseStaffFile(
+      credential: string,
+      lessonId: string,
+      assetId: string,
+    ) {
+      const row = await withCommandAttributionBoundary(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          // Before the migration no lesson has a staff file.
+          const available = await hasDatabaseFunction(
+            sql,
+            'becomuna_auth.read_lesson_staff_file(uuid,text,uuid,uuid)',
+          );
+          return requireVisibleResult(
+            available
+              ? (
+                  await sql.query<IntentRow>(
+                    'SELECT * FROM becomuna_auth.read_lesson_staff_file($1,$2,$3,$4)',
+                    [principal.sessionId, principal.digest, lessonId, assetId],
+                  )
+                ).rows
+              : [],
+          );
+        },
+      );
+      return {
+        assetId: row.id,
+        url: requireStorage().createDownload(object(row), 60),
         expiresInSeconds: 60,
       };
     },

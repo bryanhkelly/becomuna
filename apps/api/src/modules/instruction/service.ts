@@ -63,6 +63,26 @@ function instructionReceipt(actual: string | undefined, expected: string) {
   });
 }
 
+function sessionView(
+  row: repository.FacilitatedSessionRow,
+  timezone: string | undefined,
+) {
+  return {
+    id: row.session_id,
+    classId: row.class_id,
+    runId: row.run_id,
+    state: row.state,
+    title: row.title,
+    startsAt: instant(row.starts_at),
+    endsAt: instant(row.ends_at),
+    actualStart: instant(row.actual_start),
+    actualEnd: instant(row.actual_end),
+    operationId: row.operation_id,
+    siteId: row.site_id,
+    timezone: timezone ?? null,
+  };
+}
+
 export async function requireInstructionResourceWorkspace(
   sql: Parameters<typeof repository.resourceScope>[0],
   principal: Principal,
@@ -1649,6 +1669,32 @@ export function createInstructionService(database: Database) {
         },
       );
     },
+    staffedSession(credential: string, occurrenceId: string) {
+      return withSessionPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          await requireInstructionResourceWorkspace(
+            sql,
+            principal,
+            'occurrence',
+            occurrenceId,
+          );
+          const row = (await repository.staffedSession(sql, occurrenceId))
+            .rows[0];
+          if (!row)
+            throw new ApiError(404, 'not_found', 'The resource was not found.');
+          const zones = await repository.timeZones(sql, 'session', [
+            occurrenceId,
+          ]);
+          return {
+            ...sessionView(row, zones.get(occurrenceId)),
+            deliveryMode: row.delivery_mode,
+          };
+        },
+      );
+    },
     facilitatedSessions(
       credential: string,
       query: { limit?: number; cursor?: string },
@@ -1689,20 +1735,9 @@ export function createInstructionService(database: Database) {
             page.items.map((row) => row.session_id),
           );
           return {
-            items: page.items.map((row) => ({
-              id: row.session_id,
-              classId: row.class_id,
-              runId: row.run_id,
-              state: row.state,
-              title: row.title,
-              startsAt: instant(row.starts_at),
-              endsAt: instant(row.ends_at),
-              actualStart: instant(row.actual_start),
-              actualEnd: instant(row.actual_end),
-              operationId: row.operation_id,
-              siteId: row.site_id,
-              timezone: zones.get(row.session_id) ?? null,
-            })),
+            items: page.items.map((row) =>
+              sessionView(row, zones.get(row.session_id)),
+            ),
             nextCursor: page.nextCursor,
           };
         },

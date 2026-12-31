@@ -531,45 +531,56 @@ const supervisionStaffCandidateCollection = {
   },
 } as const;
 
+const facilitatedSessionSchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: [
+    'id',
+    'classId',
+    'runId',
+    'state',
+    'title',
+    'startsAt',
+    'endsAt',
+    'actualStart',
+    'actualEnd',
+    'operationId',
+    'siteId',
+    'timezone',
+  ],
+  properties: {
+    id: uuidSchema,
+    classId: uuidSchema,
+    runId: { ...uuidSchema, nullable: true },
+    state: { type: 'string' },
+    title: { type: 'string' },
+    startsAt: { type: 'string', format: 'date-time' },
+    endsAt: { type: 'string', format: 'date-time' },
+    actualStart: { type: 'string', format: 'date-time', nullable: true },
+    actualEnd: { type: 'string', format: 'date-time', nullable: true },
+    operationId: uuidSchema,
+    siteId: { ...uuidSchema, nullable: true },
+    timezone: { type: 'string', nullable: true },
+  },
+} as const;
+
 const facilitatedSessionCollection = {
   ...collection,
   properties: {
     ...collection.properties,
     items: {
       type: 'array',
-      items: {
-        type: 'object',
-        additionalProperties: false,
-        required: [
-          'id',
-          'classId',
-          'runId',
-          'state',
-          'title',
-          'startsAt',
-          'endsAt',
-          'actualStart',
-          'actualEnd',
-          'operationId',
-          'siteId',
-          'timezone',
-        ],
-        properties: {
-          id: uuidSchema,
-          classId: uuidSchema,
-          runId: { ...uuidSchema, nullable: true },
-          state: { type: 'string' },
-          title: { type: 'string' },
-          startsAt: { type: 'string', format: 'date-time' },
-          endsAt: { type: 'string', format: 'date-time' },
-          actualStart: { type: 'string', format: 'date-time', nullable: true },
-          actualEnd: { type: 'string', format: 'date-time', nullable: true },
-          operationId: uuidSchema,
-          siteId: { ...uuidSchema, nullable: true },
-          timezone: { type: 'string', nullable: true },
-        },
-      },
+      items: facilitatedSessionSchema,
     },
+  },
+} as const;
+
+const staffedSessionSchema = {
+  ...facilitatedSessionSchema,
+  required: [...facilitatedSessionSchema.required, 'deliveryMode'],
+  properties: {
+    ...facilitatedSessionSchema.properties,
+    deliveryMode: { type: 'string' },
   },
 } as const;
 
@@ -1343,17 +1354,11 @@ export function registerInstructionDeliveryRoutes(
         body: {
           type: 'object',
           additionalProperties: false,
-          required: [
-            'occurrenceId',
-            'eventId',
-            'calendarId',
-            'title',
-            'startsAt',
-            'endsAt',
-          ],
+          required: ['occurrenceId', 'eventId', 'title', 'startsAt', 'endsAt'],
           properties: {
             occurrenceId: uuidSchema,
             eventId: uuidSchema,
+            // The school's own calendar when none is named.
             calendarId: uuidSchema,
             title: { type: 'string', minLength: 1, maxLength: 250 },
             startsAt: { type: 'string', format: 'date-time' },
@@ -2448,6 +2453,39 @@ export function registerInstructionDeliveryRoutes(
         bearerCredential(request.headers.authorization),
         presenceId,
         request.body,
+      );
+    },
+  );
+
+  app.get(
+    '/api/v1/class-sessions/:occurrenceId',
+    {
+      schema: {
+        operationId: 'getStaffedClassSession',
+        tags: ['Instruction'],
+        security: [{ bearerAuth: [] }],
+        description:
+          'One class session, for the teachers, instructors and facilitators on its staff.',
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['occurrenceId'],
+          properties: { occurrenceId: uuidSchema },
+        },
+        response: {
+          200: staffedSessionSchema,
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      reply.header('Cache-Control', 'private, no-store');
+      return service.staffedSession(
+        bearerCredential(request.headers.authorization),
+        request.params.occurrenceId,
       );
     },
   );

@@ -48,6 +48,7 @@ content schema.
 - `authorAssessmentItem` (`prompt`, `scoringKey`): Separate authored JSON objects, pinned to item version; keys are restricted.
 - `authorAssessmentForm` (`configuration`): JSON object for versioned assessment configuration.
 - `listFixedAssessmentItems` (`prompt`, `response`): Pinned prompt and latest learner response; revision zero has null response. Never includes scoring key.
+- `listMyAssessmentResults` (`prompt`, `response`): The learner's own released results: pinned prompt, the response that was scored and the question's explanation. Never includes scoring key or criteria.
 - `saveAssessmentResponse` (`response`): JSON object for the administered item; expected revision and command identity govern updates.
 - `listAssessmentScoringResponses` (`prompt`, `response`, `scoringKey`): Assigned scorer only, latest submitted response and pinned prompt/key; an unassigned learner receives an empty collection.
 

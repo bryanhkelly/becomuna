@@ -279,6 +279,7 @@ export function createProgramsService(database: Database) {
           classId: item.class_id,
           courseVersionId: item.course_version_id,
           courseTitle: item.course_title,
+          language: await repository.classLanguage(sql, classId),
           adoptionId: item.adoption_id,
           classAdoptionId: item.class_adoption_id,
           pinned: item.pinned,

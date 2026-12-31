@@ -313,6 +313,9 @@ void test('an author reads the questions, answers, rubric and grading', async ()
               options: asked.choices?.map(({ text }) => text) ?? [],
               answers: [asked.answer].flat().map(String),
               criteria: asked.criteria ?? null,
+              explanation:
+                asked.kind === 'numeric' ? 'The scale changes at 301.' : null,
+              objectives: asked.kind === 'numeric' ? [1, 2] : [],
               points: `${asked.points}`,
             })),
           },
@@ -341,6 +344,11 @@ void test('an author reads the questions, answers, rubric and grading', async ()
   const shown = view.container.textContent;
   assert.match(shown, /ChoicesGreen, Yellow, Orange, Red/);
   assert.match(shown, /Answer301/);
+  assert.match(
+    shown,
+    /Explanation, shown with a released resultThe scale changes at 301\./,
+  );
+  assert.match(shown, /Checks objectives1, 2/);
   assert.match(shown, /How to score it3 points: names one thing/);
   assert.match(shown, /Where we get the index \(5\)/);
   assert.match(shown, /Complete: 70 · Not yet: 0/);

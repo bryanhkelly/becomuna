@@ -8,6 +8,7 @@ import {
   giveOrganizationRole,
 } from './support/builders.js';
 import {
+  coursesUnlikeTheirPlan,
   curriculumAuthor,
   curriculumStore,
   exampleFiles,
@@ -215,6 +216,9 @@ void test(
         ),
         '1',
       );
+
+      // Both courses' records say what the plan says, the shared lesson too.
+      assert.equal(coursesUnlikeTheirPlan(database), '');
 
       const before = await author.read(importId);
       assert.ok(before.data, JSON.stringify(before.error));

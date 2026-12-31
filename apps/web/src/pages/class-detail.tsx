@@ -416,7 +416,10 @@ export function ClassDetailPage() {
               compact
               fields={[
                 choiceField(
-                  { name: 'calendarId', label: 'Calendar', required: true },
+                  {
+                    name: 'calendarId',
+                    label: "Calendar (the school's own if left empty)",
+                  },
                   session?.workspace.organizationId ?? '',
                   'class_calendar',
                   { relatedId: classId },
@@ -525,7 +528,9 @@ export function ClassDetailPage() {
                     body: {
                       occurrenceId: ids.occurrenceId,
                       eventId: ids.eventId,
-                      calendarId: String(values['calendarId']),
+                      ...(formText(values['calendarId'])
+                        ? { calendarId: formText(values['calendarId']) }
+                        : {}),
                       title: String(values['title']),
                       ...time,
                       acceptedClashes: await acceptClashes(

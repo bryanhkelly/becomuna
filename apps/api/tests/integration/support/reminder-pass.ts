@@ -1,24 +1,35 @@
 import assert from 'node:assert/strict';
 import { createDatabase } from '../../../src/foundation/database.js';
 import { runReminderPass } from '../../../src/modules/communications/dispatch-pass.js';
-import type { DisposableApi } from './disposable-api.js';
+import { RUNTIME_PASSWORD, type DisposableApi } from './disposable-api.js';
+
+/** The worker's own login. The API login must never hold the worker's role. */
+const WORKER_LOGIN = 'becomuna_communications_worker_runtime';
 
 /**
- * Runs the scheduled pass that issues reminders and records missing work, with
- * the role its worker runs with. Every job of the pass has to succeed.
+ * Runs the scheduled pass that issues reminders and records missing work, as
+ * its worker does. Every job of the pass has to succeed.
  */
 export async function runScheduledReminders(
-  database: DisposableApi['database'],
+  database: Pick<DisposableApi['database'], 'name' | 'runtimeUrl' | 'admin'>,
 ): Promise<void> {
-  // The API login takes this role for the pass.
   database.admin(
-    `GRANT becomuna_communications_worker TO becomuna_api_runtime WITH INHERIT FALSE, SET TRUE`,
+    `DO $$ BEGIN
+       CREATE ROLE ${WORKER_LOGIN} LOGIN PASSWORD '${RUNTIME_PASSWORD}'
+         NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
+     EXCEPTION WHEN duplicate_object THEN
+       ALTER ROLE ${WORKER_LOGIN} PASSWORD '${RUNTIME_PASSWORD}';
+     END $$;
+     GRANT becomuna_communications_worker TO ${WORKER_LOGIN};
+     GRANT CONNECT ON DATABASE ${database.name} TO ${WORKER_LOGIN};`,
   );
   const url = new URL(database.runtimeUrl);
+  url.username = WORKER_LOGIN;
+  url.password = RUNTIME_PASSWORD;
   const worker = createDatabase({
-    connectionString: database.runtimeUrl,
-    databaseName: url.pathname.slice(1),
-    runtimeRole: decodeURIComponent(url.username),
+    connectionString: url.toString(),
+    databaseName: database.name,
+    runtimeRole: WORKER_LOGIN,
     appRole: 'becomuna_communications_worker',
     poolMax: 1,
   });

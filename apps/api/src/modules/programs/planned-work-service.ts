@@ -11,7 +11,8 @@ interface PlannedItem {
     options?: { id: string; label: string }[];
   };
   maxPoints: number;
-  scoringKey: { answer: string; criteria?: string };
+  scoringKey: { answer: string; criteria?: string; explanation?: string };
+  objectives?: number[];
 }
 interface PlannedLesson {
   lessonId: string;
@@ -32,7 +33,12 @@ interface PlannedLesson {
   }[];
 }
 
-function questionView({ prompt, maxPoints, scoringKey }: PlannedItem) {
+function questionView({
+  prompt,
+  maxPoints,
+  scoringKey,
+  objectives,
+}: PlannedItem) {
   const options = prompt.options ?? [];
   // A key names options by id; an author reads the options themselves.
   const answers = options.length
@@ -47,6 +53,8 @@ function questionView({ prompt, maxPoints, scoringKey }: PlannedItem) {
     options: options.map((option) => option.label),
     answers,
     criteria: scoringKey.criteria ?? null,
+    explanation: scoringKey.explanation ?? null,
+    objectives: objectives ?? [],
     points: String(maxPoints),
   };
 }

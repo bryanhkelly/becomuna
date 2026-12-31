@@ -72,6 +72,9 @@ export function registerCoursePlannedWorkRoutes(
                         options: list(text),
                         answers: list(text),
                         criteria: nullableText,
+                        explanation: nullableText,
+                        // Numbers of the lesson's objectives, from 1.
+                        objectives: list({ type: 'integer', minimum: 1 }),
                         points: text,
                       }),
                     ),

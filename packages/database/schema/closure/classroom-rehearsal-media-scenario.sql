@@ -1,6 +1,6 @@
 -- Canonical regression for migration 0058 classroom rehearsal media eligibility.
--- Prerequisites: the numbered migration chain, API foundation seed and the
--- instruction_delivery.sql fixture (run_scenarios.py prepares all three).
+-- Prerequisites: the numbered migration chain and the API foundation seed
+-- (run_scenarios.py prepares both).
 -- Synthetic file metadata is not evidence of a real object-store transfer.
 BEGIN;
 DO $$ BEGIN
@@ -8,6 +8,11 @@ DO $$ BEGIN
     RAISE EXCEPTION 'rehearsal scenario requires disposable database';
   END IF;
 END $$;
+
+-- The product's teacher role, for the operation, and a room.
+SELECT becomuna_auth.ensure_role_permission(becomuna_auth.ensure_role('teacher','Teacher'),'manage_delivery');
+INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from) SELECT 'f3100000-0000-4000-8000-000000000030','f1000000-0000-4000-8000-000000000021',id,'f1000000-0000-4000-8000-000000000071',now()-interval '1 day' FROM roles WHERE code='teacher';
+INSERT INTO spaces(id,site_id,name,capacity,kind,status) VALUES('f3100000-0000-4000-8000-000000000031','f1000000-0000-4000-8000-000000000004','Rehearsal room',2,'classroom','active');
 
 INSERT INTO classes(id,deployment_id,title,state,delivery_mode,starts_at,ends_at) VALUES('f3100000-0000-4000-8000-000000000001','f1000000-0000-4000-8000-000000000010','Rehearsal-only synthetic class','active','facilitated',now()-interval '1 day',now()+interval '2 days');
 
@@ -19,7 +24,7 @@ INSERT INTO class_sessions(id,class_id,delivery_mode,event_id,state) VALUES('f31
 
 INSERT INTO session_staff(id,session_id,person_id,role) VALUES('f3100000-0000-4000-8000-000000000005','f3100000-0000-4000-8000-000000000004','f1000000-0000-4000-8000-000000000021','facilitator');
 
-INSERT INTO resource_reservations(id,event_id,space_id,starts_at,ends_at,state) SELECT 'f3100000-0000-4000-8000-000000000006',id,'f2000000-0000-4000-8000-000000000010',starts_at,ends_at,'confirmed' FROM calendar_events WHERE id='f3100000-0000-4000-8000-000000000003';
+INSERT INTO resource_reservations(id,event_id,space_id,starts_at,ends_at,state) SELECT 'f3100000-0000-4000-8000-000000000006',id,'f3100000-0000-4000-8000-000000000031',starts_at,ends_at,'confirmed' FROM calendar_events WHERE id='f3100000-0000-4000-8000-000000000003';
 
 INSERT INTO courses(id,publisher_id,title) VALUES('f3100000-0000-4000-8000-000000000007','f1000000-0000-4000-8000-000000000001','Synthetic approved rehearsal course');
 

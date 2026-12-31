@@ -3119,7 +3119,7 @@
       "version": "0306-classroom-connect-rooms",
       "sql": "0306-classroom-connect-rooms.sql",
       "modelSha256": "250cf66d2c82c12d4c72ea6681571c378a08bbc16cc30cf37ce253baaea2dccc",
-      "schemaSha256": "cb419d3ed30643de4d760d1150705a96cd2629d525c455418d9b97d4e43c05df",
+      "schemaSha256": "450dd58fc93eb00f1c8d32f3f1168162ac49a97e08cf6a1d0fb6a43dd7b9503c",
       "artifact": "../forward/0306-classroom-connect-rooms.sql",
       "recordChecksums": true,
       "releaseFirst": true,
@@ -3134,7 +3134,52 @@
       "artifact": "../forward/0307-first-program-reads.sql",
       "recordChecksums": true,
       "appliedMessage": "applied 0307-first-program-reads and recorded its artifact checksum",
-      "skippedMessage": "skipped 0307-first-program-reads; recorded checksum matches the forward artifact"
+      "skippedMessage": "skipped 0307-first-program-reads; recorded checksum matches the forward artifact",
+      "releaseFirst": true
+    },
+    {
+      "version": "0308-session-staff-attendance",
+      "sql": "0308-session-staff-attendance.sql",
+      "modelSha256": "250cf66d2c82c12d4c72ea6681571c378a08bbc16cc30cf37ce253baaea2dccc",
+      "schemaSha256": "2dea1e52ad93b550dcf6286c0e3e2f0c27eee2d356f95db0656e278d3bbb6f0f",
+      "artifact": "../forward/0308-session-staff-attendance.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0308-session-staff-attendance and recorded its artifact checksum",
+      "skippedMessage": "skipped 0308-session-staff-attendance; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0309-course-records",
+      "sql": "0309-course-records.sql",
+      "modelSha256": "250cf66d2c82c12d4c72ea6681571c378a08bbc16cc30cf37ce253baaea2dccc",
+      "schemaSha256": "4f2bb3c7e5f61e8e999266ba39a3c3facf99946e4e6de56e7ed30e5ccad6617b",
+      "artifact": "../forward/0309-course-records.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0309-course-records and recorded its artifact checksum",
+      "skippedMessage": "skipped 0309-course-records; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0310-course-staff-files",
+      "sql": "0310-course-staff-files.sql",
+      "modelSha256": "250cf66d2c82c12d4c72ea6681571c378a08bbc16cc30cf37ce253baaea2dccc",
+      "schemaSha256": "45910aa1748235e2acfbecffbbd8e55bdfe2c7026ba98a737f2520b3f73e1a50",
+      "artifact": "../forward/0310-course-staff-files.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0310-course-staff-files and recorded its artifact checksum",
+      "skippedMessage": "skipped 0310-course-staff-files; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0311-course-details",
+      "sql": "0311-course-details.sql",
+      "modelSha256": "250cf66d2c82c12d4c72ea6681571c378a08bbc16cc30cf37ce253baaea2dccc",
+      "schemaSha256": "e00624e29dcd6434612b27e7fd99c0ea31c905cf8bda44b39e4a25675cbf0ef5",
+      "artifact": "../forward/0311-course-details.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0311-course-details and recorded its artifact checksum",
+      "skippedMessage": "skipped 0311-course-details; recorded checksum matches the forward artifact"
     }
   ]
 }

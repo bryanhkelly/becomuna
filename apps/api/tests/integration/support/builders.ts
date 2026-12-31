@@ -44,6 +44,18 @@ function ok(
   );
 }
 
+/** What a step answered, once it succeeded. */
+export function expectOk<T>(
+  step: string,
+  result: { response: Response; data?: T; error?: unknown },
+): T {
+  assert.ok(
+    result.response.ok,
+    `${step}: ${result.response.status} ${JSON.stringify(result.error)}`,
+  );
+  return result.data as T;
+}
+
 export type RoleGrant = Omit<
   Body<'/api/v1/organizations/{organizationId}/role-assignments', 'post'>,
   'personId'
@@ -246,7 +258,10 @@ export async function offerProgram(
   return { offeringVersionId, deploymentId };
 }
 
-/** Creates a class, self-paced unless told otherwise, and opens its registration to anyone. */
+/**
+ * Creates a class, self-paced unless a delivery mode is named, and opens its
+ * registration to anyone.
+ */
 export async function openClass(
   api: Pick<Api, 'client'>,
   input: {
@@ -254,18 +269,22 @@ export async function openClass(
     title: string;
     key: string;
     capacity?: number;
-    /** Days from today to the first day; it has started when left out. */
+    /** Days from today to the first day. Left out, a self-paced class starts
+     * today and one with sessions started yesterday. */
     startsInDays?: number;
+    /** Sessions placed with the class: one for a class that meets, by default. */
+    sessionCount?: number;
     deliveryMode?: Body<'/api/v1/classes', 'post'>['deliveryMode'];
   },
 ): Promise<{ classId: string }> {
+  const meets = (input.deliveryMode ?? 'self_paced') !== 'self_paced';
   const placed = await api.client.POST('/api/v1/classes', {
     body: {
       deploymentId: input.deploymentId,
       title: input.title,
       deliveryMode: input.deliveryMode ?? 'self_paced',
-      sessionCount: 0,
-      startsAt: day(input.startsInDays ?? 0),
+      sessionCount: input.sessionCount ?? (meets ? 1 : 0),
+      startsAt: day(input.startsInDays ?? (meets ? -1 : 0)),
       endsAt: day(30),
       ...(input.capacity ? { capacity: input.capacity } : {}),
       idempotencyKey: `${input.key}-class`,
@@ -675,25 +694,31 @@ export async function giveOrganizationRole(
 }
 
 /**
- * Puts a teacher in charge of a class the way an administrator does: a teacher
- * role at the operation, which the teacher accepts, a place on its staff, and
- * the class itself. Returns the role assignment.
+ * Puts someone on the staff of a class the way an administrator does: a role
+ * at the operation, which they accept, a place on its staff, and the class
+ * itself.
  */
-export async function appointTeacher(
+export async function appointStaff(
   api: Pick<DisposableApi, 'client' | 'credentials'>,
   input: {
     organizationId: string;
     operationId: string;
     classId: string;
     administrator: { credential: string };
-    teacher: { credential: string; personId: string };
+    person: { credential: string; personId: string };
+    roleCode: 'teacher' | 'room_facilitator';
+    staffRole: Body<
+      '/api/v1/classes/{classId}/staff-assignments',
+      'post'
+    >['role'];
     /** When they start, for someone who comes back. Today by default. */
     from?: string;
   },
-): Promise<string> {
-  const { organizationId, operationId, classId, teacher, from } = input;
+): Promise<{ roleAssignmentId: string; placementId: string }> {
+  const { organizationId, operationId, classId, person, from } = input;
   const headers = contextHeaders(organizationId);
   const roleAssignmentId = randomUUID();
+  const placementId = randomUUID();
   api.credentials.replace(input.administrator.credential);
   const granted = await api.client.POST(
     '/api/v1/organizations/{organizationId}/role-assignments',
@@ -702,20 +727,20 @@ export async function appointTeacher(
       params: { path: { organizationId } },
       body: {
         assignmentId: roleAssignmentId,
-        personId: teacher.personId,
-        roleCode: 'teacher',
+        personId: person.personId,
+        roleCode: input.roleCode,
         scopeKind: 'operation',
         scopeId: operationId,
       },
     },
   );
-  ok('grant teacher', granted, 201);
-  api.credentials.replace(teacher.credential);
+  ok(`grant ${input.roleCode}`, granted, 201);
+  api.credentials.replace(person.credential);
   const accepted = await api.client.POST(
     '/api/v1/role-assignments/{assignmentId}/acceptance',
     { headers, params: { path: { assignmentId: roleAssignmentId } } },
   );
-  ok('accept teacher', accepted, 200);
+  ok(`accept ${input.roleCode}`, accepted, 200);
   api.credentials.replace(input.administrator.credential);
   const placed = await api.client.POST(
     '/api/v1/organizations/{organizationId}/operations/{operationId}/staff-assignments',
@@ -723,9 +748,9 @@ export async function appointTeacher(
       headers,
       params: { path: { organizationId, operationId } },
       body: {
-        assignmentId: randomUUID(),
-        personId: teacher.personId,
-        role: 'teacher',
+        assignmentId: placementId,
+        personId: person.personId,
+        role: input.staffRole,
         validFrom: from ?? day(-1),
       },
     },
@@ -737,14 +762,82 @@ export async function appointTeacher(
       headers,
       params: { path: { classId } },
       body: {
-        personId: teacher.personId,
+        personId: person.personId,
         assignmentId: randomUUID(),
-        role: 'teacher',
+        role: input.staffRole,
         validFrom: from ?? day(0),
       },
     },
   );
   ok('class staff', assigned, 200);
+  return { roleAssignmentId, placementId };
+}
+
+/**
+ * Records that someone's background check was verified and approves them to
+ * supervise rooms. Only sessions that start after this can be theirs, and
+ * nobody approves themself.
+ */
+export async function approveRoomSupervisor(
+  api: Pick<Api, 'client'>,
+  input: {
+    organizationId: string;
+    operationId: string;
+    personId: string;
+    placementId: string;
+  },
+): Promise<void> {
+  const { organizationId, operationId, personId, placementId } = input;
+  const headers = contextHeaders(organizationId, operationId);
+  const qualificationId = randomUUID();
+  const recorded = await api.client.PUT(
+    '/api/v1/organizations/{organizationId}/people/{personId}/qualifications/{qualificationId}',
+    {
+      headers: { ...headers, 'Idempotency-Key': qualificationId },
+      params: { path: { organizationId, personId, qualificationId } },
+      body: {
+        kind: 'clearance',
+        title: 'Background check',
+        issuer: 'State registry',
+        validFrom: day(-1),
+        validTo: day(90),
+        verified: true,
+      },
+    },
+  );
+  ok('clearance', recorded, 200);
+  const approved = await api.client.PUT(
+    '/api/v1/organizations/{organizationId}/operations/{operationId}/staff-assignments/{assignmentId}/room-supervision',
+    {
+      headers,
+      params: {
+        path: { organizationId, operationId, assignmentId: placementId },
+      },
+      body: {
+        qualificationId,
+        validTo: day(60),
+        idempotencyKey: randomUUID(),
+      },
+    },
+  );
+  ok('room supervision', approved, 200);
+}
+
+/** Puts a teacher in charge of a class. Returns the role assignment. */
+export async function appointTeacher(
+  api: Pick<DisposableApi, 'client' | 'credentials'>,
+  input: Omit<
+    Parameters<typeof appointStaff>[1],
+    'person' | 'roleCode' | 'staffRole'
+  > & { teacher: { credential: string; personId: string } },
+): Promise<string> {
+  const { teacher, ...appointment } = input;
+  const { roleAssignmentId } = await appointStaff(api, {
+    ...appointment,
+    person: teacher,
+    roleCode: 'teacher',
+    staffRole: 'teacher',
+  });
   return roleAssignmentId;
 }
 
@@ -878,33 +971,39 @@ export async function proposeListing(
     distributor: Awaited<ReturnType<typeof foundSite>>;
     title: string;
     key: string;
+    /** A course the supplier already published. A new one by default. */
+    courseVersionId?: string;
     paid?: { amount: string; revenueShareAgreementId: string };
   },
 ): Promise<{ agreementId: string; priceId: string }> {
   const { supplier, distributor, title, key } = input;
   const headers = contextHeaders(supplier.organizationId);
   api.credentials.replace(supplier.credential);
-  const { courseVersionId } = await publishCurriculum(api, {
-    organizationId: supplier.organizationId,
-    operationId: supplier.operationId,
-    key,
-    draft: {
-      title,
-      code: key.toUpperCase(),
-      revision: 1,
-      units: [
-        {
-          title: 'Unit 1',
-          lessons: [
+  const courseVersionId =
+    input.courseVersionId ??
+    (
+      await publishCurriculum(api, {
+        organizationId: supplier.organizationId,
+        operationId: supplier.operationId,
+        key,
+        draft: {
+          title,
+          code: key.toUpperCase(),
+          revision: 1,
+          units: [
             {
-              title: 'Lesson 1',
-              activities: [{ title: 'Read', kind: 'reading' }],
+              title: 'Unit 1',
+              lessons: [
+                {
+                  title: 'Lesson 1',
+                  activities: [{ title: 'Read', kind: 'reading' }],
+                },
+              ],
             },
           ],
         },
-      ],
-    },
-  });
+      })
+    ).courseVersionId;
   const offered = await api.client.POST('/api/v1/offerings/publications', {
     headers,
     body: {

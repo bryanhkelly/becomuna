@@ -10,9 +10,9 @@ import { VersionRelease } from './curriculum-imported-release.js';
 import { ScopeSelector } from './record-selectors.js';
 
 /** One governed step for one version of a curriculum. */
-export type CurriculumVersionStep =
-  | { kind: 'review' | 'publish' | 'adopt' | 'withdraw' }
-  | { kind: 'supplement'; classId: string; className: string };
+export type CurriculumVersionStep = {
+  kind: 'review' | 'publish' | 'adopt' | 'withdraw';
+};
 
 export interface CurriculumStepTarget {
   step: CurriculumVersionStep;
@@ -48,13 +48,6 @@ const copy = {
       'No more classes can start using it. Classes that use it now keep it.',
     submit: 'Withdraw version',
     done: 'Version withdrawn.',
-  },
-  supplement: {
-    title: 'Add a supplement',
-    description:
-      'A local addition for one class, kept beside the curriculum it uses.',
-    submit: 'Publish supplement',
-    done: 'Supplement published.',
   },
 } as const;
 
@@ -104,14 +97,12 @@ function fieldsFor(
           type: 'textarea',
         },
       ];
-    case 'supplement':
-      return [{ name: 'title', label: 'Supplement title', required: true }];
     case 'publish':
       return [];
   }
 }
 
-/** The review, publication, adoption, withdrawal and supplement of a version. */
+/** The review, publication, adoption and withdrawal of a version. */
 export function CurriculumVersionStepDrawer({
   target,
   onClose,
@@ -186,18 +177,6 @@ export function CurriculumVersionStepDrawer({
                   },
                 }),
               );
-            case 'supplement':
-              return unwrap(
-                await client.POST('/api/v1/curriculum/supplements', {
-                  headers,
-                  body: {
-                    classId: step.classId,
-                    courseVersionId,
-                    title: formText(values['title']).trim(),
-                    idempotencyKey,
-                  },
-                }),
-              );
           }
         }}
       />
@@ -207,7 +186,7 @@ export function CurriculumVersionStepDrawer({
       title={text?.title ?? 'Curriculum version'}
       {...(target && text
         ? {
-            description: `Version ${target.revision}${step?.kind === 'supplement' ? `, ${step.className}` : ''}. ${text.description}`,
+            description: `Version ${target.revision}. ${text.description}`,
           }
         : {})}
       open={target !== null}

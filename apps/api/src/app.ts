@@ -110,6 +110,7 @@ import { registerLearnerRequestRoutes } from './modules/learning/learner-request
 import { registerMyLearningRoutes } from './modules/learning/my-learning-routes.js';
 import { registerLessonContentRoutes } from './modules/programs/lesson-content-routes.js';
 import { registerCoursePlannedWorkRoutes } from './modules/programs/planned-work-routes.js';
+import { registerAssessmentResultRoutes } from './modules/learning/assessment-result-routes.js';
 import { registerClassPlannedWorkRoutes } from './modules/learning/planned-work-routes.js';
 import { registerPathwayRoutes } from './modules/programs/pathway-routes.js';
 import { registerProgramSupportRoutes } from './modules/programs/program-support-routes.js';
@@ -811,6 +812,7 @@ export async function createApp(
   registerLessonContentRoutes(app, database);
   registerCoursePlannedWorkRoutes(app, database);
   registerClassPlannedWorkRoutes(app, database);
+  registerAssessmentResultRoutes(app, database);
   registerLearnerRequestRoutes(app, database);
   registerMyLearningRoutes(app, database);
   registerApplicationDocumentRoutes(app, database, fileStorage, fileScanner);

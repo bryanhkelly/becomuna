@@ -22,7 +22,7 @@ Date: 2026-12-31. The product owner asked to replace fixtures in the remaining a
 
 `support/stripe.ts` holds the Stripe stand-in, the signed events and the payment worker that `commerce-hosted-checkout` had to itself. `launch-workflows` now pays through hosted checkout and a signed event, and its refunds settle the same way.
 
-`learning-journeys` starts from a school that signs up and is approved, a 15-year-old whose parent approves the account and the program, and a teacher the school appoints. Its helper `support/returns-and-keys-journey.ts` no longer changes rows either: the teacher brings due times forward and the test waits about two seconds for them to pass, the school replaces the guardian's authority, and the teacher is offboarded and appointed again. `support/reminder-pass.ts` runs the scheduled pass with its worker role, where the suite used to call one database function. `builders.ts` gained `replaceGuardianAuthority`.
+`learning-journeys` starts from a school that signs up and is approved, a 15-year-old whose parent approves the account and the program, and a teacher the school appoints. Its helper `support/returns-and-keys-journey.ts` no longer changes rows either: the teacher brings due times forward and the test waits about two seconds for them to pass, the school replaces the guardian's authority, and the teacher is offboarded and appointed again. `support/reminder-pass.ts` runs the scheduled pass under the worker's own login, where the suite used to call one database function. `builders.ts` gained `replaceGuardianAuthority`.
 
 ## What the direct writes were hiding
 

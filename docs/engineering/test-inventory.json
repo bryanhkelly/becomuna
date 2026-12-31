@@ -1061,6 +1061,13 @@
       "note": "Which letter each student is due, who is told, and coding why a student left; rolls back."
     },
     {
+      "path": "packages/database/schema/scenarios/course_records.sql",
+      "layer": "database_integrity",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Course records change only in a draft and are not readable by the app role; rolls back."
+    },
+    {
       "path": "packages/database/schema/scenarios/program_pathways.sql",
       "layer": "database_function",
       "disposition": "keep",
@@ -1380,9 +1387,16 @@
     {
       "path": "apps/api/tests/integration/instruction-delivery.test.ts",
       "layer": "business_workflow",
-      "rawWriteBaseline": 3,
+      "rawWriteBaseline": 0,
       "ownHarness": false,
-      "note": "WS-03 facilitated delivery; storage and scanner are controlled providers."
+      "note": "WS-03 facilitated delivery. Rooms, classes, roles, room approval, device policy, pickup and custody are set up through the API; storage and scanner are controlled providers."
+    },
+    {
+      "path": "apps/api/tests/integration/session-attendance.test.ts",
+      "layer": "api_integration",
+      "rawWriteBaseline": 0,
+      "ownHarness": false,
+      "note": "Teachers and facilitators record attendance for their own sessions; the office corrects it. A new school, everything through the API."
     },
     {
       "path": "apps/api/tests/integration/institution-time-zones.test.ts",
@@ -1590,6 +1604,13 @@
       "rawWriteBaseline": 2,
       "ownHarness": false,
       "note": ""
+    },
+    {
+      "path": "apps/api/tests/integration/course-staff-files.test.ts",
+      "layer": "business_workflow",
+      "rawWriteBaseline": 0,
+      "ownHarness": false,
+      "note": "Staff files and the facilitator's guide from import to a class, a buyer's class too, and every outsider refused by every route."
     },
     {
       "path": "apps/api/tests/integration/curriculum-planned-work.test.ts",
@@ -1815,10 +1836,6 @@
     {
       "path": "packages/database/schema/fixtures/api_foundation_seed.sql",
       "rawWriteBaseline": 64
-    },
-    {
-      "path": "apps/api/tests/integration/fixtures/instruction_delivery.sql",
-      "rawWriteBaseline": 20
     },
     {
       "path": "apps/api/tests/integration/fixtures/native_access_candidate.sql",
