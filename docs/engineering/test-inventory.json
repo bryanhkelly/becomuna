@@ -1199,6 +1199,13 @@
       "disposition": "keep",
       "dependents": [],
       "note": "Included by resource_grants_meeting_launch.sql (\\ir); commands under the application role."
+    },
+    {
+      "path": "apps/api/tests/integration/registration-deadlines.test.ts",
+      "layer": "api_integration",
+      "rawWriteBaseline": 0,
+      "ownHarness": false,
+      "note": "When applications and class registration open and close, for applicants and for staff."
     }
   ],
   "apiSuites": [

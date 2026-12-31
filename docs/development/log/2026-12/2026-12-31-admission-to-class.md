@@ -30,11 +30,11 @@ The standing rule puts the API release first, because existing commands change. 
 
 ## Remaining work
 
-- Nobody has looked at the new screens in a browser yet, and the browser suite has no journey for them.
+- The browser suite has no journey for the new screens.
 - A class whose registration is open to everyone still lets people in without an application, also in a program that takes applications. The class page explains the choice; the server does not refuse it.
 - On an organization's website the button for a program still says Register. It leads to the page with the application.
 - Brentwood's `DiscoveryDetailPage` shows an application only for credit programs, so programs without credit use `ClassRegistrationPage`.
-- **Deadlines are next.** The database already refuses class registration and waitlist places after a window's closing time, but no route or screen sets that time. A program's registration dates are saved in Program Studio and refuse nothing.
+- Deadlines followed in [registration deadlines](2026-12-31-registration-deadlines.md), where the screens were also looked at.
 - Scoring, forecasts and transfers between sites were left out on purpose.
 - The program, sessions and registrar of the January 18, 2027 start are not set up on primary. The website text says registration is not open yet.
 
