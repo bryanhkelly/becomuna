@@ -1,0 +1,792 @@
+{
+  "schemaVersion": "curriculum-plan/v1",
+  "packageKey": "shcu-small-business",
+  "revision": 1,
+  "title": "Small Business Basics",
+  "modules": [
+    {
+      "key": "m1-good-fit",
+      "title": "Is owning a business a good fit?",
+      "lessonKeys": ["m1-l1-good-fit"]
+    },
+    {
+      "key": "m2-planning",
+      "title": "A simple plan",
+      "lessonKeys": ["m2-l1-planning"]
+    },
+    {
+      "key": "m3-legal-and-permits",
+      "title": "Getting set up the right way",
+      "lessonKeys": ["m3-l1-legal-and-permits"]
+    },
+    {
+      "key": "m4-pricing-and-sales",
+      "title": "Pricing and sales",
+      "lessonKeys": ["m4-l1-pricing-and-sales"]
+    },
+    {
+      "key": "m5-records",
+      "title": "Simple records",
+      "lessonKeys": ["m5-l1-records"]
+    },
+    {
+      "key": "m6-cash-flow",
+      "title": "Money in, money out",
+      "lessonKeys": ["m6-l1-cash-flow"]
+    },
+    {
+      "key": "m7-credit-and-banking",
+      "title": "Credit, banks and staying safe",
+      "lessonKeys": ["m7-l1-credit-and-banking"]
+    },
+    {
+      "key": "m8-one-page-plan",
+      "title": "Your one-page plan",
+      "lessonKeys": ["m8-l1-one-page-plan"]
+    }
+  ],
+  "lessons": [
+    {
+      "key": "m1-l1-good-fit",
+      "title": "Is owning a business a good fit?",
+      "objectives": [
+        "Describe a business idea in one sentence",
+        "Name personal strengths and one kind of help needed",
+        "Talk with one possible customer before spending money"
+      ],
+      "assetKeys": ["m1-l1-reading", "m1-l1-worksheet"],
+      "activities": [
+        {
+          "key": "read",
+          "title": "Read: Is this for me?",
+          "kind": "reading",
+          "assetKeys": ["m1-l1-reading"],
+          "instructions": "Read the page. Mark one thing that excites you and one that worries you."
+        },
+        {
+          "key": "idea",
+          "title": "Practice: My idea in one sentence",
+          "kind": "practice",
+          "assetKeys": ["m1-l1-worksheet"],
+          "instructions": "Fill in the sentence. Change it until a stranger would understand it."
+        },
+        {
+          "key": "trade",
+          "title": "Discuss: What would you gain and give up?",
+          "kind": "discussion",
+          "assetKeys": [],
+          "instructions": "What would change for you and your family if you ran a business?"
+        },
+        {
+          "key": "take-home",
+          "title": "At home: Talk to two people",
+          "kind": "practice",
+          "assetKeys": [],
+          "instructions": "Start with two people from your list. Ask them the three questions in the reading. Write down what they said, not what you hoped."
+        }
+      ],
+      "teacherGuide": "90 minutes.\n\nMaterials: printed handouts, sticky notes, markers.\n\n0-10 min. Welcome. Each person says their name and what they make, do or dream of selling. An idea is not required.\n\n10-30 min. \"A day in the life\": invite a local owner to talk for ten minutes about one good day and one hard day. If no one can come, use the two short stories in the reading.\n\n30-45 min. Read together. Talk about what people give up and what they gain.\n\n45-70 min. One-sentence idea. Pairs fill in \"I help ___ do ___ by ___\". Read them aloud and ask, \"Would you know who this is for?\"\n\n70-85 min. Customer questions. Practice asking about the past, not the future: \"When did you last pay for this?\" works better than \"Would you buy this?\"\n\n85-90 min. Point out the take-home idea.\n\nAdapt: People without an idea can use one of the sample businesses all term: cakes, house cleaning, hair braiding or phone repair.\n\nSafety: Nobody has to share their income, debts or immigration status. This class does not sell or promote any product, loan or selling program."
+    },
+    {
+      "key": "m2-l1-planning",
+      "title": "A simple plan",
+      "objectives": [
+        "Name the main customers and what they use now",
+        "List what is needed to start small",
+        "Pick one small test to try in the next two weeks"
+      ],
+      "assetKeys": ["m2-l1-reading", "m2-l1-worksheet"],
+      "activities": [
+        {
+          "key": "read",
+          "title": "Read: Plan small, then test",
+          "kind": "reading",
+          "assetKeys": ["m2-l1-reading"],
+          "instructions": "Read the page. Choose one guess you most need to test."
+        },
+        {
+          "key": "plan",
+          "title": "Practice: My first plan",
+          "kind": "practice",
+          "assetKeys": ["m2-l1-worksheet"],
+          "instructions": "Write short answers. You will change them."
+        },
+        {
+          "key": "around",
+          "title": "Look around: Who else does this?",
+          "kind": "exercise",
+          "assetKeys": [],
+          "instructions": "Name three ways people solve this problem now. Include \"do nothing\"."
+        },
+        {
+          "key": "sba",
+          "title": "Look it up: Writing a business plan",
+          "kind": "other",
+          "assetKeys": [],
+          "instructions": "Find the one-page kind of plan and read the example.",
+          "link": "https://www.sba.gov/business-guide/plan-your-business/write-your-business-plan"
+        },
+        {
+          "key": "take-home",
+          "title": "At home: Get ready for a small test",
+          "kind": "practice",
+          "assetKeys": [],
+          "instructions": "Set the date for your small test. Check the rules in the next session before you sell to the public."
+        }
+      ],
+      "teacherGuide": "90 minutes.\n\nMaterials: printed handouts, store flyers and phones for looking up prices.\n\n0-10 min. Welcome. What did people hear from possible customers? Any surprises?\n\n10-25 min. Read together. A plan is a set of guesses you can test.\n\n25-50 min. Look around. Groups list who else solves the same problem near South Hayward, including \"do it yourself\" and \"do nothing\". What does each do well? What is missing?\n\n50-70 min. Start-up list. Each person lists what they need, then circles only what they need for the first ten customers. Look up two prices.\n\n70-85 min. Plan a small test. Good tests cost little and end with someone paying or saying no.\n\n85-90 min. Point out the take-home idea.\n\nAdapt: Work on one shared business as a class if people are new to this.\n\nSafety: Remind people selling food, hair services, child care or repairs to check the rules in session 3 before a test with the public."
+    },
+    {
+      "key": "m3-l1-legal-and-permits",
+      "title": "Getting set up the right way",
+      "objectives": [
+        "Explain the difference between a sole proprietor and an LLC in plain words",
+        "Make a list of offices to contact for a business idea",
+        "Know where to get free, trustworthy help"
+      ],
+      "assetKeys": ["m3-l1-reading", "m3-l1-worksheet"],
+      "activities": [
+        {
+          "key": "read",
+          "title": "Read: Getting set up",
+          "kind": "reading",
+          "assetKeys": ["m3-l1-reading"],
+          "instructions": "Read the page. Circle every step that fits your idea."
+        },
+        {
+          "key": "list",
+          "title": "Practice: My setup list",
+          "kind": "practice",
+          "assetKeys": ["m3-l1-worksheet"],
+          "instructions": "Mark each step yes, no or not sure. \"Not sure\" is a good reason to call."
+        },
+        {
+          "key": "calgold",
+          "title": "Look it up: Permits for my idea",
+          "kind": "other",
+          "assetKeys": [],
+          "instructions": "Choose Hayward and a type of business. Write down two offices to contact.",
+          "link": "https://www.calgold.ca.gov/"
+        }
+      ],
+      "teacherGuide": "90 minutes.\n\nMaterials: printed handouts, phones or a projector. Open each official page on the day of class, because rules and fees change. Early results show that Hayward voters passed a new business tax measure in November 2026, so do not quote old rates. Hair braiding with no cutting, color or chemicals has its own state rule, so look it up and do not guess.\n\n0-10 min. Welcome. Who planned a test? What rules might apply?\n\n10-25 min. Read \"Two common ways to start\" together. Use the sample businesses.\n\n25-55 min. Permit hunt. Groups take one business: a home food seller, a house cleaner, a hair braider or a T-shirt seller. Use CalGOLD and the city's page to list which offices to contact. Report back.\n\n55-75 min. Make your own list. Go around and help.\n\n75-85 min. Beware of look-alikes. Show how a letter or website can look official and charge for a free or low-cost form. Official sites here end in .gov.\n\n85-90 min. Do the quick review together, out loud. It is not a test.\n\nAdapt: Pair people who like computers with people who do not. Print the official pages for those without a phone.\n\nSafety: You are not a lawyer or a tax preparer. For a question about a person's own case, say, \"Let us find the right office.\"",
+      "assessments": [
+        {
+          "key": "setup-check",
+          "title": "Quick review: Getting set up",
+          "purpose": "formative",
+          "questions": [
+            {
+              "key": "sole",
+              "kind": "single_choice",
+              "prompt": "Which is true for a sole proprietor?",
+              "choices": [
+                {
+                  "key": "a",
+                  "text": "You must have five workers"
+                },
+                {
+                  "key": "b",
+                  "text": "Your own money may be at risk if the business owes money"
+                },
+                {
+                  "key": "c",
+                  "text": "You need an office"
+                },
+                {
+                  "key": "d",
+                  "text": "You never pay taxes"
+                }
+              ],
+              "answer": "b",
+              "points": 1
+            },
+            {
+              "key": "home",
+              "kind": "true_false",
+              "prompt": "A business run from a home in Hayward does not need a business license.",
+              "answer": false,
+              "points": 1
+            },
+            {
+              "key": "sell",
+              "kind": "single_choice",
+              "prompt": "You will sell T-shirts at a market for one weekend. What should you check?",
+              "choices": [
+                {
+                  "key": "a",
+                  "text": "Nothing, because it is short"
+                },
+                {
+                  "key": "b",
+                  "text": "Only the weather"
+                },
+                {
+                  "key": "c",
+                  "text": "Whether friends will come"
+                },
+                {
+                  "key": "d",
+                  "text": "Whether you need a seller's permit"
+                }
+              ],
+              "answer": "d",
+              "points": 1
+            },
+            {
+              "key": "letter",
+              "kind": "single_choice",
+              "prompt": "A letter that looks official asks for $200 for a business form. What do you do first?",
+              "choices": [
+                {
+                  "key": "a",
+                  "text": "Check the government office's own website"
+                },
+                {
+                  "key": "b",
+                  "text": "Ask them for a discount"
+                },
+                {
+                  "key": "c",
+                  "text": "Send your bank details"
+                },
+                {
+                  "key": "d",
+                  "text": "Pay it right away"
+                }
+              ],
+              "answer": "a",
+              "points": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "m4-l1-pricing-and-sales",
+      "title": "Pricing and sales",
+      "objectives": [
+        "Add up what it costs to make one item or do one job",
+        "Choose a price that covers costs and pays the owner",
+        "Say the price out loud without saying sorry"
+      ],
+      "assetKeys": ["m4-l1-reading", "m4-l1-worksheet"],
+      "activities": [
+        {
+          "key": "read",
+          "title": "Read: What should I charge?",
+          "kind": "reading",
+          "assetKeys": ["m4-l1-reading"],
+          "instructions": "Read the page. Think of the last time you paid more for something, and why."
+        },
+        {
+          "key": "price",
+          "title": "Practice: Set a price",
+          "kind": "practice",
+          "assetKeys": ["m4-l1-worksheet"],
+          "instructions": "Use round numbers. Include your own time."
+        },
+        {
+          "key": "say",
+          "title": "Role play: Say your price",
+          "kind": "exercise",
+          "assetKeys": [],
+          "instructions": "Say it once, clearly, and wait."
+        },
+        {
+          "key": "take-home",
+          "title": "At home: Check your price",
+          "kind": "practice",
+          "assetKeys": [],
+          "instructions": "Look up what three others charge for something like yours. Decide whether your price still feels right, and why."
+        }
+      ],
+      "teacherGuide": "90 minutes.\n\nMaterials: printed handouts, calculators or phones, a sample item such as a plate of food or a candle.\n\n0-10 min. Welcome. Who learned about a permit they did not expect?\n\n10-25 min. Read together. Work through Ana's cake on the wall.\n\n25-50 min. Price your own. People list costs for one item or job, add their time, then try a price. Help with the math; use round numbers.\n\n50-65 min. \"How many do I need to sell?\" Do the table booth example together: a $40 table, and $8 left from each sale, means 5 sales to cover the table.\n\n65-85 min. Say it out loud. In pairs, one asks \"How much?\" and the other says the price, then stops talking. Then practice \"That is too much\", with an answer that is polite and firm.\n\n85-90 min. Point out the take-home idea.\n\nAdapt: Use real coins and bills or counters for the math.\n\nSafety: Do not have the class agree on one price for the same service. Each owner sets their own price."
+    },
+    {
+      "key": "m5-l1-records",
+      "title": "Simple records",
+      "objectives": [
+        "Set up one place to write down money in and money out",
+        "Sort receipts into a few groups",
+        "Name records to keep for tax time"
+      ],
+      "assetKeys": ["m5-l1-reading", "m5-l1-worksheet"],
+      "activities": [
+        {
+          "key": "read",
+          "title": "Read: Write it down",
+          "kind": "reading",
+          "assetKeys": ["m5-l1-reading"],
+          "instructions": "Read the page. Decide where you will keep your records."
+        },
+        {
+          "key": "page",
+          "title": "Practice: My money page",
+          "kind": "practice",
+          "assetKeys": ["m5-l1-worksheet"],
+          "instructions": "Do part 1 with a partner. Then choose the system you will really use."
+        },
+        {
+          "key": "shoebox",
+          "title": "Discuss: What is in the shoebox?",
+          "kind": "discussion",
+          "assetKeys": [],
+          "instructions": "Which receipts belong to the business? What do you do with one you cannot read?"
+        }
+      ],
+      "teacherGuide": "90 minutes.\n\nMaterials: printed handouts, a shoebox with 12 made-up receipts for each table, envelopes, pencils.\n\n0-10 min. Welcome. Two people say their price out loud to the class. Applause.\n\n10-20 min. Read together. Records answer three questions: Did I make money? Who owes me? What do I need for taxes?\n\n20-50 min. Shoebox game. Tables sort made-up receipts and write them in the record. One receipt is for groceries for home and does not belong. One has faded. Talk about what to do.\n\n50-70 min. Choose your system: notebook, envelopes or spreadsheet. Set a weekly 15-minute time.\n\n70-85 min. Tax time talk. Explain that money from a side job counts as income, and why people set some aside. Send tax questions to the IRS or a free tax help program.\n\n85-90 min. Do the quick review together, out loud. It is not a test.\n\nAdapt: Let people keep records in the language they prefer. Offer a large-print page.\n\nSafety: No one brings or shows real bank or tax papers.",
+      "assessments": [
+        {
+          "key": "records-check",
+          "title": "Quick review: Simple records",
+          "purpose": "formative",
+          "questions": [
+            {
+              "key": "left",
+              "kind": "numeric",
+              "prompt": "You took in $60 and paid out $24. How many dollars are left?",
+              "answer": 36,
+              "points": 1
+            },
+            {
+              "key": "cash",
+              "kind": "true_false",
+              "prompt": "Money paid to you in cash does not count as income.",
+              "answer": false,
+              "points": 1
+            },
+            {
+              "key": "mix",
+              "kind": "single_choice",
+              "prompt": "What is a good way to handle business money?",
+              "choices": [
+                {
+                  "key": "a",
+                  "text": "Keep it all in one pocket"
+                },
+                {
+                  "key": "b",
+                  "text": "Spend it first and count later"
+                },
+                {
+                  "key": "c",
+                  "text": "Ask a friend to remember it"
+                },
+                {
+                  "key": "d",
+                  "text": "Keep it apart from home money"
+                }
+              ],
+              "answer": "d",
+              "points": 1
+            },
+            {
+              "key": "receipt",
+              "kind": "single_choice",
+              "prompt": "Why take a photo of a receipt?",
+              "choices": [
+                {
+                  "key": "a",
+                  "text": "The ink can fade"
+                },
+                {
+                  "key": "b",
+                  "text": "It lowers the price"
+                },
+                {
+                  "key": "c",
+                  "text": "To post it online"
+                },
+                {
+                  "key": "d",
+                  "text": "The store asks for it"
+                }
+              ],
+              "answer": "a",
+              "points": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "m6-l1-cash-flow",
+      "title": "Money in, money out",
+      "objectives": [
+        "Fill in a simple three-month money calendar",
+        "Spot a month when money may run short",
+        "Choose two ways to handle a short month"
+      ],
+      "assetKeys": ["m6-l1-reading", "m6-l1-worksheet"],
+      "activities": [
+        {
+          "key": "read",
+          "title": "Read: When the money comes and goes",
+          "kind": "reading",
+          "assetKeys": ["m6-l1-reading"],
+          "instructions": "Read the page. Think of a month when bills all come together."
+        },
+        {
+          "key": "calendar",
+          "title": "Practice: My money calendar",
+          "kind": "practice",
+          "assetKeys": ["m6-l1-worksheet"],
+          "instructions": "Finish the example first. Then use guesses for your own."
+        },
+        {
+          "key": "ask",
+          "title": "Role play: Ask to be paid",
+          "kind": "exercise",
+          "assetKeys": [],
+          "instructions": "Be kind, be clear and name the amount."
+        },
+        {
+          "key": "tight",
+          "title": "Discuss: The tight month",
+          "kind": "discussion",
+          "assetKeys": [],
+          "instructions": "What would you do first if money ran short? What would you do only as a last choice?"
+        },
+        {
+          "key": "take-home",
+          "title": "At home: Look three months ahead",
+          "kind": "practice",
+          "assetKeys": [],
+          "instructions": "Fill in your own money calendar with your best guesses. Mark the tightest month and one thing you could do now to prepare."
+        }
+      ],
+      "teacherGuide": "90 minutes.\n\nMaterials: printed handouts, calculators, play money or counters.\n\n0-10 min. Welcome. Who did their 15 minutes? What got in the way?\n\n10-25 min. Read together. Use play money to act out Dee's month: he does the work on the 2nd, pays for parts on the 5th and gets paid on the 30th.\n\n25-55 min. Money calendar. Finish the example, then start your own with guesses. Go around and help with adding and taking away.\n\n55-75 min. Short-month ideas. Groups rank ideas from \"do this first\" to \"last choice\". Expect \"ask for a deposit\" near the top and \"high-cost loan\" at the bottom.\n\n75-85 min. Practice asking for payment: \"Hello. The bill for $80 was due Friday. How would you like to pay?\"\n\n85-90 min. Point out the take-home idea.\n\nAdapt: Do one month instead of three.\n\nSafety: Use made-up numbers if people prefer. If someone is in money trouble at home, share a list of free, nonprofit help that the site has checked."
+    },
+    {
+      "key": "m7-l1-credit-and-banking",
+      "title": "Credit, banks and staying safe",
+      "objectives": [
+        "List questions to ask before taking a loan or opening an account",
+        "Work out the full cost of borrowing",
+        "Name four warning signs of a bad deal"
+      ],
+      "assetKeys": ["m7-l1-reading", "m7-l1-worksheet"],
+      "activities": [
+        {
+          "key": "read",
+          "title": "Read: Borrow with care",
+          "kind": "reading",
+          "assetKeys": ["m7-l1-reading"],
+          "instructions": "Read the page. Mark the question you would forget to ask."
+        },
+        {
+          "key": "compare",
+          "title": "Practice: Compare two offers",
+          "kind": "practice",
+          "assetKeys": ["m7-l1-worksheet"],
+          "instructions": "Multiply the payment by the number of payments. Then compare."
+        },
+        {
+          "key": "flags",
+          "title": "Discuss: Red flags",
+          "kind": "discussion",
+          "assetKeys": [],
+          "instructions": "What have you seen in ads, texts or calls that promised easy money?"
+        }
+      ],
+      "teacherGuide": "90 minutes.\n\nMaterials: printed handouts, two made-up loan offers, calculators.\n\n0-10 min. Welcome. What did the money calendar show?\n\n10-25 min. Read together. Ask, \"When does borrowing help? When does it hurt?\"\n\n25-50 min. Compare two offers. Offer A: borrow $1,000 and pay $90 a month for 12 months. Offer B: borrow $1,000 and pay $60 a week for 24 weeks. A costs $1,080 in all and B costs $1,440. The weekly payment looks smaller and costs far more.\n\n50-65 min. Bank questions. Pairs practice asking about fees, the lowest balance allowed and what papers are needed.\n\n65-85 min. Red flags. Read short ads aloud. People raise a hand when they hear a warning sign.\n\n85-90 min. Do the quick review together, out loud. It is not a test.\n\nAdapt: Bring in counters to show the total paid back.\n\nSafety: Do not recommend a bank or lender, and do not let one sell to the class. If someone has signed a harmful deal, help them find free legal aid or a free business advisor.",
+      "assessments": [
+        {
+          "key": "borrowing-check",
+          "title": "Quick review: Borrowing with care",
+          "purpose": "formative",
+          "questions": [
+            {
+              "key": "total",
+              "kind": "numeric",
+              "prompt": "You pay $25 a week for 20 weeks. How many dollars do you pay in all?",
+              "answer": 500,
+              "points": 1
+            },
+            {
+              "key": "flags",
+              "kind": "multiple_choice",
+              "prompt": "Which are warning signs?",
+              "instructions": "Choose every correct answer.",
+              "choices": [
+                {
+                  "key": "a",
+                  "text": "You must pay a fee before you get the loan"
+                },
+                {
+                  "key": "b",
+                  "text": "They give you the terms on paper"
+                },
+                {
+                  "key": "c",
+                  "text": "They let you take it home to read"
+                },
+                {
+                  "key": "d",
+                  "text": "You must sign today"
+                }
+              ],
+              "answer": ["a", "d"],
+              "points": 1
+            },
+            {
+              "key": "ask",
+              "kind": "single_choice",
+              "prompt": "What is the best question about a loan?",
+              "choices": [
+                {
+                  "key": "a",
+                  "text": "How fast can I spend it?"
+                },
+                {
+                  "key": "b",
+                  "text": "What color is the card?"
+                },
+                {
+                  "key": "c",
+                  "text": "How much will I pay back in all?"
+                },
+                {
+                  "key": "d",
+                  "text": "Is the office nice?"
+                }
+              ],
+              "answer": "c",
+              "points": 1
+            },
+            {
+              "key": "small",
+              "kind": "true_false",
+              "prompt": "A small weekly payment always means a cheap loan.",
+              "answer": false,
+              "points": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "m8-l1-one-page-plan",
+      "title": "Your one-page plan",
+      "objectives": [
+        "Finish a one-page plan",
+        "Share it in two minutes and get useful feedback",
+        "Choose three next steps with dates"
+      ],
+      "assetKeys": ["m8-l1-reading", "m8-l1-worksheet"],
+      "activities": [
+        {
+          "key": "read",
+          "title": "Read: Put it all together",
+          "kind": "reading",
+          "assetKeys": ["m8-l1-reading"],
+          "instructions": "Read Ana's plan. Notice how short each answer is."
+        },
+        {
+          "key": "plan",
+          "title": "Project: My one-page plan",
+          "kind": "project",
+          "assetKeys": ["m8-l1-worksheet"],
+          "instructions": "Copy your best answers from earlier sessions. Keep each one short."
+        },
+        {
+          "key": "share",
+          "title": "Share: Two-minute plan",
+          "kind": "discussion",
+          "assetKeys": [],
+          "instructions": "Tell your idea. Then listen for one \"I like\" and one \"I wonder\"."
+        },
+        {
+          "key": "help",
+          "title": "Look it up: Free local help",
+          "kind": "other",
+          "assetKeys": [],
+          "instructions": "Find one office near Hayward and write down how to contact it.",
+          "link": "https://www.sba.gov/local-assistance"
+        },
+        {
+          "key": "take-home",
+          "title": "At home: Do the first step",
+          "kind": "practice",
+          "assetKeys": [],
+          "instructions": "Do the first of your three next steps this week. Tell someone when it is done."
+        }
+      ],
+      "teacherGuide": "90 minutes.\n\nMaterials: printed handouts, pages from earlier sessions, a timer, a current list of free local business help, certificates of participation only if SHCU has approved them.\n\n0-10 min. Welcome. Lay out the pages from sessions 1 to 7. Look how far you have come.\n\n10-20 min. Read together, using Ana's finished plan.\n\n20-50 min. Fill in the one-page plan. Copy from earlier pages. \"Not yet\" is a fine answer.\n\n50-75 min. Share in groups of four, about six minutes each: two minutes to talk, then one \"I like\" and one \"I wonder\".\n\n75-85 min. Three next steps, each with a date. Swap a first name with a partner who will check in, if both agree.\n\n85-90 min. Close. Point out the free help and the take-home idea. Thank everyone.\n\nAdapt: People may talk from pictures or in another language. Those who decided not to start can share what they learned.\n\nSafety: People share only what they want others to know. Remind the group not to copy or repeat someone's idea without asking."
+    }
+  ],
+  "assets": [
+    {
+      "key": "m1-l1-reading",
+      "title": "Is this for me?",
+      "kind": "reading"
+    },
+    {
+      "key": "m1-l1-worksheet",
+      "title": "My idea on one page",
+      "kind": "activity"
+    },
+    {
+      "key": "m2-l1-reading",
+      "title": "Plan small, then test",
+      "kind": "reading"
+    },
+    {
+      "key": "m2-l1-worksheet",
+      "title": "My first plan",
+      "kind": "activity"
+    },
+    {
+      "key": "m3-l1-reading",
+      "title": "Getting set up",
+      "kind": "reading"
+    },
+    {
+      "key": "m3-l1-worksheet",
+      "title": "My setup list",
+      "kind": "activity"
+    },
+    {
+      "key": "m4-l1-reading",
+      "title": "What should I charge?",
+      "kind": "reading"
+    },
+    {
+      "key": "m4-l1-worksheet",
+      "title": "My price",
+      "kind": "activity"
+    },
+    {
+      "key": "m5-l1-reading",
+      "title": "Write it down",
+      "kind": "reading"
+    },
+    {
+      "key": "m5-l1-worksheet",
+      "title": "My money page",
+      "kind": "activity"
+    },
+    {
+      "key": "m6-l1-reading",
+      "title": "When the money comes and goes",
+      "kind": "reading"
+    },
+    {
+      "key": "m6-l1-worksheet",
+      "title": "My money calendar",
+      "kind": "activity"
+    },
+    {
+      "key": "m7-l1-reading",
+      "title": "Borrow with care",
+      "kind": "reading"
+    },
+    {
+      "key": "m7-l1-worksheet",
+      "title": "Before I borrow",
+      "kind": "activity"
+    },
+    {
+      "key": "m8-l1-reading",
+      "title": "Put it all together",
+      "kind": "reading"
+    },
+    {
+      "key": "m8-l1-worksheet",
+      "title": "My one-page plan",
+      "kind": "activity"
+    }
+  ],
+  "courses": [
+    {
+      "key": "small-business-basics",
+      "title": "Small Business Basics",
+      "moduleKeys": [
+        "m1-good-fit",
+        "m2-planning",
+        "m3-legal-and-permits",
+        "m4-pricing-and-sales",
+        "m5-records",
+        "m6-cash-flow",
+        "m7-credit-and-banking",
+        "m8-one-page-plan"
+      ],
+      "deliveryPlans": [
+        {
+          "key": "onsite",
+          "mode": "onsite",
+          "sessions": [
+            {
+              "key": "s1",
+              "title": "Session 1: Is owning a business a good fit?",
+              "minutes": 90,
+              "lessonKeys": ["m1-l1-good-fit"]
+            },
+            {
+              "key": "s2",
+              "title": "Session 2: A simple plan",
+              "minutes": 90,
+              "lessonKeys": ["m2-l1-planning"]
+            },
+            {
+              "key": "s3",
+              "title": "Session 3: Getting set up the right way",
+              "minutes": 90,
+              "lessonKeys": ["m3-l1-legal-and-permits"]
+            },
+            {
+              "key": "s4",
+              "title": "Session 4: Pricing and sales",
+              "minutes": 90,
+              "lessonKeys": ["m4-l1-pricing-and-sales"]
+            },
+            {
+              "key": "s5",
+              "title": "Session 5: Simple records",
+              "minutes": 90,
+              "lessonKeys": ["m5-l1-records"]
+            },
+            {
+              "key": "s6",
+              "title": "Session 6: Money in, money out",
+              "minutes": 90,
+              "lessonKeys": ["m6-l1-cash-flow"]
+            },
+            {
+              "key": "s7",
+              "title": "Session 7: Credit, banks and staying safe",
+              "minutes": 90,
+              "lessonKeys": ["m7-l1-credit-and-banking"]
+            },
+            {
+              "key": "s8",
+              "title": "Session 8: Your one-page plan",
+              "minutes": 90,
+              "lessonKeys": ["m8-l1-one-page-plan"]
+            }
+          ],
+          "requiredAssetKeys": [
+            "m1-l1-reading",
+            "m1-l1-worksheet",
+            "m2-l1-reading",
+            "m2-l1-worksheet",
+            "m3-l1-reading",
+            "m3-l1-worksheet",
+            "m4-l1-reading",
+            "m4-l1-worksheet",
+            "m5-l1-reading",
+            "m5-l1-worksheet",
+            "m6-l1-reading",
+            "m6-l1-worksheet",
+            "m7-l1-reading",
+            "m7-l1-worksheet",
+            "m8-l1-reading",
+            "m8-l1-worksheet"
+          ],
+          "optionalAssetKeys": []
+        }
+      ]
+    }
+  ]
+}
