@@ -3,6 +3,7 @@ import { iterateCollection } from '@becomuna/sdk';
 import { Link } from 'react-router-dom';
 import { unwrap } from '../lib/api.js';
 import { localDayRange, workspaceLearningAgenda } from '../lib/daily-agenda.js';
+import { timeThere } from '../lib/calendar-span.js';
 import { formatDateTime } from '../lib/format.js';
 import { isPersonalContext } from '../lib/personal-context.js';
 import { useOptionalSdkQuery } from '../lib/query.js';
@@ -57,7 +58,12 @@ export function LearnerDailyAgenda() {
               <StatusBadge>{item.state.replaceAll('_', ' ')}</StatusBadge>
               <strong>{item.title}</strong>
               <small>
-                {formatDateTime(item.startsAt)} – {formatDateTime(item.endsAt)}
+                {[
+                  `${formatDateTime(item.startsAt)} – ${formatDateTime(item.endsAt)}`,
+                  timeThere(item.startsAt, item.endsAt, item.timezone),
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
               </small>
             </li>
           ))}

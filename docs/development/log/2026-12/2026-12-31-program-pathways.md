@@ -17,6 +17,7 @@ The owner asked for one finished task: an author sets up a program with required
 
 ## Verification
 
+- At integration with the database fixes: the full API suite (151 tests), the full browser regression (10 personas, 61 destinations, 224 checks), the unit tests (web 769, API 507) and every other CI step passed. The browser regression first failed because this fixture reused the ids of `program_age_exception_browser.sql`; it has its own now. One web unit run failed once and seven later runs passed; which test failed was not recorded. `0287` and `0288` were applied to primary at 2026-12-31 06:46:12 and 06:50:01 UTC, before this release (register).
 - `apps/api/tests/integration/program-pathways.test.ts` runs the whole chain through the API: setup, separate approval, three learners, both electives, automatic issue, staff issue, a waived last requirement, the public check, and refusals.
 - `packages/database/schema/scenarios/program_pathways.sql` covers the waiting list, moves, cancelled and waived requirements, due dates, readers and grants.
 - `scripts/program-pathway-browser-journey.mjs` does the same task on screen at 390 and 1440 pixels. It runs with the browser suite.

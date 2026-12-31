@@ -48,6 +48,7 @@ import { confirmLeave } from '../lib/unsaved-changes.js';
 import { fileLabel } from '../lib/file-label.js';
 import { gradeNumber } from '../lib/grading.js';
 import { useClassPlannedWork } from '../lib/planned-work.js';
+import { inStartOrder } from '../lib/calendar-span.js';
 import { formatDateTime as dateTime } from '../lib/format.js';
 import { recordWindow } from '../lib/window-state.js';
 import { recordPath } from '../lib/record-routes.js';
@@ -397,7 +398,7 @@ export function StaffClassWorkspacePage() {
                 }
               : {}),
             empty: { title: 'No scheduled occurrences' },
-            rows: (schedule.data?.items ?? []).map((item) => ({
+            rows: inStartOrder(schedule.data?.items ?? []).map((item) => ({
               id: item.id,
               name: item.title || 'Class session',
               href: recordPath({ kind: 'session', occurrenceId: item.id }),

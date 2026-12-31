@@ -5,6 +5,7 @@ import {
   dayOf,
   isDay,
   monthStart,
+  timeZoneLabel,
   today,
   workspaceTimeZone,
 } from '../lib/calendar-time.js';
@@ -550,7 +551,10 @@ export function CalendarPage() {
   ) => {
     // One event can arrive from several reads (organization events, the
     // person's calendar and the workspace feed) under different source prefixes.
-    const event = entry.id.slice(entry.id.indexOf(':') + 1);
+    // The workspace feed identifies a session by its own id, not its event's.
+    const event =
+      (record.kind === 'workspace' ? record.event.eventId : undefined) ??
+      entry.id.slice(entry.id.indexOf(':') + 1);
     if (seen.has(event)) return;
     seen.add(event);
     const color = colorOf(group);
@@ -1303,7 +1307,7 @@ export function CalendarPage() {
     if (creating === 'organization-event') {
       return {
         kind: 'organization-event',
-        timezone: placeZone,
+        timezone: timeZoneLabel(placeZone),
         purposeOptions,
         visibilityOptions,
         meetingHost: operationId ? (
@@ -1399,7 +1403,7 @@ export function CalendarPage() {
     if (creating === 'closure') {
       return {
         kind: 'closure',
-        timezone: placeZone,
+        timezone: timeZoneLabel(placeZone),
         form: {
           draft: {
             name: formText(closureForm.values.name),
@@ -1562,7 +1566,7 @@ export function CalendarPage() {
       entries={entries}
       incomplete={incomplete}
       period={period}
-      timezone={timezone}
+      timezone={timeZoneLabel(timezone)}
       weekdays={grid.weekdays}
       cells={grid.cells}
       weekDays={week.days}

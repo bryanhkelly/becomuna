@@ -1,6 +1,7 @@
 import type { CalendarCreateForm } from '@becomuna/brentwood/pages';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { unwrap } from '../lib/api.js';
+import { timeZoneLabel } from '../lib/calendar-time.js';
 import { viewerTimeZone } from '../lib/format.js';
 import type { OperationField } from '../lib/operation-draft.js';
 import { usePageForm } from '../lib/page-form.js';
@@ -230,7 +231,7 @@ export function useAppointmentCreate({
 
   return {
     kind: 'appointment',
-    timezone,
+    timezone: timeZoneLabel(timezone),
     invitees: (
       <InviteePicker
         value={invitees}
