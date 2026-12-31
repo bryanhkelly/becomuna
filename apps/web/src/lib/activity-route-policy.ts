@@ -664,6 +664,10 @@ export const activityRoutePolicies = {
     policy: 'public',
     pageId: 'public.credential',
   },
+  '/public/programs': {
+    policy: 'public',
+    pageId: 'public.programs',
+  },
   '/public/programs/:programId': {
     policy: 'public',
     pageId: 'public.program',
@@ -696,6 +700,10 @@ export const activityRoutePolicies = {
     pageId: 'system.surface',
   },
   '/unsubscribe/invitations/:token': {
+    policy: 'system',
+    pageId: 'system.surface',
+  },
+  '/unsubscribe/programs/:token': {
     policy: 'system',
     pageId: 'system.surface',
   },

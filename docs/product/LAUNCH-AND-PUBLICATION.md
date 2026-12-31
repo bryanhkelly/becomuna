@@ -48,6 +48,8 @@ Scoped site administration; anonymous public resolution only via canonical appro
 
 **A published website has a default address under the platform's domain (owner directed December 29, 2026).** Publishing gives it `<organization>.<domain>`, or `<organization>--<site>.<domain>` when another of the organization's websites has the first or the platform keeps that name. It uses only the claimed site address names, so no site can take one that reads as another organization; without them there is none until they are saved and the website is published again, or a site leader requests the address in Website and brand. It opens and closes with the publication and the launch approval, and stays the same if the organization is renamed. The site's own domain works beside it. It needs `SITE_ADDRESS_DOMAIN` in the [runtime configuration](../api/foundation/RUNTIME-CONFIGURATION.md).
 
+**Search engines find programs (December 31, 2026).** `/sitemap.xml` lists every live program page and `/robots.txt` names it. The web app's Worker writes the program's name, summary and schema.org course into the page it sends, for search engines and link previews that run no script; when the program cannot be read in time, the page opens without them. Netlify serves the sitemap but does not write the description. Published websites are not in the sitemap yet.
+
 ## Dependencies
 
 Identity, programs, resources, professional profiles and communications.

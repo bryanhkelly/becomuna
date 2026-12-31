@@ -60,6 +60,21 @@ export const PublicProgramPage = lazy(() =>
     default: module.PublicProgramPage,
   })),
 );
+export const PublicProgramsPage = lazy(() =>
+  import('./pages/public-programs-page.js').then((module) => ({
+    default: module.PublicProgramsPage,
+  })),
+);
+export const SharedOfferingPage = lazy(() =>
+  import('./pages/shared-offering-page.js').then((module) => ({
+    default: module.SharedOfferingPage,
+  })),
+);
+export const ProgramEmailStopPage = lazy(() =>
+  import('./pages/campaign-unsubscribe-page.js').then((module) => ({
+    default: module.ProgramEmailStopPage,
+  })),
+);
 export const PublicWebsite = lazy(() =>
   import('./pages/public-website-page.js').then((module) => ({
     default: module.PublicWebsite,

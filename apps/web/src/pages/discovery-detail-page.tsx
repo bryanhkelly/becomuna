@@ -1,3 +1,4 @@
+import { useProgramArrival } from '../lib/use-program-arrival.js';
 import { useAddressName } from '../lib/use-address-name.js';
 import { learningDestination } from '../lib/learning-destination.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
@@ -47,6 +48,7 @@ export function DiscoveryDetailPage() {
   };
   const data = detail.data;
   useAddressName(deploymentId, data?.name);
+  useProgramArrival(data ? deploymentId : undefined);
   if (!data)
     return <DiscoveryDetailView {...view} purchase={unloadedPurchase} />;
   // Without credit, applying has a page of its own; classes and prices stay here.

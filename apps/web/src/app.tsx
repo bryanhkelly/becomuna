@@ -66,6 +66,9 @@ import {
   PublicEventPage,
   PublicCredentialPage,
   PublicProgramPage,
+  PublicProgramsPage,
+  ProgramEmailStopPage,
+  SharedOfferingPage,
   AuthCallbackPage,
   PublicDocumentPage,
   AccountStartPage,
@@ -409,7 +412,10 @@ function SignInPage() {
           )}
         </>
       }
-      footerLinks={publicDocumentLinks}
+      footerLinks={[
+        { label: 'Find a program', href: '/public/programs' },
+        ...publicDocumentLinks,
+      ]}
       alternatives={
         twoStep
           ? [
@@ -829,7 +835,8 @@ export function App() {
   // An outside guest has no account: the emailed link is enough.
   if (
     matchPath('/event-invitations/:token', location.pathname) ||
-    matchPath('/unsubscribe/invitations/:token', location.pathname)
+    matchPath('/unsubscribe/invitations/:token', location.pathname) ||
+    matchPath('/unsubscribe/programs/:token', location.pathname)
   ) {
     return (
       <Routes>
@@ -840,6 +847,10 @@ export function App() {
         <Route
           path="/unsubscribe/invitations/:token"
           element={<InvitationEmailStopPage />}
+        />
+        <Route
+          path="/unsubscribe/programs/:token"
+          element={<ProgramEmailStopPage />}
         />
       </Routes>
     );
@@ -878,9 +889,13 @@ export function App() {
   }
 
   // A program's live page is public: no session, no workspace.
-  if (matchPath('/public/programs/:programId', location.pathname)) {
+  if (
+    matchPath('/public/programs', location.pathname) ||
+    matchPath('/public/programs/:programId', location.pathname)
+  ) {
     return (
       <Routes>
+        <Route path="/public/programs" element={<PublicProgramsPage />} />
         <Route
           path="/public/programs/:programId"
           element={<PublicProgramPage />}
@@ -996,6 +1011,18 @@ export function App() {
             <Suspense fallback={<Spinner label="Loading…" />}>
               <PublicDocumentPage kind="help" signedIn={false} />
             </Suspense>
+          }
+        />
+        <Route
+          path="/discover/:deploymentId"
+          element={
+            restoreFailed ? (
+              <SessionRetry />
+            ) : (
+              <Suspense fallback={<Spinner label="Loading…" />}>
+                <SharedOfferingPage signIn={<SignInPage />} />
+              </Suspense>
+            )
           }
         />
         <Route
