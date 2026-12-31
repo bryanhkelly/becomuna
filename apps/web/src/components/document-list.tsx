@@ -13,6 +13,7 @@ import { unwrap } from '../lib/api.js';
 import { requestErrorMessage } from '../lib/api-error.js';
 import { formatDate } from '../lib/format.js';
 import {
+  documentCanBeRead,
   documentFile,
   documentIsSaved,
   documentOrigin,
@@ -31,6 +32,7 @@ import {
 } from '../lib/query.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { UploadedDocumentVersions } from './uploaded-document.js';
+import { WritingHelp, type WritingChoice } from './writing-help.js';
 import { useGuardedNavigate } from './unsaved-changes-guard.js';
 
 const columns: DirectoryColumn<MyDocument>[] = [
@@ -51,6 +53,13 @@ const columns: DirectoryColumn<MyDocument>[] = [
     title: 'Updated',
     render: (item) => formatDate(item.updatedAt),
   },
+];
+
+const readingChoices: readonly WritingChoice[] = [
+  { action: 'summary', label: 'Summarize it' },
+  { action: 'key_points', label: 'List the key points' },
+  { action: 'to_do', label: 'List what it asks someone to do' },
+  { action: 'plain_language', label: 'Say it in plain language' },
 ];
 
 /**
@@ -76,6 +85,7 @@ export function DocumentList({
   const [opening, setOpening] = useState<string>();
   const [problem, setProblem] = useState<string>();
   const [versionsOf, setVersionsOf] = useState<MyDocument>();
+  const [reading, setReading] = useState<MyDocument>();
   const onRecord = Boolean(personId ?? classId);
   const documents = useSdkQuery(
     scopedResourceKey(scopeKey, 'my-documents', [
@@ -200,6 +210,12 @@ export function DocumentList({
               item.source === 'uploaded-document' && item.versions !== null,
             onClick: setVersionsOf,
           },
+          {
+            id: 'summarize',
+            label: 'Summarize',
+            allowed: documentCanBeRead,
+            onClick: setReading,
+          },
         ]}
         empty={
           <EmptyState
@@ -242,6 +258,25 @@ export function DocumentList({
             versionId={versionsOf.documentId}
             organizationId={versionsOf.organizationId}
             onAdded={() => void refetch().catch(() => undefined)}
+          />
+        ) : null}
+      </Drawer>
+      <Drawer
+        title={reading?.title ?? 'Document'}
+        description="A summary, the key points, what to do, or plainer words."
+        open={Boolean(reading)}
+        size="wide"
+        onClose={() => setReading(undefined)}
+      >
+        {reading?.organizationId ? (
+          <WritingHelp
+            key={reading.documentId}
+            organizationId={reading.organizationId}
+            target={{ kind: 'document', subjectId: reading.documentId }}
+            title="Help me read this"
+            startOpen
+            choices={readingChoices}
+            parts={[{ name: 'text', label: 'Result', text: '' }]}
           />
         ) : null}
       </Drawer>

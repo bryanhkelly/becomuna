@@ -187,6 +187,18 @@ export function documentRecordPath(
   }
 }
 
+/**
+ * Whether help with reading it can be asked for: a document its reader keeps
+ * for the organization, never one filed on a person's record, in a kind of
+ * file whose words can be read.
+ */
+export const documentCanBeRead = (item: MyDocument) =>
+  item.source === 'uploaded-document' &&
+  item.personId === null &&
+  item.organizationId !== null &&
+  (item.contentType === 'text/plain' ||
+    item.contentType.endsWith('.wordprocessingml.document'));
+
 /** Files made as they are asked for are saved; stored ones open in a tab. */
 export const documentIsSaved = ({ source }: MyDocument) =>
   source === 'official-record' ||
