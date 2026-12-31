@@ -441,5 +441,13 @@
     "owner": "WS-05",
     "rationale": "The immutable diploma as issued, returned only to staff who may read academic records.",
     "status": "merged"
+  },
+  {
+    "operationId": "checkCurriculumPlan",
+    "fields": ["body.plan"],
+    "disposition": "versioned",
+    "owner": "WS-04",
+    "rationale": "A curriculum-plan/v1 document, still unchecked: naming everything wrong with it is this operation's purpose, so the schema must let a malformed one through. The strict Programs validator reads it and nothing is written. The body is limited to 8.1 MB.",
+    "status": "candidate"
   }
 ]
