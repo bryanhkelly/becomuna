@@ -76,6 +76,7 @@
       "publishSiteRequirement"
     ],
     "Organization": ["updateTag"],
+    "Programs": ["publishCurriculumSupplement"],
     "Resources": [
       "getExternalResource",
       "issueExternalResourceGrant",

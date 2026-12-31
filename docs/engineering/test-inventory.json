@@ -1487,6 +1487,13 @@
       "note": ""
     },
     {
+      "path": "apps/api/tests/integration/course-staff-files.test.ts",
+      "layer": "business_workflow",
+      "rawWriteBaseline": 0,
+      "ownHarness": false,
+      "note": "Staff files and the facilitator's guide from import to a class, a buyer's class too, and every outsider refused by every route."
+    },
+    {
       "path": "apps/api/tests/integration/curriculum-planned-work.test.ts",
       "layer": "business_workflow",
       "rawWriteBaseline": 0,

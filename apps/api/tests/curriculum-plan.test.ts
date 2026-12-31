@@ -771,6 +771,58 @@ void test('an activity holds one https link beside its instructions', () => {
   }
 });
 
+void test('a staff file is no learner file, may be required, and needs no activity', () => {
+  const [first, second] = example.lessons;
+  const [course] = example.courses;
+  const [onsite, ...others] = course!.deliveryPlans;
+  const plan = (staffAssetKeys: string[]) => ({
+    ...example,
+    lessons: [
+      { ...first!, staffAssetKeys, facilitatorGuide: 'Open the room.' },
+      second!,
+    ],
+    assets: [
+      ...example.assets,
+      { key: 'answers', title: 'Answers', kind: 'guide' as const },
+    ],
+    courses: [
+      {
+        ...course!,
+        deliveryPlans: [
+          {
+            ...onsite!,
+            requiredAssetKeys: [...onsite!.requiredAssetKeys, 'answers'],
+          },
+          ...others,
+        ],
+      },
+    ],
+  });
+  const good = reviewCurriculumPlan(plan(['answers']));
+  assert.deepEqual([good.problems, good.warnings], [[], []]);
+  const [lesson] = compileCurriculumScaffold(plan(['answers']), ORGANIZATION)
+    .candidates[0]!.units[0]!.lessons;
+  assert.deepEqual(lesson?.staffAssetKeys, ['answers']);
+  assert.equal(lesson.facilitatorGuide, 'Open the room.');
+  assert.ok(!lesson.plannedAssetKeys.includes('answers'));
+  assert.ok(
+    lesson.activities.every(
+      (activity) => !activity.plannedAssetKeys.includes('answers'),
+    ),
+  );
+  // Another lesson's learner file is refused too, not only this lesson's.
+  const shared = reviewCurriculumPlan(plan(['answers', second!.assetKeys[0]!]));
+  assert.deepEqual(
+    shared.problems.map((problem) => problem.path),
+    ['lessons.0.staffAssetKeys.1'],
+  );
+  assert.match(shared.problems[0]!.message, /learner file of lesson/);
+  assert.match(
+    reviewCurriculumPlan(plan(['missing'])).problems[0]!.message,
+    /Unknown reference/,
+  );
+});
+
 void test('carries instructions and teacher guides, and keeps the digest of plans without them', () => {
   const compiled = compileCurriculumScaffold(example, ORGANIZATION);
   const [scaffolded] = compiled.candidates[0]!.units[0]!.lessons;

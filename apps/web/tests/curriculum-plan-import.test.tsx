@@ -80,6 +80,7 @@ const content = [
       assetKey: key,
       title,
       kind,
+      staffOnly: false,
       state: loaded ? ('loaded' as const) : ('planned' as const),
       loadable: !loaded,
       placementCount: placements,
@@ -90,6 +91,7 @@ const content = [
     assetKey: 'leader-guide',
     title: 'Leader guide',
     kind: 'guide' as const,
+    staffOnly: true,
     state: 'planned' as const,
     loadable: false,
     placementCount: 0,
@@ -276,6 +278,7 @@ void test('an import shows its drafts, progress and content without claiming pub
     null,
   );
   assert.ok(view.getByText('Example: Air quality basics'));
+  assert.ok(view.getByText('Leader guide (staff only)'));
   assert.ok(view.getByText('0 of 3 loaded'));
   assert.ok(view.getByText('Loaded'));
   assert.equal(view.getAllByText('Planned').length, 4);

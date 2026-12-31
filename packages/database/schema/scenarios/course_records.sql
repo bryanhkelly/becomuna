@@ -1,4 +1,4 @@
--- What a course teaches changes only while its version is a draft, and the app role reads none of it directly. Prerequisites roll back.
+-- What a course teaches changes only while its version is a draft, a staff file is used nowhere learners get files, and the app role reads none of it directly. Prerequisites roll back.
 BEGIN;
 CREATE FUNCTION pg_temp.k(n integer) RETURNS uuid LANGUAGE sql IMMUTABLE AS
   $$ SELECT ('fa000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid $$;
@@ -36,6 +36,18 @@ INSERT INTO course_plan_session_lessons(session_id,lesson_id,position) VALUES (p
 SELECT pg_temp.refuse($$INSERT INTO course_plan_sessions(delivery_plan_id,key,position,title,minutes) VALUES (pg_temp.k(12),'one',1,'One',60)$$,'self-paced');
 SELECT pg_temp.refuse($$INSERT INTO course_plan_session_lessons(session_id,lesson_id,position) VALUES (pg_temp.k(13),pg_temp.k(9),2)$$,'its own course');
 
+-- A staff file is refused wherever learners, families or the public get files, and the reverse.
+INSERT INTO assets(id,owner_id,storage_key,mime_type,digest,rights_state) VALUES
+  (pg_temp.k(14),pg_temp.k(1),'staff','text/plain',repeat('a',64),'restricted'),
+  (pg_temp.k(15),pg_temp.k(1),'learner','text/plain',repeat('b',64),'restricted');
+INSERT INTO lesson_staff_files(lesson_id,asset_id,position,title,kind) VALUES (pg_temp.k(8),pg_temp.k(14),1,'Answers','guide');
+SELECT pg_temp.refuse(format('INSERT INTO %I(asset_id) VALUES (pg_temp.k(14))',name),'staff file cannot be used') FROM unnest(ARRAY[
+  'activity_assets','assignment_revision_assets','material_listings','document_versions','website_revision_assets','brand_assets',
+  'knowledge_package_revision_sources','instructional_presentations','curriculum_supplement_tasks']) name;
+INSERT INTO activities(id,lesson_id,title,kind,configuration,position) VALUES (pg_temp.k(17),pg_temp.k(8),'Read','reading','{}',1);
+INSERT INTO activity_assets(id,activity_id,asset_id,position) VALUES (pg_temp.k(18),pg_temp.k(17),pg_temp.k(15),1);
+SELECT pg_temp.refuse($$INSERT INTO lesson_staff_files(lesson_id,asset_id,position,title,kind) VALUES (pg_temp.k(8),pg_temp.k(15),2,'Page','reading')$$,'learners can get');
+
 UPDATE course_versions SET state='published',published_at=now() WHERE id=pg_temp.k(4);
 SELECT pg_temp.refuse(command,'published course cannot change') FROM unnest(ARRAY[
   $$INSERT INTO lesson_objectives(lesson_id,position,body) VALUES (pg_temp.k(8),2,'Do another')$$,
@@ -45,10 +57,11 @@ SELECT pg_temp.refuse(command,'published course cannot change') FROM unnest(ARRA
   $$UPDATE course_grading_plans SET rules='{"method":"weighted_categories"}' WHERE course_version_id=pg_temp.k(4)$$,
   $$UPDATE course_delivery_plans SET mode='blended' WHERE id=pg_temp.k(11)$$,
   $$UPDATE course_plan_sessions SET minutes=90 WHERE id=pg_temp.k(13)$$,
-  $$DELETE FROM course_plan_session_lessons WHERE session_id=pg_temp.k(13)$$]) command;
+  $$DELETE FROM course_plan_session_lessons WHERE session_id=pg_temp.k(13)$$,
+  $$DELETE FROM lesson_staff_files WHERE lesson_id=pg_temp.k(8)$$]) command;
 
 SET LOCAL ROLE becomuna_app;
-SELECT pg_temp.refuse('SELECT 1 FROM public.'||name,'permission denied') FROM unnest(ARRAY['lesson_objectives','lesson_planned_assignments',
+SELECT pg_temp.refuse('SELECT 1 FROM public.'||name,'permission denied') FROM unnest(ARRAY['lesson_staff_files','lesson_teacher_guides','lesson_objectives','lesson_planned_assignments',
   'lesson_planned_assessments','course_grading_plans','course_delivery_plans','course_plan_sessions','course_plan_session_lessons']) name;
 SELECT pg_temp.refuse($$SELECT becomuna_auth.course_version_plan('fa000000-0000-4000-8000-000000000004')$$,'permission denied');
 RESET ROLE;

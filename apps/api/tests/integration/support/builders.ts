@@ -966,33 +966,39 @@ export async function proposeListing(
     distributor: Awaited<ReturnType<typeof foundSite>>;
     title: string;
     key: string;
+    /** A course the supplier already published. A new one by default. */
+    courseVersionId?: string;
     paid?: { amount: string; revenueShareAgreementId: string };
   },
 ): Promise<{ agreementId: string; priceId: string }> {
   const { supplier, distributor, title, key } = input;
   const headers = contextHeaders(supplier.organizationId);
   api.credentials.replace(supplier.credential);
-  const { courseVersionId } = await publishCurriculum(api, {
-    organizationId: supplier.organizationId,
-    operationId: supplier.operationId,
-    key,
-    draft: {
-      title,
-      code: key.toUpperCase(),
-      revision: 1,
-      units: [
-        {
-          title: 'Unit 1',
-          lessons: [
+  const courseVersionId =
+    input.courseVersionId ??
+    (
+      await publishCurriculum(api, {
+        organizationId: supplier.organizationId,
+        operationId: supplier.operationId,
+        key,
+        draft: {
+          title,
+          code: key.toUpperCase(),
+          revision: 1,
+          units: [
             {
-              title: 'Lesson 1',
-              activities: [{ title: 'Read', kind: 'reading' }],
+              title: 'Unit 1',
+              lessons: [
+                {
+                  title: 'Lesson 1',
+                  activities: [{ title: 'Read', kind: 'reading' }],
+                },
+              ],
             },
           ],
         },
-      ],
-    },
-  });
+      })
+    ).courseVersionId;
   const offered = await api.client.POST('/api/v1/offerings/publications', {
     headers,
     body: {

@@ -5,6 +5,8 @@ import {
   Notice,
   Panel,
   QueryState,
+  RecordList,
+  RecordRow,
   Stack,
   Link as TextLink,
 } from '@becomuna/brentwood';
@@ -13,6 +15,7 @@ import { unwrap } from '../lib/api.js';
 import { readableCode } from '../lib/person-record.js';
 import { queryView } from '../lib/page-state.js';
 import { useSdkQuery } from '../lib/query.js';
+import { openInNewTab } from '../lib/open-in-new-tab.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { CoursePlannedWorkPanels } from './course-planned-work.js';
 import { SessionPlans } from './lesson-session-plans.js';
@@ -89,6 +92,15 @@ function LessonForm({
           initialValue: lesson.teacherGuide ?? '',
           validate: tooLong,
         },
+        {
+          name: 'facilitatorGuide',
+          label: 'Facilitator guide',
+          description:
+            'For whoever runs the room when the teacher is online or away. Only staff read this. Optional.',
+          type: 'textarea',
+          initialValue: lesson.facilitatorGuide ?? '',
+          validate: tooLong,
+        },
       ]}
       submitLabel="Save lesson"
       successLabel="Lesson saved."
@@ -102,6 +114,8 @@ function LessonForm({
             body: {
               expectedRevision: revision,
               teacherGuide: formText(values['teacherGuide']).trim() || null,
+              facilitatorGuide:
+                formText(values['facilitatorGuide']).trim() || null,
               activities: lesson.activities.map((activity) => ({
                 activityId: activity.activityId,
                 instructions:
@@ -115,6 +129,59 @@ function LessonForm({
         )
       }
     />
+  );
+}
+
+/** What staff need for a lesson, apart from what learners get. */
+function StaffFiles({ lesson }: { lesson: Lesson }) {
+  const { client, headers } = useScopedSdk();
+  const [error, setError] = useState('');
+  if (!lesson.staffFiles.length) return null;
+  return (
+    <section>
+      <h4>Staff files</h4>
+      <p>Learners cannot open these.</p>
+      <RecordList label={`Staff files for ${lesson.title}`}>
+        {lesson.staffFiles.map((file) => (
+          <RecordRow
+            key={file.assetId}
+            title={file.title}
+            detail={readableCode(file.kind)}
+          >
+            <Button
+              type="button"
+              variant="outline"
+              aria-label={`Open ${file.title}`}
+              onClick={() => {
+                setError('');
+                openInNewTab(
+                  async () =>
+                    unwrap(
+                      await client.POST(
+                        '/api/v1/curriculum/lessons/{lessonId}/staff-files/{assetId}/download',
+                        {
+                          headers,
+                          params: {
+                            path: {
+                              lessonId: lesson.lessonId,
+                              assetId: file.assetId,
+                            },
+                          },
+                        },
+                      ),
+                    ).url,
+                ).catch(() =>
+                  setError('The file could not be opened. Try again.'),
+                );
+              }}
+            >
+              Open
+            </Button>
+          </RecordRow>
+        ))}
+      </RecordList>
+      {error ? <Notice tone="danger">{error}</Notice> : null}
+    </section>
   );
 }
 
@@ -188,6 +255,13 @@ function Lessons({
                     {lesson.teacherGuide ?? 'No teacher guide.'}
                   </p>
                 </section>
+                {lesson.facilitatorGuide ? (
+                  <section>
+                    <h4>Facilitator guide</h4>
+                    <p className="prompt-block">{lesson.facilitatorGuide}</p>
+                  </section>
+                ) : null}
+                <StaffFiles lesson={lesson} />
                 {editable ? (
                   <span>
                     <Button
@@ -221,7 +295,7 @@ export function LessonContentDrawer({
       open={version !== null}
       size="wide"
       title="Lessons"
-      description={`Sessions, objectives, instructions and teacher guides of version ${version?.revision ?? ''}.`}
+      description={`Sessions, objectives, instructions, guides and staff files of version ${version?.revision ?? ''}.`}
       onClose={onClose}
     >
       {version ? (

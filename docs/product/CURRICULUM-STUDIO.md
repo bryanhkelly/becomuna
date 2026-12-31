@@ -75,6 +75,13 @@ Migration `0285-curriculum-planned-work` lets a plan hold assignments with rubri
 - `addClassPlannedAssignments` creates drafts in the class. Publishing one with its planned points puts the planned rubric on it, once. The planned grading category follows for assignments and for assessments when the class's grading rules have it.
 - Planned grading rules only fill in the grading form. A person saves them.
 
+Migration `0294-course-staff-files` (not applied to primary) lets a lesson hold what its staff need:
+
+- `facilitatorGuide` is a second guide, for whoever runs the room when the teacher is online or away. `staffAssetKeys` names planned files for staff. No activity holds them, a delivery plan can require them, and they load with the other files.
+- One file is for staff or for learners. The plan check refuses a key used both ways, and the database refuses a staff file as an activity, assignment, supplement, document, material, website, brand, presentation or knowledge file, and the reverse.
+- The review digest and the published manifest cover them, so a license to the course does too. A course without them keeps the digest and approval it had.
+- `listCourseLessonContent` shows authors and current staff of a class that uses the course both guides and the staff files. `createCourseStaffFileDownload` opens one, under the conditions a learner's file has. Everyone else gets not found.
+
 Curriculum Studio's Import curriculum plan step takes one zip file with the plan, `content-map.json` and the files, or a plan on its own. It checks the package, shows every problem, asks once for the rights, then imports the plan and loads the files in batches. A file can still be loaded by hand later.
 
 ## Acceptance

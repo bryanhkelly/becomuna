@@ -1,6 +1,6 @@
 # From curriculum to classroom: design
 
-Status: approved by the product owner on December 31, 2026. Phase 0's attendance by session staff and the first slice of phase 1, the course records and the copy into them, are built on this design's branch and are not merged. "Today" describes main at `59f880e5`, read from the code and not tested as one journey.
+Status: approved by the product owner on December 31, 2026. Phase 0's attendance by session staff and the first slice of phase 1, the course records and the copy into them, and the staff files with both guides, are built on this design's branch and are not merged. "Today" describes main at `59f880e5`, read from the code and not tested as one journey.
 
 ## 1. Summary
 

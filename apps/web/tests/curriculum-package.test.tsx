@@ -253,6 +253,8 @@ void test('teachers see how the lessons spread over sessions', () => {
     unitTitle: 'Know your air',
     objectives: [],
     teacherGuide: null,
+    facilitatorGuide: null,
+    staffFiles: [],
     revision: null,
     activities: [],
   };

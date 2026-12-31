@@ -45,6 +45,10 @@ const planSchema = z.strictObject({
         assetKeys: keys,
         // For staff only; learners never receive it.
         teacherGuide: longText.optional(),
+        // For whoever runs the room when the teacher is online or absent.
+        facilitatorGuide: longText.optional(),
+        // Files for staff. No activity holds them and learners never get them.
+        staffAssetKeys: keys.min(1).optional(),
         activities: z
           .array(
             z.strictObject({
@@ -156,6 +160,7 @@ const referenceSchema = z.object({
     z.object({
       key: loose,
       assetKeys: looseKeys,
+      staffAssetKeys: looseKeys.optional(),
       activities: z
         .array(z.object({ key: loose, kind: loose, assetKeys: looseKeys }))
         .optional(),
@@ -232,9 +237,25 @@ function referenceProblems(plan: PlanReferences): CurriculumPlanProblem[] {
   const assets = indexKeys(plan.assets, 'assets', 'assets');
   indexKeys(plan.courses, 'courses', 'courses');
 
+  const forLearners = new Map(
+    plan.lessons.flatMap((lesson) =>
+      lesson.assetKeys.map((id) => [id, lesson.key] as const),
+    ),
+  );
   plan.lessons.forEach((lesson, lessonIndex) => {
     const path = `lessons.${lessonIndex}`;
     checkReferences(lesson.assetKeys, assets, `${path}.assetKeys`, lesson.key);
+    const staffKeys = lesson.staffAssetKeys ?? [];
+    checkReferences(staffKeys, assets, `${path}.staffAssetKeys`, lesson.key);
+    staffKeys.forEach((id, index) => {
+      const shared = forLearners.get(id);
+      if (shared !== undefined) {
+        report(
+          `${path}.staffAssetKeys.${index}`,
+          `${id} is a learner file of lesson ${shared}, so it cannot be a staff file. Give staff their own copy with its own key`,
+        );
+      }
+    });
     const activities = lesson.activities ?? [];
     indexKeys(activities, `${path}.activities`, lesson.key);
     const lessonAssets = new Set(lesson.assetKeys);
@@ -292,7 +313,10 @@ function referenceProblems(plan: PlanReferences): CurriculumPlanProblem[] {
       course.key,
     );
     const courseAssets = new Set([
-      ...[...courseLessons].flatMap((id) => lessons.get(id)?.assetKeys ?? []),
+      ...[...courseLessons].flatMap((id) => [
+        ...(lessons.get(id)?.assetKeys ?? []),
+        ...(lessons.get(id)?.staffAssetKeys ?? []),
+      ]),
       ...(course.assetKeys ?? []),
     ]);
     indexKeys(course.deliveryPlans, `${path}.deliveryPlans`, course.key);
@@ -404,8 +428,9 @@ export function reviewCurriculumPlan(input: unknown): {
     ),
   );
   const activities = plan.lessons.flatMap((lesson) => lesson.activities ?? []);
+  const forStaff = staffAssetKeys(plan);
   plan.assets.forEach((asset, index) => {
-    if (required.has(asset.key)) return;
+    if (required.has(asset.key) || forStaff.has(asset.key)) return;
     const holding = activities.filter((activity) =>
       activity.assetKeys.includes(asset.key),
     );
@@ -422,6 +447,11 @@ export function reviewCurriculumPlan(input: unknown): {
   });
   warnings.push(...plannedWorkWarnings(plan));
   return { plan, problems, warnings };
+}
+
+/** The files of a plan that only staff may open. */
+export function staffAssetKeys(plan: CurriculumPlan): ReadonlySet<string> {
+  return new Set(plan.lessons.flatMap((lesson) => lesson.staffAssetKeys ?? []));
 }
 
 const readingContent = [
@@ -466,9 +496,12 @@ export function unloadableRequiredContent(plan: CurriculumPlan): string[] {
         course.moduleKeys.flatMap((id) => modules.get(id)!.lessonKeys),
     );
     const placed = new Set(
-      [...courseLessons].flatMap((id) =>
-        (lessons.get(id)!.activities ?? []).flatMap((item) => item.assetKeys),
-      ),
+      [...courseLessons].flatMap((id) => [
+        ...(lessons.get(id)!.activities ?? []).flatMap(
+          (item) => item.assetKeys,
+        ),
+        ...(lessons.get(id)!.staffAssetKeys ?? []),
+      ]),
     );
     for (const asset of course.deliveryPlans.flatMap(
       (delivery) => delivery.requiredAssetKeys,

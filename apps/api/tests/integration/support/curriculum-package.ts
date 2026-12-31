@@ -210,7 +210,7 @@ export const coursesUnlikeTheirPlan = (
         AND becomuna_auth.course_version_plan((c.value->>'courseVersionId')::uuid) IS DISTINCT FROM
           (c.value-'itemBank'-'code'-'plannedAssetKeys')||jsonb_build_object('units',(
             SELECT jsonb_agg(u.value||jsonb_build_object('lessons',(
-                SELECT jsonb_agg(l.value-'plannedAssetKeys'-'activities'-'teacherGuide' ORDER BY l.ordinality)
+                SELECT jsonb_agg(l.value-'plannedAssetKeys'-'activities'-'teacherGuide'-'facilitatorGuide'-'staffAssetKeys' ORDER BY l.ordinality)
                   FROM jsonb_array_elements(u.value->'lessons') WITH ORDINALITY l)) ORDER BY u.ordinality)
               FROM jsonb_array_elements(c.value->'units') WITH ORDINALITY u))`,
   );

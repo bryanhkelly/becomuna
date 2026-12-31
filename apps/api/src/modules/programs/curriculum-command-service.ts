@@ -9,6 +9,7 @@ import {
   CurriculumPlanProblems,
   type CurriculumPlanProblem,
   reviewCurriculumPlan,
+  staffAssetKeys,
   validateCurriculumPlan,
 } from './curriculum-plan.js';
 import {
@@ -16,7 +17,7 @@ import {
   prepareManagedCurriculumScaffold,
   verifyManagedCurriculumBatch,
 } from './curriculum-managed-import.js';
-import { hasLessonDetails } from './lesson-details.js';
+import { hasLessonDetails, hasLessonStaffContent } from './lesson-details.js';
 import * as repository from './repository.js';
 
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
@@ -265,6 +266,7 @@ export function curriculumPlanImportView(
           course.moduleKeys.flatMap((key) => modules.get(key)!.lessonKeys),
       ),
     ].map((key) => lessons.get(key)!);
+  const forStaff = staffAssetKeys(plan);
   const loaded = (keys: readonly string[]) =>
     keys.filter((key) => contentState(items.get(key)!) === 'loaded').length;
   return {
@@ -300,6 +302,7 @@ export function curriculumPlanImportView(
         assetKey: asset.key,
         title: asset.title,
         kind: asset.kind,
+        staffOnly: forStaff.has(asset.key),
         state: contentState(item),
         loadable: item.loadable && receipt.sourceRightsCurrent,
         placementCount: item.expectedPlacements,
@@ -623,6 +626,18 @@ export function createCurriculumCommandService(
               503,
               'unavailable',
               'Plans with links cannot be imported yet. Try again later.',
+            );
+          }
+          if (
+            prepared.plan.lessons.some(
+              (lesson) => lesson.facilitatorGuide ?? lesson.staffAssetKeys,
+            ) &&
+            !(await hasLessonStaffContent(sql))
+          ) {
+            throw new ApiError(
+              503,
+              'unavailable',
+              'Plans with staff files or facilitator guides cannot be imported yet. Try again later.',
             );
           }
           const scaffolded = writeReceipt.parse(

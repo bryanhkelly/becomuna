@@ -137,11 +137,16 @@ export function ImportedPlanSummary({
         rows={plan.content.slice(0, shown)}
         rowKey={(row) => row.assetKey}
         columns={[
-          { id: 'title', title: 'Content', render: (row) => row.title },
+          {
+            id: 'title',
+            title: 'Content',
+            render: (row) =>
+              row.staffOnly ? `${row.title} (staff only)` : row.title,
+          },
           { id: 'kind', title: 'Type', render: (row) => row.kind },
           {
             id: 'placements',
-            title: 'Activities',
+            title: 'Places used',
             align: 'end',
             render: (row) => row.placementCount,
           },

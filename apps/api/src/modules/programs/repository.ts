@@ -1,6 +1,7 @@
 import type { QueryResultRow } from 'pg';
 import type { Sql } from '../../foundation/database.js';
 import { hasDatabaseFunction } from '../../foundation/installed-function.js';
+import { writeLessonFacilitatorGuide } from './lesson-details.js';
 
 export interface ProgramRow extends QueryResultRow {
   id: string;
@@ -1830,7 +1831,7 @@ export function carryCurriculumPlanContent(
   );
 }
 
-/** Write the plan's instructions, links and teacher guides into its new drafts. */
+/** Write the plan's instructions, links and guides into its new drafts. */
 export async function writeScaffoldLessonContent(
   sql: Sql,
   command: Command,
@@ -1840,6 +1841,7 @@ export async function writeScaffoldLessonContent(
       lessons: readonly {
         id: string;
         teacherGuide: string | undefined;
+        facilitatorGuide: string | undefined;
         activities: readonly {
           id: string;
           instructions: string | undefined;
@@ -1850,8 +1852,8 @@ export async function writeScaffoldLessonContent(
   }[],
 ) {
   for (const course of courses) {
-    const written = course.units
-      .flatMap((unit) => unit.lessons)
+    const lessons = course.units.flatMap((unit) => unit.lessons);
+    const written = lessons
       .map((lesson) => ({
         ...lesson,
         activities: lesson.activities.filter(
@@ -1859,11 +1861,12 @@ export async function writeScaffoldLessonContent(
         ),
       }))
       .filter((lesson) => lesson.teacherGuide ?? lesson.activities.length);
-    if (!written.length) continue;
-    const { rows } = await sql.query<{ lesson_id: string; revision: string }>(
-      'SELECT DISTINCT lesson_id, revision FROM becomuna_auth.course_lesson_content_with_revision($1)',
-      [course.courseVersionId],
-    );
+    const { rows } = written.length
+      ? await sql.query<{ lesson_id: string; revision: string }>(
+          'SELECT DISTINCT lesson_id, revision FROM becomuna_auth.course_lesson_content_with_revision($1)',
+          [course.courseVersionId],
+        )
+      : { rows: [] };
     const revisions = new Map(rows.map((row) => [row.lesson_id, row.revision]));
     for (const lesson of written) {
       const linked = lesson.activities.some((item) => item.link);
@@ -1895,6 +1898,14 @@ export async function writeScaffoldLessonContent(
           revisions.get(lesson.id),
         ],
       );
+    }
+    for (const { id, facilitatorGuide } of lessons) {
+      if (facilitatorGuide === undefined) continue;
+      await writeLessonFacilitatorGuide(sql, {
+        ...command,
+        lessonId: id,
+        guide: facilitatorGuide,
+      });
     }
   }
 }

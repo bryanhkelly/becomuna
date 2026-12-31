@@ -13,9 +13,13 @@ import {
 import { bearerCredential } from '../../foundation/identity.js';
 import type { SchemaTypes } from '../../foundation/schema-types.js';
 import { activityLinkMaximum, activityLinkPattern } from './curriculum-plan.js';
-import { hasLessonDetails } from './lesson-details.js';
+import {
+  hasLessonDetails,
+  hasLessonStaffContent,
+  writeLessonFacilitatorGuide,
+} from './lesson-details.js';
 
-/** What a lesson says: instructions learners read and a guide for teachers. */
+/** What a lesson says: instructions learners read, and guides and files for staff. */
 
 const errors = {
   400: errorSchema,
@@ -43,6 +47,17 @@ interface ContentRow {
   link?: string | null;
   objectives?: string[] | null;
 }
+interface StaffFile {
+  assetId: string;
+  title: string;
+  kind: string;
+  contentType: string;
+}
+interface StaffContentRow {
+  lesson_id: string;
+  facilitator_guide: string | null;
+  staff_files: StaffFile[];
+}
 interface PlannedDelivery {
   mode: string;
   sessions: { title: string; minutes: number; lessonIds: string[] }[];
@@ -61,7 +76,7 @@ export function registerLessonContentRoutes(
         operationId: 'listCourseLessonContent',
         tags: ['Programs'],
         description:
-          'The lessons of a course version with their instructions, links and teacher guides, and, when the course was imported from a plan, the objectives of each lesson and the sessions planned for each way of delivering the course. For its authors and for current staff of a class that uses it. Learners never receive the guides, objectives or session plans.',
+          'The lessons of a course version with their instructions, links, guides and staff files, and, when the course was imported from a plan, the objectives of each lesson and the sessions planned for each way of delivering the course. For its authors and for current staff of a class that uses it. Learners never receive the guides, staff files, objectives or session plans.',
         security,
         params: recordSchemaOf({ courseVersionId: uuidSchema }),
         response: {
@@ -89,6 +104,16 @@ export function registerLessonContentRoutes(
                 title: { type: 'string' },
                 objectives: { type: 'array', items: { type: 'string' } },
                 teacherGuide: nullableText,
+                facilitatorGuide: nullableText,
+                staffFiles: {
+                  type: 'array',
+                  items: recordSchemaOf({
+                    assetId: uuidSchema,
+                    title: { type: 'string' },
+                    kind: { type: 'string' },
+                    contentType: { type: 'string' },
+                  }),
+                },
                 revision: nullableText,
                 activities: {
                   type: 'array',
@@ -108,12 +133,21 @@ export function registerLessonContentRoutes(
       },
     },
     async (request) => {
-      const { rows, deliveryPlans } = await withSessionSql(
+      const { rows, deliveryPlans, staffContent } = await withSessionSql(
         database,
         bearerCredential(request.headers.authorization),
         true,
         async (sql) => {
           const version = [request.params.courseVersionId];
+          // Migration 0294 follows the release that reads it.
+          const staffContent = (await hasLessonStaffContent(sql))
+            ? (
+                await sql.query<StaffContentRow>(
+                  'SELECT * FROM becomuna_auth.course_lesson_staff_content($1)',
+                  version,
+                )
+              ).rows
+            : [];
           // Migration 0283 follows the release that reads it.
           if (await hasLessonDetails(sql)) {
             const { rows } = await sql.query<ContentRow>(
@@ -124,17 +158,22 @@ export function registerLessonContentRoutes(
               'SELECT becomuna_auth.course_delivery_plans($1) AS plans',
               version,
             );
-            return { rows, deliveryPlans: planned.rows[0]?.plans ?? [] };
+            return {
+              rows,
+              deliveryPlans: planned.rows[0]?.plans ?? [],
+              staffContent,
+            };
           }
           const { rows } = await sql.query<ContentRow>(
             'SELECT * FROM becomuna_auth.course_lesson_content_with_revision($1)',
             version,
           );
-          return { rows, deliveryPlans: [] };
+          return { rows, deliveryPlans: [], staffContent };
         },
       );
       if (!rows.length)
         throw new ApiError(404, 'not_found', 'The resource was not found.');
+      const forStaff = new Map(staffContent.map((row) => [row.lesson_id, row]));
       const lessons = new Map<
         string,
         {
@@ -143,6 +182,8 @@ export function registerLessonContentRoutes(
           title: string;
           objectives: string[];
           teacherGuide: string | null;
+          facilitatorGuide: string | null;
+          staffFiles: StaffFile[];
           revision: string | null;
           activities: {
             activityId: string;
@@ -160,6 +201,9 @@ export function registerLessonContentRoutes(
           title: row.lesson_title,
           objectives: row.objectives ?? [],
           teacherGuide: row.teacher_guide,
+          facilitatorGuide:
+            forStaff.get(row.lesson_id)?.facilitator_guide ?? null,
+          staffFiles: forStaff.get(row.lesson_id)?.staff_files ?? [],
           revision: row.revision ?? null,
           activities: [],
         };
@@ -188,45 +232,58 @@ export function registerLessonContentRoutes(
         operationId: 'writeLessonContent',
         tags: ['Programs'],
         description:
-          'Saves the instructions and links of the named activities and the teacher guide of one lesson, while its course version is a draft nobody has approved. Empty text removes it; a link left out stays as it is.',
+          'Saves the instructions and links of the named activities and the guides of one lesson, while its course version is a draft nobody has approved. Empty text removes it; a link or facilitator guide left out stays as it is.',
         security,
         params: recordSchemaOf({ lessonId: uuidSchema }),
-        body: recordSchemaOf({
-          teacherGuide: longText,
-          expectedRevision: {
-            type: 'string',
-            nullable: true,
-            pattern: '^[a-f0-9]{32}$',
-          },
-          activities: {
-            type: 'array',
-            maxItems: 200,
-            items: recordSchemaOf(
-              {
-                activityId: uuidSchema,
-                instructions: longText,
-                link: {
-                  type: 'string',
-                  nullable: true,
-                  maxLength: activityLinkMaximum,
-                  pattern: activityLinkPattern,
+        body: recordSchemaOf(
+          {
+            teacherGuide: longText,
+            facilitatorGuide: longText,
+            expectedRevision: {
+              type: 'string',
+              nullable: true,
+              pattern: '^[a-f0-9]{32}$',
+            },
+            activities: {
+              type: 'array',
+              maxItems: 200,
+              items: recordSchemaOf(
+                {
+                  activityId: uuidSchema,
+                  instructions: longText,
+                  link: {
+                    type: 'string',
+                    nullable: true,
+                    maxLength: activityLinkMaximum,
+                    pattern: activityLinkPattern,
+                  },
                 },
-              },
-              ['link'],
-            ),
+                ['link'],
+              ),
+            },
           },
-        }),
+          ['facilitatorGuide'],
+        ),
         response: { 200: recordSchemaOf({ lessonId: uuidSchema }), ...errors },
       },
     },
     async (request) => {
       const { lessonId } = request.params;
-      const { teacherGuide, activities, expectedRevision } = request.body;
+      const { teacherGuide, facilitatorGuide, activities, expectedRevision } =
+        request.body;
       await withCommandAttributionBoundary(
         database,
         bearerCredential(request.headers.authorization),
         false,
         async (sql, principal) => {
+          const staffContent = await hasLessonStaffContent(sql);
+          if (facilitatorGuide && !staffContent) {
+            throw new ApiError(
+              503,
+              'unavailable',
+              'Facilitator guides cannot be saved yet. Try again later.',
+            );
+          }
           const args = [
             principal.sessionId,
             principal.digest,
@@ -236,7 +293,7 @@ export function registerLessonContentRoutes(
             activities.map((item) => item.instructions),
           ];
           if (await hasLessonDetails(sql)) {
-            return sql.query(
+            await sql.query(
               'SELECT becomuna_auth.write_lesson_details($1,$2,$3,$4,$5,$6,$7,$8)',
               [
                 ...args,
@@ -247,6 +304,15 @@ export function registerLessonContentRoutes(
                 expectedRevision,
               ],
             );
+            if (staffContent && facilitatorGuide !== undefined) {
+              await writeLessonFacilitatorGuide(sql, {
+                sessionId: principal.sessionId,
+                digest: principal.digest,
+                lessonId,
+                guide: facilitatorGuide,
+              });
+            }
+            return;
           }
           if (activities.some((item) => item.link)) {
             throw new ApiError(
@@ -255,7 +321,7 @@ export function registerLessonContentRoutes(
               'Links cannot be saved yet. Try again later.',
             );
           }
-          return sql.query(
+          await sql.query(
             'SELECT becomuna_auth.write_lesson_content_checked($1,$2,$3,$4,$5,$6,$7)',
             [...args, expectedRevision],
           );

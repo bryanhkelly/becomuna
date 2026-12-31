@@ -43,7 +43,9 @@ export function compileCurriculumScaffold(input: unknown, publisherId: string) {
               title: lesson.title,
               objectives: lesson.objectives,
               teacherGuide: lesson.teacherGuide,
+              facilitatorGuide: lesson.facilitatorGuide,
               plannedAssetKeys: lesson.assetKeys,
+              staffAssetKeys: lesson.staffAssetKeys,
               ...compilePlannedWork(scope, lesson),
               activities: (lesson.activities ?? []).map((activity) => ({
                 externalKey: activity.key,

@@ -5153,6 +5153,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/curriculum/lessons/{lessonId}/staff-files/{assetId}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open a staff file of a lesson
+         * @description A short-lived link to a file a lesson has for its staff, for the authors of its course and for current staff of a class that uses the published course. For anyone else, and when the rights, license or course are no longer current, it is not found.
+         */
+        post: operations["createCourseStaffFileDownload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/classes/{classId}/curriculum/activities/{activityId}/files/{assetId}/download": {
         parameters: {
             query?: never;
@@ -5999,7 +6019,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description The lessons of a course version with their instructions, links and teacher guides, and, when the course was imported from a plan, the objectives of each lesson and the sessions planned for each way of delivering the course. For its authors and for current staff of a class that uses it. Learners never receive the guides, objectives or session plans. */
+        /** @description The lessons of a course version with their instructions, links, guides and staff files, and, when the course was imported from a plan, the objectives of each lesson and the sessions planned for each way of delivering the course. For its authors and for current staff of a class that uses it. Learners never receive the guides, staff files, objectives or session plans. */
         get: operations["listCourseLessonContent"];
         put?: never;
         post?: never;
@@ -6017,7 +6037,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** @description Saves the instructions and links of the named activities and the teacher guide of one lesson, while its course version is a draft nobody has approved. Empty text removes it; a link left out stays as it is. */
+        /** @description Saves the instructions and links of the named activities and the guides of one lesson, while its course version is a draft nobody has approved. Empty text removes it; a link or facilitator guide left out stays as it is. */
         put: operations["writeLessonContent"];
         post?: never;
         delete?: never;
@@ -69614,6 +69634,164 @@ export interface operations {
             };
         };
     };
+    createCourseStaffFileDownload: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                lessonId: string;
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        assetId: string;
+                        url: string;
+                        /** @enum {integer} */
+                        expiresInSeconds: 60;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
     createLearnerCurriculumFileDownload: {
         parameters: {
             query?: never;
@@ -77905,6 +78083,13 @@ export interface operations {
                             title: string;
                             objectives: string[];
                             teacherGuide: string | null;
+                            facilitatorGuide: string | null;
+                            staffFiles: {
+                                assetId: string;
+                                title: string;
+                                kind: string;
+                                contentType: string;
+                            }[];
                             revision: string | null;
                             activities: {
                                 activityId: string;
@@ -78044,6 +78229,7 @@ export interface operations {
             content: {
                 "application/json": {
                     teacherGuide: string | null;
+                    facilitatorGuide?: string | null;
                     expectedRevision: string | null;
                     activities: {
                         activityId: string;
@@ -156844,6 +157030,7 @@ export interface operations {
                             assetKey: string;
                             title: string;
                             kind: string;
+                            staffOnly: boolean;
                             /** @enum {string} */
                             state: "planned" | "loaded" | "rights_lapsed" | "placement_missing";
                             loadable: boolean;
