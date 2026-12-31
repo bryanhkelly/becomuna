@@ -38,6 +38,7 @@ import { useAttendanceCodes } from '../lib/use-attendance-codes.js';
 import { formatDate } from '../lib/format.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
+import { siteIsPartOfProgram } from '../lib/workspace-reach.js';
 
 type RosterRow =
   paths['/api/v1/daily-attendance/recording-roster']['get']['responses'][200]['content']['application/json']['items'][number];
@@ -84,7 +85,7 @@ export function AttendanceOperationsPanel({
     canRead &&
     session?.context.grantKind === 'self' &&
     session.workspace.capabilities.includes('write_catalog');
-  if (!operationId || session?.workspace.siteScoped) {
+  if (!operationId || siteIsPartOfProgram(session?.workspace)) {
     return (
       <Notice tone="info">
         Choose a workspace for the whole program, not one site, to mark

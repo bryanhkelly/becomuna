@@ -16774,6 +16774,7 @@ export interface operations {
                             siteId: string | null;
                             siteName: string | null;
                             siteScoped: boolean;
+                            siteRunsOperation?: boolean;
                             roles: string[];
                             capabilities: string[];
                             operationIds: string[];
@@ -17065,6 +17066,7 @@ export interface operations {
                             siteId: string | null;
                             siteName: string | null;
                             siteScoped: boolean;
+                            siteRunsOperation?: boolean;
                             roles: string[];
                             capabilities: string[];
                             operationIds: string[];
@@ -17730,6 +17732,7 @@ export interface operations {
                             siteId: string | null;
                             siteName: string | null;
                             siteScoped: boolean;
+                            siteRunsOperation?: boolean;
                             roles: string[];
                             capabilities: string[];
                             operationIds: string[];
@@ -18177,6 +18180,7 @@ export interface operations {
                             siteId: string | null;
                             siteName: string | null;
                             siteScoped: boolean;
+                            siteRunsOperation?: boolean;
                             roles: string[];
                             capabilities: string[];
                             operationIds: string[];
@@ -18360,6 +18364,7 @@ export interface operations {
                             siteId: string | null;
                             siteName: string | null;
                             siteScoped: boolean;
+                            siteRunsOperation?: boolean;
                             roles: string[];
                             capabilities: string[];
                             operationIds: string[];
@@ -18534,6 +18539,7 @@ export interface operations {
                             siteId: string | null;
                             siteName: string | null;
                             siteScoped: boolean;
+                            siteRunsOperation?: boolean;
                             roles: string[];
                             capabilities: string[];
                             operationIds: string[];
@@ -19147,6 +19153,7 @@ export interface operations {
                             siteId: string | null;
                             siteName: string | null;
                             siteScoped: boolean;
+                            siteRunsOperation?: boolean;
                             roles: string[];
                             capabilities: string[];
                             operationIds: string[];
@@ -19340,6 +19347,7 @@ export interface operations {
                             siteId: string | null;
                             siteName: string | null;
                             siteScoped: boolean;
+                            siteRunsOperation?: boolean;
                             roles: string[];
                             capabilities: string[];
                             operationIds: string[];

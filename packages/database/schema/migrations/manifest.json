@@ -2848,6 +2848,17 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0279-saved-views-and-favorites and recorded its artifact checksum",
       "skippedMessage": "skipped 0279-saved-views-and-favorites; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0280-administrators-highest-access",
+      "sql": "0280-administrators-highest-access.sql",
+      "modelSha256": "89cb14f23449e7561eff2e7c2def796ccd583189a056fccfc86216cb6c6c328d",
+      "schemaSha256": "bb25cfbddb9869a50f35833c4c3b7d377c1fd045a489e88bdfb6f7997800a758",
+      "artifact": "../forward/0280-administrators-highest-access.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0280-administrators-highest-access and recorded its artifact checksum",
+      "skippedMessage": "skipped 0280-administrators-highest-access; recorded checksum matches the forward artifact"
     }
   ]
 }

@@ -2177,6 +2177,9 @@
                         "siteScoped": {
                           "type": "boolean"
                         },
+                        "siteRunsOperation": {
+                          "type": "boolean"
+                        },
                         "roles": {
                           "type": "array",
                           "items": {
@@ -3037,6 +3040,9 @@
                           ]
                         },
                         "siteScoped": {
+                          "type": "boolean"
+                        },
+                        "siteRunsOperation": {
                           "type": "boolean"
                         },
                         "roles": {
@@ -4799,6 +4805,9 @@
                         "siteScoped": {
                           "type": "boolean"
                         },
+                        "siteRunsOperation": {
+                          "type": "boolean"
+                        },
                         "roles": {
                           "type": "array",
                           "items": {
@@ -5631,6 +5640,9 @@
                           ]
                         },
                         "siteScoped": {
+                          "type": "boolean"
+                        },
+                        "siteRunsOperation": {
                           "type": "boolean"
                         },
                         "roles": {
@@ -6646,6 +6658,9 @@
                         "siteScoped": {
                           "type": "boolean"
                         },
+                        "siteRunsOperation": {
+                          "type": "boolean"
+                        },
                         "roles": {
                           "type": "array",
                           "items": {
@@ -7204,6 +7219,9 @@
                           ]
                         },
                         "siteScoped": {
+                          "type": "boolean"
+                        },
+                        "siteRunsOperation": {
                           "type": "boolean"
                         },
                         "roles": {
@@ -8814,6 +8832,9 @@
                         "siteScoped": {
                           "type": "boolean"
                         },
+                        "siteRunsOperation": {
+                          "type": "boolean"
+                        },
                         "roles": {
                           "type": "array",
                           "items": {
@@ -9441,6 +9462,9 @@
                           ]
                         },
                         "siteScoped": {
+                          "type": "boolean"
+                        },
+                        "siteRunsOperation": {
                           "type": "boolean"
                         },
                         "roles": {

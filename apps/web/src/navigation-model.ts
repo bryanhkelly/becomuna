@@ -811,8 +811,9 @@ export function workspaceRoles(
   const siteLeader = Boolean(context.organizationId) && manages(context);
   const registrarRole =
     named(/registrar/i) ||
-    context.canAny(/^(write|issue)_academic_record$/) ||
-    (!siteLeader && context.can('write_enrollment'));
+    // Whoever leads may do a registrar's work and keeps their own menu.
+    (!siteLeader &&
+      context.canAny(/^((write|issue)_academic_record|write_enrollment)$/));
   const broad = siteLeader || registrarRole;
   const platform =
     context.can('administer_accounts') || context.can('approve_site_launch');

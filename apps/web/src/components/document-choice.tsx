@@ -48,10 +48,15 @@ const noDetails = {
 export function DocumentUploadAction(props: AddChoiceProps) {
   const { session } = useScopedSdk();
   const [open, setOpen] = useState(false);
-  if (!session?.workspace.capabilities.includes('write_catalog'))
+  const capabilities = session?.workspace.capabilities ?? [];
+  if (
+    !capabilities.includes('write_catalog') &&
+    !capabilities.includes('manage_organization')
+  )
     return (
       <p>
-        Not in the list? Someone with the registrar role can upload it for you.
+        Not in the list? A registrar, an administrator or the site’s leader can
+        upload it for you.
       </p>
     );
   return (

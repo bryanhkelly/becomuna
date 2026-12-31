@@ -7,6 +7,7 @@ import {
   isPersonalContext,
   type PersonalIdentity,
 } from './personal-context.js';
+import { siteIsPartOfProgram } from './workspace-reach.js';
 
 /** A staff action uses the effective workspace, never permission inferred from
  * a person's profile or from a readable admissions or credential collection. */
@@ -15,6 +16,7 @@ type LearnerWorkspace = PersonalIdentity & {
     organizationId: string | null;
     operationId: string | null;
     siteScoped: boolean;
+    siteRunsOperation?: boolean | undefined;
     capabilities: readonly string[];
   };
 };
@@ -32,14 +34,14 @@ export function learnerWorkspaceAccess(
   const operationId = active ? workspace.operationId : null;
   const can = (capability: string) =>
     active && workspace.capabilities.includes(capability);
-  const operationWide = active && !workspace.siteScoped;
+  const operationWide = active && !siteIsPartOfProgram(workspace);
   const enrollment = can('write_enrollment');
   return {
     operationId,
     enrollment,
     programEnrollment: enrollment && operationWide,
     gradebook: can('write_gradebook') && operationWide,
-    manageOrganization: can('manage_organization') && operationWide,
+    manageOrganization: can('manage_organization') && !workspace?.siteScoped,
     attendance: operationWide && can('read_attendance'),
     academic: operationWide && can('read_academic_record'),
     support: can('read_student_support') || can('write_student_support'),

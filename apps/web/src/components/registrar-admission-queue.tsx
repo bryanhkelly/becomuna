@@ -24,6 +24,7 @@ import { EnterApplicant } from './enter-applicant.js';
 import { AdmissionReviewDrawer } from './admission-review-drawer.js';
 import { isPersonalContext } from '../lib/personal-context.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { siteIsPartOfProgram } from '../lib/workspace-reach.js';
 
 const columns: DirectoryColumn<RegistrarApplication>[] = [
   {
@@ -91,7 +92,7 @@ export function RegistrarAdmissionQueue({
     !restoring &&
     !contextPending &&
     isPersonalContext(session) &&
-    !session?.workspace.siteScoped &&
+    !siteIsPartOfProgram(session?.workspace) &&
     session?.workspace.capabilities.includes('write_enrollment'),
   );
   if (!allowed) {

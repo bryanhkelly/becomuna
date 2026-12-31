@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import type { Sql } from '../src/foundation/database.js';
 import { ApiError } from '../src/foundation/errors.js';
 import {
   type Principal,
@@ -8,6 +9,7 @@ import {
   projectWorkspace,
   requireAttributedWorkspace,
   requireResourceInWorkspace,
+  siteIsPartOfOperation,
 } from '../src/foundation/context.js';
 
 const ORG = '00000000-0000-4000-8000-000000000001';
@@ -72,6 +74,78 @@ void test('site-confined staff are scoped to their single site', () => {
   assert.equal(site.workspace.siteId, SITE);
   assert.equal(site.workspace.siteScoped, true);
   assert.equal(site.workspace.selectedSiteId, null);
+});
+
+void test('a site leader works in a program that runs only at their site', () => {
+  const leads = (whole: boolean) =>
+    principal([
+      row('site_leader', { site: SITE }),
+      {
+        ...row('site_leader', { operation: OP, site: SITE }),
+        site_runs_operation: whole,
+      },
+    ]).workspace;
+  const alone = leads(true);
+  assert.equal(alone.operationId, OP);
+  assert.equal(alone.siteScoped, true);
+  assert.equal(alone.siteRunsOperation, true);
+  assert.equal(alone.organizationWide, true);
+  assert.equal(siteIsPartOfOperation(alone), false);
+  // A program that also runs elsewhere stays out of reach as a whole.
+  const shared = leads(false);
+  assert.equal(shared.operationId, OP);
+  assert.equal(shared.siteRunsOperation, false);
+  assert.equal(siteIsPartOfOperation(shared), true);
+  // Without a chosen program there is no whole program to work on.
+  const several = principal([
+    {
+      ...row('site_leader', { operation: OP, site: SITE }),
+      site_runs_operation: true,
+    },
+    {
+      ...row('site_leader', { operation: OTHER_OP, site: SITE }),
+      site_runs_operation: true,
+    },
+  ]).workspace;
+  assert.equal(several.operationId, null);
+  assert.equal(siteIsPartOfOperation(several), true);
+});
+
+void test('programs at a led site are listed only once leaders may work in them', async () => {
+  const read = async (permission: string) => {
+    const asked: string[] = [];
+    const led: WorkspaceRow = {
+      ...row('site_leader', { site: SITE }),
+      permission_code: permission,
+    };
+    const sql: Pick<Sql, 'query'> = {
+      query: ((text: string) => {
+        asked.push(text);
+        return Promise.resolve({
+          rows: text.includes('site_leader_operations')
+            ? [
+                {
+                  site_id: SITE,
+                  operation_id: OP,
+                  operation_name: 'Synthetic operation',
+                  whole: true,
+                },
+              ]
+            : [led],
+        });
+      }) as Sql['query'],
+    };
+    const { rows } = await listActorWorkspaces(sql);
+    return { asked: asked.length, operations: rows.map((r) => r.operation_id) };
+  };
+  assert.deepEqual(await read('manage_organization'), {
+    asked: 1,
+    operations: [null],
+  });
+  assert.deepEqual(await read('write_enrollment'), {
+    asked: 2,
+    operations: [null, OP],
+  });
 });
 
 void test('an incidental site role does not make operation-wide staff site-scoped', () => {

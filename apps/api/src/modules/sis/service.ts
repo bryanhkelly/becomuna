@@ -2,6 +2,7 @@ import { verifiedChild } from '../../foundation/child-records.js';
 import { gradingSettingsOf } from '../../foundation/grading-settings.js';
 import {
   requireOperationWorkspace as requireOperation,
+  siteIsPartOfOperation,
   withAttributedPrincipal,
   withSessionPrincipal,
   withSessionSql,
@@ -36,7 +37,7 @@ function readsAsRecordsStaff(
   return (
     principal.representedPersonId === principal.actorPersonId &&
     workspace.state === 'resolved' &&
-    !workspace.siteScoped &&
+    !siteIsPartOfOperation(workspace) &&
     workspace.operationId === operationId &&
     workspace.operationIds.includes(operationId) &&
     workspace.capabilities.includes('read_academic_record')
@@ -208,7 +209,7 @@ export function createSisService(database: Database) {
         credential,
         false,
         async (sql, principal) => {
-          if (principal.workspace.siteScoped) {
+          if (siteIsPartOfOperation(principal.workspace)) {
             throw new ApiError(
               403,
               'forbidden',
@@ -512,7 +513,7 @@ export function createSisService(database: Database) {
                 'Select an operation.',
               );
             requireOperation(principal, query.operationId);
-            if (principal.workspace.siteScoped)
+            if (siteIsPartOfOperation(principal.workspace))
               throw new ApiError(
                 403,
                 'forbidden',
@@ -592,7 +593,7 @@ export function createSisService(database: Database) {
                 'Select an operation.',
               );
             requireOperation(principal, body.operationId);
-            if (principal.workspace.siteScoped)
+            if (siteIsPartOfOperation(principal.workspace))
               throw new ApiError(
                 403,
                 'forbidden',
@@ -628,7 +629,7 @@ export function createSisService(database: Database) {
         true,
         async (sql, principal) => {
           requireOperation(principal, query.operationId);
-          if (principal.workspace.siteScoped)
+          if (siteIsPartOfOperation(principal.workspace))
             throw new ApiError(
               403,
               'forbidden',
@@ -699,7 +700,7 @@ export function createSisService(database: Database) {
         false,
         async (sql, principal) => {
           requireOperation(principal, body.operationId);
-          if (principal.workspace.siteScoped) {
+          if (siteIsPartOfOperation(principal.workspace)) {
             throw new ApiError(
               403,
               'forbidden',
@@ -790,7 +791,7 @@ export function createSisService(database: Database) {
               );
             }
             requireOperation(principal, query.operationId);
-            if (principal.workspace.siteScoped) {
+            if (siteIsPartOfOperation(principal.workspace)) {
               throw new ApiError(
                 403,
                 'forbidden',
@@ -884,7 +885,7 @@ export function createSisService(database: Database) {
         async (sql, principal) => {
           requireOperation(principal, query.operationId);
           if (
-            principal.workspace.siteScoped ||
+            siteIsPartOfOperation(principal.workspace) ||
             !principal.workspace.capabilities.includes('read_attendance')
           ) {
             throw new ApiError(
@@ -937,7 +938,7 @@ export function createSisService(database: Database) {
         false,
         async (sql, principal) => {
           requireOperation(principal, body.operationId);
-          if (principal.workspace.siteScoped) {
+          if (siteIsPartOfOperation(principal.workspace)) {
             throw new ApiError(
               403,
               'forbidden',
@@ -1099,7 +1100,7 @@ export function createSisService(database: Database) {
         async (sql, principal) => {
           requireOperation(principal, query.operationId);
           if (
-            principal.workspace.siteScoped ||
+            siteIsPartOfOperation(principal.workspace) ||
             (principal.workspace.operationId &&
               principal.workspace.operationId !== query.operationId)
           )
@@ -1162,7 +1163,7 @@ export function createSisService(database: Database) {
         async (sql, principal) => {
           requireOperation(principal, body.operationId);
           if (
-            principal.workspace.siteScoped ||
+            siteIsPartOfOperation(principal.workspace) ||
             (principal.workspace.operationId &&
               principal.workspace.operationId !== body.operationId)
           )
@@ -1213,7 +1214,7 @@ export function createSisService(database: Database) {
         async (sql, principal) => {
           requireOperation(principal, query.operationId);
           if (
-            principal.workspace.siteScoped ||
+            siteIsPartOfOperation(principal.workspace) ||
             (principal.workspace.operationId &&
               principal.workspace.operationId !== query.operationId)
           )
@@ -1258,7 +1259,7 @@ export function createSisService(database: Database) {
         async (sql, principal) => {
           requireOperation(principal, body.operationId);
           if (
-            principal.workspace.siteScoped ||
+            siteIsPartOfOperation(principal.workspace) ||
             (principal.workspace.operationId &&
               principal.workspace.operationId !== body.operationId)
           )
@@ -1296,7 +1297,7 @@ export function createSisService(database: Database) {
         async (sql, principal) => {
           requireOperation(principal, query.operationId);
           if (
-            principal.workspace.siteScoped ||
+            siteIsPartOfOperation(principal.workspace) ||
             (principal.workspace.operationId &&
               principal.workspace.operationId !== query.operationId)
           )
@@ -1342,7 +1343,7 @@ export function createSisService(database: Database) {
         async (sql, principal) => {
           requireOperation(principal, body.operationId);
           if (
-            principal.workspace.siteScoped ||
+            siteIsPartOfOperation(principal.workspace) ||
             (principal.workspace.operationId &&
               principal.workspace.operationId !== body.operationId)
           )
@@ -1381,7 +1382,7 @@ export function createSisService(database: Database) {
         async (sql, principal) => {
           requireOperation(principal, query.operationId);
           if (
-            principal.workspace.siteScoped ||
+            siteIsPartOfOperation(principal.workspace) ||
             (principal.workspace.operationId &&
               principal.workspace.operationId !== query.operationId)
           ) {
@@ -1431,7 +1432,7 @@ export function createSisService(database: Database) {
         async (sql, principal) => {
           requireOperation(principal, body.operationId);
           if (
-            principal.workspace.siteScoped ||
+            siteIsPartOfOperation(principal.workspace) ||
             (principal.workspace.operationId &&
               principal.workspace.operationId !== body.operationId)
           ) {
@@ -1503,7 +1504,7 @@ export function createSisService(database: Database) {
           if (!child) requireOperation(principal, operationId);
           if (
             !child &&
-            (principal.workspace.siteScoped ||
+            (siteIsPartOfOperation(principal.workspace) ||
               (principal.workspace.operationId &&
                 principal.workspace.operationId !== operationId))
           ) {

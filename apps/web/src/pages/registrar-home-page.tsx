@@ -26,6 +26,7 @@ import { isPersonalContext } from '../lib/personal-context.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { summarizeWork } from '../lib/work-items.js';
 import { useWorkItems } from '../lib/work-item-queries.js';
+import { siteIsPartOfProgram } from '../lib/workspace-reach.js';
 
 /** A registrar's Home: what needs them, today, then applications to review. */
 export function RegistrarHomePage() {
@@ -36,7 +37,7 @@ export function RegistrarHomePage() {
     session?.workspace.capabilities.includes(capability) === true;
   const own = Boolean(operationId) && isPersonalContext(session);
   const reviews =
-    own && !session?.workspace.siteScoped && can('write_enrollment');
+    own && !siteIsPartOfProgram(session?.workspace) && can('write_enrollment');
   const queue = useRegistrarAdmissionQueue(operationId, null, reviews);
   const work = useWorkItems();
   const personal = usePersonalTasks();
