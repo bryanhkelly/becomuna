@@ -4,7 +4,7 @@ My Learning now tells an adult learner what to do next, what is overdue, where t
 
 ## Meaningful changes
 
-- **One read.** `GET /api/v1/me/learning` (`getMyLearning`) returns the signed-in person's classes, next step, open work, next sessions, valid awards and confirmed learning time at every school. Lists that are cut short come with their totals, and the page says so. It replaces the SDK helper `loadMyLearning`, which made one request and then two for each class.
+- **One read.** `GET /api/v1/me/learning` (`getMyLearning`) returns the signed-in person's classes, next step, open work, next sessions, valid awards and confirmed learning time at every school. Lists that are cut short come with their totals, and the page says so. It replaces the SDK helper `loadMyLearning`, which made one request and then two for each class. Its tests in `packages/sdk/tests/personal-learning.test.ts` covered only that helper and went with it.
 - **Where they stopped.** Nothing recorded this before. `PUT /api/v1/classes/{classId}/learning-position` (`saveMyLearningPosition`) keeps the last lesson activity and assignment a learner opened in a class. Only they can read it, and it is not evidence of study.
 - **The page.** The first card opens that activity or assignment in one press and names the next due date. Late work is named above the sections. The overview lists work, sessions, programs, and what was finished and earned. Program progress still comes only from `listMyProgramPathways`.
 - **On a phone** a resumed lesson is brought into view; it was below the class header and outline.

@@ -6,7 +6,6 @@ import {
   loadDependentGrades,
   loadGuardianWorkspace,
   loadLearnerClasswork,
-  loadMyLearning,
   loadPersonalCalendar,
   loadTeacherReviewQueue,
   type BecomunaClientOptions,
@@ -15,14 +14,12 @@ import {
 const organizationId = '11111111-1111-4111-8111-111111111111';
 const classId = '22222222-2222-4222-8222-222222222222';
 const learnerId = '33333333-3333-4333-8333-333333333333';
-const workspace = { organizationId };
 const input = { organizationId, classId };
 
 const loaders: Record<
   string,
   (options: BecomunaClientOptions) => Promise<unknown>
 > = {
-  learning: (options) => loadMyLearning(options, workspace),
   calendar: (options) =>
     loadPersonalCalendar(
       options,
