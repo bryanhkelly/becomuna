@@ -8,6 +8,7 @@ import type {
   CredentialRevocationDraft,
   CredentialVersionChoiceDraft,
 } from '@becomuna/brentwood/pages';
+import { awardDate } from '../lib/credential-sharing.js';
 import { useState, type ComponentProps } from 'react';
 import {
   choiceError,
@@ -101,7 +102,7 @@ function issuanceRow(row: CredentialIssuance): CredentialIssuanceRow {
     title: row.title,
     issued:
       'issuedAt' in row
-        ? formatDate(row.issuedAt, { empty: 'Not recorded' })
+        ? awardDate(row.issuedAt, row.timeZone)
         : 'Not recorded',
     history: row.revokedAt ? 'Revoked' : row.replaced ? 'Replaced' : 'Issued',
   };

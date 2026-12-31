@@ -113,3 +113,13 @@ void test('a logo is placed in the page, and only a printable PNG or JPEG is one
   );
   assert.ok(!certificateMarkup(award).includes('<img'));
 });
+
+void test('an award prints the day at its school', () => {
+  const late = { ...award, issued_at: new Date('2027-03-16T03:30:00.000Z') };
+  assert.match(
+    certificateMarkup({ ...late, time_zone: 'America/Los_Angeles' }),
+    /March 15, 2027/,
+  );
+  // Records made before the zone was kept print as they always did.
+  assert.match(certificateMarkup(late), /March 16, 2027/);
+});

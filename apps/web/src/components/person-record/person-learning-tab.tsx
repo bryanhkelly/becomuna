@@ -1,3 +1,4 @@
+import { awardDate } from '../../lib/credential-sharing.js';
 import {
   Button,
   Notice,
@@ -600,12 +601,12 @@ function LearnerAccounts({
                 <RecordRow
                   key={item.issuanceId}
                   title={item.title}
-                  lead={formatDate(item.issuedAt)}
+                  lead={awardDate(item.issuedAt, item.timeZone)}
                   detail={
                     item.revokedAt
-                      ? `Revoked ${formatDate(item.revokedAt)}`
+                      ? `Revoked ${awardDate(item.revokedAt, item.timeZone)}`
                       : item.expiresAt
-                        ? `Expires ${formatDate(item.expiresAt)}`
+                        ? `Expires ${awardDate(item.expiresAt, item.timeZone)}`
                         : `Verification code ${item.verificationCode}`
                   }
                   status={

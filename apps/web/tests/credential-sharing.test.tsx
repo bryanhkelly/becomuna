@@ -47,6 +47,7 @@ const award = {
   recipientName: null,
   issuedAt: '2026-12-31T23:30:00.000Z',
   expiresAt: '2028-01-01T00:00:00.000Z',
+  timeZone: 'UTC',
   status: 'current',
   summary: null,
   criteria: null,
@@ -90,9 +91,24 @@ void test('an award links to its public page and fills in the LinkedIn form', ()
   });
 });
 
-void test('an award date is the day its certificate prints, in any time zone', () => {
-  assert.match(awardDate('2027-06-30T23:59:59.000Z'), /30/);
-  assert.equal(awardDate(null), 'Not recorded');
+void test('an award date is the day at its school, as on the certificate', () => {
+  const late = '2027-03-16T03:30:00.000Z';
+  assert.match(awardDate(late, 'America/Los_Angeles'), /15/);
+  // Without a known school zone, the day the older certificates print.
+  assert.match(awardDate(late, null), /16/);
+  assert.equal(awardDate(null, null), 'Not recorded');
+  const link = new URL(
+    linkedInUrl(
+      {
+        ...award,
+        issuedAt: '2027-02-01T04:00:00.000Z',
+        timeZone: 'America/Los_Angeles',
+      },
+      'https://learn.example.org/verify/a',
+      'a',
+    ),
+  );
+  assert.equal(link.searchParams.get('issueMonth'), '1');
 });
 
 void test('the public page says how an award stands, and names nobody unasked', async () => {

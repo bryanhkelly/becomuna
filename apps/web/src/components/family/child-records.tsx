@@ -194,8 +194,10 @@ function Credentials({
               detail={[
                 item.classTitle,
                 item.skills.length ? item.skills.join(', ') : null,
-                `Issued ${awardDate(item.issuedAt)}`,
-                item.expiresAt ? `Expires ${awardDate(item.expiresAt)}` : null,
+                `Issued ${awardDate(item.issuedAt, item.timeZone)}`,
+                item.expiresAt
+                  ? `Expires ${awardDate(item.expiresAt, item.timeZone)}`
+                  : null,
                 item.verificationCode
                   ? item.showsName
                     ? 'Public page shows the name'
