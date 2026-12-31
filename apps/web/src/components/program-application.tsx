@@ -13,6 +13,7 @@ import type {
 } from '@becomuna/brentwood/pages';
 import type { ComponentProps } from 'react';
 import { Link } from 'react-router-dom';
+import { meetingLine } from '../lib/class-meetings.js';
 import { formatDate } from '../lib/format.js';
 import { deadlineText, opensLater } from '../lib/registration-dates.js';
 import type { loadDeployment } from '../lib/learner-data.js';
@@ -123,6 +124,7 @@ export function programApplicationPage(
               <RecordRow
                 key={item.id}
                 title={item.title}
+                detail={meetingLine(item.deliveryMode, item.meetings)}
                 status={
                   <Button asChild size="sm" variant="secondary">
                     <Link

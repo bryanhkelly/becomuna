@@ -14,6 +14,8 @@ import {
   programName,
 } from '../components/program-application.js';
 import { PurchaseState } from '../components/purchase-state.js';
+import { meetingLine } from '../lib/class-meetings.js';
+import { codeLabel } from '../lib/format.js';
 import { loadDeployment } from '../lib/learner-data.js';
 import { queryView } from '../lib/page-state.js';
 import { useSdkQuery } from '../lib/query.js';
@@ -78,8 +80,9 @@ export function DiscoveryDetailPage() {
     classes: data.classes.map((item) => ({
       id: item.id,
       title: item.title,
-      state: item.state,
-      deliveryMode: item.deliveryMode,
+      state: item.state === 'active' ? 'Open' : codeLabel(item.state),
+      // The page has no place of its own for when and where a class meets.
+      deliveryMode: meetingLine(item.deliveryMode, item.meetings),
       sessionCount: item.sessionCount,
       capacity: item.capacity,
       registrationHref: learningDestination(`/register/${item.id}`, context),

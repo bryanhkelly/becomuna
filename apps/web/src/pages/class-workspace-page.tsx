@@ -1,3 +1,4 @@
+import { learnerClassLine } from '../lib/class-meetings.js';
 import { lessonPlace } from '../lib/lesson-place.js';
 import { useAddressName } from '../lib/use-address-name.js';
 import { InternalMessagesPanel } from '../components/internal-messages-panel.js';
@@ -355,8 +356,10 @@ export function ClassWorkspacePage() {
             : {
                 kind: 'ready',
                 title: workspace.data.registration.title || 'Class workspace',
-                description:
-                  'Details, pinned curriculum, schedule, learner work, and released outcomes in one Class experience.',
+                description: learnerClassLine(
+                  workspace.data.registration.deliveryMode,
+                  workspace.data.registration.meetings,
+                ),
                 instructors: [],
                 activities: [],
                 tabs,

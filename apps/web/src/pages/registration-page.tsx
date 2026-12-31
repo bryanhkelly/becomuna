@@ -33,7 +33,8 @@ import {
 } from '../lib/registration-state.js';
 import { useSession } from '../lib/session.js';
 import { useEnrollmentApplicants } from '../lib/use-enrollment-applicants.js';
-import { codeLabel, formatDateTime } from '../lib/format.js';
+import { meetingFacts } from '../lib/class-meetings.js';
+import { formatDateTime } from '../lib/format.js';
 import {
   deadlineText,
   openDatesText,
@@ -700,7 +701,11 @@ function RegistrationJourney({ classId }: { classId: string }) {
                 data: {
                   title: summary.title || 'Check registration',
                   subtitle:
-                    'Choose who is attending, review requirements, and confirm participation.',
+                    'Check when and where it meets, choose who is attending, and register.',
+                  metadata: meetingFacts(
+                    summary.deliveryMode,
+                    summary.meetings,
+                  ),
                   status: activePlacement
                     ? { label: 'Enrolled', tone: 'success' }
                     : pendingPlacement
@@ -709,13 +714,12 @@ function RegistrationJourney({ classId }: { classId: string }) {
                         ? { label: 'Registration open', tone: 'info' }
                         : { label: 'Registration not open', tone: 'neutral' },
                   availability: [
-                    { label: 'Class state', value: codeLabel(summary.state) },
                     {
                       label: 'Registration',
                       value: registrationOpen ? 'Open' : 'Not open',
                     },
                     {
-                      label: 'Audience',
+                      label: 'Who can join',
                       value:
                         summary.audience === 'open'
                           ? 'Anyone'
@@ -726,20 +730,14 @@ function RegistrationJourney({ classId }: { classId: string }) {
                               : 'Not set',
                     },
                     {
-                      label: 'Remaining',
+                      label: 'Places left',
                       value: summary.remaining ?? 'Not limited',
                     },
-                    { label: 'Occupied', value: summary.occupied },
-                    { label: 'Held', value: summary.held },
                     {
-                      label: 'Credit eligibility',
-                      value: summary.creditEligible ? 'Eligible' : 'Noncredit',
-                    },
-                    {
-                      label: 'Entitlement',
-                      value: summary.entitlementRequired
-                        ? 'Required'
-                        : 'Not required',
+                      label: 'Credit',
+                      value: summary.creditEligible
+                        ? 'You can earn credit'
+                        : 'No credit',
                     },
                   ],
                   participant,
