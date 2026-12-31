@@ -92,7 +92,7 @@
     },
     "discovery-detail-page.tsx": {
       "status": "canonical",
-      "brentwood": "DiscoveryDetailPage"
+      "brentwood": ["DiscoveryDetailPage", "ClassRegistrationPage"]
     },
     "discovery-page.tsx": {
       "status": "canonical",
@@ -293,10 +293,6 @@
     "learning-school-page.tsx": {
       "status": "canonical",
       "brentwood": "MyLearningPage"
-    },
-    "program-application-page.tsx": {
-      "status": "canonical",
-      "brentwood": "ClassRegistrationPage"
     },
     "registration-page.tsx": {
       "status": "canonical",

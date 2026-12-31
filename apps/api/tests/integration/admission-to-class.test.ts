@@ -575,6 +575,74 @@ void test(
       );
       as(maya);
       assert.equal((await end()).response.status, 404);
+
+      // The registrar enrolls her in another class with the same offer.
+      as(founder);
+      const evening = await client.POST('/api/v1/classes', {
+        headers,
+        body: {
+          deploymentId,
+          title: 'Evening group',
+          deliveryMode: 'self_paced',
+          sessionCount: 0,
+          startsAt: new Date(Date.now() - 86_400_000).toISOString(),
+          endsAt: new Date(Date.now() + 40 * 86_400_000).toISOString(),
+          idempotencyKey: 'evening-class',
+        },
+      });
+      const eveningId = evening.data?.classId ?? '';
+      const invited = await client.POST(
+        '/api/v1/classes/{classId}/registration',
+        {
+          headers,
+          params: { path: { classId: eveningId } },
+          body: {
+            open: true,
+            audience: 'invited',
+            idempotencyKey: 'evening-registration',
+          },
+        },
+      );
+      assert.equal(invited.response.status, 200, JSON.stringify(invited.error));
+      as(registrar);
+      const returned = await client.POST('/api/v1/class-enrollments', {
+        body: {
+          personId: mayaId,
+          classId: eveningId,
+          creditMode: 'noncredit',
+          admissionOfferId: mayaOffer,
+          idempotencyKey: 'maya-returns',
+        },
+      });
+      assert.equal(
+        returned.response.status,
+        200,
+        JSON.stringify(returned.error),
+      );
+
+      // Noor starts next month: her offer waits for her, without a class.
+      const offerDeferred = await client.POST('/api/v1/enrollment-deferrals', {
+        body: {
+          offerId: noorOffer,
+          returnOn: inDays(30),
+          reason: 'Starts after a trip.',
+          idempotencyKey: 'noor-defers',
+        },
+      });
+      assert.equal(
+        offerDeferred.response.status,
+        200,
+        JSON.stringify(offerDeferred.error),
+      );
+      assert.deepEqual(
+        (await progress()).data?.stopped.map((item) => item.reason),
+        ['deferred', 'class_not_met'],
+      );
+      anyone();
+      assert.equal(
+        (await client.GET('/api/v1/me/enrollment-deferrals')).response.status,
+        401,
+      );
     } finally {
       await api.close();
     }
