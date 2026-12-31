@@ -186,9 +186,8 @@ BEGIN
  OR EXISTS(SELECT 1 FROM session_device_connections WHERE run_id=run_a)
  OR EXISTS(SELECT 1 FROM daily_attendance WHERE enrollment_id=en_a)
  THEN RAISE EXCEPTION 'independent verification persistence or separation failed'; END IF;
- -- The grant and the site role add nothing for whoever leads the session.
+ -- The site role adds nothing for whoever leads the session.
  UPDATE role_assignments SET revoked_at=now() WHERE id=site_assignment;
- UPDATE individual_access_grants SET revoked_at=now(),revoked_by=a WHERE id=grant_a;
  SET LOCAL ROLE becomuna_app;
  IF (SELECT count(*) FROM becomuna_auth.site_session_attendance_roster(op,site,day,100,NULL) r
    WHERE r.participant_id IN(participant_a,participant_b) AND r.can_record)<>2

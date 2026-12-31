@@ -28,7 +28,7 @@ DECLARE
  cal uuid:=gen_random_uuid(); staff uuid:=gen_random_uuid(); teacher uuid:=gen_random_uuid(); learner uuid:=gen_random_uuid();
  dep uuid:=gen_random_uuid(); role_key uuid:=gen_random_uuid(); perm_key uuid; scope_ref uuid:=gen_random_uuid();
  acct uuid:=gen_random_uuid(); self_grant uuid:=gen_random_uuid(); sid uuid:=gen_random_uuid(); digest text:='class-dates-'||staff::text;
- cls uuid:=gen_random_uuid(); offering uuid; evenings uuid:=gen_random_uuid(); course uuid:=gen_random_uuid();
+ cls uuid:=gen_random_uuid(); offering uuid; file uuid:=gen_random_uuid(); imp uuid:=gen_random_uuid(); evenings uuid:=gen_random_uuid(); course uuid:=gen_random_uuid();
  version uuid:=gen_random_uuid(); unit uuid:=gen_random_uuid(); lesson uuid[]:=ARRAY[gen_random_uuid(),gen_random_uuid(),gen_random_uuid()];
  adoption uuid:=gen_random_uuid(); enrolled uuid:=gen_random_uuid(); other_event uuid:=gen_random_uuid(); second_seat uuid:=gen_random_uuid();
  pattern uuid:=gen_random_uuid(); z text:='America/Los_Angeles'; slots jsonb; asked jsonb; moves jsonb; found text; n integer; first_id uuid; row record;
@@ -75,9 +75,15 @@ BEGIN
   (evenings,'s1',1,'Air and health',90),(evenings,'s2',2,'The index',90),(evenings,'s3',3,'Smoke days',60),(evenings,'s4',4,'Sharing',60)
   RETURNING id,key)
  INSERT INTO course_plan_session_lessons(session_id,lesson_id,position)
- SELECT p.id,lesson[l.lesson],l.position FROM planned p
- JOIN (VALUES('s1',1,1),('s2',2,1),('s3',3,1),('s3',2,2)) l(key,lesson,position) USING(key);
+ SELECT p.id,lesson[l.nth],l.place FROM planned p
+ JOIN (VALUES('s1',1,1),('s2',2,1),('s3',3,1),('s3',2,2)) l(key,nth,place) USING(key);
  UPDATE course_versions SET state='published' WHERE id=version;
+ INSERT INTO assets(id,owner_id,storage_key,mime_type,digest,rights_state) VALUES(file,org,'synthetic/plan','application/json','plan','approved');
+ INSERT INTO curriculum_imports(id,owner_id,source_asset_id,format,source_system,digest,state,report)
+ VALUES(imp,org,file,'curriculum-plan/v1','synthetic','plan','imported','{}');
+ INSERT INTO curriculum_external_refs(id,import_id,external_key,course_version_id) VALUES(gen_random_uuid(),imp,'courses/course',version);
+ INSERT INTO curriculum_external_refs(id,import_id,external_key,lesson_id)
+ SELECT gen_random_uuid(),imp,'courses/course/units/one/lessons/l'||k,lesson[k] FROM generate_series(1,3) k;
  INSERT INTO course_adoptions(id,operation_id,course_version_id,approved_by,valid_from) VALUES(adoption,op,version,staff,now()-interval '1 day');
  INSERT INTO class_curriculum_adoptions(id,class_id,adoption_id,valid_from) VALUES(gen_random_uuid(),cls,adoption,now()-interval '1 day');
 
