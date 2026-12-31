@@ -451,6 +451,7 @@ function Sales({ organizationId, access }: HubProps) {
       <CurriculumPurchasesPanel
         organizationId={organizationId}
         side="seller"
+        canReadPayments={access.readFinance}
         canAct={access.writeFinance}
       />
       <CurriculumSupplierPayablesPanel

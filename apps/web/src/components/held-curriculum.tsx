@@ -115,6 +115,7 @@ export function HeldCurriculum({
         <CurriculumPurchasesPanel
           organizationId={organizationId}
           side="buyer"
+          canReadPayments={access.readFinance}
           canAct={access.writeFinance}
           {...(access.writeFinance
             ? {

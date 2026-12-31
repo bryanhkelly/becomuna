@@ -2952,6 +2952,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0289-institution-time-zones and recorded its artifact checksum",
       "skippedMessage": "skipped 0289-institution-time-zones; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0290-curriculum-purchase-refunds",
+      "sql": "0290-curriculum-purchase-refunds.sql",
+      "modelSha256": "384c0dde34fb2afb161f6c456ca81f7c5208de05ecc914a02c92378660996612",
+      "schemaSha256": "86cd00749b7334048dddca0a28a7bd1d28a9911b263cccf369782ad1f1e4dc89",
+      "artifact": "../forward/0290-curriculum-purchase-refunds.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0290-curriculum-purchase-refunds and recorded its artifact checksum",
+      "skippedMessage": "skipped 0290-curriculum-purchase-refunds; recorded checksum matches the forward artifact"
     }
   ]
 }

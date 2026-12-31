@@ -4094,20 +4094,24 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
       );
       assert.equal(approvedPayable.data?.state, 'approved');
       const refund = async (amount: number, key: string) => {
-        const refundId = randomUUID();
-        // Labelled prerequisite: finance can request a refund of a person's
-        // purchase, but no operation requests one of an organization's.
-        adminPsql(
-          DATABASE,
-          `INSERT INTO refunds(id,payment_id,external_id,amount,state,occurred_at)
-             VALUES('${refundId}','${paymentId}','becomuna:${refundId}',${amount},'pending',now());`,
+        const requested = await client.POST(
+          '/api/v1/organizations/{organizationId}/curriculum-purchases/{orderId}/refunds',
+          {
+            params: { path: { organizationId: distributor, ...paidOrderPath } },
+            headers: distributorHeaders,
+            body: { amount: String(amount), idempotencyKey: `${key}-request` },
+          },
         );
-        const reference = `re_ws06_${amount}`;
-        stripe.refunds.set(reference, {
-          refundId,
-          payment: paymentReference,
-          amount: amount * 100,
-        });
+        assert.equal(
+          requested.response.status,
+          200,
+          JSON.stringify(requested.error),
+        );
+        const refundId = text(requested.data, 'refundId');
+        const reference =
+          [...stripe.refunds].find(
+            ([, sent]) => sent.refundId === refundId,
+          )?.[0] ?? '';
         assert.equal(
           await deliver(
             signedRefundEvent(`evt_ws06_refund_${amount}`, reference, refundId),
