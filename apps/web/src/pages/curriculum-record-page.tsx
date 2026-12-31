@@ -17,6 +17,7 @@ import {
   type CurriculumStepTarget,
   type CurriculumVersionStep,
 } from '../components/curriculum-version-actions.js';
+import { CurriculumRevisionDrawer } from '../components/curriculum-revision.js';
 import { LessonContentDrawer } from '../components/lesson-content.js';
 import { historyTab } from '../components/record-history.js';
 import { RelatedRecords } from '../components/related-records.js';
@@ -104,6 +105,10 @@ export function CurriculumRecordPage() {
   const record = query.data;
   const { session, operationId } = useScopedSdk();
   const [writing, setWriting] = useState<{
+    courseVersionId: string;
+    revision: number;
+  } | null>(null);
+  const [revising, setRevising] = useState<{
     courseVersionId: string;
     revision: number;
   } | null>(null);
@@ -263,6 +268,19 @@ export function CurriculumRecordPage() {
                   if (version) setWriting(version);
                 },
               },
+              {
+                id: 'revise',
+                label: 'Start a new version',
+                // From the newest version, once it is published.
+                allowed: (row: { id: string }) =>
+                  manages &&
+                  row.id === latest?.courseVersionId &&
+                  latest.state !== 'draft',
+                onClick: (row: { id: string }) => {
+                  const version = versionOf(row.id);
+                  if (version) setRevising(version);
+                },
+              },
               versionStep(
                 'review',
                 'Record a review',
@@ -344,6 +362,15 @@ export function CurriculumRecordPage() {
         }
       />
       <LessonContentDrawer version={writing} onClose={() => setWriting(null)} />
+      <CurriculumRevisionDrawer
+        version={revising}
+        onClose={() => setRevising(null)}
+        refresh={[query.refetch, measures.refetch]}
+        onWriteLessons={(version) => {
+          setRevising(null);
+          setWriting(version);
+        }}
+      />
       <CurriculumVersionStepDrawer
         target={target}
         onClose={() => setTarget(null)}

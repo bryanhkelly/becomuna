@@ -1,6 +1,34 @@
-type Activity = { title: string; kind: string; assetId?: string };
-type Lesson = { title: string; activities: Activity[] };
-type Unit = { title: string; lessons: Lesson[] };
+/** The kinds a curriculum can hold. */
+export const activityKinds = [
+  'reading',
+  'video',
+  'exercise',
+  'discussion',
+  'project',
+  'practice',
+  'other',
+] as const;
+type ActivityKind = (typeof activityKinds)[number];
+
+/** A kind the database holds; anything else could never have been saved. */
+export function activityKind(value: string): ActivityKind {
+  const kind = activityKinds.find((known) => known === value);
+  if (!kind) throw new Error('Choose what kind of activity it is.');
+  return kind;
+}
+
+type Activity = {
+  title: string;
+  kind: ActivityKind;
+  assetId?: string;
+  fromActivityId?: string;
+};
+type Lesson = {
+  title: string;
+  activities: Activity[];
+  fromLessonId?: string;
+};
+export type CurriculumUnit = { title: string; lessons: Lesson[] };
 
 function object(value: unknown, label: string): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
@@ -23,7 +51,13 @@ function nonempty(value: unknown, label: string): unknown[] {
   return value;
 }
 
-export function parseCurriculumUnits(input: string): Unit[] {
+/** The lesson or activity of the earlier version this one continues. */
+const kept = <K extends string>(value: Record<string, unknown>, key: K) =>
+  (typeof value[key] === 'string' ? { [key]: value[key] } : {}) as Partial<
+    Record<K, string>
+  >;
+
+export function parseCurriculumUnits(input: string): CurriculumUnit[] {
   const parsed: unknown = JSON.parse(input);
   return nonempty(parsed, 'Units').map((value, index) => {
     const label = 'Unit ' + (index + 1);
@@ -36,6 +70,7 @@ export function parseCurriculumUnits(input: string): Unit[] {
           const lesson = object(value, label);
           return {
             title: requiredText(lesson['title'], label + ' title'),
+            ...kept(lesson, 'fromLessonId'),
             activities: nonempty(
               lesson['activities'],
               label + ' activities',
@@ -54,8 +89,11 @@ export function parseCurriculumUnits(input: string): Unit[] {
               }
               return {
                 title: requiredText(activity['title'], label + ' title'),
-                kind: requiredText(activity['kind'], label + ' kind'),
+                kind: activityKind(
+                  requiredText(activity['kind'], label + ' kind'),
+                ),
                 ...(typeof assetId === 'string' ? { assetId } : {}),
+                ...kept(activity, 'fromActivityId'),
               };
             }),
           };
@@ -64,3 +102,31 @@ export function parseCurriculumUnits(input: string): Unit[] {
     };
   });
 }
+
+/** What the next version starts with: everything, tied to what it was. */
+export const startingUnits = (
+  units: readonly {
+    title: string;
+    lessons: readonly {
+      lessonId: string;
+      title: string;
+      activities: readonly {
+        activityId: string;
+        title: string;
+        kind: string;
+      }[];
+    }[];
+  }[],
+): CurriculumUnit[] =>
+  units.map((unit) => ({
+    title: unit.title,
+    lessons: unit.lessons.map(({ lessonId, title, activities }) => ({
+      fromLessonId: lessonId,
+      title,
+      activities: activities.map(({ activityId, title, kind }) => ({
+        fromActivityId: activityId,
+        title,
+        kind: activityKind(kind),
+      })),
+    })),
+  }));

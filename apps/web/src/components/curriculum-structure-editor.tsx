@@ -1,20 +1,19 @@
 import { Button, Input, Select } from '@becomuna/brentwood';
+import { activityKinds } from '../lib/curriculum-input.js';
 import { readableCode } from '../lib/person-record.js';
 
-type Activity = { title: string; kind: string; assetId?: string };
-type Lesson = { title: string; activities: Activity[] };
+type Activity = {
+  title: string;
+  kind: string;
+  assetId?: string;
+  fromActivityId?: string;
+};
+type Lesson = {
+  title: string;
+  activities: Activity[];
+  fromLessonId?: string;
+};
 type Unit = { title: string; lessons: Lesson[] };
-
-/** The kinds a curriculum can hold. */
-const activityKinds = [
-  'reading',
-  'video',
-  'exercise',
-  'discussion',
-  'project',
-  'practice',
-  'other',
-] as const;
 
 const activity = (): Activity => ({ title: '', kind: 'reading' });
 const lesson = (): Lesson => ({ title: '', activities: [activity()] });
@@ -25,11 +24,14 @@ export function CurriculumStructureEditor({
   value,
   onChange,
   disabled,
+  keepsFiles = false,
 }: {
   id: string;
   value: string;
   onChange: (value: string) => void;
   disabled: boolean;
+  /** A next version: files stay with their activities. */
+  keepsFiles?: boolean;
 }) {
   const units = JSON.parse(value) as Unit[];
 
@@ -106,22 +108,24 @@ export function CurriculumStructureEditor({
                       ))}
                     </Select>
                   </label>
-                  <label>
-                    File reference (optional)
-                    <Input
-                      value={entry.assetId || ''}
-                      onChange={(event) =>
-                        edit((draft) => {
-                          const next = draft[u]!.lessons[l]!.activities[a]!;
-                          if (event.target.value) {
-                            next.assetId = event.target.value;
-                          } else {
-                            delete next.assetId;
-                          }
-                        })
-                      }
-                    />
-                  </label>
+                  {keepsFiles ? null : (
+                    <label>
+                      File reference (optional)
+                      <Input
+                        value={entry.assetId || ''}
+                        onChange={(event) =>
+                          edit((draft) => {
+                            const next = draft[u]!.lessons[l]!.activities[a]!;
+                            if (event.target.value) {
+                              next.assetId = event.target.value;
+                            } else {
+                              delete next.assetId;
+                            }
+                          })
+                        }
+                      />
+                    </label>
+                  )}
                   <Button
                     type="button"
                     variant="outline"
