@@ -27,5 +27,9 @@ export async function runScheduledReminders(
     assert.deepEqual(failures, []);
   } finally {
     await worker.close();
+    // Migrations refuse a login that keeps this role.
+    database.admin(
+      `REVOKE becomuna_communications_worker FROM becomuna_api_runtime`,
+    );
   }
 }

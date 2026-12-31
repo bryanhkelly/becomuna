@@ -5,8 +5,10 @@ import {
   type RosterRow,
 } from './assessment-administration-access.js';
 import { AssessmentAdministrationCreate } from './assessment-administration-create.js';
-import { AssessmentFormAuthoring } from './assessment-form-authoring.js';
-import { AssessmentItemAuthoring } from './assessment-item-authoring.js';
+import {
+  AssessmentFormAuthoring,
+  AssessmentItemAuthoring,
+} from './class-tab-panels.js';
 import { PlannedAssessments } from './class-planned-work.js';
 import { AssessmentResultGovernance } from './assessment-result-governance.js';
 import { CopyTextButton } from './share-actions.js';

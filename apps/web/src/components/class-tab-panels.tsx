@@ -17,6 +17,16 @@ const Assessments = lazy(() =>
     default: module.ClassAssessmentsTab,
   })),
 );
+const FormAuthoring = lazy(() =>
+  import('./assessment-form-authoring.js').then((module) => ({
+    default: module.AssessmentFormAuthoring,
+  })),
+);
+const ItemAuthoring = lazy(() =>
+  import('./assessment-item-authoring.js').then((module) => ({
+    default: module.AssessmentItemAuthoring,
+  })),
+);
 const LessonGuides = lazy(() =>
   import('./lesson-content.js').then((module) => ({
     default: module.ClassLessonGuides,
@@ -48,4 +58,12 @@ export const ClassAssessmentsTab = whenShown(
 export const ClassLessonGuides = whenShown(
   LessonGuides,
   'Loading lesson guides…',
+);
+export const AssessmentFormAuthoring = whenShown(
+  FormAuthoring,
+  'Loading assessment forms…',
+);
+export const AssessmentItemAuthoring = whenShown(
+  ItemAuthoring,
+  'Loading questions…',
 );
