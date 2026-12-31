@@ -186,6 +186,11 @@ function SiteRoster({
       ),
     },
     {
+      id: 'reason',
+      title: 'Why they were away',
+      render: (row) => row.reason ?? '—',
+    },
+    {
       id: 'desk',
       title: 'Front desk',
       render: (row) => (row.desk ? deskNote(row.desk) : '—'),
@@ -276,8 +281,10 @@ function SiteRoster({
               {
                 name: 'explanation',
                 label: 'Why they were away',
-                description: 'Needed for an absence, excused or not.',
+                description:
+                  'Needed for an absence, excused or not. Whoever takes or reads this attendance can see it, so leave out health details.',
                 type: 'textarea',
+                ...(selected.reason ? { initialValue: selected.reason } : {}),
               },
             ]}
             submitLabel="Save attendance decision"
