@@ -1,6 +1,6 @@
 # Institution, site, event and reader time zones
 
-Dates, times and deadlines now follow one written rule for whose clock decides. Migration `0286-institution-time-zones`, not applied to primary.
+Dates, times and deadlines now follow one written rule for whose clock decides. Migration `0287-institution-time-zones`, not applied to primary.
 
 ## Meaningful changes
 
@@ -12,14 +12,14 @@ Dates, times and deadlines now follow one written rule for whose clock decides. 
 
 ## Verification
 
-On the merge with `0285-curriculum-planned-work`:
+On the merge with `0286-finish-launch-and-retire-room`:
 
-- Passed: formatting and lint on changed files, typecheck, `sdk:prepare`, `db:verify`, `db:apply`, `migrations:check`, `architecture:check`, `features:check`, `brentwood:check`, `brentwood:pages`, 770 web unit tests, 505 API unit tests and the whole scenario runner.
+- Passed: formatting and lint on changed files, typecheck, `sdk:prepare`, `db:verify`, `db:apply`, `migrations:check`, `architecture:check`, `features:check`, `brentwood:check`, `brentwood:pages`, 773 web unit tests, 505 API unit tests and the whole scenario runner.
 - `calendar-time.test.ts` covers days of 23 and 25 hours, skipped and repeated clock times with the moments PostgreSQL gives, clocks that change at midnight, classes in another region and day boundaries. Before the merge the web tests also ran on machines set to Tokyo and Honolulu; one older test assumed UTC and was corrected.
 - `scenarios/institution_time_zones.sql` covers the database rules, and `institution-time-zones.test.ts` the accepted and refused requests under the restricted role.
-- Integration files that use the changed functions passed one at a time: reference workflows, organization journeys, launch, school office, attendance letters, study groups, communications, program configuration and organization structure.
-- Before the merge, the forward file on the previous schema gave the same schema as a fresh build. The migration wrapper itself was not run.
-- `docs:check` reports one error: `STATE.json` must name `0287` as the next migration id. The coordinator changes that file.
+- Integration files that use the changed functions passed one at a time: launch, launch and room actions, organization journeys and reference workflows. School office, attendance letters, study groups, communications, program configuration and organization structure passed on the earlier merge with `0285-curriculum-planned-work` and were not repeated.
+- The migration wrapper on the 0286 schema gave the same schema as a fresh build. It refuses to run without 0286 and refuses a second run.
+- `docs:check` reports one error: `STATE.json` must name `0288` as the next migration id. The coordinator changes that file.
 - Not run: the rest of the integration suite, the browser suite and the production build. Nobody has looked at the changed screens in a browser.
 
 ## Remaining work

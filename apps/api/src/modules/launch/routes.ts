@@ -149,6 +149,24 @@ export function registerLaunchRoutes(
       ),
   );
   app.post(
+    base + '/:launchId/completion',
+    {
+      schema: {
+        operationId: 'finishSiteLaunch',
+        tags,
+        security,
+        params: record(launchScope),
+        response: { 200: launch, ...errors },
+      },
+    },
+    (request) =>
+      service.finishLaunch(
+        bearerCredential(request.headers.authorization),
+        request.params,
+        request.params.launchId,
+      ),
+  );
+  app.post(
     base + '/:launchId/tasks/:taskId/dependencies',
     {
       schema: {

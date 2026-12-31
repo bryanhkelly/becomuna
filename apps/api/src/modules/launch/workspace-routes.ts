@@ -280,7 +280,10 @@ export function registerLaunchWorkspaceRoutes(
         operationId: uuidSchema,
         siteId: uuidSchema,
       },
-      record({ launchId: nullable(uuidSchema) }),
+      record({
+        launchId: nullable(uuidSchema),
+        completedLaunchId: nullable(uuidSchema),
+      }),
     ),
     (request) => conversations.current(credential(request), request.params),
   );

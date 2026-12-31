@@ -55,7 +55,7 @@ Every time is stored as a moment. The question is whose clock turns it into a da
 - A clock time that is skipped in spring is read as if the clocks had not changed yet, one hour later. A clock time that comes twice in autumn is the second one. Screens and the database agree on both.
 - A program delivered in several regions has begun a day once any of its current sites has. Attendance for a day that has begun nowhere is refused, and nobody is counted as unmarked where it has not begun.
 
-One helper per layer: `lib/calendar-time.ts` in the web application, and `operation_local_date`, `operation_latest_date`, `event_time_zone` and `workspace_time_zone` in the database (migration `0286-institution-time-zones`, registered, not applied to primary). The session says its workspace's zone as `workspace.timeZone`, and calendar reads say each entry's as `timezone`.
+One helper per layer: `lib/calendar-time.ts` in the web application, and `operation_local_date`, `operation_latest_date`, `event_time_zone` and `workspace_time_zone` in the database (migration `0287-institution-time-zones`, registered, not applied to primary). The session says its workspace's zone as `workspace.timeZone`, and calendar reads say each entry's as `timezone`.
 
 ## Lifecycle
 

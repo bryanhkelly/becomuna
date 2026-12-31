@@ -26,10 +26,8 @@ Date: 2026-12-31. The product owner asked to replace fixtures in the remaining a
 
 ## Missing operations
 
-These writes stay because nothing in the product reaches the state.
+These writes stay because nothing in the product reaches the state. Two others, finishing a launch and retiring a room, were [built the same day](2026-12-31-finish-launch-and-retire-room.md).
 
-- Nothing finishes a launch, so a site never reads as launched (`my-sites`).
-- Nothing retires a room. A site with an active classroom cannot move online, so adding a classroom rules that out (`site-setup-details`).
 - An organization cannot author its own program blueprint, though programs can start from one (`program-configuration`).
 - No role a school can give only reads the catalog (`program-record-measures`).
 

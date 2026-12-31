@@ -34,6 +34,13 @@ export function findOpenLaunch(sql: Sql, scope: LaunchScope) {
   );
 }
 
+export function findCompletedLaunch(sql: Sql, scope: LaunchScope) {
+  return sql.query<{ launch_id: string | null }>(
+    'SELECT becomuna_auth.launch_find_completed($1,$2,$3) AS launch_id',
+    [scope.organizationId, scope.operationId, scope.siteId],
+  );
+}
+
 export function readSite(sql: Sql, scope: LaunchScope) {
   return sql.query<{ name: string; kind: 'physical' | 'virtual' }>(
     'SELECT name, kind FROM becomuna_auth.get_site($1, $2)',

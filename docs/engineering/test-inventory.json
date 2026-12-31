@@ -1280,6 +1280,11 @@
       "note": ""
     },
     {
+      "path": "apps/api/tests/integration/launch-and-room-actions.test.ts",
+      "layer": "api_integration",
+      "ownHarness": false
+    },
+    {
       "path": "apps/api/tests/integration/launch-workflows.test.ts",
       "layer": "business_workflow",
       "rawWriteBaseline": 21,
@@ -1505,9 +1510,7 @@
     {
       "path": "apps/api/tests/integration/my-sites.test.ts",
       "layer": "api_integration",
-      "rawWriteBaseline": 1,
-      "ownHarness": false,
-      "note": "One write finishes a launch: no operation does."
+      "ownHarness": false
     },
     {
       "path": "apps/api/tests/integration/organization-curriculum.test.ts",
@@ -1596,9 +1599,7 @@
     {
       "path": "apps/api/tests/integration/site-setup-details.test.ts",
       "layer": "api_integration",
-      "rawWriteBaseline": 1,
-      "ownHarness": false,
-      "note": "One write retires a room: no operation does."
+      "ownHarness": false
     },
     {
       "path": "apps/api/tests/integration/organization-structure.test.ts",

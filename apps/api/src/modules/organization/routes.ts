@@ -1686,6 +1686,29 @@ export function registerOrganizationRoutes(
     },
   );
 
+  app.post(
+    '/api/v1/organizations/:organizationId/spaces/:spaceId/retirement',
+    {
+      schema: {
+        operationId: 'retireSpace',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        params: recordSchemaOf({
+          organizationId: uuidSchema,
+          spaceId: uuidSchema,
+        }),
+        response: { 200: spaceRecord, ...writeErrors },
+      },
+    },
+    async (request) =>
+      service.retireSpace(
+        credential(request),
+        organizationId(request),
+        request.params.spaceId,
+        selectedOrganization(request),
+      ),
+  );
+
   app.get(
     '/api/v1/organizations/:organizationId/invitations',
     {

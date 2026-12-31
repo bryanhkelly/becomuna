@@ -81,10 +81,13 @@ function control(
 export function LaunchBriefEditor({
   target,
   title,
+  editable,
   refreshWorkspace,
 }: {
   target: Target;
   title: string;
+  /** False once the launch is finished: the answers are read-only. */
+  editable: boolean;
   refreshWorkspace: () => Promise<void>;
 }) {
   const { client, scopeKey } = useScopedSdk();
@@ -153,19 +156,21 @@ export function LaunchBriefEditor({
                         : (field?.basis?.replaceAll('_', ' ') ??
                           'Not approved')}
                     </small>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setSelected(item.path)}
-                      aria-pressed={selected === item.path}
-                    >
-                      Review field
-                    </Button>
+                    {editable ? (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setSelected(item.path)}
+                        aria-pressed={selected === item.path}
+                      >
+                        Review field
+                      </Button>
+                    ) : null}
                   </li>
                 );
               })}
             </ul>
-            {definition ? (
+            {definition && editable ? (
               <Panel title={definition.label}>
                 {data.decidedPaths.includes(definition.path) ? (
                   <LaunchDecisionReview
@@ -269,25 +274,29 @@ export function LaunchBriefEditor({
                 )}
               </Panel>
             ) : null}
-            <LaunchProposalReview
-              target={target}
-              revision={data.revision}
-              briefRevision={data.briefRevision}
-              definitions={data.definitions}
-              decidedPaths={data.decidedPaths}
-              refresh={refresh}
-            />
+            {editable ? (
+              <LaunchProposalReview
+                target={target}
+                revision={data.revision}
+                briefRevision={data.briefRevision}
+                definitions={data.definitions}
+                decidedPaths={data.decidedPaths}
+                refresh={refresh}
+              />
+            ) : null}
             <LaunchWorkstreamHistory
               target={target}
               revision={data.revision}
               definitions={data.definitions}
             />
-            <LaunchBriefTransition
-              key={`transition:${data.revision}`}
-              target={target}
-              data={data}
-              refresh={refresh}
-            />
+            {editable ? (
+              <LaunchBriefTransition
+                key={`transition:${data.revision}`}
+                target={target}
+                data={data}
+                refresh={refresh}
+              />
+            ) : null}
           </Stack>
         ) : null}
       </QueryState>
