@@ -338,6 +338,45 @@ void test(
         { headers, params: { path: { ...path, materialId } } },
       );
       assert.equal(withdrawn.response.status, 200);
+
+      // The same file is in the learner's list of documents and the guardian's,
+      // and not in the seller's. Nobody signed out has a list.
+      const documents = async (query: string) => {
+        const read = await client.GET('/api/v1/me/documents', {
+          params: { query: { query } },
+        });
+        assert.equal(read.response.status, 200, JSON.stringify(read.error));
+        return (read.data?.items ?? []).map((item) => [
+          item.group,
+          item.source,
+          item.title,
+          item.fileName,
+          item.size,
+          item.documentId,
+          item.personId,
+        ]);
+      };
+      const listed = [
+        'material',
+        'Practice pack',
+        'pack.pdf',
+        scanBytes.length,
+        bought.entitlementId,
+      ];
+      assert.deepEqual(await documents('practice'), []);
+      as(learner);
+      assert.deepEqual(await documents('practice'), [
+        ['mine', ...listed, null],
+      ]);
+      as(guardian);
+      assert.deepEqual(await documents('practice'), [
+        ['shared', ...listed, learnerId],
+      ]);
+      as({ credential: null });
+      assert.equal(
+        (await client.GET('/api/v1/me/documents')).response.status,
+        401,
+      );
       as(guardian);
       assert.deepEqual(
         (await shelf()).map((item) => item.title),

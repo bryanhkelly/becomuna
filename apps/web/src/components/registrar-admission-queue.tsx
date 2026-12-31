@@ -16,12 +16,15 @@ import {
   useRegistrarDeploymentApplications,
   type RegistrarApplication,
 } from '../lib/admission-queries.js';
-import { codeLabel, formatDateTime } from '../lib/format.js';
+import { admissionStatus } from '../lib/admission-workflow.js';
+import { formatDateTime } from '../lib/format.js';
+import { requestStatus } from '../lib/request-status.js';
 import { LearnerName } from './learner-name.js';
 import { EnterApplicant } from './enter-applicant.js';
 import { AdmissionReviewDrawer } from './admission-review-drawer.js';
 import { isPersonalContext } from '../lib/personal-context.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { siteIsPartOfProgram } from '../lib/workspace-reach.js';
 
 const columns: DirectoryColumn<RegistrarApplication>[] = [
   {
@@ -48,13 +51,12 @@ const columns: DirectoryColumn<RegistrarApplication>[] = [
   {
     id: 'state',
     title: 'Application',
-    render: (item) => codeLabel(item.state),
+    render: (item) => admissionStatus(item.state).label,
   },
   {
     id: 'decision',
     title: 'Decision',
-    render: (item) =>
-      item.decision ? codeLabel(item.decision) : 'Not decided',
+    render: (item) => requestStatus(item.decision).label,
   },
   {
     id: 'reason',
@@ -65,7 +67,7 @@ const columns: DirectoryColumn<RegistrarApplication>[] = [
     id: 'offer',
     title: 'Offer',
     render: (item) =>
-      item.offerState ? codeLabel(item.offerState) : 'No offer',
+      item.offerState ? admissionStatus(item.offerState).label : 'No offer',
   },
   {
     id: 'expires',
@@ -90,7 +92,7 @@ export function RegistrarAdmissionQueue({
     !restoring &&
     !contextPending &&
     isPersonalContext(session) &&
-    !session?.workspace.siteScoped &&
+    !siteIsPartOfProgram(session?.workspace) &&
     session?.workspace.capabilities.includes('write_enrollment'),
   );
   if (!allowed) {

@@ -52,12 +52,12 @@ Migration `0180-curriculum-plan-import` and four Programs operations implement a
 Migration `0182-curriculum-plan-release` adds readiness, review and publication:
 
 - A course is **ready** when every delivery plan's required content is loaded, placed in its lessons and rights-current, and the rights to the plan are current. Missing optional content does not block it. The read lists what blocks each course.
-- `discardCurriculumPlanImport` (migration `0275-curriculum-import-discard`) corrects a mistake: while every course of an import is a draft, it deletes those drafts and frees the package key, so a corrected plan can be imported. The import record, uploaded files and rights stay. It is refused once a course is published or while anything else uses a draft.
+- `discardCurriculumPlanImport` (migration `0281-curriculum-import-discard`) corrects a mistake: while every course of an import is a draft, it deletes those drafts and frees the package key, so a corrected plan can be imported. The import record, uploaded files and rights stay. It is refused once a course is published or while anything else uses a draft.
 - `reviewCurriculumPlanCourse` approves or rejects a draft course. The review names a digest of the course's structure and files, so loading more content makes it out of date. Only a ready course can be approved. Anyone with organization catalog authority may review, including the person who imported the plan (product owner, December 23).
 - `createCurriculumPlanFileDownload` opens a loaded file for any of those reviewers, not only its uploader.
 - `publishCurriculum` publishes an imported course only when it is ready and its latest review approves its current content; a database trigger enforces this. An ordinary review does not count. A published course does not change: content loaded later reaches only the plan's remaining drafts.
 
-Migration `0278-curriculum-plan-revisions` changes published courses:
+Migration `0284-curriculum-plan-revisions` changes published courses:
 
 - The plan's next revision, under the same package key, becomes a new draft version of the same courses once at least one course of the revision before is published. Until then, discard and correct instead. Revisions cannot be skipped.
 - Files that did not change are carried over with their rights. Files named in `replacedAssetKeys` are loaded again.
@@ -66,7 +66,7 @@ Migration `0278-curriculum-plan-revisions` changes published courses:
 
 `checkCurriculumPlan` lists everything an import would refuse, all at once, before any file is uploaded, and says whether the plan is new, a revision or already imported.
 
-Migration `0277-lesson-links-and-plans` lets an activity hold an `https` link beside its instructions. Learners see both. Staff who can read a course's lessons also see their objectives and the plan's sessions; learners do not.
+Migration `0283-lesson-links-and-plans` lets an activity hold an `https` link beside its instructions. Learners see both. Staff who can read a course's lessons also see their objectives and the plan's sessions; learners do not.
 
 Curriculum Studio's Import curriculum plan step takes one zip file with the plan, `content-map.json` and the files, or a plan on its own. It checks the package, shows every problem, asks once for the rights, then imports the plan and loads the files in batches. A file can still be loaded by hand later.
 
@@ -77,7 +77,7 @@ Follow the [ingestion execution brief](../development/intake/curriculum-ingestio
 ## Limitations
 
 - A course imported before that check, whose plan requires content that cannot be loaded, stays unpublishable until it is discarded and corrected.
-- Until migration `0276-class-curriculum-order` is applied, a class lists its activities by id. The learner page restores lesson and activity order, but not unit order.
+- Until migration `0282-class-curriculum-order` is applied, a class lists its activities by id. The learner page restores lesson and activity order, but not unit order.
 - Readiness covers a whole course. A course with several delivery plans is not published for one of them alone.
 - Export is not implemented.
 - A course written by hand, not imported, still cannot get a new version from Curriculum Studio once it is published.

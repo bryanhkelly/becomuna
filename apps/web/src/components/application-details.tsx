@@ -21,6 +21,7 @@ import {
   useApplicationDetails,
   useApplicationQuestions,
 } from '../lib/application-record-queries.js';
+import { useDeviceDraftKey } from '../lib/device-draft-key.js';
 import { formatDateTime } from '../lib/format.js';
 import { queryView } from '../lib/page-state.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
@@ -117,6 +118,7 @@ function DetailsForm({
   refresh: readonly (() => Promise<void>)[];
 }) {
   const { client, headers } = useScopedSdk();
+  const draftKey = useDeviceDraftKey('application-details');
   const checklist = useApplicationChecklist(details.applicationId);
   const levels = checklist.data?.levels ?? [];
   return (
@@ -195,6 +197,12 @@ function DetailsForm({
             ]
           : []),
       ]}
+      // Addresses, phone numbers, the school's own questions and the signature
+      // are not kept: they can be private, and the device may be shared.
+      recover={{
+        key: draftKey(details.applicationId),
+        fields: ['yearLevel', 'previousSchool', 'message'],
+      }}
       submitLabel="Save details"
       successLabel="Details saved."
       refresh={[...refresh, checklist.refetch]}

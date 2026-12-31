@@ -1,4 +1,4 @@
--- 0278-curriculum-plan-revisions: change a published imported course by
+-- 0284-curriculum-plan-revisions: change a published imported course by
 -- importing the next revision of its plan.
 -- 1. A plan with a known package key and the next revision becomes a new draft
 --    version of the same courses, once a course of the revision before it is

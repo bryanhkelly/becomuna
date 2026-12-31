@@ -12,6 +12,9 @@ import {
   threadKindLabels,
   type MessageThread,
 } from '../../lib/messages.js';
+import { useKeepDeviceDraft } from '../../lib/device-draft.js';
+import { useDeviceDraftKey } from '../../lib/device-draft-key.js';
+import { readDeviceDraft } from '../../lib/device-draft-storage.js';
 import { useUnsavedChangesRegistration } from '../../lib/unsaved-changes.js';
 import {
   useDiscussionStates,
@@ -26,6 +29,7 @@ import {
   conversationReadPlan,
 } from '../../lib/conversation-read-receipt.js';
 import { useConversationReadReceipt } from '../../lib/use-conversation-read-receipt.js';
+import { withRecord } from './conversation-notice.js';
 import { MessageReasonForm } from './message-reason-form.js';
 
 type Tool = 'report' | 'hide' | 'concern';
@@ -65,6 +69,9 @@ export function useConversation(input: {
   const body = drafts[threadId] ?? '';
   const setBody = (value: string) =>
     setDrafts((prior) => ({ ...prior, [threadId]: value }));
+  const draftKey = useDeviceDraftKey('message-reply')(threadId);
+  if (threadId && drafts[threadId] === undefined)
+    setBody(readDeviceDraft<{ body: string }>(draftKey, '')?.body ?? '');
   const [active, setActive] = useState<{
     threadId: string;
     tool: Tool;
@@ -79,6 +86,8 @@ export function useConversation(input: {
     owner,
     Object.values(drafts).some((draft) => draft.trim() !== ''),
   );
+
+  useKeepDeviceDraft(owner, draftKey, '', { body }, body.trim() !== '');
 
   const messages = [...(history.data?.items ?? [])].sort(
     (a, b) =>
@@ -326,19 +335,22 @@ export function useConversation(input: {
             label: thread.state === 'locked' ? 'Locked' : 'Ended',
             tone: 'neutral' as const,
           },
-    notice: commandProblem
-      ? { tone: 'danger' as const, text: commandProblem }
-      : peer?.blocked
-        ? {
-            tone: 'info' as const,
-            text: `You blocked ${peer.peerName}. Neither of you can send messages to the other.`,
-          }
-        : history.data.complete
-          ? undefined
-          : {
+    notice: withRecord(
+      thread.about,
+      commandProblem
+        ? { tone: 'danger' as const, text: commandProblem }
+        : peer?.blocked
+          ? {
               tone: 'info' as const,
-              text: 'Only part of this conversation could be loaded.',
-            },
+              text: `You blocked ${peer.peerName}. Neither of you can send messages to the other.`,
+            }
+          : history.data.complete
+            ? undefined
+            : {
+                tone: 'info' as const,
+                text: 'Only part of this conversation could be loaded.',
+              },
+    ),
     messages: messages.map((message) => {
       const parent = message.replyToId
         ? messagesById.get(message.replyToId)

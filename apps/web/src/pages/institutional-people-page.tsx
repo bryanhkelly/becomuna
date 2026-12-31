@@ -60,8 +60,6 @@ import { unwrap } from '../lib/api.js';
 import { formatDate, formatDateTime } from '../lib/format.js';
 import { queryView } from '../lib/page-state.js';
 import { applicationUrl, staffInvitationMessage } from '../lib/share.js';
-import { useRecentDestinationScope } from '../lib/recent-destination-scope.js';
-import { useRecordRecentDestination } from '../lib/recent-destinations.js';
 import { institutionalScopeLink } from '../lib/person-record-links.js';
 import {
   enrollmentRole,
@@ -77,6 +75,7 @@ import {
 } from '../lib/person-directory-export.js';
 import { requestErrorMessage } from '../lib/api-error.js';
 import { useSdkQuery } from '../lib/query.js';
+import { SavedViews } from '../components/saved-views.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { launchReturnHref } from '../lib/launch-setup.js';
 
@@ -270,7 +269,6 @@ export function InstitutionalPeoplePage({
     workspace.organizationId === organizationId &&
     !workspace.siteScoped &&
     workspace.capabilities.includes('manage_organization');
-  const recentScope = useRecentDestinationScope();
   const signOut = useOrganizationAccountSignOutState(organizationId);
   const withdrawal = useSdkMutation<unknown>();
   const ownPersonId = session?.personId;
@@ -361,18 +359,6 @@ export function InstitutionalPeoplePage({
     organizationId,
     headers,
   });
-  // Record the page only once the organization's people read has succeeded,
-  // so a denied or failed visit never enters the account's recent list.
-  useRecordRecentDestination(
-    recentScope,
-    people.data
-      ? {
-          path: '/people',
-          label: 'People',
-          kind: 'administration',
-        }
-      : null,
-  );
   const roles = useSdkQuery(
     `${scopeKey}:organization:${organizationId}:roles`,
     async (signal) => {
@@ -1108,7 +1094,20 @@ export function InstitutionalPeoplePage({
             ? `Find people in ${organizationName}, invite staff and manage who can do what, and where.`
             : `Find people in ${organizationName}.`
         }
-        actions={actions}
+        actions={
+          <>
+            {workspace?.organizationId === organizationId ? (
+              <SavedViews
+                list="people"
+                onOpen={(filters) => {
+                  setNameDraft('');
+                  setSiteDraft(filters['siteId'] ?? '');
+                }}
+              />
+            ) : null}
+            {actions}
+          </>
+        }
         {...(returnToLaunch ? { returnToLaunchHref: returnToLaunch } : {})}
         query={nameDraft}
         onQueryChange={setNameDraft}

@@ -32,6 +32,7 @@ import { OperationForm, formText } from '../operation-form.js';
 import { RecordLinks } from '../person-record-links.js';
 import { PersonGradebookSharing } from './person-gradebook-sharing.js';
 import { LearnerAcademicTranscripts } from './learner-academic-transcripts.js';
+import { RecordMessageLink } from '../messages/message-record.js';
 import { recordField } from '../record-selectors.js';
 import { recordLink, recordPath } from '../../lib/record-routes.js';
 import { admissionStatus } from '../../lib/admission-workflow.js';
@@ -568,7 +569,15 @@ function LearnerAccounts({
                     {readableCode(item.state)}
                   </StatusBadge>
                 }
-              />
+              >
+                {item.state === 'draft' ? null : (
+                  <RecordMessageLink
+                    record={{ kind: 'invoice', id: item.invoiceId }}
+                  >
+                    Message about this invoice
+                  </RecordMessageLink>
+                )}
+              </RecordRow>
             ))}
           </RecordList>
         </Panel>

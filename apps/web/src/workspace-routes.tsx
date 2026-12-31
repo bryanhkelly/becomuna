@@ -99,6 +99,7 @@ import {
   PersonalStudentCarePage,
   StaffStudentCarePage,
   TeachingDashboardPage,
+  DocumentsPage,
   WorkQueuePage,
   PersonalCalendarEventPage,
   OrganizationEventPage,
@@ -310,6 +311,16 @@ function WorkQueueRoute() {
   );
 }
 
+/** The person's own documents; nobody opens the list for someone else. */
+function DocumentsRoute() {
+  const { session } = useSession();
+  return isPersonalContext(session) ? (
+    <DocumentsPage />
+  ) : (
+    <UnavailableWorkspace />
+  );
+}
+
 /** An organization's people are a part of People; its filters and the form a
  * link names are kept. */
 function OrganizationPeopleRedirect() {
@@ -430,7 +441,10 @@ function SharedClassPage() {
     session?.workspace,
     'instructional',
   );
-  if (administrative) return <ClassDetailPage />;
+  // A site leader runs the class without teaching it.
+  const manages =
+    session?.workspace.capabilities.includes('manage_organization') ?? false;
+  if (administrative || (manages && !instructional)) return <ClassDetailPage />;
   return instructional ? <StaffClassWorkspacePage /> : <ClassWorkspacePage />;
 }
 
@@ -550,6 +564,7 @@ export const workspaceRoutes: readonly WorkspaceRouteDefinition[] = [
     experience: 'teacher',
   },
   { path: '/work', element: <WorkQueueRoute /> },
+  { path: '/documents', element: <DocumentsRoute /> },
   { path: '/teaching/gradebook', element: <Navigate to="/work" replace /> },
   {
     path: '/teaching/classes/:classId',

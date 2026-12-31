@@ -7,6 +7,7 @@ import { instant, pageInput, pageOf } from '../../foundation/http.js';
 import { deterministicId } from '../../foundation/identity.js';
 import * as repository from './class-messaging-repository.js';
 import { receipt } from './message-receipt.js';
+import type { MessageRecordRef } from './message-records.js';
 
 export type Page = { limit?: number; cursor?: string };
 export type Reply = { body: string; idempotencyKey: string };
@@ -14,6 +15,7 @@ export type StartPrivate = Reply & {
   recipientId: string;
   subject: string;
   guardianAuthorityId?: string;
+  about?: MessageRecordRef;
 };
 export type CreateDiscussion = Reply & { subject: string; lessonId?: string };
 export type Lock = {
@@ -143,6 +145,7 @@ export function createClassMessagingService(database: Database) {
             ]),
             subject: body.subject,
             body: body.body,
+            about: body.about ?? null,
           },
         );
         receipt(result.rows, threadId);

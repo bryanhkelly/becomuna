@@ -11,6 +11,10 @@ Date: 2026-12-31. The product owner directed: "replace the older fixture tests t
 
 Two gaps noted earlier are now covered: another organization cannot carry files into a revision, and an older draft is not published once a later revision is imported.
 
+## Migration numbers
+
+Main had used 0275 to 0280 for other work, already applied to primary up to 0279. The four curriculum migrations, applied nowhere, are now `0281-curriculum-import-discard`, `0282-class-curriculum-order`, `0283-lesson-links-and-plans` and `0284-curriculum-plan-revisions`. Their SQL is unchanged and they replace no function that 0275 to 0280 define. The ids are claimed only on this branch until the coordinator accepts them.
+
 ## Direct writes that remain
 
 The product has no operation for these, so the tests write them: withdrawing instruction rights, losing a link between a file and its activity, and appointing a platform operator.
@@ -22,7 +26,7 @@ The product has no operation for these, so the tests write them: withdrawing ins
 
 ## Verification
 
-- API unit tests (491) and web tests (708) passed.
+- API unit tests (499) and web tests (750) passed on the branch merged with main at `1fd25bca`.
 - The three rewritten integration tests passed on a disposable local PostgreSQL 16, as did the full database scenario suite.
 - Not exercised: the browser journey, `verify` and `browser-regression` in CI, primary, or any deployment.
 

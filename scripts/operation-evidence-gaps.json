@@ -18,7 +18,6 @@
     "Files": [
       "cancelFileUpload",
       "createLearnerAssignmentFileDownload",
-      "createOwnedUploadDownload",
       "getFileUpload"
     ],
     "Identity": [
@@ -221,7 +220,6 @@
       "publishCompletionPolicy",
       "publishFundingOpportunity",
       "publishMaterial",
-      "publishOfferingPrice",
       "publishTutoring",
       "reconcileFundingDisbursement",
       "reconcilePersonalPurchaseRefund",
@@ -272,13 +270,11 @@
       "setMyNotificationDigest",
       "setMyNotificationQuietHours",
       "setPrivateMessageBlock",
-      "startPrivateClassThread",
       "withdrawClassAnnouncement"
     ],
     "Conferences": [
       "cancelConferenceBooking",
       "completeConference",
-      "createConferenceSeries",
       "createConferenceSlot",
       "createConferenceSlotRun",
       "listConferenceBookings",
@@ -300,14 +296,12 @@
       "cancelFileUpload",
       "completeFileUpload",
       "createLearnerAssignmentFileDownload",
-      "createOwnedUploadDownload",
       "createTeacherSubmissionFileDownload",
       "downloadMyCredentialArtifact",
       "getClassroomPresentationCaptions",
       "getFileUpload",
       "listClassroomRehearsalMedia",
-      "listLearnerAssignmentFiles",
-      "setAssignmentFiles"
+      "listLearnerAssignmentFiles"
     ],
     "Identity": [
       "confirmCurrentSession",
@@ -407,7 +401,6 @@
       "publishLaunchCommunicationPackage",
       "publishSiteQualification",
       "publishSiteRequirement",
-      "publishWebsiteForm",
       "publishWebsiteRevision",
       "reconsiderLaunchDecision",
       "redactLaunchInput",
@@ -516,7 +509,6 @@
       "createNetwork",
       "createOperation",
       "createOrganization",
-      "createOrganizationEvent",
       "createOrganizationEventSeries",
       "createSite",
       "createSpace",
@@ -586,7 +578,6 @@
       "adoptCurriculum",
       "assignLearnerRequirement",
       "associateCohortClass",
-      "authorCurriculum",
       "authorizeClassRepeat",
       "cancelAdmissionApplicationInformationRequest",
       "confirmProgramReview",
@@ -745,10 +736,8 @@
       "listCourseChangeRequests",
       "listCredentialReleaseAccess",
       "listCredentialReleases",
-      "listDailyAttendance",
       "listDailyAttendanceRecordingRoster",
       "listDiplomaCandidates",
-      "listDiplomas",
       "listEnrichmentSeasons",
       "listExpectedDailyAttendance",
       "listFieldTrips",

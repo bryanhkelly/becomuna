@@ -1,3 +1,4 @@
+import { requestStatus } from '../lib/request-status.js';
 import { formatDateTime as dateTime } from '../lib/format.js';
 import {
   Button,
@@ -358,7 +359,7 @@ export function StudyGroupsPanel({
                         ?.label || item.groupKind,
                   },
                   { label: 'Capacity', value: item.capacity },
-                  { label: 'Status', value: item.state },
+                  { label: 'Status', value: requestStatus(item.state).label },
                   ...(staff
                     ? [{ label: 'Requester', value: nameOf(item.enrollmentId) }]
                     : []),
@@ -377,7 +378,7 @@ export function StudyGroupsPanel({
                       options: staff
                         ? [
                             { value: 'approve', label: 'Approve' },
-                            { value: 'reject', label: 'Reject' },
+                            { value: 'reject', label: 'Decline' },
                           ]
                         : [{ value: 'withdraw', label: 'Withdraw' }],
                     },

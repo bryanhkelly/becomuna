@@ -4,8 +4,8 @@ Date: 2026-12-31. The product owner directed: "fix the unit order and allow corr
 
 ## Meaningful changes
 
-- **Corrections.** Migration `0275-curriculum-import-discard` and `discardCurriculumPlanImport` take back an import while all of its courses are drafts. The drafts are deleted, the package key is free again, and the import record, files and rights stay. Curriculum Studio has a Discard import action with a confirmation.
-- **Unit order.** Migration `0276-class-curriculum-order` lists a class's activities in unit, lesson and activity order. The signature and cursor are unchanged. It is release first.
+- **Corrections.** Migration `0281-curriculum-import-discard` and `discardCurriculumPlanImport` take back an import while all of its courses are drafts. The drafts are deleted, the package key is free again, and the import record, files and rights stay. Curriculum Studio has a Discard import action with a confirmation.
+- **Unit order.** Migration `0282-class-curriculum-order` lists a class's activities in unit, lesson and activity order. The signature and cursor are unchanged. It is release first.
 - **A clearer conflict.** Importing a changed plan under a used package key now explains what to do. The screen looked for a different error code than the API sends.
 
 ## Verification
@@ -18,8 +18,8 @@ Date: 2026-12-31. The product owner directed: "fix the unit order and allow corr
 
 ## Remaining work
 
-- Apply 0275 to primary before the API release that uses it, and 0276 after that release. Both follow 0274, which was not yet applied to primary. Each needs the product owner's authorization.
-- Remove `inLessonOrder` from the web app once 0276 is on primary.
+- Apply 0281 to primary before the API release that uses it, and 0282 after that release. Both follow 0274, which was not yet applied to primary. Each needs the product owner's authorization.
+- Remove `inLessonOrder` from the web app once 0282 is on primary.
 - Changing a published course: see [the follow-up](2026-12-31-curriculum-packages-and-revisions.md).
 
 ## References

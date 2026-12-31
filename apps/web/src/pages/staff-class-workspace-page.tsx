@@ -40,9 +40,11 @@ import { useSharedRecords } from '../lib/shared-records.js';
 import { matchesGradebookFilter } from '../lib/work-queues.js';
 import { useState } from 'react';
 import { useClassRubrics } from '../lib/use-rubrics.js';
+import { FavoriteButton } from '../components/favorite-button.js';
 import { useRecentDestinationScope } from '../lib/recent-destination-scope.js';
 import { useRecordRecentDestination } from '../lib/recent-destinations.js';
 import { confirmLeave } from '../lib/unsaved-changes.js';
+import { fileLabel } from '../lib/file-label.js';
 import { gradeNumber } from '../lib/grading.js';
 import { formatDateTime as dateTime } from '../lib/format.js';
 import { recordWindow } from '../lib/window-state.js';
@@ -56,6 +58,7 @@ export function StaffClassWorkspacePage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const view = searchParams.get('view') || 'overview';
   const requestedSubmission = searchParams.get('submission');
+  // A link to one assignment shows it and the work handed in for it.
   const requestedAssignment = searchParams.get('assignment');
   const [gradeSearch, setGradeSearch] = useState('');
   const [gradeNotice, setGradeNotice] = useState<{
@@ -102,20 +105,10 @@ export function StaffClassWorkspacePage() {
       ),
   );
   useAddressName(classId, registration.data?.title);
-  useRecordRecentDestination(
-    useRecentDestinationScope(),
-    registration.data?.title
-      ? {
-          path: recordPath({
-            kind: 'class',
-            classId: classId,
-            view: { as: 'teaching' },
-          }),
-          label: registration.data.title,
-          kind: 'class',
-        }
-      : null,
-  );
+  const shortcut = registration.data?.title
+    ? { kind: 'class' as const, id: classId }
+    : undefined;
+  useRecordRecentDestination(useRecentDestinationScope(), shortcut);
 
   const curriculum = useOptionalSdkQuery(
     view === 'overview' || view === 'curriculum',
@@ -251,7 +244,14 @@ export function StaffClassWorkspacePage() {
 
   const visibleSubmissions =
     submissions.data?.items.filter(
-      (item) => !requestedSubmission || item.id === requestedSubmission,
+      (item) =>
+        (!requestedSubmission || item.id === requestedSubmission) &&
+        (!requestedAssignment || item.assignmentId === requestedAssignment),
+    ) ?? [];
+  const visibleAssignments =
+    assignments.data?.items.filter(
+      (item) =>
+        !requestedAssignment || item.assignmentId === requestedAssignment,
     ) ?? [];
   const visibleGrades =
     gradebook.data?.items.filter((item) =>
@@ -260,14 +260,6 @@ export function StaffClassWorkspacePage() {
   const selectedDraft = assignments.data?.items.find(
     (item) => item.assignmentId === draftSelection && item.state === 'draft',
   );
-  // A link can name one; when it is not in this list, all are shown.
-  const allAssignments = assignments.data?.items ?? [];
-  const namedAssignment = allAssignments.filter(
-    (item) => item.assignmentId === requestedAssignment,
-  );
-  const shownAssignments = namedAssignment.length
-    ? namedAssignment
-    : allAssignments;
   const selectedPublished = assignments.data?.items.find(
     (item) =>
       item.assignmentId === publishedSelection && item.state === 'published',
@@ -298,6 +290,7 @@ export function StaffClassWorkspacePage() {
           <Button asChild variant="secondary">
             <Link to="/teaching">Back to teaching classes</Link>
           </Button>
+          <FavoriteButton record={shortcut} />
           <Button asChild variant="secondary">
             <Link to={`/classes/${classId}/credentials`}>Credentials</Link>
           </Button>
@@ -538,29 +531,35 @@ export function StaffClassWorkspacePage() {
                   title="Assignment revisions"
                   description="Review reads are authoritative. Draft authoring and publication controls are activated separately with exact server revision context."
                 >
-                  <CollectionState
-                    query={assignments}
-                    itemCount={assignments.data?.items.length ?? 0}
-                    loadingLabel="Loading assignments."
-                    emptyLabel="No assignments"
-                    incompleteLabel="More assignments may exist than are shown here."
-                  >
-                    {shownAssignments.length < allAssignments.length ? (
-                      <Button
-                        variant="secondary"
-                        onClick={() =>
+                  {requestedAssignment ? (
+                    <Button
+                      variant="secondary"
+                      onClick={() =>
+                        confirmLeave(() =>
                           setSearchParams((current) => {
                             const next = new URLSearchParams(current);
                             next.delete('assignment');
                             return next;
-                          })
-                        }
-                      >
-                        All assignments
-                      </Button>
-                    ) : null}
+                          }),
+                        )
+                      }
+                    >
+                      Show all assignments
+                    </Button>
+                  ) : null}
+                  <CollectionState
+                    query={assignments}
+                    itemCount={visibleAssignments.length}
+                    loadingLabel="Loading assignments."
+                    emptyLabel={
+                      requestedAssignment
+                        ? 'That assignment was not found'
+                        : 'No assignments'
+                    }
+                    incompleteLabel="More assignments may exist than are shown here."
+                  >
                     <ul className="workspace-list">
-                      {shownAssignments.map((item) => (
+                      {visibleAssignments.map((item) => (
                         <li key={item.assignmentId}>
                           <strong>{item.title}</strong>
                           <StatusBadge>{item.state}</StatusBadge>
@@ -593,6 +592,16 @@ export function StaffClassWorkspacePage() {
                             </Button>
                           ) : null}
                           <p>{item.instructions}</p>
+                          {item.files.length ? (
+                            <p>
+                              Files for learners:{' '}
+                              {item.files
+                                .map((file) =>
+                                  fileLabel(file.contentType, file.size),
+                                )
+                                .join('; ')}
+                            </p>
+                          ) : null}
                           <small>Due {dateTime(item.dueAt)}</small>
                         </li>
                       ))}
@@ -621,6 +630,7 @@ export function StaffClassWorkspacePage() {
                 <AssignmentAuthoringPanel
                   key={selectedDraft?.assignmentId || 'new'}
                   initialDraft={selectedDraft}
+                  assignments={assignments.data?.items ?? []}
                   onPublished={() => setDraftSelection(null)}
                   classId={classId}
                   reload={() => assignments.refetch()}
@@ -664,6 +674,7 @@ export function StaffClassWorkspacePage() {
                         <SubmissionReviewItem
                           key={`${item.id}:${item.revisionId}:${item.expectedHead}:${item.releasedAt ?? ''}`}
                           classId={classId}
+                          assignmentId={item.assignmentId}
                           submissionRevisionId={item.revisionId}
                           assignmentTitle={item.assignmentTitle}
                           responseText={item.responseText}

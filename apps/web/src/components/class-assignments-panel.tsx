@@ -2,6 +2,7 @@ import { AssignmentRubric } from './rubric.js';
 import { useLearnerRubrics } from '../lib/use-rubrics.js';
 import { useLearnerComments } from '../lib/submission-comments.js';
 import { LearnerComments } from './learner-comments.js';
+import { RecordMessageLink } from './messages/message-record.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { iterateCollection } from '@becomuna/sdk';
 import { CollectionState } from './collection-state.js';
@@ -18,7 +19,11 @@ import {
 } from '@becomuna/brentwood';
 import { uploadDocument, uploadFailed } from '../lib/document-upload.js';
 import { useState } from 'react';
+import { useKeepDeviceDraft } from '../lib/device-draft.js';
+import { useDeviceDraftKey } from '../lib/device-draft-key.js';
+import { readDeviceDraft } from '../lib/device-draft-storage.js';
 import { useUnsavedChangesRegistration } from '../lib/unsaved-changes.js';
+import { RecoveredDraftNotice } from './recovered-draft-notice.js';
 import { Link } from 'react-router-dom';
 import type { Assignment, Submission } from '../lib/learner-data.js';
 import { putToStorage, unwrap } from '../lib/api.js';
@@ -26,6 +31,8 @@ import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { useSdkQuery } from '../lib/query.js';
 import { formatDateTime as dateTime } from '../lib/format.js';
 import { messageOf } from '../lib/error-message.js';
+import { fileLabel } from '../lib/file-label.js';
+import { openInNewTab } from '../lib/open-in-new-tab.js';
 
 function AssignmentFiles({
   classId,
@@ -133,13 +140,19 @@ function AssignmentSubmission({
     classId,
     session?.context.representedPersonId ?? '',
   );
-  const [response, setResponse] = useState('');
+  const draftKey = useDeviceDraftKey('assignment-answer')(
+    assignment.revisionId,
+  );
+  const [recovered] = useState(() =>
+    readDeviceDraft<{ response: string }>(draftKey, ''),
+  );
+  const [showRecovered, setShowRecovered] = useState(Boolean(recovered));
+  const [response, setResponse] = useState(recovered?.response ?? '');
   const [file, setFile] = useState<File>();
   const [progress, setProgress] = useState<DocumentUploadProgress>({
     kind: 'idle',
   });
   const [owner] = useState(() => Symbol('assignment-response'));
-  useUnsavedChangesRegistration(owner, Boolean(response.trim() || file));
   const mutation = useSdkMutation<unknown>();
   const [fileSelection, setFileSelection] = useState(0);
   const own = submissions.filter(
@@ -159,10 +172,41 @@ function AssignmentSubmission({
         }),
       ),
   );
+  const [openError, setOpenError] = useState('');
+  async function openSubmitted(operationId: string, uploadId: string) {
+    setOpenError('');
+    try {
+      await openInNewTab(
+        async () =>
+          unwrap(
+            await client.POST(
+              '/api/v1/operations/{operationId}/files/uploads/{uploadId}/download',
+              { headers, params: { path: { operationId, uploadId } } },
+            ),
+          ).url,
+      );
+    } catch (cause) {
+      setOpenError(
+        messageOf(cause, 'Your file could not be opened. Try again.'),
+      );
+    }
+  }
   const reopening = work.data?.reopening;
   // The class says where its files are kept, so no workspace is needed.
   const operationId = work.data?.operationId;
   const closed = pastDue && Boolean(work.data) && !reopening?.open;
+  // A closed assignment shows no answer box, so nothing there can be lost.
+  useUnsavedChangesRegistration(
+    owner,
+    !closed && Boolean(response.trim() || file),
+  );
+  useKeepDeviceDraft(
+    owner,
+    draftKey,
+    '',
+    { response },
+    !closed && response.trim() !== '',
+  );
 
   async function submit() {
     if (file && !operationId) return;
@@ -206,6 +250,7 @@ function AssignmentSubmission({
           fileSelection,
         ]),
         onAccepted: () => {
+          setShowRecovered(false);
           setResponse('');
           setFile(undefined);
           setProgress({ kind: 'idle' });
@@ -223,6 +268,12 @@ function AssignmentSubmission({
       }
     >
       <p>{assignment.instructions}</p>
+      <RecordMessageLink
+        record={{ kind: 'assignment', id: assignment.assignmentId }}
+        classId={classId}
+      >
+        Ask your teacher
+      </RecordMessageLink>
       <AssignmentRubric
         assignmentId={assignment.assignmentId}
         title={assignment.title}
@@ -247,6 +298,24 @@ function AssignmentSubmission({
           </h4>
           {item.submittedAt ? <p>Sent {dateTime(item.submittedAt)}</p> : null}
           {item.text ? <p className="prompt-block">{item.text}</p> : null}
+          {item.files.length ? (
+            <div className="inline-actions">
+              {item.files.map((submitted) => (
+                <Button
+                  key={submitted.assetId}
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() =>
+                    void openSubmitted(submitted.operationId, submitted.assetId)
+                  }
+                >
+                  Open the file you sent (
+                  {fileLabel(submitted.contentType, submitted.size)})
+                </Button>
+              ))}
+            </div>
+          ) : null}
           {item.returnNote ? (
             <Notice tone="attention">
               Your teacher asked: {item.returnNote}
@@ -258,6 +327,7 @@ function AssignmentSubmission({
           />
         </section>
       ))}
+      {openError ? <Notice tone="danger">{openError}</Notice> : null}
       {!own.length ? (
         <p>
           {submissionsComplete
@@ -291,6 +361,14 @@ function AssignmentSubmission({
       ) : (
         <>
           <div className="form-stack">
+            {showRecovered && response ? (
+              <RecoveredDraftNotice
+                onStartOver={() => {
+                  setShowRecovered(false);
+                  setResponse('');
+                }}
+              />
+            ) : null}
             <Field label="Submission response">
               <Textarea
                 value={response}

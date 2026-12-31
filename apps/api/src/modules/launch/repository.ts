@@ -600,6 +600,22 @@ export interface WebsiteDomainRow {
   verified_at: Date | null;
 }
 
+export function websiteForms(sql: Sql, scope: LaunchScope, websiteId: string) {
+  return sql.query<{
+    id: string;
+    kind: string;
+    version_id: string;
+    revision: number;
+    consent_text: string | null;
+    published_at: Date;
+  }>('SELECT * FROM becomuna_auth.ws06_website_forms($1,$2,$3,$4)', [
+    scope.organizationId,
+    scope.operationId,
+    scope.siteId,
+    websiteId,
+  ]);
+}
+
 export function websiteDomains(
   sql: Sql,
   scope: LaunchScope,

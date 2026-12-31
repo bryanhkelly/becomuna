@@ -1,4 +1,4 @@
--- 0276-class-curriculum-order: list a class's activities in course order.
+-- 0282-class-curriculum-order: list a class's activities in course order.
 -- They were paged by activity id, so a course appeared out of order. They now
 -- follow unit, lesson and activity position. The cursor is still an activity
 -- id, so the signature, the API and its clients do not change.

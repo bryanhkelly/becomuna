@@ -557,6 +557,166 @@ void test(
             item.body !== 'Reply while locked',
         ),
       );
+      // A conversation about an assignment.
+      as(teacher);
+      const draft = async (title: string) => {
+        const created = await client.POST(
+          '/api/v1/classes/{classId}/assignments',
+          {
+            headers,
+            params: { path: { classId: classId ?? '' } },
+            body: {
+              title,
+              instructions: 'Mix two glazes',
+              dueAt: new Date(Date.now() + 86_400_000).toISOString(),
+              idempotencyKey: randomUUID(),
+            },
+          },
+        );
+        assert.equal(
+          created.response.status,
+          201,
+          JSON.stringify(created.error),
+        );
+        assert.ok(created.data);
+        return created.data;
+      };
+      const { assignmentId, revisionId } = await draft('Glaze study');
+      const { assignmentId: draftId } = await draft('Not ready');
+      const published = await client.POST(
+        '/api/v1/assignments/{assignmentId}/publish',
+        {
+          headers,
+          params: { path: { assignmentId } },
+          body: {
+            revisionId,
+            maxPoints: '10',
+            recipientEnrollmentIds: [
+              psql(
+                `SELECT id FROM class_enrollments WHERE enrollment_id='${enrollment}'`,
+              ),
+            ],
+            idempotencyKey: randomUUID(),
+          },
+        },
+      );
+      assert.equal(
+        published.response.status,
+        200,
+        JSON.stringify(published.error),
+      );
+      as(learner);
+      const about = { kind: 'assignment' as const, id: assignmentId };
+      const readRecord = (recordId = assignmentId) =>
+        client.GET('/api/v1/me/message-records/{kind}/{recordId}', {
+          headers,
+          params: {
+            path: { kind: 'assignment', recordId },
+          },
+        });
+      const offeredRecord = await readRecord();
+      assert.equal(
+        offeredRecord.response.status,
+        200,
+        JSON.stringify(offeredRecord.error),
+      );
+      assert.deepEqual(offeredRecord.data?.about, {
+        ...about,
+        title: 'Glaze study',
+        side: 'own',
+        organizationId,
+        classId,
+        deploymentId: deployment,
+        personId: learnerId,
+      });
+      assert.deepEqual(
+        offeredRecord.data?.people.map((item) => item.personId),
+        [teacherId],
+      );
+      assert.equal((await readRecord(draftId)).response.status, 404);
+      const startAbout = (
+        idempotencyKey: string,
+        record?: { kind: 'assignment'; id: string },
+      ) =>
+        client.POST('/api/v1/organizations/{organizationId}/private-threads', {
+          headers,
+          params: { path },
+          body: {
+            recipientId: teacherId,
+            subject: 'Glaze',
+            body: 'Which two?',
+            idempotencyKey,
+            ...(record ? { about: record } : {}),
+          },
+        });
+      const aboutKey = randomUUID();
+      const asked = await startAbout(aboutKey, about);
+      assert.equal(asked.response.status, 200, JSON.stringify(asked.error));
+      assert.deepEqual((await startAbout(aboutKey, about)).data, asked.data);
+      // The same request about something else is a different request.
+      assert.equal((await startAbout(aboutKey)).response.status, 409);
+      assert.equal(
+        (await startAbout(randomUUID(), { ...about, id: draftId })).response
+          .status,
+        404,
+      );
+      const startInClass = (record: { kind: 'assignment'; id: string }) =>
+        client.POST('/api/v1/classes/{classId}/private-threads', {
+          headers,
+          params: { path: { classId: classId ?? '' } },
+          body: {
+            recipientId: teacherId,
+            subject: 'Glaze in class',
+            body: 'Which two?',
+            idempotencyKey: randomUUID(),
+            about: record,
+          },
+        });
+      const inClass = await startInClass(about);
+      assert.equal(inClass.response.status, 200, JSON.stringify(inClass.error));
+      assert.equal(
+        (await startInClass({ ...about, id: draftId })).response.status,
+        404,
+      );
+      const askedId = asked.data?.threadId ?? '';
+      const recordShown = async (id: string) =>
+        (
+          await client.GET('/api/v1/me/communication-threads', {
+            headers,
+            params: { query: { limit: 50 } },
+          })
+        ).data?.items.find((item) => item.threadId === id)?.about;
+      const recordInContext = async () =>
+        (
+          await client.GET(
+            '/api/v1/me/communication-threads/{threadId}/private-context',
+            { headers, params: { path: { threadId: askedId } } },
+          )
+        ).data?.about;
+      assert.equal((await recordShown(askedId))?.side, 'own');
+      assert.equal(
+        (await recordShown(inClass.data?.threadId ?? ''))?.title,
+        'Glaze study',
+      );
+      assert.equal(await recordShown(threadId), null);
+      as(teacher);
+      assert.equal((await recordShown(askedId))?.side, 'staff');
+      assert.equal((await recordInContext())?.title, 'Glaze study');
+      assert.deepEqual(
+        (await readRecord()).data?.people.map((item) => item.personId),
+        [learnerId],
+      );
+      // A guardian without gradebook access reads the words, not the record.
+      as(guardian);
+      const childAsked = (await childThreads()).data?.items.find(
+        (item) => item.threadId === askedId,
+      );
+      assert.equal(childAsked?.subject, 'Glaze');
+      assert.equal(childAsked?.about, null);
+      as({ credential: null });
+      assert.equal((await readRecord()).response.status, 401);
+      // The rest of this test follows the first conversation only.
+      const extra = [askedId, inClass.data?.threadId ?? ''];
       as(teacher);
       const block = (blocked: boolean) =>
         client.PUT('/api/v1/me/communication-threads/{threadId}/block', {
@@ -749,7 +909,9 @@ void test(
       // Nothing a guardian can open says there was an alert.
       as(guardian);
       assert.deepEqual(
-        (await childThreads()).data?.items.map((item) => item.threadId),
+        (await childThreads()).data?.items
+          .map((item) => item.threadId)
+          .filter((id) => !extra.includes(id)),
         [threadId],
       );
       assert.equal(
@@ -789,7 +951,7 @@ void test(
       });
       assert.deepEqual(
         threads.data?.items.map((item) => item.subject).sort(),
-        ['Boots', 'Clay'],
+        ['Boots', 'Clay', 'Glaze', 'Glaze in class'],
         'only the ordinary conversations',
       );
       // Someone who has left the team finds nothing.

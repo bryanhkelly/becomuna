@@ -27,6 +27,7 @@ import { useScopedSdk } from '../../lib/use-scoped-sdk.js';
 import { useSdkMutation } from '../../lib/use-sdk-mutation.js';
 import { CollectionState } from '../collection-state.js';
 import { ConfirmedCommand } from '../command-confirmation.js';
+import { RecordMessageLink } from '../messages/message-record.js';
 import { MutationNotice } from '../mutation-notice.js';
 import { OperationForm, formText } from '../operation-form.js';
 
@@ -372,6 +373,11 @@ export function ConferenceDetails({
           { label: 'Booking', value: conferenceStatus(booking.state).label },
         ]}
       />
+      <span>
+        <RecordMessageLink record={{ kind: 'conference', id: booking.id }}>
+          {organizes ? 'Message about this meeting' : 'Message the organizer'}
+        </RecordMessageLink>
+      </span>
       {booked && attends ? (
         moving ? (
           <MoveConference

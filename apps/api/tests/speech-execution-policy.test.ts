@@ -48,6 +48,7 @@ const principal: Principal = {
     siteId: null,
     siteName: null,
     siteScoped: false,
+    siteRunsOperation: false,
     selectedSiteId: null,
     roles: [],
     capabilities: [elevatedSpeechCapability],

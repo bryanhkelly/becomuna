@@ -270,6 +270,7 @@ void test('quick actions follow what the person may start', () => {
   assert.deepEqual(actions(session), [
     '/messages?new=1',
     '/calendar/new',
+    '/documents',
     '/programs/new',
   ]);
   assert.deepEqual(actions(session, 'new MESSAGE'), ['/messages?new=1']);
@@ -278,7 +279,11 @@ void test('quick actions follow what the person may start', () => {
     ...session,
     workspace: { ...session.workspace, roles: ['guardian'], capabilities: [] },
   } as SessionData;
-  assert.deepEqual(actions(family), ['/messages?new=1', '/calendar/new']);
+  assert.deepEqual(actions(family), [
+    '/messages?new=1',
+    '/calendar/new',
+    '/documents',
+  ]);
   const acting = {
     ...family,
     context: { grantKind: 'guardian', representedPersonId: 'child' },

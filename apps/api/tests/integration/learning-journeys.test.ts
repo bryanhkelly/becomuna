@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
 import {
+  createBecomunaClient,
   loadDependentGrades,
   loadLearnerClasswork,
   loadMyLearning,
@@ -291,6 +292,37 @@ void test(
       assert.deepEqual(attached.data?.items, [
         { assetId: teacherUploadId, position: 1 },
       ]);
+      // Reopening the draft shows the file, which the next change must name.
+      const withFile = await client.GET(
+        '/api/v1/classes/{classId}/staff-assignments',
+        { params: { path: { classId: IDS.classId } } },
+      );
+      const draftWithFile = withFile.data?.items.find(
+        (item) => item.assignmentId === assignmentId,
+      );
+      assert.equal(draftWithFile?.operationId, IDS.operation);
+      assert.deepEqual(draftWithFile.files, [
+        {
+          assetId: teacherUploadId,
+          contentType: 'application/pdf',
+          size: fileBytes.length,
+          own: true,
+        },
+      ]);
+      await signIn('learner-a');
+      const learnerAttaches = await client.PUT(
+        '/api/v1/classes/{classId}/assignments/{assignmentId}/files',
+        {
+          params: assignmentFileParams,
+          body: {
+            revisionId,
+            expectedAssetIds: [teacherUploadId],
+            uploadIds: [],
+          },
+        },
+      );
+      assert.ok([403, 404].includes(learnerAttaches.response.status));
+      await signIn('teacher-a', IDS.harbor);
       const published = await client.POST(
         '/api/v1/assignments/{assignmentId}/publish',
         {
@@ -304,6 +336,18 @@ void test(
         },
       );
       assert.equal(published.response.status, 200);
+      const afterPublishing = await client.PUT(
+        '/api/v1/classes/{classId}/assignments/{assignmentId}/files',
+        {
+          params: assignmentFileParams,
+          body: {
+            revisionId,
+            expectedAssetIds: [teacherUploadId],
+            uploadIds: [],
+          },
+        },
+      );
+      assert.equal(afterPublishing.response.status, 422);
 
       await signIn('learner-a');
       const resources = await client.GET(
@@ -528,6 +572,49 @@ void test(
       assert.equal(resubmitted.response.status, 201);
       const submissionId = text(resubmitted.data ?? {}, 'submissionId');
       assert.notEqual(submissionId, firstSubmissionId);
+      // The learner sees the file with the work that carried it and opens it;
+      // submitted_file_names.sql proves the same after the due date.
+      const myWork = await client.GET(
+        '/api/v1/assignments/{assignmentId}/my-work',
+        { params: { path: { assignmentId } } },
+      );
+      assert.equal(myWork.response.status, 200);
+      assert.deepEqual(
+        Object.fromEntries(
+          (myWork.data?.items ?? []).map((item) => [
+            item.submissionId,
+            item.files,
+          ]),
+        ),
+        {
+          [firstSubmissionId]: [],
+          [submissionId]: [
+            {
+              operationId: IDS.operation,
+              assetId: learnerUploadId,
+              contentType: 'application/pdf',
+              size: fileBytes.length,
+            },
+          ],
+        },
+      );
+      const openOwn = () =>
+        client.POST(
+          '/api/v1/operations/{operationId}/files/uploads/{uploadId}/download',
+          { params: learnerUploadParams },
+        );
+      const ownFile = await openOwn();
+      assert.equal(ownFile.response.status, 200, JSON.stringify(ownFile.error));
+      assert.equal(ownFile.data?.assetId, learnerUploadId);
+      assert.match(ownFile.data.url, /^https:/);
+      for (const [person, organization] of [
+        ['guardian-a', undefined],
+        ['teacher-a', IDS.harbor],
+      ] as const) {
+        await signIn(person, organization);
+        const notTheirs = await openOwn();
+        assert.ok([403, 404].includes(notTheirs.response.status), person);
+      }
 
       await signIn('teacher-a', IDS.harbor);
       const submissions = await client.GET(
@@ -965,6 +1052,101 @@ void test(
         (await client.GET('/api/v1/me/contacts')).data?.items,
         [],
       );
+
+      // Saved views, favorites and names are private and open nothing.
+      const viewId = 'c2800000-0000-4000-8000-000000000001';
+      const viewPath = { params: { path: { viewId } } };
+      const saveView = (name: string, filters: Record<string, string>) =>
+        client.PUT('/api/v1/me/saved-views/{viewId}', {
+          ...viewPath,
+          body: { list: 'documents', name, filters },
+        });
+      const savedView = await saveView(' Certificates ', {
+        group: 'certificate',
+      });
+      assert.equal(savedView.response.status, 200, JSON.stringify(savedView));
+      assert.deepEqual(savedView.data, {
+        viewId,
+        list: 'documents',
+        name: 'Certificates',
+        filters: { group: 'certificate' },
+      });
+      const renamedView = await saveView('Awards', { group: 'certificate' });
+      assert.equal(renamedView.data?.name, 'Awards');
+      const typedWords = await saveView('Ada', { name: 'Ada Lovelace' });
+      assert.equal(typedWords.response.status, 422);
+      const recordId = IDS.classId;
+      const starPath = {
+        params: { path: { kind: 'class' as const, recordId } },
+      };
+      const starred = await client.PUT(
+        '/api/v1/me/favorites/{kind}/{recordId}',
+        { ...starPath, body: { favorite: true } },
+      );
+      assert.equal(starred.response.status, 200, JSON.stringify(starred));
+      const favorites = await client.GET('/api/v1/me/favorites');
+      assert.equal(favorites.response.status, 200);
+      assert.deepEqual(
+        favorites.data?.items.map((item) => [item.kind, item.id, item.title]),
+        [['class', recordId, 'WS-04 self-paced writing']],
+      );
+      const nameQuery = {
+        params: {
+          query: {
+            records: `class.${recordId},class.c2800000-0000-4000-8000-000000000009`,
+          },
+        },
+      };
+      const names = await client.GET('/api/v1/me/record-names', nameQuery);
+      assert.equal(names.response.status, 200, JSON.stringify(names.error));
+      assert.deepEqual(
+        names.data?.items.map((item) => [item.id, item.favorite]),
+        [[recordId, true]],
+      );
+      await signIn('teacher-a', IDS.harbor);
+      assert.deepEqual(
+        (await client.GET('/api/v1/me/saved-views')).data?.items,
+        [],
+      );
+      assert.deepEqual(
+        (await client.GET('/api/v1/me/favorites')).data?.items,
+        [],
+      );
+      assert.equal(
+        (await saveView('Taken', { group: 'certificate' })).response.status,
+        404,
+      );
+      const unknownRecord = await client.PUT(
+        '/api/v1/me/favorites/{kind}/{recordId}',
+        {
+          params: {
+            path: {
+              kind: 'class',
+              recordId: 'c2800000-0000-4000-8000-000000000009',
+            },
+          },
+          body: { favorite: true },
+        },
+      );
+      assert.equal(unknownRecord.response.status, 404);
+      const signedOut = createBecomunaClient({ baseUrl: api.baseUrl });
+      for (const refused of [
+        await signedOut.GET('/api/v1/me/saved-views'),
+        await signedOut.GET('/api/v1/me/favorites'),
+        await signedOut.GET('/api/v1/me/record-names', nameQuery),
+        await signedOut.DELETE('/api/v1/me/saved-views/{viewId}', viewPath),
+      ])
+        assert.equal(refused.response.status, 401);
+      await signIn('learner-a');
+      assert.equal(
+        (await client.GET('/api/v1/me/saved-views')).data?.items.length,
+        1,
+      );
+      const removedView = await client.DELETE(
+        '/api/v1/me/saved-views/{viewId}',
+        viewPath,
+      );
+      assert.equal(removedView.data?.deleted, true);
 
       await signIn('teacher-a', IDS.harbor);
       const item = await client.POST(

@@ -7,6 +7,7 @@ import {
   type NavigationContext,
 } from '../navigation-model.js';
 import type { SessionData } from './session.js';
+import { siteIsPartOfProgram } from './workspace-reach.js';
 
 export type RecordMatch =
   paths['/api/v1/me/record-search']['get']['responses'][200]['content']['application/json']['items'][number];
@@ -68,7 +69,12 @@ export function matchPath(match: RecordMatch): string | null {
         : null;
     case 'class_assignment':
       return classId
-        ? recordPath({ kind: 'class-assignment', classId, assignmentId: id })
+        ? recordPath({
+            kind: 'assignment',
+            classId,
+            assignmentId: id,
+            as: 'teaching',
+          })
         : null;
     case 'application':
       return recordPath({ kind: 'application', applicationId: id });
@@ -106,7 +112,7 @@ export function matchPath(match: RecordMatch): string | null {
 function pageOffered(
   { kind, organizationId }: RecordMatch,
   context: NavigationContext,
-  siteScoped: boolean,
+  partOfProgram: boolean,
 ): boolean {
   switch (kind) {
     case 'assignment':
@@ -119,7 +125,7 @@ function pageOffered(
     case 'application':
       return (
         Boolean(context.operationId) &&
-        !siteScoped &&
+        !partOfProgram &&
         context.can('write_enrollment')
       );
     case 'invoice':
@@ -137,7 +143,7 @@ export function recordGroups(
   session: SessionData,
 ): WorkspaceSearchGroup[] {
   const context = navigationContext(session);
-  const siteScoped = Boolean(session.workspace.siteScoped);
+  const partOfProgram = siteIsPartOfProgram(session.workspace);
   return groups
     .map(({ id, label, kinds }) => ({
       id: `records-${id}`,
@@ -147,7 +153,7 @@ export function recordGroups(
           (kinds as readonly RecordMatch['kind'][]).includes(match.kind),
         )
         .flatMap((match) => {
-          const href = pageOffered(match, context, siteScoped)
+          const href = pageOffered(match, context, partOfProgram)
             ? matchPath(match)
             : null;
           return href

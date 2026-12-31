@@ -28,9 +28,12 @@ import { unwrap } from '../lib/api.js';
 import { onlyScopeId } from '../lib/organization-structure.js';
 import { useOrganizationStructure } from '../lib/use-organization-structure.js';
 import { useSdkQuery } from '../lib/query.js';
+import { FavoriteButton } from '../components/favorite-button.js';
 import { useRecentDestinationScope } from '../lib/recent-destination-scope.js';
 import { useRecordRecentDestination } from '../lib/recent-destinations.js';
 import { codeLabel } from '../lib/format.js';
+import { historyTab } from '../components/record-history.js';
+import { RelatedRecords } from '../components/related-records.js';
 import {
   organizationAccess,
   organizationSections,
@@ -147,19 +150,10 @@ export function OrganizationPage() {
   );
 
   useAddressName(organizationId, record.data?.name);
-  useRecordRecentDestination(
-    useRecentDestinationScope(),
-    record.data
-      ? {
-          path: recordPath({
-            kind: 'organization',
-            organizationId: organizationId,
-          }),
-          label: record.data.name,
-          kind: 'organization',
-        }
-      : null,
-  );
+  const shortcut = record.data
+    ? { kind: 'organization' as const, id: organizationId }
+    : undefined;
+  useRecordRecentDestination(useRecentDestinationScope(), shortcut);
 
   const structure = useOrganizationStructure(organizationId).data;
   const onlyOperation = onlyScopeId('operation', structure);
@@ -318,6 +312,7 @@ export function OrganizationPage() {
               <Link to={`${base}/people#invite-staff`}>Invite staff</Link>
             </Button>
           ) : null}
+          <FavoriteButton record={shortcut} />
           <Button
             type="button"
             variant="outline"
@@ -347,7 +342,17 @@ export function OrganizationPage() {
           </>
         ) : null
       }
-      additionalTabs={sectionTabs(organizationId, access, tab)}
+      rail={
+        access.current ? (
+          <RelatedRecords kind="organization" recordId={organizationId} />
+        ) : null
+      }
+      additionalTabs={[
+        ...sectionTabs(organizationId, access, tab),
+        ...(access.manageWide
+          ? [historyTab('organization', organizationId, tab)]
+          : []),
+      ]}
       {...(canEstablish
         ? {
             commands: {

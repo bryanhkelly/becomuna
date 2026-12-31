@@ -20,6 +20,9 @@ import {
   Field,
 } from '@becomuna/brentwood';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { RecordMessageLink } from './messages/message-record.js';
+import { AssignmentFilesEditor } from './assignment-files-editor.js';
+import { fileLabel } from '../lib/file-label.js';
 import { ReopenWork } from './reopen-work.js';
 import { FeedbackInput } from './saved-comments.js';
 import { SubmissionComments } from './submission-comments.js';
@@ -28,7 +31,11 @@ import { useBrentwoodConfirmation } from '../lib/use-brentwood-confirmation.js';
 import { requestId, unwrap } from '../lib/api.js';
 import { localDateTimeInput } from '../lib/personal-calendar.js';
 import { formatDateTime } from '../lib/format.js';
+import { useKeepDeviceDraft } from '../lib/device-draft.js';
+import { useDeviceDraftKey } from '../lib/device-draft-key.js';
+import { readDeviceDraft } from '../lib/device-draft-storage.js';
 import { useUnsavedChangesRegistration } from '../lib/unsaved-changes.js';
+import { RecoveredDraftNotice } from './recovered-draft-notice.js';
 import type { paths } from '@becomuna/sdk';
 import { messageOf } from '../lib/error-message.js';
 type StaffAssignment =
@@ -38,32 +45,56 @@ export function AssignmentAuthoringPanel({
   classId,
   reload,
   initialDraft,
+  assignments,
   onPublished,
 }: {
   classId: string;
+  /** The class's saved assignments, which carry the files of this draft. */
+  assignments: readonly StaffAssignment[];
   reload: () => Promise<void>;
   initialDraft?: StaffAssignment | undefined;
   onPublished: () => void;
 }) {
   const { client, headers } = useScopedSdk();
-  const [title, setTitle] = useState(initialDraft?.title || '');
+  const draftKey = useDeviceDraftKey('assignment');
+  const [started] = useState(() => ({
+    title: initialDraft?.title || '',
+    instructions: initialDraft?.instructions || '',
+    dueAt: initialDraft?.dueAt ? localDateTimeInput(initialDraft.dueAt) : '',
+  }));
+  const [recovered, setRecovered] = useState(() =>
+    readDeviceDraft<typeof started>(
+      draftKey(initialDraft?.assignmentId ?? `new.${classId}`),
+      JSON.stringify(Object.values(started)),
+    ),
+  );
+  const [title, setTitle] = useState(recovered?.title ?? started.title);
   const [instructions, setInstructions] = useState(
-    initialDraft?.instructions || '',
+    recovered?.instructions ?? started.instructions,
   );
-  const [dueAt, setDueAt] = useState(
-    initialDraft?.dueAt ? localDateTimeInput(initialDraft.dueAt) : '',
-  );
+  const [dueAt, setDueAt] = useState(recovered?.dueAt ?? started.dueAt);
   const [maxPoints, setMaxPoints] = useState('100');
   const [draft, setDraft] = useState<
     { assignmentId: string; revisionId: string; revision: number } | undefined
   >(initialDraft);
+  const savedDraft = assignments.find(
+    (item) =>
+      item.assignmentId === draft?.assignmentId && item.state === 'draft',
+  );
   const [owner] = useState(() => Symbol('assignment-authoring'));
   const [saved, setSaved] = useState(() =>
-    JSON.stringify([title, instructions, dueAt]),
+    JSON.stringify(Object.values(started)),
   );
   const snapshot = JSON.stringify([title, instructions, dueAt]);
   const dirty = saved !== snapshot;
   useUnsavedChangesRegistration(owner, dirty);
+  useKeepDeviceDraft(
+    owner,
+    draftKey(draft?.assignmentId ?? `new.${classId}`),
+    saved,
+    { title, instructions, dueAt },
+    dirty,
+  );
   const confirmation = useBrentwoodConfirmation();
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState<string>();
@@ -112,6 +143,7 @@ export function AssignmentAuthoringPanel({
         });
         setNotice(`Draft revision ${result.revision} was saved.`);
       }
+      setRecovered(undefined);
       setSaved(snapshot);
       await reload();
     } catch (cause) {
@@ -148,6 +180,7 @@ export function AssignmentAuthoringPanel({
           },
         }),
       );
+      setRecovered(undefined);
       setNotice(`Assignment published for ${result.recipientCount} learners.`);
       setDraft(undefined);
       setTitle('');
@@ -169,6 +202,16 @@ export function AssignmentAuthoringPanel({
       description="Save assignment details before publishing. Maximum points are set when publishing."
     >
       <div className="form-stack">
+        {recovered && dirty ? (
+          <RecoveredDraftNotice
+            onStartOver={() => {
+              setRecovered(undefined);
+              setTitle(started.title);
+              setInstructions(started.instructions);
+              setDueAt(started.dueAt);
+            }}
+          />
+        ) : null}
         <Field label="Title">
           <Input
             value={title}
@@ -195,6 +238,16 @@ export function AssignmentAuthoringPanel({
             onChange={(event) => setMaxPoints(event.target.value)}
           />
         </Field>
+        {savedDraft ? (
+          <AssignmentFilesEditor
+            key={savedDraft.assignmentId}
+            classId={classId}
+            assignment={savedDraft}
+            reload={reload}
+          />
+        ) : (
+          <p>To give learners files, create the draft first.</p>
+        )}
         <div className="action-row">
           <Button
             type="button"
@@ -234,6 +287,7 @@ export function AssignmentAuthoringPanel({
 
 export function SubmissionReviewItem({
   classId,
+  assignmentId,
   submissionRevisionId,
   assignmentTitle,
   responseText,
@@ -256,6 +310,7 @@ export function SubmissionReviewItem({
   onNotice,
 }: {
   classId: string;
+  assignmentId: string;
   submissionRevisionId: string;
   assignmentTitle: string;
   responseText: string | null;
@@ -412,7 +467,7 @@ export function SubmissionReviewItem({
           variant="outline"
           onClick={() => void download(file.assetId)}
         >
-          Open attachment ({file.contentType})
+          Open attachment ({fileLabel(file.contentType)})
         </Button>
       ))}
       {responseText || attachments.length ? (
@@ -436,6 +491,15 @@ export function SubmissionReviewItem({
           attachments={attachments}
         />
       ) : null}
+      <div className="action-row">
+        <RecordMessageLink
+          record={{ kind: 'assignment', id: assignmentId }}
+          personId={learnerPersonId}
+          classId={classId}
+        >
+          Message {learner}
+        </RecordMessageLink>
+      </div>
       <small>
         Current points {points ? gradeNumber(points) : 'not recorded'} ·
         submission revision {revision}

@@ -10,6 +10,7 @@ import { type paths, iterateCollection } from '@becomuna/sdk';
 import { Link } from 'react-router-dom';
 import { classRecordLink } from '../lib/person-record-links.js';
 import { OperationForm, formText } from './operation-form.js';
+import { documentField } from './document-choice.js';
 import { choiceField } from './record-choice.js';
 import { unwrap } from '../lib/api.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
@@ -170,15 +171,15 @@ function ScopedCredentialGrantAdministration({
               label: `${row.givenName} ${row.familyName} · ${row.roleCode.replaceAll('_', ' ')}`,
             })),
           },
-          choiceField(
+          documentField(
             {
               name: 'evidenceVersionId',
               label: 'Verified authorization document',
-              description: 'A document already uploaded to this program.',
+              description:
+                'Choose one kept by this program, or upload it here.',
               required: true,
             },
             organizationId,
-            'document_version',
             { relatedId: operationId },
           ),
           {

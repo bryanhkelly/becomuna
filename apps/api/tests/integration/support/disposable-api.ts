@@ -73,6 +73,11 @@ function databaseUrl(base: string, database: string): string {
   return url.toString();
 }
 
+/** The API under test must use the server the harness made its database on. */
+function serverPort(admin: string | undefined): string {
+  return (admin && new URL(admin).port) || '5432';
+}
+
 const execFileAsync = promisify(execFile);
 
 function adminCommand(
@@ -266,7 +271,7 @@ export function resetDisposableDatabase(name: string): DisposableDatabase {
     name,
     runtimeUrl: suppliedRuntime
       ? databaseUrl(suppliedRuntime, name)
-      : `postgresql://${RUNTIME_ROLE}:${PASSWORD}@127.0.0.1:5432/${name}`,
+      : `postgresql://${RUNTIME_ROLE}:${PASSWORD}@127.0.0.1:${serverPort(admin)}/${name}`,
     provisionsLogins: !suppliedRuntime,
     read: (sql) => adminPsql(name, sql).trim(),
     admin: (sql) => adminPsql(name, sql),

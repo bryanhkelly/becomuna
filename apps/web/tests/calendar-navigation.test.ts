@@ -7,6 +7,7 @@ import {
   findCalendarEntry,
   workspaceCalendarEntry,
   calendarEventDestination,
+  calendarRelatedLinks,
 } from '../src/lib/calendar-navigation.js';
 
 const event: PersonalCalendarEvent = {
@@ -82,4 +83,28 @@ void test('timed workspace occurrences sit on the hour grid; due dates do not', 
     'Due date',
   );
   assert.equal('startMinute' in due, false);
+});
+
+void test('a class session leads to the rest of its work', () => {
+  const view = (as: string, tab: string) =>
+    `/${as}/classes/${event.classId}?view=${tab}`;
+  assert.deepEqual(
+    calendarRelatedLinks(event).map((link) => link.href),
+    [
+      view('learning', 'curriculum'),
+      view('learning', 'assignments'),
+      `/messages?classId=${event.classId}`,
+      '/learning/attendance',
+    ],
+  );
+  const teaching = { ...event, source: 'teaching' as const };
+  assert.deepEqual(
+    calendarRelatedLinks(teaching).map((link) => link.label),
+    ['Learners', 'Class materials', 'Assignments', 'Class messages'],
+  );
+  assert.equal(
+    calendarRelatedLinks(teaching, { administers: true }).at(-1)?.href,
+    `/classes/${event.classId}`,
+  );
+  assert.deepEqual(calendarRelatedLinks({ ...event, source: 'due' }), []);
 });

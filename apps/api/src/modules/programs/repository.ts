@@ -1737,7 +1737,7 @@ export function scaffoldCurriculumPlan(
   );
 }
 
-/** Link the files of the revision before into a new one that still plans them (migration 0278). */
+/** Link the files of the revision before into a new one that still plans them (migration 0284). */
 export function carryCurriculumPlanContent(
   sql: Sql,
   input: Command & {

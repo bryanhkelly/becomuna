@@ -71,7 +71,7 @@ function fieldsFor(
           type: 'select',
           options: [
             { value: 'approved', label: 'Approve' },
-            { value: 'rejected', label: 'Reject' },
+            { value: 'rejected', label: 'Decline' },
           ],
         },
       ];

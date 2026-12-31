@@ -1,3 +1,5 @@
+import { requestStatus } from '../lib/request-status.js';
+import { RequestSummary } from './request-summary.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
   EmptyState,
@@ -188,9 +190,11 @@ export function LearnerAttendance({
             {requests.map((item) => (
               <li key={item.requestId}>
                 <strong>{formatDate(item.attendanceDate)}</strong>
-                <StatusBadge>{item.decision}</StatusBadge>
                 <p>{item.requestReason}</p>
-                {item.reviewReason ? <p>Review: {item.reviewReason}</p> : null}
+                <RequestSummary
+                  status={requestStatus(item.decision)}
+                  reason={item.reviewReason}
+                />
                 {!item.reviewable && item.decision === 'pending' ? (
                   <small>The attendance record has changed since.</small>
                 ) : null}

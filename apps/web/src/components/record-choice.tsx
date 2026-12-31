@@ -1,6 +1,6 @@
-import { Combobox, type ComboboxOption } from '@becomuna/brentwood';
+import { Combobox, Stack, type ComboboxOption } from '@becomuna/brentwood';
 import type { AdministrationFormState } from '@becomuna/brentwood/pages';
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useState, type ComponentType, type FormEvent } from 'react';
 import { apiHeaders, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
 import { formText, type OperationField } from '../lib/operation-draft.js';
@@ -18,6 +18,17 @@ import { useDebounced } from '../lib/use-debounced.js';
 
 export type { RecordChoice, RecordChoiceKind };
 
+/** What a control that adds a record to the list is told. */
+export interface AddChoiceProps {
+  organizationId: string;
+  relatedId: string | undefined;
+  /** The record chosen now, if any. */
+  value: string;
+  disabled: boolean;
+  /** Choose the record that was just added. */
+  onAdded: (record: RecordChoice) => void;
+}
+
 interface ChoiceOptions {
   /** Only records belonging to this one, such as a learner's own grades. */
   relatedId?: string | undefined;
@@ -25,6 +36,10 @@ interface ChoiceOptions {
   waitsFor?: string;
   /** The chosen record, for a command that needs more than its id. */
   onRecord?: (record: RecordChoice | undefined) => void;
+  /** Where an added record belongs when the list is not narrowed to one. */
+  addTo?: string;
+  /** Lets the person add the record they need without leaving the form. */
+  add?: ComponentType<AddChoiceProps>;
 }
 
 /**
@@ -42,6 +57,8 @@ export function RecordChoiceSelector({
   relatedId,
   waitsFor,
   onRecord,
+  add: Add,
+  addTo,
 }: ChoiceOptions & {
   id: string;
   value: string;
@@ -103,7 +120,7 @@ export function RecordChoiceSelector({
           ...listed,
         ];
   }, [records.data, selected, value, kind]);
-  return (
+  const selector = (
     <div
       // A list read before the last command may offer what it just changed.
       onFocus={() => {
@@ -139,6 +156,30 @@ export function RecordChoiceSelector({
         {...(required ? { required: true } : {})}
       />
     </div>
+  );
+  return Add ? (
+    <Stack>
+      {selector}
+      <Add
+        organizationId={organizationId}
+        relatedId={relatedId ?? addTo}
+        value={value}
+        disabled={disabled || waiting}
+        onAdded={(record) => {
+          const description = choiceDescription(record, kind);
+          setSelected({
+            value: record.id,
+            label: record.label,
+            ...(description ? { description } : {}),
+          });
+          onRecord?.(record);
+          onChange(record.id);
+          void records.refetch().catch(() => undefined);
+        }}
+      />
+    </Stack>
+  ) : (
+    selector
   );
 }
 

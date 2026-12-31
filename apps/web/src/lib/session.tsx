@@ -14,7 +14,14 @@ import { createBecomunaClient } from '@becomuna/sdk';
 import { apiHeaders, createApi, unwrap } from './api.js';
 import { useApiContext } from './api-context.js';
 import { clearQueryCache } from './query.js';
-import { clearAllRecentDestinations } from './recent-destinations.js';
+import {
+  clearAllRecentDestinations,
+  clearNamedRecentDestinations,
+} from './recent-destinations.js';
+import {
+  clearDeviceDrafts,
+  pruneDeviceDrafts,
+} from './device-draft-storage.js';
 import { clearDeferredRoleAcceptance } from './role-acceptance.js';
 import { namedScope } from './session-scope.js';
 import {
@@ -278,6 +285,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           ? cause
           : new Error('The session could not be restored.');
       clearAllRecentDestinations();
+      clearDeviceDrafts();
       update({ accessToken: '', organizationId: '', operationId: '' });
       setSession(undefined);
       setContexts([]);
@@ -292,12 +300,20 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     void reload();
   }, [reload]);
 
+  // Whoever signs in here never finds what someone else had been writing.
+  const accountId = session?.accountId;
+  useEffect(() => {
+    clearNamedRecentDestinations();
+    if (accountId) pruneDeviceDrafts(accountId);
+  }, [accountId]);
+
   // Ends the session on this page without a server call: used when the
   // server already ended it or its expiry has passed.
   const endLocally = useCallback(
     (reason: SessionEndReason = 'ended') => {
       sessionChange.current += 1;
       clearAllRecentDestinations();
+      clearDeviceDrafts();
       clearDeferredRoleAcceptance();
       clearQueryCache();
       update({ accessToken: '', organizationId: '', operationId: '' });
@@ -520,6 +536,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     } finally {
       sessionChange.current += 1;
       clearAllRecentDestinations();
+      clearDeviceDrafts();
       clearDeferredRoleAcceptance();
       clearQueryCache();
       update({ accessToken: '', organizationId: '', operationId: '' });

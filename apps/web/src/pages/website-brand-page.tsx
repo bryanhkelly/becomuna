@@ -13,9 +13,11 @@ import { iterateCollection } from '@becomuna/sdk';
 import { useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { referenceEntry } from '../components/form-pickers.js';
+import { documentPicker } from '../components/document-choice.js';
 import { choicePicker } from '../components/record-choice.js';
 import { WebsiteContent } from '../components/website-content.js';
 import { WebsiteDraftRendering } from '../components/website-draft-rendering.js';
+import { WebsiteQuestionForm } from '../components/website-question-form.js';
 import { WebsiteFileForm } from '../components/website-file-form.js';
 import { saveWebsiteRevision } from '../lib/save-website-revision.js';
 import { beyondStudio } from '../lib/website-file.js';
@@ -279,7 +281,7 @@ function WebsiteBrand({ scope }: { scope: SiteScope }) {
     (searchParams.get('source') === 'file' || studio.beyondStudio);
   const launchPath = `/organizations/${scope.organizationId}/sites/${scope.siteId}/launch`;
 
-  const website = useWebsiteRevision({
+  const { published, ...website } = useWebsiteRevision({
     scope,
     launchId,
     websiteId: activeWebsiteId,
@@ -372,11 +374,21 @@ function WebsiteBrand({ scope }: { scope: SiteScope }) {
     onRetryTemplates: () => void templates.refetch(),
   };
   return (
-    <WebsiteBrandView
-      frameId="main-content"
-      workspace={workspace}
-      {...(returnToLaunchHref ? { returnToLaunchHref } : {})}
-    />
+    <>
+      <WebsiteBrandView
+        frameId="main-content"
+        workspace={workspace}
+        {...(returnToLaunchHref ? { returnToLaunchHref } : {})}
+      />
+      {activeWebsiteId ? (
+        <WebsiteQuestionForm
+          key={activeWebsiteId}
+          scope={scope}
+          websiteId={activeWebsiteId}
+          published={published}
+        />
+      ) : null}
+    </>
   );
 }
 
@@ -410,7 +422,10 @@ function useWebsiteRevision({
   briefGenerationReady: boolean;
   versionedTemplates: VersionedTemplateOption[];
   templates: { value: string; label: string }[];
-}): WebsiteBrandWebsite {
+}): WebsiteBrandWebsite & {
+  /** Whether visitors can open it now; undefined until that is known. */
+  published: boolean | undefined;
+} {
   const { client, scopeKey } = useScopedSdk();
   const headers = { 'x-becomuna-organization': scope.organizationId };
   const path = { ...scope, websiteId };
@@ -677,11 +692,11 @@ function useWebsiteRevision({
       ...approveForm,
       choices: { revisionId: versions(['draft', 'approved']) },
       controls: {
-        evidenceId: choicePicker(
+        evidenceId: documentPicker(
           approveForm,
           'evidenceId',
           scope.organizationId,
-          'document_version',
+          { addTo: scope.operationId },
         ),
       },
     },
@@ -710,6 +725,7 @@ function useWebsiteRevision({
         : {}),
     },
     ...distribution,
+    published: publications.data?.items.some((item) => !item.withdrawnAt),
     publications: queryView(publications, 'Loading publications.'),
     publicationItems: (publications.data?.items ?? []).map((item) => ({
       id: item.id,

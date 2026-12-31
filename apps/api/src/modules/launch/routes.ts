@@ -94,6 +94,7 @@ export function registerLaunchRoutes(
   assistant?: LaunchConversationAssistant | null,
   domains?: DomainProvider,
   siteAddressDomain?: string,
+  hostedFormsKeyed?: boolean,
 ) {
   const app = server.withTypeProvider<SchemaTypes>();
   const service = createLaunchService(
@@ -102,6 +103,7 @@ export function registerLaunchRoutes(
     publicAppOrigin,
     domains,
     siteAddressDomain,
+    hostedFormsKeyed,
   );
   registerReleasedProfessionalProfileRoutes(app, service);
   registerManagedGoLinkRoutes(app, service);
@@ -738,6 +740,47 @@ export function registerLaunchRoutes(
         request.params,
         request.params.websiteId,
         request.query,
+      ),
+  );
+  app.get(
+    '/api/v1/organizations/:organizationId/operations/:operationId/sites/:siteId/websites/:websiteId/forms',
+    {
+      schema: {
+        operationId: 'listWebsiteForms',
+        tags,
+        description:
+          'The published version of each open form of a website, for people who manage its site.',
+        security,
+        params: record({ ...scope, websiteId: uuidSchema }),
+        response: {
+          200: record({
+            hostedDelivery: {
+              type: 'string',
+              enum: ['ready', 'not_configured'],
+              description:
+                'not_configured: this server has no lasting key for forms on hosted pages, so a restart refuses the ones visitors have open.',
+            },
+            items: {
+              type: 'array',
+              items: record({
+                id: uuidSchema,
+                kind: { type: 'string' },
+                versionId: uuidSchema,
+                revision: { type: 'integer', minimum: 1 },
+                consentText: { type: 'string', nullable: true },
+                publishedAt: { type: 'string', format: 'date-time' },
+              }),
+            },
+          }),
+          ...errors,
+        },
+      },
+    },
+    (request) =>
+      service.listWebsiteForms(
+        bearerCredential(request.headers.authorization),
+        request.params,
+        request.params.websiteId,
       ),
   );
   app.post(

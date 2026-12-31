@@ -1,4 +1,4 @@
--- 0277-lesson-links-and-plans: a link of its own for an activity, and what the
+-- 0283-lesson-links-and-plans: a link of its own for an activity, and what the
 -- imported plan says about a lesson for the people who teach it.
 -- 1. An activity's link sits beside its instructions in its configuration, so
 --    learners already receive it and a review already covers it.

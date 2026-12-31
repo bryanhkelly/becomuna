@@ -81,6 +81,10 @@ jobs:
         run: |
           npm run architecture:check
           node --test scripts/web-architecture.test.mjs
+      - name: Require a screen or a named caller for each operation
+        run: |
+          node --test scripts/feature-tracing.test.mjs
+          npm run features:check
       - name: Verify agent documentation and coordination state
         run: |
           npm run docs:check

@@ -1,3 +1,4 @@
+import { requestStatus } from '../../lib/request-status.js';
 import {
   Button,
   DashboardPanel,
@@ -47,7 +48,7 @@ export function ChildCare({
         >
           {(item) => (
             <p key={item.id}>
-              {healthSummary(item.details)} ({item.state})
+              {healthSummary(item.details)} ({requestStatus(item.state).label})
               {item.decisionNote ? ` School note: ${item.decisionNote}` : ''}
             </p>
           )}

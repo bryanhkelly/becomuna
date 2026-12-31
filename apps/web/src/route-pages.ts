@@ -369,6 +369,11 @@ export const StaffStudentCarePage = lazy(() =>
     default: module.StaffStudentCarePage,
   })),
 );
+export const DocumentsPage = lazy(() =>
+  import('./pages/documents-page.js').then((module) => ({
+    default: module.DocumentsPage,
+  })),
+);
 export const WorkQueuePage = lazy(() =>
   import('./pages/work-queue-page.js').then((module) => ({
     default: module.WorkQueuePage,

@@ -15,6 +15,7 @@ import { useState } from 'react';
 import { inBatches } from '../lib/in-batches.js';
 import { useSearchParams } from 'react-router-dom';
 import { deploymentRecordLink } from '../lib/person-record-links.js';
+import { SavedViews } from '../components/saved-views.js';
 import { ScopeSelector } from '../components/record-selectors.js';
 import {
   formErrors,
@@ -27,6 +28,7 @@ import { formatDate } from '../lib/format.js';
 import { queryView } from '../lib/page-state.js';
 import { useSdkQuery } from '../lib/query';
 import { recordPath } from '../lib/record-routes.js';
+import { useUrlText } from '../lib/url-state.js';
 
 const deliveryOptions = [
   { value: 'onsite', label: 'On-site' },
@@ -66,9 +68,10 @@ export function ClassesPage() {
   const { scopeKey } = useSession();
   const [search] = useSearchParams();
   const deploymentFilter = search.get('deployment');
-  const [view, setView] = useState(
-    deploymentFilter ? `deployment:${deploymentFilter}` : 'all',
-  );
+  // The view stays in the address, so it can be shared, saved and returned to.
+  const [chosenView, setView] = useUrlText('view', 60);
+  const view =
+    chosenView || (deploymentFilter ? `deployment:${deploymentFilter}` : 'all');
   const [text, setText] = useState('');
   const [openId, setOpenId] = useState<string>();
   const [creating, setCreating] = useState(search.get('create') === '1');
@@ -289,16 +292,19 @@ export function ClassesPage() {
       title="Class administration"
       subtitle="Credit and noncredit classes across your programs: who is enrolled and what is scheduled."
       actions={
-        <Button
-          type="button"
-          variant="secondary"
-          onClick={() => {
-            void query.refetch();
-            void registrations.refetch();
-          }}
-        >
-          Refresh
-        </Button>
+        <>
+          <SavedViews list="classes" />
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => {
+              void query.refetch();
+              void registrations.refetch();
+            }}
+          >
+            Refresh
+          </Button>
+        </>
       }
       query={text}
       onQueryChange={setText}
@@ -311,7 +317,7 @@ export function ClassesPage() {
                 label="Class views"
                 groups={groups}
                 current={current ? view : 'all'}
-                onSelect={setView}
+                onSelect={(id) => setView(id === 'all' ? '' : id)}
               />
             ),
             navigationSummary: current?.label ?? 'All classes',

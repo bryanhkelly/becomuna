@@ -10,11 +10,38 @@ import {
   uuidSchema,
 } from '../../foundation/http.js';
 import { createPrivateMessagingService } from './private-messaging-service.js';
+import {
+  aboutSchema,
+  messageRecordRefSchema,
+  messageRecordSchema,
+} from './message-records.js';
 import type { SchemaTypes } from '../../foundation/schema-types.js';
 
 const text = { type: 'string' } as const;
 const bool = { type: 'boolean' } as const;
 const timestamp = { type: 'string', format: 'date-time' } as const;
+const contactSchema = recordSchemaOf({
+  personId: uuidSchema,
+  displayName: text,
+  relationship: text,
+  about: { ...text, nullable: true },
+  organizationId: uuidSchema,
+  organizationName: text,
+  /** Said before writing: the learner's guardians can read it. */
+  guardiansCanRead: bool,
+});
+const startThreadSchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['recipientId', 'subject', 'body', 'idempotencyKey'],
+  properties: {
+    recipientId: uuidSchema,
+    subject: { type: 'string', minLength: 1, maxLength: 120 },
+    body: { type: 'string', minLength: 1, maxLength: 4000 },
+    idempotencyKey: idempotencyKeySchema,
+    about: messageRecordRefSchema,
+  },
+} as const;
 const reason = { type: 'string', minLength: 1, maxLength: 1000 } as const;
 const shared = {
   tags: ['Communications'],
@@ -58,18 +85,7 @@ export function registerPrivateMessagingRoutes(
           },
         },
         response: {
-          200: collectionSchemaOf(
-            recordSchemaOf({
-              personId: uuidSchema,
-              displayName: text,
-              relationship: text,
-              about: { ...text, nullable: true },
-              organizationId: uuidSchema,
-              organizationName: text,
-              /** Said before writing: the learner's guardians can read it. */
-              guardiansCanRead: bool,
-            }),
-          ),
+          200: collectionSchemaOf(contactSchema),
           ...errors,
         },
       },
@@ -80,6 +96,32 @@ export function registerPrivateMessagingRoutes(
         request.query,
       ),
   );
+  app.get(
+    '/api/v1/me/message-records/:kind/:recordId',
+    {
+      schema: {
+        ...shared,
+        operationId: 'getMessageRecord',
+        params: recordSchemaOf({
+          kind: messageRecordRefSchema.properties.kind,
+          recordId: uuidSchema,
+        }),
+        response: {
+          200: recordSchemaOf({
+            about: messageRecordSchema,
+            /** Whom this person may write to about it; at most 500. */
+            people: { type: 'array', maxItems: 500, items: contactSchema },
+          }),
+          ...errors,
+        },
+      },
+    },
+    async (request) =>
+      service.record(bearerCredential(request.headers.authorization), {
+        kind: request.params.kind,
+        id: request.params.recordId,
+      }),
+  );
   app.post(
     `${organization}/private-threads`,
     {
@@ -87,12 +129,7 @@ export function registerPrivateMessagingRoutes(
         ...shared,
         operationId: 'startPrivateThread',
         params: organizationParams,
-        body: recordSchemaOf({
-          recipientId: uuidSchema,
-          subject: { type: 'string', minLength: 1, maxLength: 120 },
-          body: { type: 'string', minLength: 1, maxLength: 4000 },
-          idempotencyKey: idempotencyKeySchema,
-        }),
+        body: startThreadSchema,
         response: {
           200: recordSchemaOf({ threadId: uuidSchema, messageId: uuidSchema }),
           ...errors,
@@ -115,6 +152,7 @@ export function registerPrivateMessagingRoutes(
         params: threadParams,
         response: {
           200: recordSchemaOf({
+            about: aboutSchema,
             organizationId: uuidSchema,
             peerId: uuidSchema,
             peerName: text,
@@ -186,6 +224,7 @@ export function registerPrivateMessagingRoutes(
           200: collectionSchemaOf(
             recordSchemaOf({
               threadId: uuidSchema,
+              about: aboutSchema,
               subject: text,
               staffName: text,
               organizationName: text,

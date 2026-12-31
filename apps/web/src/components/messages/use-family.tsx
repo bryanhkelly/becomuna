@@ -11,6 +11,7 @@ import {
 import { formatDateTime } from '../../lib/format.js';
 import { dayGroup, defined, firstName, shortTime } from '../../lib/messages.js';
 import { useMessagePolling } from '../../lib/use-messages.js';
+import { withRecord } from './conversation-notice.js';
 import { MessageReasonForm } from './message-reason-form.js';
 
 /**
@@ -160,12 +161,15 @@ export function useFamily(input: {
       id: thread.threadId,
       title: thread.subject,
       context: `${name} and ${thread.staffName}`,
-      notice: messages.data.complete
-        ? undefined
-        : {
-            tone: 'info' as const,
-            text: 'Only part of this conversation could be loaded.',
-          },
+      notice: withRecord(
+        thread.about,
+        messages.data.complete
+          ? undefined
+          : {
+              tone: 'info' as const,
+              text: 'Only part of this conversation could be loaded.',
+            },
+      ),
       messages: shown.map((message) =>
         defined({
           id: message.messageId,

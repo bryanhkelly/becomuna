@@ -11,11 +11,9 @@ import { unwrap } from '../lib/api.js';
 import type { HomeTask } from '../lib/home-tasks.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useRecentDestinationScope } from '../lib/recent-destination-scope.js';
-import {
-  clearRecentDestinations,
-  recentDestinationKindLabels,
-  useRecentDestinations,
-} from '../lib/recent-destinations.js';
+import { clearRecentDestinations } from '../lib/recent-destinations.js';
+import type { RecordShortcut } from '../lib/record-shortcut.js';
+import { useRecordShortcuts } from '../lib/record-shortcuts.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { useGuardedNavigate } from './unsaved-changes-guard.js';
 
@@ -87,34 +85,45 @@ export function HomeHighlights() {
   ) : null;
 }
 
-/** Pages this account opened recently on this device, when there are any. */
-export function HomeRecentPages() {
+const shortcutItems = (items: readonly RecordShortcut[]) =>
+  items.map((item) => ({
+    id: item.href,
+    title: item.title,
+    description: [item.kindLabel, item.detail].filter(Boolean).join(' · '),
+    href: item.href,
+  }));
+
+/** The person's favorites, and the records they opened recently on this
+ * device, when there are any. Both show names as they are now. */
+export function HomeShortcuts() {
   const scope = useRecentDestinationScope();
-  const recent = useRecentDestinations(scope);
-  return recent.length ? (
-    <DashboardPanel
-      title="Recently opened"
-      action={
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={() => clearRecentDestinations(scope)}
+  const { favorites, recent } = useRecordShortcuts();
+  return (
+    <>
+      {favorites.length ? (
+        <DashboardPanel title="Favorites">
+          <DashboardPreviewList items={shortcutItems(favorites.slice(0, 8))} />
+        </DashboardPanel>
+      ) : null}
+      {recent.length ? (
+        <DashboardPanel
+          title="Recently opened"
+          action={
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => clearRecentDestinations(scope)}
+            >
+              Clear
+            </Button>
+          }
         >
-          Clear
-        </Button>
-      }
-    >
-      <DashboardPreviewList
-        items={recent.map((item) => ({
-          id: item.path,
-          title: item.label,
-          description: recentDestinationKindLabels[item.kind],
-          href: item.path,
-        }))}
-      />
-    </DashboardPanel>
-  ) : null;
+          <DashboardPreviewList items={shortcutItems(recent)} />
+        </DashboardPanel>
+      ) : null}
+    </>
+  );
 }
 
 /** Opens every waiting item, where Home shows a line for each kind. */

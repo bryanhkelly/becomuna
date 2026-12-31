@@ -20,8 +20,13 @@ export type RecordRef =
       enrollmentId: string;
     }
   | { kind: 'class'; classId: string; view?: ClassView }
-  | { kind: 'assignment'; classId: string; assignmentId: string }
-  | { kind: 'class-assignment'; classId: string; assignmentId: string }
+  // The learner's own view, or with `as: 'teaching'` the teacher's.
+  | {
+      kind: 'assignment';
+      classId: string;
+      assignmentId: string;
+      as?: 'teaching';
+    }
   | { kind: 'session'; occurrenceId: string }
   | { kind: 'conference'; conferenceId: string }
   // Calendars and clash notices know a conference by when it happens.
@@ -39,7 +44,13 @@ export type RecordRef =
   | { kind: 'alert'; alertId: string }
   | { kind: 'campaign'; organizationId: string; campaignId: string }
   | { kind: 'invoice'; organizationId: string; invoiceId: string }
-  | { kind: 'purchase'; invoiceId: string };
+  | { kind: 'purchase'; invoiceId: string }
+  | { kind: 'class-activity'; classId: string; activityId: string }
+  // Lists that hold records without a page of their own.
+  | { kind: 'own-records' }
+  | { kind: 'child-records'; learnerId: string }
+  | { kind: 'purchased-files' }
+  | { kind: 'site-documents'; organizationId: string; siteId: string };
 
 export type RecordKind = RecordRef['kind'];
 
@@ -66,14 +77,13 @@ const recordLabels: Record<RecordKind, string> = {
   'program-enrollment': 'Requirements and history',
   class: 'Class',
   assignment: 'Assignment',
-  'class-assignment': 'Assignment',
+  application: 'Application',
   session: 'Session',
   conference: 'Conference',
   'conference-at': 'Conference',
   deployment: 'Site program',
   program: 'Program',
   offering: 'Offering',
-  application: 'Application',
   'own-application': 'Application',
   conversation: 'Conversation',
   credential: 'Certificate or badge',
@@ -84,6 +94,11 @@ const recordLabels: Record<RecordKind, string> = {
   campaign: 'Campaign',
   invoice: 'Invoice',
   purchase: 'Receipt',
+  'class-activity': 'Class activity',
+  'own-records': 'Academic records',
+  'child-records': 'Academic records',
+  'purchased-files': 'Purchased files',
+  'site-documents': 'Site documents',
 };
 
 const segment = encodeURIComponent;
@@ -165,13 +180,10 @@ export function recordPath(ref: RecordRef): string {
       return classPath(ref.classId, ref.view);
     case 'assignment':
       return (
-        classPath(ref.classId, { as: 'learner', tab: 'assignments' }) +
-        `&assignment=${segment(ref.assignmentId)}`
-      );
-    case 'class-assignment':
-      return (
-        classPath(ref.classId, { as: 'teaching', tab: 'assignments' }) +
-        `&assignment=${segment(ref.assignmentId)}`
+        classPath(ref.classId, {
+          as: ref.as ?? 'learner',
+          tab: 'assignments',
+        }) + `&assignment=${segment(ref.assignmentId)}`
       );
     case 'conference':
       return (
@@ -251,6 +263,29 @@ export function recordPath(ref: RecordRef): string {
       return classifiedPath('/me/purchases/:invoiceId', {
         invoiceId: ref.invoiceId,
       });
+    case 'class-activity':
+      return (
+        classPath(ref.classId, { as: 'learner', tab: 'curriculum' }) +
+        `&activity=${segment(ref.activityId)}`
+      );
+    case 'own-records':
+      return classifiedPath('/learning/records', {});
+    case 'child-records':
+      return (
+        classifiedPath('/family', {}) +
+        `?learnerId=${segment(ref.learnerId)}&section=transcripts`
+      );
+    case 'purchased-files':
+      return classifiedPath('/me/settings/purchases', {});
+    case 'site-documents':
+      return classifiedPath(
+        '/organizations/:organizationId/sites/:siteId/settings/:section',
+        {
+          organizationId: ref.organizationId,
+          siteId: ref.siteId,
+          section: 'documents',
+        },
+      );
   }
 }
 

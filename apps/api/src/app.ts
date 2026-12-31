@@ -58,6 +58,8 @@ import { registerPrivateMessagingRoutes } from './modules/communications/private
 import { registerCommunicationsRoutes } from './modules/communications/routes.js';
 import { registerConferenceRoutes } from './modules/conferences/routes.js';
 import { registerMinorAccountRoutes } from './modules/people/minor-account-routes.js';
+import { registerRecordConnectionRoutes } from './modules/people/record-connections.js';
+import { registerShortcutRoutes } from './modules/people/shortcut-routes.js';
 import { registerPeopleRoutes } from './modules/people/routes.js';
 import { registerCrmRoutes } from './modules/crm/routes.js';
 import { registerIdentityRoutes } from './modules/identity/routes.js';
@@ -94,6 +96,7 @@ import type { SiteMediaSigner } from './modules/launch/contracts.js';
 import { registerLaunchRoutes } from './modules/launch/routes.js';
 import { registerCurriculumPlanImportRoutes } from './modules/programs/curriculum-plan-import-routes.js';
 import { registerApplicationDocumentRoutes } from './modules/files/application-document-files.js';
+import { registerMyDocumentRoutes } from './modules/files/my-documents.js';
 import { registerLearnerRequestRoutes } from './modules/learning/learner-request-routes.js';
 import { registerLessonContentRoutes } from './modules/programs/lesson-content-routes.js';
 import { registerProgramSupportRoutes } from './modules/programs/program-support-routes.js';
@@ -790,9 +793,12 @@ export async function createApp(
   registerLessonContentRoutes(app, database);
   registerLearnerRequestRoutes(app, database);
   registerApplicationDocumentRoutes(app, database, fileStorage, fileScanner);
+  registerMyDocumentRoutes(app, database);
+  registerRecordConnectionRoutes(app, database);
   registerConferenceRoutes(app, database);
   registerPeopleRoutes(app, database);
   registerMinorAccountRoutes(app, database);
+  registerShortcutRoutes(app, database);
   registerSisRoutes(app, database);
   registerWorkspaceRoutes(app, database);
   registerCommerceRoutes(
@@ -850,6 +856,7 @@ export async function createApp(
       ? loadDomainProvider()
       : (overrides.domainProvider ?? undefined),
     overrides.siteAddressDomain ?? config.SITE_ADDRESS_DOMAIN,
+    Boolean(config.WEBSITE_INQUIRY_SECRET),
   );
   if (!config.WEBSITE_INQUIRY_SECRET)
     app.log.warn(

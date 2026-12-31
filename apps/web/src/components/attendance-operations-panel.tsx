@@ -1,3 +1,5 @@
+import { requestStatus } from '../lib/request-status.js';
+import { RequestSummary } from './request-summary.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
   Button,
@@ -36,6 +38,7 @@ import { useAttendanceCodes } from '../lib/use-attendance-codes.js';
 import { formatDate } from '../lib/format.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
+import { siteIsPartOfProgram } from '../lib/workspace-reach.js';
 
 type RosterRow =
   paths['/api/v1/daily-attendance/recording-roster']['get']['responses'][200]['content']['application/json']['items'][number];
@@ -82,7 +85,7 @@ export function AttendanceOperationsPanel({
     canRead &&
     session?.context.grantKind === 'self' &&
     session.workspace.capabilities.includes('write_catalog');
-  if (!operationId || session?.workspace.siteScoped) {
+  if (!operationId || siteIsPartOfProgram(session?.workspace)) {
     return (
       <Notice tone="info">
         Choose a workspace for the whole program, not one site, to mark
@@ -561,8 +564,10 @@ function ExcuseQueue({
                   <LearnerName id={item.learnerId} name={item.learnerName} />
                 </p>
                 <p>Request: {item.requestReason}</p>
-                <StatusBadge>{item.decision}</StatusBadge>
-                {item.reviewReason ? <p>Review: {item.reviewReason}</p> : null}
+                <RequestSummary
+                  status={requestStatus(item.decision)}
+                  reason={item.reviewReason}
+                />
                 {item.reviewable ? (
                   <OperationForm
                     compact
@@ -574,7 +579,7 @@ function ExcuseQueue({
                         required: true,
                         options: [
                           { value: 'approved', label: 'Approve and excuse' },
-                          { value: 'denied', label: 'Deny' },
+                          { value: 'denied', label: 'Decline' },
                         ],
                       },
                       {

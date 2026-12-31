@@ -302,6 +302,44 @@ export function registerFileUploadRoutes(
         request.params.uploadId,
       ),
   );
+  app.get(
+    '/api/v1/operations/:operationId/files/documents/versions/:versionId',
+    {
+      schema: {
+        operationId: 'getOwnUploadedDocument',
+        tags: ['Files'],
+        description:
+          'The document a version belongs to and its latest revision, for the person who first uploaded it and may add a version. Not found for anyone else.',
+        security,
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['operationId', 'versionId'],
+          properties: { operationId: uuidSchema, versionId: uuidSchema },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['documentId', 'title', 'revision'],
+            properties: {
+              documentId: uuidSchema,
+              title: { type: 'string' },
+              revision: { type: 'integer', minimum: 1 },
+            },
+          },
+          ...errors,
+        },
+      },
+    },
+    async (request) =>
+      service.ownUploadedDocument(
+        bearerCredential(request.headers.authorization),
+        request.params.operationId,
+        request.params.versionId,
+      ),
+  );
+
   app.post(
     '/api/v1/operations/:operationId/files/documents/versions',
     {

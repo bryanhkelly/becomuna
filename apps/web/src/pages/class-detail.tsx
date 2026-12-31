@@ -28,10 +28,12 @@ import { apiHeaders, requestId, unwrap, unwrapOptional } from '../lib/api';
 import { useApiContext } from '../lib/api-context';
 import { useSession } from '../lib/session.js';
 import { useSdkQuery } from '../lib/query';
+import { FavoriteButton } from '../components/favorite-button.js';
 import { useRecentDestinationScope } from '../lib/recent-destination-scope.js';
 import { useRecordRecentDestination } from '../lib/recent-destinations.js';
+import { historyTab } from '../components/record-history.js';
+import { RelatedRecords } from '../components/related-records.js';
 import { requestErrorMessage } from '../lib/api-error.js';
-import { recordPath } from '../lib/record-routes.js';
 
 export function ClassDetailPage() {
   const { classId = '' } = useParams();
@@ -148,16 +150,10 @@ export function ClassDetailPage() {
     };
   });
   useAddressName(classId, query.data?.registration.title);
-  useRecordRecentDestination(
-    useRecentDestinationScope(),
-    query.data?.registration.title
-      ? {
-          path: recordPath({ kind: 'class', classId: classId }),
-          label: query.data.registration.title,
-          kind: 'class',
-        }
-      : null,
-  );
+  const shortcut = query.data?.registration.title
+    ? { kind: 'class' as const, id: classId }
+    : undefined;
+  useRecordRecentDestination(useRecentDestinationScope(), shortcut);
   useEffect(() => {
     if (!staffPersonId || !query.data) return;
     document.getElementById('assign-staff')?.scrollIntoView({ block: 'start' });
@@ -210,6 +206,7 @@ export function ClassDetailPage() {
           <Button asChild variant="outline">
             <Link to="/classes">Back to classes</Link>
           </Button>
+          <FavoriteButton record={shortcut} />
           <Button asChild variant="outline">
             <Link to={`/enrollments?classId=${encodeURIComponent(classId)}`}>
               Enroll learner
@@ -253,8 +250,9 @@ export function ClassDetailPage() {
           ) : null}
         </>
       }
-      additionalTabs={
-        canManageCompletion
+      rail={<RelatedRecords kind="class" recordId={classId} />}
+      additionalTabs={[
+        ...(canManageCompletion
           ? [
               {
                 id: 'completion',
@@ -269,8 +267,9 @@ export function ClassDetailPage() {
                   ) : null,
               },
             ]
-          : []
-      }
+          : []),
+        ...(data ? [historyTab('class', classId, selectedTab)] : []),
+      ]}
       management={{
         registrationWindow: {
           form: (
@@ -757,28 +756,12 @@ export function ClassDetailPage() {
                       value: data.curriculum?.courseTitle || 'Not adopted',
                     },
                     {
-                      label: 'Course version',
-                      value: (
-                        <code>{data.curriculum?.courseVersionId || '-'}</code>
-                      ),
-                    },
-                    {
-                      label: 'Adoption',
-                      value: (
-                        <code>
-                          {data.curriculum?.classAdoptionId ||
-                            data.curriculum?.adoptionId ||
-                            '-'}
-                        </code>
-                      ),
-                    },
-                    {
                       label: 'State',
                       value: data.curriculum?.withdrawn
-                        ? 'Withdrawn; existing pin preserved'
+                        ? 'Withdrawn. This class keeps its version.'
                         : data.curriculum?.pinned
-                          ? 'Pinned'
-                          : 'Not pinned',
+                          ? 'Kept at the version it chose'
+                          : 'Not chosen yet',
                     },
                   ],
                   roster: {

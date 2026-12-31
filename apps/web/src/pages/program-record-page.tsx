@@ -18,8 +18,13 @@ import {
   AddOfferingDrawer,
   OfferProgramDrawer,
 } from '../components/program-offerings.js';
+import { historyTab } from '../components/record-history.js';
+import { RelatedRecords } from '../components/related-records.js';
 import { requestErrorMessage } from '../lib/api-error.js';
 import { formatDate } from '../lib/format.js';
+import { FavoriteButton } from '../components/favorite-button.js';
+import { useRecentDestinationScope } from '../lib/recent-destination-scope.js';
+import { useRecordRecentDestination } from '../lib/recent-destinations.js';
 import {
   classEnrollment,
   classLocation,
@@ -33,6 +38,7 @@ import {
 } from '../lib/program-detail.js';
 import { useProgramDeployments } from '../lib/program-offerings.js';
 import { useOrganizationProgram } from '../lib/programs.js';
+import { usePersonHref } from '../lib/person-names.js';
 import { recordPath } from '../lib/record-routes.js';
 import { useUrlChoice } from '../lib/url-state.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
@@ -141,11 +147,21 @@ export function ProgramRecordPage() {
       'intelligence',
       'completion',
       'grading',
+      'history',
     ],
     'overview',
   );
   const program = query.data;
+  const personHref = usePersonHref();
+  const learnerLinks = (personId: string) => {
+    const href = personHref(personId);
+    return href ? [{ label: 'Open record', href }] : [];
+  };
   useAddressName(programId, program?.title);
+  const shortcut = program
+    ? { kind: 'program' as const, id: programId }
+    : undefined;
+  useRecordRecentDestination(useRecentDestinationScope(), shortcut);
   /** The published version of an offering, which can be offered and priced. */
   const versionOf = (offeringId: string) => {
     const offering = program?.offerings.find(
@@ -291,6 +307,7 @@ export function ProgramRecordPage() {
                     id: learner.personId + ':' + learner.classId,
                     name: learner.name,
                     className: learner.className,
+                    recordLinks: learnerLinks(learner.personId),
                     enrollment:
                       learner.state === 'completed'
                         ? 'Completed'
@@ -332,6 +349,7 @@ export function ProgramRecordPage() {
         }
         onTabChange={setTab}
         onRetry={() => void query.refetch()}
+        actions={<FavoriteButton record={shortcut} />}
         breadcrumbs={
           <>
             <Link to="/programs">Programs</Link>
@@ -339,8 +357,9 @@ export function ProgramRecordPage() {
             <span aria-current="page">{program?.title ?? 'Program'}</span>
           </>
         }
-        additionalTabs={
-          program && publishesPolicies
+        rail={<RelatedRecords kind="program" recordId={programId} />}
+        additionalTabs={[
+          ...(program && publishesPolicies
             ? [
                 {
                   id: 'completion',
@@ -364,8 +383,9 @@ export function ProgramRecordPage() {
                   ),
                 },
               ]
-            : []
-        }
+            : []),
+          ...(program ? [historyTab('program', programId, tab)] : []),
+        ]}
       />
       {program ? (
         <AddOfferingDrawer

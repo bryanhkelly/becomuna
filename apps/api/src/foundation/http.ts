@@ -121,6 +121,9 @@ export const workspaceSchema = {
     // Authority is narrowed to siteId (an explicit selection or site-assigned
     // roles). Otherwise siteId is resolved placement metadata only.
     siteScoped: { type: 'boolean' },
+    // A site leader's program runs at their site only, so they may work on
+    // the whole of it.
+    siteRunsOperation: { type: 'boolean' },
     roles: { type: 'array', items: { type: 'string' } },
     capabilities: { type: 'array', items: { type: 'string' } },
     // Operations this session may select; the directory can list others.

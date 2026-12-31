@@ -8,7 +8,8 @@ import { useSearchParams } from 'react-router-dom';
 import { AdmissionApplicantWorkspace } from './admission-applicant-workspace.js';
 import { ProgramApproval, useProgramApproval } from './program-approval.js';
 import { unwrap } from '../lib/api.js';
-import { applicationKey } from '../lib/admission-workflow.js';
+import { admissionStatus, applicationKey } from '../lib/admission-workflow.js';
+import { requestStatus } from '../lib/request-status.js';
 import { commandState } from '../lib/page-state.js';
 import { useAdmissionHistory } from '../lib/admission-queries.js';
 import { canSubmitInitialApplication } from '../lib/admission-state.js';
@@ -152,15 +153,17 @@ function ApplicationState({
     historyIncomplete: history.data?.complete === false,
     applications: applications.map((application) => ({
       id: application.applicationId,
-      state: application.state,
+      state: admissionStatus(application.state).label,
       submitted: formatDateTime(application.submittedAt, {
         empty: 'Not submitted',
       }),
-      decision: application.decision ?? 'Not decided',
+      decision: requestStatus(application.decision).label,
       decided: formatDateTime(application.decidedAt, {
         empty: 'Not decided',
       }),
-      offerState: application.offerState ?? 'No offer',
+      offerState: application.offerState
+        ? admissionStatus(application.offerState).label
+        : 'No offer',
       offerExpiry: formatDateTime(application.offerExpiresAt, {
         empty: 'No expiry recorded',
       }),

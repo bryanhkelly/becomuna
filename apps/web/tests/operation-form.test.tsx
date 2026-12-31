@@ -3,6 +3,7 @@ import { after, afterEach, test } from 'node:test';
 import { installTestDom } from './dom.js';
 import { clearQueryCache } from '../src/lib/query.js';
 import { OperationForm } from '../src/components/operation-form.js';
+import { discardUnsavedChanges } from '../src/lib/unsaved-changes.js';
 
 const dom = installTestDom();
 const { act, cleanup, fireEvent, render, waitFor } =
@@ -153,4 +154,55 @@ void test('field validation prevents invalid commands and clears after an edit',
   fireEvent.click(view.getByRole('button', { name: 'Save record' }));
   await view.findByText('Changes saved.');
   assert.equal(calls, 1);
+});
+
+void test('a recoverable form comes back after its tab closed, without private fields', async () => {
+  const key = 'becomuna.draft.v1:account:person:-:application-details:one';
+  const storage = window.localStorage;
+  const form = (
+    <OperationForm
+      recover={{ key, fields: ['message'] }}
+      fields={[
+        { name: 'message', label: 'Message' },
+        { name: 'phone', label: 'Phone' },
+      ]}
+      submitLabel="Save record"
+      onSubmit={() => Promise.resolve({ accepted: true })}
+    />
+  );
+  const type = (view: ReturnType<typeof render>, name: string, value: string) =>
+    fireEvent.change(view.getByRole('textbox', { name }), {
+      target: { value },
+    });
+  const typed = (view: ReturnType<typeof render>, name: string) =>
+    (view.getByRole('textbox', { name }) as HTMLInputElement).value;
+
+  const first = render(form);
+  assert.equal(storage.getItem(key), null);
+  type(first, 'Phone', '555 0100');
+  assert.equal(storage.getItem(key), null);
+  type(first, 'Message', 'We are moving in May.');
+  assert.ok(!storage.getItem(key)?.includes('555'));
+  first.unmount();
+
+  const second = render(form);
+  assert.equal(typed(second, 'Message'), 'We are moving in May.');
+  assert.equal(typed(second, 'Phone'), '');
+  second.getByText('We brought back what you wrote', { exact: false });
+  fireEvent.click(second.getByRole('button', { name: 'Start over' }));
+  assert.equal(typed(second, 'Message'), '');
+  assert.equal(storage.getItem(key), null);
+
+  type(second, 'Message', 'Saved this time.');
+  assert.ok(storage.getItem(key));
+  fireEvent.click(second.getByRole('button', { name: 'Save record' }));
+  await second.findByText('Changes saved.');
+  assert.equal(storage.getItem(key), null);
+  second.unmount();
+
+  // Choosing to leave without saving gives the draft up.
+  const third = render(form);
+  type(third, 'Message', 'Not worth keeping.');
+  act(discardUnsavedChanges);
+  assert.equal(storage.getItem(key), null);
 });

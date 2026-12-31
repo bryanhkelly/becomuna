@@ -420,11 +420,39 @@
       "note": "Record search returns only records whose page the person may open; rolls back."
     },
     {
+      "layer": "database_integrity",
+      "disposition": "keep",
+      "dependents": [],
+      "path": "packages/database/schema/scenarios/saved_views_and_favorites.sql",
+      "note": "Saved views and favorites belong to one person and give no access."
+    },
+    {
       "path": "packages/database/schema/scenarios/join_and_share_reads.sql",
       "layer": "database_integrity",
       "disposition": "keep",
       "dependents": [],
       "note": "The sharing and online session reads offer exactly what the 0270 commands accept; rolls back."
+    },
+    {
+      "path": "packages/database/schema/scenarios/administrators_highest_access.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Which permissions administrators and site leaders have, and that a site leader's stop at the site and the organization; rolls back."
+    },
+    {
+      "path": "packages/database/schema/scenarios/my_documents.sql",
+      "layer": "database_integrity",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "A person's list holds only files whose own download they may use, for each source, and pages completely; rolls back."
+    },
+    {
+      "path": "packages/database/schema/scenarios/related_records.sql",
+      "layer": "database_integrity",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Related records and history open only by the record's own rule, and never return reasons, notes or values; rolls back."
     },
     {
       "path": "packages/database/schema/scenarios/my_work_items.sql",
@@ -546,8 +574,15 @@
       "path": "packages/database/schema/scenarios/file_platform.sql",
       "layer": "database_function",
       "disposition": "keep",
-      "dependents": [],
+      "dependents": ["submitted_file_names.sql"],
       "note": "File intents, scanning and transfer commands."
+    },
+    {
+      "path": "packages/database/schema/scenarios/submitted_file_names.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Restricted application role. A learner's own submitted file after the due date, a colleague's file kept on a shared draft, the document its uploader may extend, and one question form per website, each with a refused person. Rolls back."
     },
     {
       "path": "packages/database/schema/scenarios/resource_meetings.sql",
@@ -730,6 +765,13 @@
       "disposition": "keep",
       "dependents": [],
       "note": "Commands and projections under the application role; rolls back."
+    },
+    {
+      "path": "packages/database/schema/scenarios/messages_about_records.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Who may start a conversation about each kind of record, and who sees its name; rolls back."
     },
     {
       "path": "packages/database/schema/scenarios/private_messages.sql",

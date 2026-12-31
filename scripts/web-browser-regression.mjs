@@ -1333,7 +1333,7 @@ try {
         .getByText('Exception approved. The learner can now be enrolled.')
         .waitFor();
       await decider
-        .getByRole('button', { name: 'Revoke ' + exceptionRow })
+        .getByRole('button', { name: 'Withdraw approval ' + exceptionRow })
         .waitFor();
       for (const width of [390, 1440]) {
         await inspect(decider, 'Age exceptions', width);
@@ -4136,6 +4136,55 @@ try {
           destination: websiteDestination,
           check: 'website-studio-save-reload',
         });
+        // The question form is off until someone turns it on, and stays one
+        // form when its wording changes.
+        const questionForm = studioPage.locator('section').filter({
+          has: studioPage.getByRole('heading', {
+            name: 'Questions from visitors',
+            exact: true,
+          }),
+        });
+        await questionForm.getByText(/^The form is off\./).waitFor();
+        const saveQuestionForm = async (button, wording, revision) => {
+          await questionForm
+            .getByLabel('What visitors read before they send (required)', {
+              exact: true,
+            })
+            .fill(wording);
+          const saved = studioPage.waitForResponse(
+            (response) =>
+              response.request().method() === 'POST' &&
+              response.url().endsWith('/forms'),
+          );
+          await questionForm
+            .getByRole('button', { name: button, exact: true })
+            .click();
+          const response = await saved;
+          assert.equal(response.status(), 200);
+          const form = await response.json();
+          assert.equal(form.revision, revision);
+          return form.id;
+        };
+        const firstForm = await saveQuestionForm(
+          'Turn on the form',
+          'We reply by email.',
+          1,
+        );
+        await questionForm.getByText(/^The form is ready/).waitFor();
+        assert.equal(
+          await saveQuestionForm(
+            'Save new wording',
+            'We reply by email within two days.',
+            2,
+          ),
+          firstForm,
+          'New wording updates the same form',
+        );
+        coverage.push({
+          persona: persona.key,
+          destination: websiteDestination,
+          check: 'website-question-form',
+        });
         visited.add(websiteDestination);
         // A complete website from its files, for more than the studio writes.
         await runWebsiteFileJourney({
@@ -5576,7 +5625,12 @@ try {
     await family.getByText('Course-change request sent.').waitFor();
     await family.keyboard.press('Escape');
     await changeDrawer.waitFor({ state: 'hidden' });
-    await family.getByText(/^Add.*, Family robotics \(open\)/).waitFor();
+    await family.getByText(/^Add.*, Family robotics$/).waitFor();
+    await family
+      .getByRole('main')
+      .getByText('Waiting for a decision', { exact: true })
+      .first()
+      .waitFor();
     // Two absence notices, one for a past day and one for later, so
     // the queue has overdue and waiting work of more than one kind.
     execFileSync(
@@ -5782,7 +5836,11 @@ try {
     await registrarPage
       .getByRole('button', { name: 'Record decision' })
       .click();
-    await registrarPage.getByText(/Family robotics \(declined\)/).waitFor();
+    await registrarPage
+      .getByRole('tabpanel')
+      .getByText('Declined', { exact: true })
+      .first()
+      .waitFor();
 
     await openChild('/family/health', 'health', 'Mila Harbor');
     await family
@@ -5800,7 +5858,9 @@ try {
     await family.getByText('Health update sent for review.').waitFor();
     await family.keyboard.press('Escape');
     await healthDrawer.waitFor({ state: 'hidden' });
-    await family.getByText(/Browser peanut allergy \(pending\)/).waitFor();
+    await family
+      .getByText(/Browser peanut allergy \(Waiting for a decision\)/)
+      .waitFor();
     await visitSchoolPage(
       registrarPage,
       'registrar',
@@ -5821,7 +5881,9 @@ try {
       .getByRole('button', { name: 'Record health review' })
       .click();
     await registrarPage
-      .getByText(/Browser peanut allergy \(returned\)/)
+      .getByRole('tabpanel')
+      .getByText('Changes asked for', { exact: true })
+      .first()
       .waitFor();
     await family.reload();
     await family.getByText(/School note: Please add the care plan\./).waitFor();
@@ -7322,9 +7384,16 @@ try {
       .getByText(/2 of 2 sessions left · Your school is finding a tutor/)
       .waitFor();
     // One search finds pages and the records each person may open.
+    // The registrar opened this record before, so it is named once, among the
+    // recent ones, and not again under People.
     for (const [searcher, name, heading, opens] of [
       [family, 'guardian', 'My Family', /\/family\?learnerId=/],
-      [registrarPage, 'registrar', 'People', /\/organizations\/.+\/people\//],
+      [
+        registrarPage,
+        'registrar',
+        'Recently opened',
+        /\/organizations\/.+\/people\//,
+      ],
     ]) {
       await searcher
         .getByRole('button', { name: 'Search', exact: true })

@@ -1848,6 +1848,35 @@ export function myAssignmentWork(sql: Sql, assignmentId: string) {
   }>('SELECT * FROM becomuna_auth.my_assignment_work($1)', [assignmentId]);
 }
 
+/** The files each of the caller's own submissions carries. */
+export function mySubmittedFiles(sql: Sql, assignmentId: string) {
+  return sql.query<{
+    submission_id: string;
+    operation_id: string;
+    asset_id: string;
+    content_type: string;
+    byte_size: number;
+  }>('SELECT * FROM becomuna_auth.my_submitted_files($1)', [assignmentId]);
+}
+
+/** The files of these assignments' current revisions, in order. */
+export function staffAssignmentFiles(
+  sql: Sql,
+  classId: string,
+  assignmentIds: string[],
+) {
+  return sql.query<{
+    assignment_id: string;
+    asset_id: string;
+    content_type: string;
+    byte_size: number;
+    own: boolean;
+  }>('SELECT * FROM becomuna_auth.staff_assignment_files($1, $2::uuid[])', [
+    classId,
+    assignmentIds,
+  ]);
+}
+
 export function myAssignmentOperation(sql: Sql, assignmentId: string) {
   return sql.query<{ operation_id: string | null }>(
     'SELECT becomuna_auth.my_assignment_operation($1) AS operation_id',

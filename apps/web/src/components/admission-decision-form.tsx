@@ -12,6 +12,7 @@ import { useState } from 'react';
 import { unwrap } from '../lib/api.js';
 import type { RegistrarApplication } from '../lib/admission-queries.js';
 import { staffReviewActions } from '../lib/admission-workflow.js';
+import { decisionLabels } from '../lib/request-status.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
   ConfirmedCommand,
@@ -20,9 +21,9 @@ import {
 
 const decisions = [
   { value: 'admit', label: 'Admit' },
-  { value: 'deny', label: 'Deny' },
-  { value: 'waitlist', label: 'Waitlist' },
-  { value: 'defer', label: 'Defer' },
+  { value: 'deny', label: decisionLabels.decline },
+  { value: 'waitlist', label: 'Put on the waitlist' },
+  { value: 'defer', label: 'Postpone the decision' },
 ] as const;
 type Decision = (typeof decisions)[number]['value'];
 

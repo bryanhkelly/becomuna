@@ -12,6 +12,7 @@ import { localDateTimeInstant } from '../../lib/personal-calendar.js';
 import { useSdkQuery } from '../../lib/query.js';
 import { useScopedSdk } from '../../lib/use-scoped-sdk.js';
 import { formText, OperationForm } from '../operation-form.js';
+import { DocumentUploadAction } from '../document-choice.js';
 import { RecordChoiceSelector } from '../record-choice.js';
 
 /**
@@ -98,7 +99,7 @@ export function PersonGradebookSharing({ record }: { record: PersonRecord }) {
             name: 'evidenceVersionId',
             label: 'Duty evidence document',
             description:
-              'A verified, restricted document already uploaded to the class’s program.',
+              'Choose one kept by the class’s program, or upload it here.',
             required: true,
             resetOn: ['classEnrollmentId'],
             renderControl: ({ id, value, onChange, disabled, values }) => (
@@ -110,6 +111,7 @@ export function PersonGradebookSharing({ record }: { record: PersonRecord }) {
                 required
                 organizationId={organizationId}
                 kind="document_version"
+                add={DocumentUploadAction}
                 waitsFor="the class"
                 relatedId={
                   placements.find(

@@ -2,7 +2,7 @@ import { Stack } from '@becomuna/brentwood';
 import { SiteLeaderDashboardPage as SiteLeaderDashboardView } from '@becomuna/brentwood/pages';
 import {
   HomeHighlights,
-  HomeRecentPages,
+  HomeShortcuts,
   HomeTaskQueue,
   OpenWorkQueue,
   ViewReporting,
@@ -23,6 +23,7 @@ import { localDateKey } from '../lib/school-operations.js';
 import { summarizeWork } from '../lib/work-items.js';
 import { useWorkItems } from '../lib/work-item-queries.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { siteIsPartOfProgram } from '../lib/workspace-reach.js';
 
 /** The site this Home describes: the selected one, or the only one. */
 export function homeSite(
@@ -74,7 +75,11 @@ export function SiteLeaderHomePage() {
     new Date(localDaysRange(new Date(), 0, 0).startsAt),
   );
   const attendance = useOptionalSdkQuery(
-    Boolean(operationId && workspace?.capabilities.includes('read_attendance')),
+    Boolean(
+      operationId &&
+      workspace?.capabilities.includes('read_attendance') &&
+      !siteIsPartOfProgram(workspace),
+    ),
     `${scopeKey}:home-attendance:${operationId ?? 'none'}:${today}`,
     async (signal) =>
       unwrap(
@@ -140,7 +145,7 @@ export function SiteLeaderHomePage() {
       related={
         <Stack>
           <HomeHighlights />
-          <HomeRecentPages />
+          <HomeShortcuts />
           <ViewReporting />
         </Stack>
       }

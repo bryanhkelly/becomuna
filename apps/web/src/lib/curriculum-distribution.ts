@@ -110,7 +110,7 @@ export function revenueShareStage(
         };
   return {
     role,
-    label: share.decision === 'rejected' ? 'Rejected' : 'Withdrawn',
+    label: share.decision === 'rejected' ? 'Declined' : 'Withdrawn',
     tone: 'neutral',
     decisions: [],
   };

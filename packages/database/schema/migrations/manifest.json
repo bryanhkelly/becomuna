@@ -2800,47 +2800,108 @@
       "skippedMessage": "skipped 0274-record-search-more-kinds; recorded checksum matches the forward artifact"
     },
     {
-      "version": "0275-curriculum-import-discard",
-      "sql": "0275-curriculum-import-discard.sql",
-      "modelSha256": "cd2bb8c2b65f4805a62de1384f2c8615465188aea55b5e991e61a98fc2ca5e6f",
-      "schemaSha256": "6e8ecb6257be7c211c18a5e1bd74aec311e4160bdcb1c95fddc18a27a06cbcac",
-      "artifact": "../forward/0275-curriculum-import-discard.sql",
+      "version": "0275-messages-about-records",
+      "sql": "0275-messages-about-records.sql",
+      "modelSha256": "d7fefa18deaad862c1dfea4be4dd1d2bca802b2da9fd0890ccdf8db0bda6cd0d",
+      "schemaSha256": "670b5a05dd94a245a072135d0f62004dbea647a06b7402d5a92d13b7c198b75b",
+      "artifact": "../forward/0275-messages-about-records.sql",
       "recordChecksums": true,
-      "appliedMessage": "applied 0275-curriculum-import-discard and recorded its artifact checksum",
-      "skippedMessage": "skipped 0275-curriculum-import-discard; recorded checksum matches the forward artifact"
+      "appliedMessage": "applied 0275-messages-about-records and recorded its artifact checksum",
+      "skippedMessage": "skipped 0275-messages-about-records; recorded checksum matches the forward artifact"
     },
     {
-      "version": "0276-class-curriculum-order",
-      "sql": "0276-class-curriculum-order.sql",
-      "modelSha256": "cd2bb8c2b65f4805a62de1384f2c8615465188aea55b5e991e61a98fc2ca5e6f",
-      "schemaSha256": "fe1820f6e20bde829ae02189ed06a171ad6028f135670538c18b8176458e2e7f",
-      "artifact": "../forward/0276-class-curriculum-order.sql",
+      "version": "0276-my-documents",
+      "sql": "0276-my-documents.sql",
+      "modelSha256": "d7fefa18deaad862c1dfea4be4dd1d2bca802b2da9fd0890ccdf8db0bda6cd0d",
+      "schemaSha256": "41f1f6c41e32425ef4aca98a943631421f23503cb6889b99b174a2bc9b793dab",
+      "artifact": "../forward/0276-my-documents.sql",
       "recordChecksums": true,
-      "releaseFirst": true,
-      "appliedMessage": "applied 0276-class-curriculum-order and recorded its artifact checksum",
-      "skippedMessage": "skipped 0276-class-curriculum-order; recorded checksum matches the forward artifact"
+      "appliedMessage": "applied 0276-my-documents and recorded its artifact checksum",
+      "skippedMessage": "skipped 0276-my-documents; recorded checksum matches the forward artifact"
     },
     {
-      "version": "0277-lesson-links-and-plans",
-      "sql": "0277-lesson-links-and-plans.sql",
-      "modelSha256": "cd2bb8c2b65f4805a62de1384f2c8615465188aea55b5e991e61a98fc2ca5e6f",
-      "schemaSha256": "530298bacf61a1f91c77273c0ec58d217e537315832b73cd444e3e55b5d4c81f",
-      "artifact": "../forward/0277-lesson-links-and-plans.sql",
+      "version": "0277-submitted-file-names",
+      "sql": "0277-submitted-file-names.sql",
+      "modelSha256": "d7fefa18deaad862c1dfea4be4dd1d2bca802b2da9fd0890ccdf8db0bda6cd0d",
+      "schemaSha256": "03297c257c6111da9849a8a6d6a3c4ab8ee44382185fca8ea6253c7a58a3576a",
+      "artifact": "../forward/0277-submitted-file-names.sql",
       "recordChecksums": true,
-      "releaseFirst": true,
-      "appliedMessage": "applied 0277-lesson-links-and-plans and recorded its artifact checksum",
-      "skippedMessage": "skipped 0277-lesson-links-and-plans; recorded checksum matches the forward artifact"
+      "appliedMessage": "applied 0277-submitted-file-names and recorded its artifact checksum",
+      "skippedMessage": "skipped 0277-submitted-file-names; recorded checksum matches the forward artifact"
     },
     {
-      "version": "0278-curriculum-plan-revisions",
-      "sql": "0278-curriculum-plan-revisions.sql",
-      "modelSha256": "cd2bb8c2b65f4805a62de1384f2c8615465188aea55b5e991e61a98fc2ca5e6f",
-      "schemaSha256": "6f25a0b9b54228a219fa0cc79c35d977c1992c79962ee5df18e97ce231b9246e",
-      "artifact": "../forward/0278-curriculum-plan-revisions.sql",
+      "version": "0278-related-records-and-history",
+      "sql": "0278-related-records-and-history.sql",
+      "modelSha256": "d7fefa18deaad862c1dfea4be4dd1d2bca802b2da9fd0890ccdf8db0bda6cd0d",
+      "schemaSha256": "a6d2a27d2e0dd3f6231ccc5d004a98a8ec704c83622d38c02b9b2208fefc7ce7",
+      "artifact": "../forward/0278-related-records-and-history.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0278-related-records-and-history and recorded its artifact checksum",
+      "skippedMessage": "skipped 0278-related-records-and-history; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0279-saved-views-and-favorites",
+      "sql": "0279-saved-views-and-favorites.sql",
+      "modelSha256": "89cb14f23449e7561eff2e7c2def796ccd583189a056fccfc86216cb6c6c328d",
+      "schemaSha256": "db1be1dea18c020fe83d484ebff2daaa0f04384564874e80082e475e6e6c056c",
+      "artifact": "../forward/0279-saved-views-and-favorites.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0279-saved-views-and-favorites and recorded its artifact checksum",
+      "skippedMessage": "skipped 0279-saved-views-and-favorites; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0280-administrators-highest-access",
+      "sql": "0280-administrators-highest-access.sql",
+      "modelSha256": "89cb14f23449e7561eff2e7c2def796ccd583189a056fccfc86216cb6c6c328d",
+      "schemaSha256": "bb25cfbddb9869a50f35833c4c3b7d377c1fd045a489e88bdfb6f7997800a758",
+      "artifact": "../forward/0280-administrators-highest-access.sql",
       "recordChecksums": true,
       "releaseFirst": true,
-      "appliedMessage": "applied 0278-curriculum-plan-revisions and recorded its artifact checksum",
-      "skippedMessage": "skipped 0278-curriculum-plan-revisions; recorded checksum matches the forward artifact"
+      "appliedMessage": "applied 0280-administrators-highest-access and recorded its artifact checksum",
+      "skippedMessage": "skipped 0280-administrators-highest-access; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0281-curriculum-import-discard",
+      "sql": "0281-curriculum-import-discard.sql",
+      "modelSha256": "89cb14f23449e7561eff2e7c2def796ccd583189a056fccfc86216cb6c6c328d",
+      "schemaSha256": "304531d11b335bdfcd4254ab508e6d1c2557e025fb02189a615c9f076fd75c8a",
+      "artifact": "../forward/0281-curriculum-import-discard.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0281-curriculum-import-discard and recorded its artifact checksum",
+      "skippedMessage": "skipped 0281-curriculum-import-discard; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0282-class-curriculum-order",
+      "sql": "0282-class-curriculum-order.sql",
+      "modelSha256": "89cb14f23449e7561eff2e7c2def796ccd583189a056fccfc86216cb6c6c328d",
+      "schemaSha256": "a0baab1bba72e1d156a690fe4465b830f73889127670cbdc812afdcdcc14410f",
+      "artifact": "../forward/0282-class-curriculum-order.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0282-class-curriculum-order and recorded its artifact checksum",
+      "skippedMessage": "skipped 0282-class-curriculum-order; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0283-lesson-links-and-plans",
+      "sql": "0283-lesson-links-and-plans.sql",
+      "modelSha256": "89cb14f23449e7561eff2e7c2def796ccd583189a056fccfc86216cb6c6c328d",
+      "schemaSha256": "d241515a566dac2b9dcf11c44811585ac21bd0d0c1e79ce7a585d35cc27e60bd",
+      "artifact": "../forward/0283-lesson-links-and-plans.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0283-lesson-links-and-plans and recorded its artifact checksum",
+      "skippedMessage": "skipped 0283-lesson-links-and-plans; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0284-curriculum-plan-revisions",
+      "sql": "0284-curriculum-plan-revisions.sql",
+      "modelSha256": "89cb14f23449e7561eff2e7c2def796ccd583189a056fccfc86216cb6c6c328d",
+      "schemaSha256": "411b3a411e37e3625b1ac371be344fa8fb6077fb44b24be00bbe9d61a5b2d707",
+      "artifact": "../forward/0284-curriculum-plan-revisions.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0284-curriculum-plan-revisions and recorded its artifact checksum",
+      "skippedMessage": "skipped 0284-curriculum-plan-revisions; recorded checksum matches the forward artifact"
     }
   ]
 }

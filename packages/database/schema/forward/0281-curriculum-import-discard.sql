@@ -1,4 +1,4 @@
--- 0275-curriculum-import-discard: take back an import that is still a draft.
+-- 0281-curriculum-import-discard: take back an import that is still a draft.
 -- A mistake found after importing a plan could not be corrected: the drafts
 -- stayed, and the package key could never be used again. Discarding deletes the
 -- import's drafts and frees its key, so a corrected plan can be imported.
