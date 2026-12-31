@@ -3,6 +3,16 @@ import { z } from 'zod';
 const key = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/);
 const title = z.string().trim().min(1).max(300);
 const keys = z.array(key).max(2000);
+// The native lesson content limit.
+const longText = z.string().trim().min(1).max(20_000);
+/** A web address an activity may send learners to. */
+export const activityLinkPattern = '^https://[^\\s<>"]+$';
+export const activityLinkMaximum = 2000;
+const link = z
+  .string()
+  .trim()
+  .max(activityLinkMaximum)
+  .regex(new RegExp(activityLinkPattern), 'Use one complete https address');
 const mode = z.enum([
   'onsite',
   'online_live',
@@ -26,6 +36,8 @@ const planSchema = z.strictObject({
         title,
         objectives: z.array(z.string().trim().min(1).max(2000)).min(1).max(50),
         assetKeys: keys,
+        // For staff only; learners never receive it.
+        teacherGuide: longText.optional(),
         activities: z
           .array(
             z.strictObject({
@@ -41,6 +53,8 @@ const planSchema = z.strictObject({
                 'other',
               ]),
               assetKeys: keys,
+              instructions: longText.optional(),
+              link: link.optional(),
             }),
           )
           .min(1)
@@ -108,95 +122,363 @@ const planSchema = z.strictObject({
 
 export type CurriculumPlan = z.infer<typeof planSchema>;
 
-function indexKeys<T extends { key: string }>(
-  records: readonly T[],
-  context: string,
-): Map<string, T> {
-  const result = new Map<string, T>();
-  for (const record of records) {
-    if (result.has(record.key)) {
-      throw new Error(`Duplicate key in ${context}: ${record.key}`);
-    }
-    result.set(record.key, record);
-  }
-  return result;
+/** One thing to correct, and where in the plan it is. */
+export interface CurriculumPlanProblem {
+  path: string;
+  message: string;
 }
 
-function checkReferences(
-  references: readonly string[],
-  available: { has(key: string): boolean },
-  context: string,
-): void {
-  const seen = new Set<string>();
-  for (const reference of references) {
-    if (seen.has(reference)) {
-      throw new Error(`Duplicate reference in ${context}: ${reference}`);
-    }
-    if (!available.has(reference)) {
-      throw new Error(`Unknown reference in ${context}: ${reference}`);
-    }
-    seen.add(reference);
+/** Everything found wrong with a plan, not only the first problem. */
+export class CurriculumPlanProblems extends Error {
+  constructor(readonly problems: readonly CurriculumPlanProblem[]) {
+    super(problems[0]?.message ?? 'The plan is not valid');
   }
 }
 
-/** Pure plan validation. Does not authorize rights, resolve native IDs or write data. */
-export function validateCurriculumPlan(input: unknown): CurriculumPlan {
-  const plan = planSchema.parse(input);
-  const modules = indexKeys(plan.modules, 'modules');
-  const lessons = indexKeys(plan.lessons, 'lessons');
-  const assets = indexKeys(plan.assets, 'assets');
-  indexKeys(plan.courses, 'courses');
+const loose = z.string();
+const looseKeys = z.array(loose);
+// The parts of a plan that refer to each other. A plan with a missing title
+// or an unknown field can still have its references checked.
+const referenceSchema = z.object({
+  modules: z.array(z.object({ key: loose, lessonKeys: looseKeys })),
+  lessons: z.array(
+    z.object({
+      key: loose,
+      assetKeys: looseKeys,
+      activities: z
+        .array(z.object({ key: loose, kind: loose, assetKeys: looseKeys }))
+        .optional(),
+    }),
+  ),
+  assets: z.array(z.object({ key: loose, kind: loose })),
+  courses: z.array(
+    z.object({
+      key: loose,
+      moduleKeys: looseKeys,
+      lessonKeys: looseKeys.optional(),
+      assetKeys: looseKeys.optional(),
+      deliveryPlans: z.array(
+        z.object({
+          key: loose,
+          mode: loose,
+          sessions: z.array(z.object({ key: loose, lessonKeys: looseKeys })),
+          requiredAssetKeys: looseKeys,
+          optionalAssetKeys: looseKeys,
+        }),
+      ),
+    }),
+  ),
+});
+type PlanReferences = z.infer<typeof referenceSchema>;
 
-  for (const lesson of plan.lessons) {
-    checkReferences(lesson.assetKeys, assets, lesson.key);
+function referenceProblems(plan: PlanReferences): CurriculumPlanProblem[] {
+  const problems: CurriculumPlanProblem[] = [];
+  const report = (path: string, message: string) =>
+    problems.push({ path, message });
+  function indexKeys<T extends { key: string }>(
+    records: readonly T[],
+    path: string,
+    context: string,
+  ) {
+    const result = new Map<string, T>();
+    records.forEach((record, index) => {
+      if (result.has(record.key)) {
+        report(
+          `${path}.${index}.key`,
+          `Duplicate key in ${context}: ${record.key}`,
+        );
+      } else {
+        result.set(record.key, record);
+      }
+    });
+    return result;
+  }
+  function checkReferences(
+    references: readonly string[],
+    available: { has(key: string): boolean },
+    path: string,
+    context: string,
+  ) {
+    const seen = new Set<string>();
+    references.forEach((reference, index) => {
+      if (seen.has(reference)) {
+        report(
+          `${path}.${index}`,
+          `Duplicate reference in ${context}: ${reference}`,
+        );
+      } else if (!available.has(reference)) {
+        report(
+          `${path}.${index}`,
+          `Unknown reference in ${context}: ${reference}`,
+        );
+      }
+      seen.add(reference);
+    });
+  }
+
+  const modules = indexKeys(plan.modules, 'modules', 'modules');
+  const lessons = indexKeys(plan.lessons, 'lessons', 'lessons');
+  const assets = indexKeys(plan.assets, 'assets', 'assets');
+  indexKeys(plan.courses, 'courses', 'courses');
+
+  plan.lessons.forEach((lesson, lessonIndex) => {
+    const path = `lessons.${lessonIndex}`;
+    checkReferences(lesson.assetKeys, assets, `${path}.assetKeys`, lesson.key);
     const activities = lesson.activities ?? [];
-    indexKeys(activities, lesson.key);
+    indexKeys(activities, `${path}.activities`, lesson.key);
     const lessonAssets = new Set(lesson.assetKeys);
-    for (const activity of activities) {
-      checkReferences(activity.assetKeys, lessonAssets, activity.key);
-    }
-  }
-  for (const module of plan.modules) {
-    checkReferences(module.lessonKeys, lessons, module.key);
-  }
-  for (const course of plan.courses) {
-    checkReferences(course.moduleKeys, modules, course.key);
+    activities.forEach((activity, index) =>
+      checkReferences(
+        activity.assetKeys,
+        lessonAssets,
+        `${path}.activities.${index}.assetKeys`,
+        activity.key,
+      ),
+    );
+  });
+  plan.modules.forEach((module, index) =>
+    checkReferences(
+      module.lessonKeys,
+      lessons,
+      `modules.${index}.lessonKeys`,
+      module.key,
+    ),
+  );
+  plan.courses.forEach((course, courseIndex) => {
+    const path = `courses.${courseIndex}`;
+    checkReferences(
+      course.moduleKeys,
+      modules,
+      `${path}.moduleKeys`,
+      course.key,
+    );
     const moduleLessons = new Set(
-      course.moduleKeys.flatMap((id) => modules.get(id)!.lessonKeys),
+      course.moduleKeys.flatMap((id) => modules.get(id)?.lessonKeys ?? []),
     );
     if (course.lessonKeys) {
-      checkReferences(course.lessonKeys, moduleLessons, course.key);
+      checkReferences(
+        course.lessonKeys,
+        moduleLessons,
+        `${path}.lessonKeys`,
+        course.key,
+      );
       const selected = new Set(course.lessonKeys);
       for (const moduleKey of course.moduleKeys) {
-        if (
-          !modules.get(moduleKey)!.lessonKeys.some((id) => selected.has(id))
-        ) {
-          throw new Error(`Module has no selected lesson: ${moduleKey}`);
+        const module = modules.get(moduleKey);
+        if (module && !module.lessonKeys.some((id) => selected.has(id))) {
+          report(
+            `${path}.lessonKeys`,
+            `Module has no selected lesson: ${moduleKey}`,
+          );
         }
       }
     }
     const courseLessons = new Set(course.lessonKeys ?? moduleLessons);
-    checkReferences(course.assetKeys ?? [], assets, course.key);
+    checkReferences(
+      course.assetKeys ?? [],
+      assets,
+      `${path}.assetKeys`,
+      course.key,
+    );
     const courseAssets = new Set([
-      ...[...courseLessons].flatMap((id) => lessons.get(id)!.assetKeys),
+      ...[...courseLessons].flatMap((id) => lessons.get(id)?.assetKeys ?? []),
       ...(course.assetKeys ?? []),
     ]);
-    indexKeys(course.deliveryPlans, course.key);
-    for (const delivery of course.deliveryPlans) {
-      indexKeys(delivery.sessions, delivery.key);
+    indexKeys(course.deliveryPlans, `${path}.deliveryPlans`, course.key);
+    course.deliveryPlans.forEach((delivery, deliveryIndex) => {
+      const at = `${path}.deliveryPlans.${deliveryIndex}`;
+      indexKeys(delivery.sessions, `${at}.sessions`, delivery.key);
       if (delivery.mode === 'self_paced' && delivery.sessions.length > 0) {
-        throw new Error('Self-paced delivery cannot define live sessions');
+        report(
+          `${at}.sessions`,
+          'Self-paced delivery cannot define live sessions',
+        );
       }
-      for (const session of delivery.sessions) {
-        checkReferences(session.lessonKeys, courseLessons, session.key);
-      }
-      checkReferences(delivery.requiredAssetKeys, courseAssets, delivery.key);
-      checkReferences(delivery.optionalAssetKeys, courseAssets, delivery.key);
+      delivery.sessions.forEach((session, index) =>
+        checkReferences(
+          session.lessonKeys,
+          courseLessons,
+          `${at}.sessions.${index}.lessonKeys`,
+          session.key,
+        ),
+      );
+      checkReferences(
+        delivery.requiredAssetKeys,
+        courseAssets,
+        `${at}.requiredAssetKeys`,
+        delivery.key,
+      );
+      checkReferences(
+        delivery.optionalAssetKeys,
+        courseAssets,
+        `${at}.optionalAssetKeys`,
+        delivery.key,
+      );
       const required = new Set(delivery.requiredAssetKeys);
       if (delivery.optionalAssetKeys.some((id) => required.has(id))) {
-        throw new Error('An asset cannot be both required and optional');
+        report(
+          `${at}.optionalAssetKeys`,
+          'An asset cannot be both required and optional',
+        );
+      }
+    });
+  });
+  return problems;
+}
+
+function inspect(input: unknown) {
+  const parsed = planSchema.safeParse(input);
+  const references = parsed.success ? parsed : referenceSchema.safeParse(input);
+  return {
+    parsed,
+    problems: [
+      ...(parsed.error?.issues ?? []).map((issue) => ({
+        path: issue.path.join('.') || 'plan',
+        message: issue.message,
+      })),
+      ...(references.success ? referenceProblems(references.data) : []),
+    ],
+  };
+}
+
+/** Pure plan validation. Does not authorize rights, resolve native IDs or write data. */
+export function validateCurriculumPlan(input: unknown): CurriculumPlan {
+  const { parsed, problems } = inspect(input);
+  if (!parsed.success) throw parsed.error;
+  if (problems.length) throw new CurriculumPlanProblems(problems);
+  return parsed.data;
+}
+
+/**
+ * Everything that would stop a new import, and what its author should know.
+ * Stricter than validation: plans imported earlier must still be readable.
+ */
+export function reviewCurriculumPlan(input: unknown): {
+  plan: CurriculumPlan | null;
+  problems: CurriculumPlanProblem[];
+  warnings: CurriculumPlanProblem[];
+} {
+  const { parsed, problems } = inspect(input);
+  if (!parsed.success || problems.length) {
+    return { plan: null, problems, warnings: [] };
+  }
+  const plan = parsed.data;
+  const warnings: CurriculumPlanProblem[] = [];
+  const modules = new Map(plan.modules.map((item) => [item.key, item]));
+  const taught = new Set(
+    plan.courses.flatMap(
+      (course) =>
+        course.lessonKeys ??
+        course.moduleKeys.flatMap((id) => modules.get(id)!.lessonKeys),
+    ),
+  );
+  plan.lessons.forEach((lesson, index) => {
+    const path = `lessons.${index}`;
+    if (!taught.has(lesson.key)) {
+      warnings.push({ path, message: `No course uses lesson ${lesson.key}` });
+    } else if (!lesson.activities?.length) {
+      problems.push({
+        path: `${path}.activities`,
+        message: `Every lesson needs at least one activity. Lesson ${lesson.key} has none`,
+      });
+    }
+  });
+  for (const message of unloadableRequiredContent(plan)) {
+    problems.push({ path: 'courses', message });
+  }
+  const required = new Set(
+    plan.courses.flatMap((course) =>
+      course.deliveryPlans.flatMap((delivery) => delivery.requiredAssetKeys),
+    ),
+  );
+  const activities = plan.lessons.flatMap((lesson) => lesson.activities ?? []);
+  plan.assets.forEach((asset, index) => {
+    if (required.has(asset.key)) return;
+    const holding = activities.filter((activity) =>
+      activity.assetKeys.includes(asset.key),
+    );
+    const refusing = holding.find(
+      (activity) => !activityHolds(activity.kind, asset.kind),
+    );
+    if (holding.length && !refusing) return;
+    warnings.push({
+      path: `assets.${index}`,
+      message: refusing
+        ? `${asset.key} can never be loaded: the ${refusing.kind} activity ${refusing.key} cannot hold a ${asset.kind}`
+        : `${asset.key} can never be loaded: no activity holds it`,
+    });
+  });
+  return { plan, problems, warnings };
+}
+
+const readingContent = [
+  'reading',
+  'guide',
+  'transcript',
+  'captions',
+  'assessment',
+];
+const taskContent = [
+  'presentation',
+  'image',
+  'guide',
+  'assessment',
+  'activity',
+  'other',
+  'reading',
+];
+
+/** The placement rule of migration 0185, curriculum_plan_placement_accepts. */
+export function activityHolds(
+  activityKind: string,
+  assetKind: string,
+): boolean {
+  if (activityKind === 'reading') return readingContent.includes(assetKind);
+  if (activityKind === 'video') return ['video', 'audio'].includes(assetKind);
+  return taskContent.includes(assetKind);
+}
+
+/**
+ * Required content that could never load, so its course could never be
+ * published. Refused before an import.
+ */
+export function unloadableRequiredContent(plan: CurriculumPlan): string[] {
+  const modules = new Map(plan.modules.map((item) => [item.key, item]));
+  const lessons = new Map(plan.lessons.map((item) => [item.key, item]));
+  const kinds = new Map(plan.assets.map((item) => [item.key, item.kind]));
+  const problems = new Set<string>();
+  for (const course of plan.courses) {
+    const courseLessons = new Set(
+      course.lessonKeys ??
+        course.moduleKeys.flatMap((id) => modules.get(id)!.lessonKeys),
+    );
+    const placed = new Set(
+      [...courseLessons].flatMap((id) =>
+        (lessons.get(id)!.activities ?? []).flatMap((item) => item.assetKeys),
+      ),
+    );
+    for (const asset of course.deliveryPlans.flatMap(
+      (delivery) => delivery.requiredAssetKeys,
+    )) {
+      if (!placed.has(asset)) {
+        problems.add(
+          `Course ${course.key} requires ${asset}, but none of its activities holds it`,
+        );
+      }
+      // Every placement in the plan must accept the file, not only this course's.
+      for (const lesson of plan.lessons) {
+        for (const activity of lesson.activities ?? []) {
+          if (
+            activity.assetKeys.includes(asset) &&
+            !activityHolds(activity.kind, kinds.get(asset)!)
+          ) {
+            problems.add(
+              `${asset} is required, but the ${activity.kind} activity ${activity.key} in lesson ${lesson.key} cannot hold a ${kinds.get(asset)}`,
+            );
+          }
+        }
       }
     }
   }
-  return plan;
+  return [...problems];
 }

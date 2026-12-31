@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import type { Database } from '../src/foundation/database.js';
 import { ApiError } from '../src/foundation/errors.js';
@@ -16,7 +17,11 @@ import {
   verifyManagedCurriculumBatch,
   type CurriculumContentVerifier,
 } from '../src/modules/programs/curriculum-managed-import.js';
-import { validateCurriculumPlan } from '../src/modules/programs/curriculum-plan.js';
+import {
+  reviewCurriculumPlan,
+  unloadableRequiredContent,
+  validateCurriculumPlan,
+} from '../src/modules/programs/curriculum-plan.js';
 import { compileCurriculumScaffold } from '../src/modules/programs/curriculum-scaffold.js';
 
 function fixture() {
@@ -71,6 +76,19 @@ function fixture() {
     ],
   };
 }
+
+/** The worked example that curriculum authors start from. */
+const example = validateCurriculumPlan(
+  JSON.parse(
+    readFileSync(
+      new URL(
+        '../../../scripts/shcu/curriculum/example-air-quality/plan.json',
+        import.meta.url,
+      ),
+      'utf8',
+    ),
+  ),
+);
 
 void test('validates shared lessons and distinct delivery requirements without content', () => {
   const plan = validateCurriculumPlan(fixture());
@@ -308,7 +326,7 @@ void test('compiles the managed source with its verified publisher scope', async
   const organizationId = '12345678-1234-4234-8234-123456789abc';
   const uploadId = '22345678-1234-4234-8234-123456789abc';
   const sourceDigest = 'a'.repeat(64);
-  const source = fixture();
+  const source = example;
   const files = {
     readCurriculumManifest(
       credential: string,
@@ -648,12 +666,23 @@ void test('an unusable plan file is refused with its reason before any write', a
   assert.match(reference.message, /slides/);
 
   const activity = await refusal(() => Promise.resolve(plan));
-  assert.match(activity.message, /Lesson l1 in course c1 has none/);
+  assert.match(activity.message, /Lesson l1 has none/);
 
-  const revision = await refusal(() =>
-    Promise.resolve({ ...plan, revision: 2 }),
+  // Every problem comes back at once, each with its place in the plan.
+  const several = await refusal(() =>
+    Promise.resolve({
+      ...plan,
+      title: '',
+      modules: [{ ...plan.modules[0], lessonKeys: ['l1', 'l9'] }],
+      assets: plan.assets.slice(1),
+    }),
   );
-  assert.match(revision.message, /first revision/);
+  assert.deepEqual(Object.keys(several.details?.fields ?? {}), [
+    'title',
+    'lessons.0.assetKeys.0',
+    'modules.0.lessonKeys.1',
+  ]);
+  assert.match(several.message, /2 more problems found/);
 
   const json = await refusal(() => Promise.reject(new SyntaxError('bad')));
   assert.equal(json.statusCode, 422);
@@ -662,4 +691,118 @@ void test('an unusable plan file is refused with its reason before any write', a
   const storage = await refusal(() => Promise.reject(new Error('offline')));
   assert.equal(storage.statusCode, 503);
   assert.doesNotMatch(storage.message, /offline/);
+});
+
+void test('finds required content that could never load, and leaves optional content alone', () => {
+  const withActivity = (kind: string, assetKeys: string[]) => {
+    const base = fixture();
+    return validateCurriculumPlan({
+      ...base,
+      courses: base.courses.slice(0, 1),
+      lessons: base.lessons.map((lesson) => ({
+        ...lesson,
+        activities: [{ key: 'a1', title: 'Activity', kind, assetKeys }],
+      })),
+    });
+  };
+  assert.deepEqual(
+    unloadableRequiredContent(withActivity('practice', ['slides'])),
+    [],
+  );
+  assert.match(
+    unloadableRequiredContent(withActivity('reading', ['slides'])).join(),
+    /reading activity a1 in lesson l1 cannot hold a presentation/,
+  );
+  assert.match(
+    unloadableRequiredContent(withActivity('practice', [])).join(),
+    /Course c1 requires slides, but none of its activities holds it/,
+  );
+});
+
+void test('reviewing a plan separates what stops an import from what its author should know', () => {
+  assert.deepEqual(reviewCurriculumPlan(example).problems, []);
+  const spare = reviewCurriculumPlan({
+    ...example,
+    lessons: [...example.lessons, { ...example.lessons[1], key: 'spare' }],
+    assets: [...example.assets, { key: 'extra', title: 'X', kind: 'image' }],
+  });
+  assert.deepEqual(spare.problems, []);
+  assert.deepEqual(
+    spare.warnings.map((warning) => warning.message),
+    [
+      'No course uses lesson spare',
+      'extra can never be loaded: no activity holds it',
+    ],
+  );
+});
+
+void test('an activity holds one https link beside its instructions', () => {
+  const [first, ...rest] = example.lessons;
+  const withLink = (link: string) => ({
+    ...example,
+    lessons: [
+      {
+        ...first!,
+        activities: first!.activities!.map((activity, index) =>
+          index === 0 ? { ...activity, link } : activity,
+        ),
+      },
+      ...rest,
+    ],
+  });
+  const [activity] = compileCurriculumScaffold(
+    withLink('https://example.org/a'),
+    '12345678-1234-4234-8234-123456789abc',
+  ).candidates[0]!.units[0]!.lessons[0]!.activities;
+  assert.equal(activity?.link, 'https://example.org/a');
+  assert.ok(activity.instructions);
+  for (const link of [
+    'http://example.org',
+    'javascript:alert(1)',
+    'https://a b',
+    '',
+  ]) {
+    assert.deepEqual(
+      reviewCurriculumPlan(withLink(link)).problems.map(({ path }) => path),
+      ['lessons.0.activities.0.link'],
+    );
+  }
+});
+
+void test('carries instructions and teacher guides, and keeps the digest of plans without them', () => {
+  const base = fixture();
+  const lesson = {
+    ...base.lessons[0]!,
+    activities: [{ key: 'a1', title: 'Talk', kind: 'other', assetKeys: [] }],
+  };
+  const plain = { ...base, lessons: [lesson] };
+  const plan = {
+    ...base,
+    lessons: [
+      {
+        ...lesson,
+        teacherGuide: 'Allow ten minutes.',
+        activities: [{ ...lesson.activities[0]!, instructions: 'Discuss.' }],
+      },
+    ],
+  };
+  const compiled = compileCurriculumScaffold(
+    plan,
+    '12345678-1234-4234-8234-123456789abc',
+  );
+  const [scaffolded] = compiled.candidates[0]!.units[0]!.lessons;
+  assert.equal(scaffolded?.teacherGuide, 'Allow ten minutes.');
+  assert.equal(scaffolded?.activities[0]?.instructions, 'Discuss.');
+  assert.doesNotMatch(
+    JSON.stringify(
+      compileCurriculumScaffold(plain, '12345678-1234-4234-8234-123456789abc'),
+    ),
+    /instructions|teacherGuide|"link"/,
+  );
+  assert.throws(() =>
+    validateCurriculumPlan({
+      ...plan,
+      lessons: [{ ...plan.lessons[0]!, teacherGuide: 'x'.repeat(20_001) }],
+    }),
+  );
 });

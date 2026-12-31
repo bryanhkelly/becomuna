@@ -75,6 +75,32 @@ export function translateDatabaseError(error: unknown): ApiError {
 }
 
 /** Refusals an organizer can act on when inviting by email address. */
+const curriculumImportRefusals: [string, string][] = [
+  [
+    'a course of this import was published',
+    'A course from this plan was published, so the import can no longer be discarded.',
+  ],
+  [
+    'a draft of this import is used elsewhere',
+    'Something else uses a draft from this plan, so the import cannot be discarded.',
+  ],
+  [
+    'the first import of a package is revision 1',
+    'No plan with this package key is imported yet, so its revision must be 1.',
+  ],
+  [
+    'the revision before is still a draft',
+    'The revision before this one is still a draft. Discard that import and correct it instead.',
+  ],
+  [
+    'a later revision of this course is imported',
+    'A later revision of this course is imported. Publish that one instead.',
+  ],
+  [
+    'this class has started its curriculum',
+    'This class has already started its curriculum, so it keeps the version it uses.',
+  ],
+];
 const gradedWorkRefusals: [string, string][] = [
   [
     'the rubric sets the points of this work',
@@ -701,6 +727,7 @@ function translateKnownDatabaseError(error: unknown): ApiError {
     }
     const completionRefusal = [
       ...completionRefusals,
+      ...curriculumImportRefusals,
       ...learningHoursRefusals,
       ...officialRecordRefusals,
       ...programRefusals,

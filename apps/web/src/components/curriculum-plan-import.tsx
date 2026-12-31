@@ -1,6 +1,5 @@
 import {
   Button,
-  CheckboxField,
   Notice,
   RecordList,
   RecordRow,
@@ -9,32 +8,31 @@ import {
 } from '@becomuna/brentwood';
 import { useState } from 'react';
 import { putToStorage, unwrap } from '../lib/api.js';
-import {
-  importCurriculumPlan,
-  loadCurriculumContent,
-} from '../lib/curriculum-plan-import.js';
+import { loadCurriculumContent } from '../lib/curriculum-plan-import.js';
 import { formatDateTime } from '../lib/format.js';
 import { openInNewTab } from '../lib/open-in-new-tab.js';
 import { curriculumPath } from '../lib/organization-curriculum.js';
 import { queryView } from '../lib/page-state.js';
-import { useSdkQuery } from '../lib/query.js';
+import { invalidateSdkQuery, useSdkQuery } from '../lib/query.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
-import { CurriculumAssetUpload } from './curriculum-asset-upload.js';
 import {
   ContentLoader,
+  DiscardImport,
   ImportedPlanSummary,
 } from './curriculum-imported-plan.js';
+import { CurriculumPackageImport } from './curriculum-package-import.js';
 import { CourseReleases } from './curriculum-course-release.js';
 import { MutationNotice } from './mutation-notice.js';
+
+const importKey = (scopeKey: string, operationId: string, importId: string) =>
+  `${scopeKey}:curriculum-plan-import:${operationId}:${importId}`;
 
 /** Import a plan as private drafts, reopen earlier imports and load content. */
 export function CurriculumPlanImport() {
   const { client, organizationHeaders, operationId, scopeKey } = useScopedSdk();
-  const [assetId, setAssetId] = useState('');
-  const [confirmed, setConfirmed] = useState(false);
   const [selected, setSelected] = useState('');
-  const command = useSdkMutation<{ importId: string; replayed: boolean }>();
+  const discard = useSdkMutation<string>();
   const imports = useSdkQuery(
     `${scopeKey}:curriculum-plan-imports:${operationId}`,
     async (signal) =>
@@ -53,52 +51,22 @@ export function CurriculumPlanImport() {
 
   return (
     <Stack>
-      <CurriculumAssetUpload
-        manifest
-        onActivated={(activated) => {
-          setAssetId(activated);
-          setConfirmed(false);
-          command.reset();
+      <CurriculumPackageImport
+        onStart={discard.reset}
+        onImported={setSelected}
+        refresh={async (importId) => {
+          await Promise.all([
+            imports.refetch(),
+            invalidateSdkQuery(importKey(scopeKey, operationId, importId)),
+          ]);
         }}
       />
-      {assetId ? (
-        <Stack>
-          <CheckboxField
-            label="My organization has the right to use this plan for instruction."
-            checked={confirmed}
-            disabled={command.pending || command.accepted}
-            onChange={(event) => setConfirmed(event.target.checked)}
-          />
-          <Button
-            type="button"
-            disabled={!confirmed || command.pending || command.accepted}
-            loading={command.pending}
-            onClick={() =>
-              void command.execute(
-                () =>
-                  importCurriculumPlan(client, organizationHeaders, {
-                    operationId,
-                    assetId,
-                  }),
-                {
-                  onAccepted: (result) => setSelected(result.importId),
-                  refresh: [imports.refetch],
-                },
-              )
-            }
-          >
-            Create course drafts
-          </Button>
-        </Stack>
-      ) : null}
       <MutationNotice
-        error={command.error}
-        refreshError={command.refreshError}
+        error={discard.error}
+        refreshError={discard.refreshError}
         accepted={
-          command.accepted
-            ? command.result?.replayed
-              ? 'This plan was already imported. It is open below.'
-              : 'Course drafts created. Load their content below.'
+          discard.accepted
+            ? `${discard.result} was discarded. You can import a corrected plan.`
             : undefined
         }
       />
@@ -117,7 +85,7 @@ export function CurriculumPlanImport() {
             <RecordRow
               key={item.importId}
               title={item.title}
-              detail={`${item.courseCount} ${item.courseCount === 1 ? 'course' : 'courses'} · ${item.loadedCount} of ${item.contentCount} content items loaded · Imported ${formatDateTime(item.createdAt)}`}
+              detail={`Revision ${item.revision} · ${item.courseCount} ${item.courseCount === 1 ? 'course' : 'courses'} · ${item.loadedCount} of ${item.contentCount} content items loaded · Imported ${formatDateTime(item.createdAt)}`}
               status={
                 item.importId === open ? <StatusBadge>Open</StatusBadge> : null
               }
@@ -141,6 +109,29 @@ export function CurriculumPlanImport() {
           key={open}
           importId={open}
           onLoaded={() => imports.refetch()}
+          discarding={discard.pending}
+          onDiscard={(title) =>
+            void discard.execute(
+              async () => {
+                unwrap(
+                  await client.POST(
+                    '/api/v1/curriculum/plan-imports/{importId}/discard',
+                    {
+                      headers: organizationHeaders,
+                      params: { path: { importId: open } },
+                      body: { operationId },
+                    },
+                  ),
+                );
+                return title;
+              },
+              {
+                intent: open,
+                onAccepted: () => setSelected(''),
+                refresh: [imports.refetch],
+              },
+            )
+          }
         />
       ) : null}
     </Stack>
@@ -150,9 +141,13 @@ export function CurriculumPlanImport() {
 function ImportedPlan({
   importId,
   onLoaded,
+  discarding,
+  onDiscard,
 }: {
   importId: string;
   onLoaded: () => Promise<void>;
+  discarding: boolean;
+  onDiscard: (title: string) => void;
 }) {
   const { client, organizationHeaders, operationId, scopeKey } = useScopedSdk();
   const [step, setStep] = useState('');
@@ -160,7 +155,7 @@ function ImportedPlan({
   const release = useSdkMutation<string>();
   const [fileError, setFileError] = useState('');
   const plan = useSdkQuery(
-    `${scopeKey}:curriculum-plan-import:${operationId}:${importId}`,
+    importKey(scopeKey, operationId, importId),
     async (signal) =>
       unwrap(
         await client.GET('/api/v1/curriculum/plan-imports/{importId}', {
@@ -304,6 +299,11 @@ function ImportedPlan({
         error={release.error}
         refreshError={release.refreshError}
         accepted={release.accepted ? release.result : undefined}
+      />
+      <DiscardImport
+        plan={data}
+        pending={discarding || command.pending || release.pending}
+        onDiscard={() => onDiscard(data.title)}
       />
     </Stack>
   );

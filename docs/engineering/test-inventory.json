@@ -690,7 +690,21 @@
       "note": "Commands and projections under the application role; rolls back."
     },
     {
+      "path": "packages/database/schema/scenarios/class_curriculum_order.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Commands and projections under the application role; rolls back."
+    },
+    {
       "path": "packages/database/schema/scenarios/curriculum_plan_content_kinds.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Commands and projections under the application role; rolls back."
+    },
+    {
+      "path": "packages/database/schema/scenarios/curriculum_plan_discard.sql",
       "layer": "database_function",
       "disposition": "keep",
       "dependents": [],
@@ -1443,6 +1457,13 @@
       "path": "apps/api/tests/integration/curriculum-plan-import.test.ts",
       "layer": "api_integration",
       "rawWriteBaseline": 2,
+      "ownHarness": false,
+      "note": ""
+    },
+    {
+      "path": "apps/api/tests/integration/curriculum-plan-usage.test.ts",
+      "layer": "business_workflow",
+      "rawWriteBaseline": 0,
       "ownHarness": false,
       "note": ""
     },
