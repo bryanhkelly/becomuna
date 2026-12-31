@@ -83,7 +83,6 @@
     "Programs": [
       "assignLearnerRequirement",
       "cancelAdmissionApplicationInformationRequest",
-      "defineLearningRequirement",
       "extendAdmissionOfferExpiry",
       "getClassRegistration",
       "listAdmissionApplicationReviewItems",
@@ -601,7 +600,6 @@
       "listAdmissionApplications",
       "listAdmissionOfferConditions",
       "listClassEnrollmentLifecycleEvents",
-      "listCurriculumPlanImports",
       "listDeployments",
       "listEnrollmentOutcomeOptions",
       "listEnrollmentPlacements",
@@ -615,7 +613,6 @@
       "listProgramEnrollmentLifecycleEvents",
       "listProgramIssuers",
       "listPrograms",
-      "loadCurriculumPlanContent",
       "markApplicationUnderReview",
       "openCohort",
       "placeClass",
