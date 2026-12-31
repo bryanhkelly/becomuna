@@ -99,11 +99,18 @@ void test(
         participantId: string,
         expectedHead: string | null,
         revisionId: string,
+        explanation?: string,
       ) =>
         client.POST('/api/v1/session-participants/{participantId}/attendance', {
           headers,
           params: { path: { participantId } },
-          body: { revisionId, expectedHead, state: 'present' },
+          body: {
+            revisionId,
+            expectedHead,
+            ...(explanation
+              ? { state: 'absent', explanation }
+              : { state: 'present' }),
+          },
         });
       const history = () =>
         client.GET('/api/v1/class-sessions/{occurrenceId}/attendance', {
@@ -195,6 +202,61 @@ void test(
           assert.deepEqual((await siteRoster()).data?.items ?? [], []);
         });
       }
+
+      await context.test(
+        'the reason for an absence can be read by whoever keeps that attendance, not by the learner',
+        async () => {
+          const why = 'Her bus did not come.';
+          as(school.teacher);
+          const away = randomUUID();
+          ok('absent', await mark(first, head, away, why));
+          for (const person of [school.teacher, parts.instructor]) {
+            as(person);
+            assert.deepEqual(
+              ok('history', await history())
+                .items.filter((item) => item.isCurrent)
+                .map((item) => [item.state, item.reason]),
+              [['absent', why]],
+            );
+            assert.deepEqual(
+              ok('site roster', await siteRoster())
+                .items.filter((row) => row.participantId === first)
+                .map((row) => [row.attendanceState, row.reason]),
+              [['absent', why]],
+            );
+          }
+          for (const person of [parts.assistant, school.relief]) {
+            as(person);
+            assert.doesNotMatch(
+              JSON.stringify([
+                (await history()).data,
+                (await siteRoster()).data,
+              ]),
+              /Her bus/,
+            );
+          }
+          const absent = session.learners.find(
+            (learner) => learner.participantId === first,
+          );
+          as(
+            school.learners.find(
+              (learner) => learner.personId === absent?.personId,
+            )!,
+          );
+          assert.doesNotMatch(
+            JSON.stringify((await history()).data ?? null),
+            /Her bus/,
+          );
+          as(school.teacher);
+          head = randomUUID();
+          ok('present after all', await mark(first, away, head));
+          assert.ok(
+            ok('history', await history()).items.some(
+              (item) => !item.isCurrent && item.reason === why,
+            ),
+          );
+        },
+      );
 
       // Once it is over, the unmarked learner waits for those who can act.
       await delay(Math.max(0, opened + 25_500 - Date.now()));

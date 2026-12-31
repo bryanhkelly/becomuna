@@ -1,3 +1,4 @@
+import { awardTimeZones } from '../../foundation/award-time-zones.js';
 import { verifiedChild } from '../../foundation/child-records.js';
 import { createHash, randomUUID } from 'node:crypto';
 import type { QueryResultRow } from 'pg';
@@ -150,7 +151,7 @@ export function createPrivateAwardArtifactService(
          WHERE status='current' AND award_kind IN ('completion_certificate','digital_badge')`,
           [issuerId, issuanceId, args[4], args[5]],
         );
-        return requireVisibleResult(
+        const award = requireVisibleResult(
           result.rows,
           new ApiError(
             404,
@@ -158,6 +159,8 @@ export function createPrivateAwardArtifactService(
             'The current credential was not found.',
           ),
         );
+        const zones = await awardTimeZones(sql, [issuanceId]);
+        return { ...award, time_zone: zones.get(issuanceId) ?? null };
       },
     );
   }

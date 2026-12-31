@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Database } from '../../foundation/database.js';
+import { classMeetingsSchema } from './contracts.js';
 import { readRequestSelection } from '../../foundation/context.js';
 import { ApiError } from '../../foundation/errors.js';
 import { bearerCredential } from '../../foundation/identity.js';
@@ -1429,6 +1430,18 @@ export function registerProgramConfigurationRoutes(
                 applicationsOpenAt: { ...instantSchema, nullable: true },
                 applicationsCloseAt: { ...instantSchema, nullable: true },
                 timeZone: { ...text, nullable: true },
+                classes: {
+                  type: 'array',
+                  description:
+                    'The first classes people can join here, with when and where they meet; at most ten.',
+                  items: recordSchemaOf({
+                    classId: uuidSchema,
+                    title: text,
+                    deliveryMode: text,
+                    meetings: classMeetingsSchema,
+                  }),
+                },
+                classesComplete: { type: 'boolean' },
               }),
             },
             settings: {

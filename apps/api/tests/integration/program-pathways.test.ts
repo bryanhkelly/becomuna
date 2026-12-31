@@ -683,8 +683,8 @@ void test(
         422,
       );
 
-      // Fern finished first, so a person issues hers. They need authority for
-      // the classes she completed, and none for the elective she skipped.
+      // Fern finished before it was approved, so approving gave her the
+      // certificate, and a person cannot issue it a second time.
       for (const course of ['air', 'prepare', 'business', 'teach'] as const)
         ok(
           `issuer authority ${course}`,
@@ -706,6 +706,7 @@ void test(
             },
           ),
         );
+      const { enrollmentId: fernProgram } = await pathwayOf(fern);
       as(issuer);
       const eligible = ok(
         'eligible',
@@ -723,20 +724,20 @@ void test(
         eligible.items.map((item) => item.learnerId),
         [fern.personId],
       );
-      ok(
-        'issue',
+      refused(
+        'issue again',
         await client.POST(
           '/api/v1/deployments/{deploymentId}/credential-issuances',
           {
             ...deployment,
             body: {
               versionId: award.versionId,
-              enrollmentId: eligible.items[0]?.id ?? '',
+              enrollmentId: fernProgram,
               idempotencyKey: 'fern-certificate',
             },
           },
         ),
-        201,
+        409,
       );
       assert.match(
         (await pathwayOf(fern)).credentials[0]?.earnedOn ?? '',

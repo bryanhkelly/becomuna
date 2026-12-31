@@ -928,6 +928,13 @@
       "note": "Site alert audience including administrators above the site; fixtures roll back."
     },
     {
+      "path": "packages/database/schema/scenarios/after_the_last_day.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "How long learners can finish and write after a class ended, and that a learner under 18 closes writing on the last day; rolls back."
+    },
+    {
       "path": "packages/database/schema/scenarios/safety_staff_messages.sql",
       "layer": "database_function",
       "disposition": "keep",
@@ -1620,6 +1627,20 @@
       "note": "Staff files and the facilitator's guide from import to a class, a buyer's class too, and every outsider refused by every route."
     },
     {
+      "path": "apps/api/tests/integration/community-courses.test.ts",
+      "layer": "business_workflow",
+      "rawWriteBaseline": 0,
+      "ownHarness": false,
+      "note": "The five community course packages imported and published, and one adult from the public page to a certificate."
+    },
+    {
+      "path": "apps/api/tests/integration/curriculum-own-license.test.ts",
+      "layer": "business_workflow",
+      "rawWriteBaseline": 0,
+      "ownHarness": false,
+      "note": "The platform organization licenses its own course, free, to a school that plans a class from it."
+    },
+    {
       "path": "apps/api/tests/integration/curriculum-planned-work.test.ts",
       "layer": "business_workflow",
       "rawWriteBaseline": 0,
@@ -1801,7 +1822,7 @@
     {
       "path": "apps/api/tests/integration/shcu-setup.test.ts",
       "layer": "business_workflow",
-      "rawWriteBaseline": 4,
+      "rawWriteBaseline": 1,
       "ownHarness": false,
       "note": ""
     },

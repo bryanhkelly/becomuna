@@ -115,6 +115,10 @@ export function createProgramsService(database: Database) {
           deploymentId,
         );
         const dates = await repository.applicationDates(sql, deploymentId);
+        const meetings = await repository.deploymentClassMeetings(
+          sql,
+          deploymentId,
+        );
         return {
           id: detail.id,
           name: detail.name,
@@ -148,6 +152,7 @@ export function createProgramsService(database: Database) {
             deliveryMode: item.delivery_mode,
             capacity: item.capacity,
             sessionCount: item.session_count,
+            meetings: meetings.get(item.id) ?? null,
           })),
         };
       });
@@ -159,7 +164,9 @@ export function createProgramsService(database: Database) {
           throw new ApiError(404, 'not_found', 'The resource was not found.');
         }
         const dates = await repository.registrationDates(sql, classId);
+        const meetings = await repository.classMeetings(sql, classId);
         return {
+          meetings: meetings ?? null,
           dates: dates
             ? {
                 opensAt: instant(dates.opens_at),

@@ -20,14 +20,18 @@ export const examplePlanBytes = packageFile('plan.json');
 export const examplePlan = (): CurriculumPlan =>
   validateCurriculumPlan(JSON.parse(examplePlanBytes.toString()));
 
-/** The five community class packages, as they are uploaded. */
-export const communityClassPlans = [
-  'ai-everyday',
-  'air-health-ambassadors',
-  'diabetes-management',
-  'emergency-preparedness',
-  'small-business',
-].map((name) => packageFile(`../shcu-${name}/plan.json`));
+/** The five community class packages: their folders, and their plans as they
+ * are uploaded. */
+export const communityClasses = [
+  'shcu-ai-everyday',
+  'shcu-air-health-ambassadors',
+  'shcu-diabetes-management',
+  'shcu-emergency-preparedness',
+  'shcu-small-business',
+] as const;
+export const communityClassPlan = (name: (typeof communityClasses)[number]) =>
+  packageFile(`../${name}/plan.json`);
+export const communityClassPlans = communityClasses.map(communityClassPlan);
 
 export interface PlannedFile {
   assetKey: string;
@@ -35,17 +39,26 @@ export interface PlannedFile {
   contentType: string;
 }
 
-/** The files that come with the example. Its optional video has none yet. */
-export function exampleFiles(): PlannedFile[] {
-  const map = JSON.parse(packageFile('content-map.json').toString()) as {
-    content: { assetKey: string; file: string | null }[];
-  };
+/** The files of a package folder. An optional one may have none yet. */
+export function packageFiles(name: string): PlannedFile[] {
+  const map = JSON.parse(
+    packageFile(`../${name}/content-map.json`).toString(),
+  ) as { content: { assetKey: string; file: string | null }[] };
   return map.content.flatMap(({ assetKey, file }) =>
     file
-      ? [{ assetKey, bytes: packageFile(file), contentType: 'text/html' }]
+      ? [
+          {
+            assetKey,
+            bytes: packageFile(`../${name}/${file}`),
+            contentType: 'text/html',
+          },
+        ]
       : [],
   );
 }
+
+/** The files that come with the example. Its optional video has none yet. */
+export const exampleFiles = () => packageFiles('example-air-quality');
 
 /**
  * The example with a second course that teaches only its second lesson, so

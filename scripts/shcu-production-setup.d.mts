@@ -81,9 +81,11 @@ export function runShcuSetup(options: {
 export function approveShcuRevision(options: {
   /** A generated SDK client bound to an SHCU administrator's session. */
   client: unknown;
-  websiteId: string | undefined;
-  revisionId: string | undefined;
-  evidenceVersionId: string | undefined;
+  /** Without these, the revision with exactly the document's content. */
+  websiteId?: string | undefined;
+  revisionId?: string | undefined;
+  /** A document of the review, when there is one. */
+  evidenceVersionId?: string | undefined;
   log?: (line: string) => void;
   ids?: ShcuIdentities;
   document?: ShcuSetupDocument;

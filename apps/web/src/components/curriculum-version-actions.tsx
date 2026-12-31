@@ -24,7 +24,7 @@ const copy = {
   review: {
     title: 'Record a review',
     description:
-      'Someone other than the author decides whether this version is ready to publish.',
+      'Read the lessons and files, then decide whether this version is ready to publish.',
     submit: 'Record review',
     done: 'Review recorded.',
   },
@@ -126,6 +126,22 @@ export function CurriculumVersionStepDrawer({
         submitLabel={text.submit}
         successLabel={text.done}
         {...(step.kind === 'withdraw' ? { submitTone: 'danger' } : {})}
+        {...(step.kind === 'adopt'
+          ? {
+              renderResult: () => (
+                <p>
+                  Next, assign a class leader, then give its sessions dates
+                  under Class dates.
+                </p>
+              ),
+              nextActions: (result: unknown) => [
+                {
+                  href: `/classes/${(result as { classId: string }).classId}`,
+                  label: 'Open the class',
+                },
+              ],
+            }
+          : {})}
         refresh={refresh}
         onSubmit={async (values) => {
           const { courseVersionId } = target;

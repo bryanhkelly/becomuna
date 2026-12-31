@@ -10,7 +10,10 @@ import { ManagedListingRecord } from '../components/managed-listing.js';
 import { MarketplacePurchase } from '../components/marketplace-purchase.js';
 import { requestErrorMessage } from '../lib/api-error.js';
 import { listingStage } from '../lib/curriculum-distribution.js';
-import { useManagedListings } from '../lib/curriculum-distribution-queries.js';
+import {
+  useHeldLicenses,
+  useManagedListings,
+} from '../lib/curriculum-distribution-queries.js';
 import { formatDateTime } from '../lib/format.js';
 import { listingPrice, useMarketplaceListings } from '../lib/marketplace.js';
 import { organizationRecordLink } from '../lib/person-record-links.js';
@@ -40,6 +43,12 @@ export function MarketplaceListingPage() {
   );
   const own = managed.data?.items.find(
     (item) => item.listingId.toLowerCase() === listingId.toLowerCase(),
+  );
+  const licenses = useHeldLicenses(organizationId);
+  const held = licenses.data?.items.some(
+    (item) =>
+      item.licenseEffective &&
+      item.courseVersionId === listing?.courseVersionId,
   );
   const title = listing?.title ?? own?.title;
   useAddressName(listingId, title);
@@ -165,10 +174,26 @@ export function MarketplaceListingPage() {
           ? {
               overviewContent: (
                 <Panel
-                  title="Buy this curriculum"
-                  description="A purchase request gives your organization a license once payment and fulfillment complete."
+                  title={
+                    held
+                      ? 'Your organization has this course'
+                      : Number(listing.unitAmount) === 0
+                        ? 'Get this course'
+                        : 'Buy this curriculum'
+                  }
+                  description={
+                    held
+                      ? 'Its license is active. To use it, choose Use in a class next to it under Licensed curriculum.'
+                      : Number(listing.unitAmount) === 0
+                        ? 'Your organization can use the course as soon as its owner issues the license.'
+                        : 'Your organization can use the course once it is paid and the seller has issued the license.'
+                  }
                 >
-                  {access.order ? (
+                  {held ? (
+                    <Button asChild>
+                      <Link to="/marketplace">Open licensed curriculum</Link>
+                    </Button>
+                  ) : access.order ? (
                     <MarketplacePurchase
                       key={listing.listingId + ':' + listing.priceId}
                       organizationId={organizationId}

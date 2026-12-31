@@ -18,7 +18,7 @@ import {
   type CredentialScope,
   type CredentialVersion,
 } from '../lib/credential-administration.js';
-import { formatDate } from '../lib/format.js';
+import { awardDate } from '../lib/credential-sharing.js';
 import {
   OperationForm,
   formText,
@@ -33,7 +33,7 @@ const columns: DirectoryColumn<CredentialIssuance>[] = [
     title: 'Issued',
     render: (row) =>
       'issuedAt' in row
-        ? formatDate(row.issuedAt, { empty: 'Not recorded' })
+        ? awardDate(row.issuedAt, row.timeZone)
         : 'Not recorded',
   },
   {

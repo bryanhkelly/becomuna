@@ -140,9 +140,13 @@ function CredentialResults() {
         ...(item.verifiedMinutes
           ? { verifiedMinutes: item.verifiedMinutes }
           : {}),
-        issued: awardDate(item.issuedAt),
-        ...(item.expiresAt ? { expires: awardDate(item.expiresAt) } : {}),
-        ...(item.revokedAt ? { revoked: awardDate(item.revokedAt) } : {}),
+        issued: awardDate(item.issuedAt, item.timeZone),
+        ...(item.expiresAt
+          ? { expires: awardDate(item.expiresAt, item.timeZone) }
+          : {}),
+        ...(item.revokedAt
+          ? { revoked: awardDate(item.revokedAt, item.timeZone) }
+          : {}),
         replacement: Boolean(item.supersedesId),
         ...(item.summary ? { summary: item.summary } : {}),
         skills: item.skills,

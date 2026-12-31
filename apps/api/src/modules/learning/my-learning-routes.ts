@@ -1,4 +1,6 @@
 import type { FastifyInstance } from 'fastify';
+import { awardTimeZones } from '../../foundation/award-time-zones.js';
+import { awardTimeZone } from './contracts.js';
 import { withCommandAttributionBoundary } from '../../foundation/context.js';
 import type { Database } from '../../foundation/database.js';
 import { requireVisibleResult } from '../../foundation/errors.js';
@@ -132,6 +134,7 @@ const award = recordSchemaOf({
   issuerName: nullableText,
   issuedAt: moment,
   expiresAt: nullableMoment,
+  timeZone: awardTimeZone,
 });
 
 const summarySchema = recordSchemaOf({
@@ -262,7 +265,7 @@ type Summary = {
 const at = (value: string) => instant(new Date(value));
 const maybeAt = (value: string | null) => (value === null ? null : at(value));
 
-function summaryView(row: Summary) {
+function summaryView(row: Summary, zones: ReadonlyMap<string, string>) {
   return {
     totals: {
       ...row.totals,
@@ -297,6 +300,7 @@ function summaryView(row: Summary) {
       ...item,
       issuedAt: at(item.issuedAt),
       expiresAt: maybeAt(item.expiresAt),
+      timeZone: zones.get(item.issuanceId) ?? null,
     })),
   };
 }
@@ -333,7 +337,13 @@ export function registerMyLearningRoutes(
               )
             ).rows,
           );
-          return summaryView(summary);
+          return summaryView(
+            summary,
+            await awardTimeZones(
+              sql,
+              summary.awards.map((item) => item.issuanceId),
+            ),
+          );
         },
       ),
   );

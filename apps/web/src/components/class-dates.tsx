@@ -454,6 +454,16 @@ function CancelDates({
         }
         submitLabel="Cancel sessions"
         submitTone="danger"
+        confirm={(values) => {
+          const chosen = chosenIds(values['sessionIds']).length;
+          return chosen
+            ? {
+                title: `Cancel ${countOf(chosen, 'session')}?`,
+                description:
+                  'They leave the calendar, give their room back, and everyone in the class is told. A cancelled session cannot be brought back; you would plan a new one.',
+              }
+            : undefined;
+        }}
         successLabel="Changes saved."
         onSubmit={async (values) => {
           const cancelled = new Set(chosenIds(values['sessionIds']));

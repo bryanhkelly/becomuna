@@ -543,7 +543,7 @@ const siteSetupRefusals: readonly (readonly [string, string])[] = [
 ];
 
 /** What finance can act on when an organization's refund is refused. */
-const curriculumRefundRefusals: readonly (readonly [string, string])[] = [
+const curriculumSaleRefusals: readonly (readonly [string, string])[] = [
   [
     'no online payment to refund',
     'This order has no online payment to refund.',
@@ -551,6 +551,14 @@ const curriculumRefundRefusals: readonly (readonly [string, string])[] = [
   [
     'payment is disputed',
     'The buyer disputed this payment with their bank. Wait for the decision before refunding it.',
+  ],
+  [
+    'an own listing must be free',
+    'Your organization can offer its own course only free of charge. Choose a price of zero, or a partner that sells it.',
+  ],
+  [
+    'asset distribution rights unavailable',
+    'Your organization may not pass on every file of this course.',
   ],
   [
     'license not issued for a part refund',
@@ -1023,7 +1031,7 @@ function translateKnownDatabaseError(error: unknown): ApiError {
       ...minorRefusals,
       ...schoolOfficeRefusals,
       ...siteSetupRefusals,
-      ...curriculumRefundRefusals,
+      ...curriculumSaleRefusals,
       ...announcementRefusals,
       ...familySaleRefusals,
     ].find(([text]) => message.includes(text));

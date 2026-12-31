@@ -687,6 +687,11 @@ export function ClassDetailPage() {
               fields={[scheduledSession]}
               submitLabel="Cancel session"
               submitTone="danger"
+              confirm={() => ({
+                title: 'Cancel this session?',
+                description:
+                  'It leaves the calendar, gives its room back, and everyone in the class is told. A cancelled session cannot be brought back; you would plan a new one.',
+              })}
               onSubmit={async (values) =>
                 unwrap(
                   await api.POST(
@@ -888,7 +893,7 @@ export function ClassDetailPage() {
                         ? 'Withdrawn. This class keeps its version.'
                         : data.curriculum?.pinned
                           ? 'Kept at the version it chose'
-                          : 'Not chosen yet. Open the course under Curriculum, then choose Use in a class.',
+                          : 'Not chosen yet. Find the course under Curriculum, or a licensed one in the Marketplace, then choose Use in a class.',
                     },
                   ],
                   roster: {

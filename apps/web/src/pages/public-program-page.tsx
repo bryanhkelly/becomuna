@@ -8,11 +8,14 @@ import {
   PageHeader,
   QueryState,
   RecordFacts,
+  RecordList,
+  RecordRow,
 } from '@becomuna/brentwood';
 import { decodeUuidPathParam } from '@becomuna/sdk';
 import { useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { publicApi, unwrap } from '../lib/api.js';
+import { meetingLine } from '../lib/class-meetings.js';
 import { formatClockTime, formatDate } from '../lib/format.js';
 import { offeringDates } from '../lib/registration-dates.js';
 import { useSdkQuery } from '../lib/query.js';
@@ -197,6 +200,23 @@ export function PublicProgramPage() {
                       ...offeringDates(offering),
                     ]}
                   />
+                  {offering.classes.length ? (
+                    <RecordList
+                      label={`Classes at ${offering.organizationName}`}
+                      presentation="plain"
+                    >
+                      {offering.classes.map((item) => (
+                        <RecordRow
+                          key={item.classId}
+                          title={item.title}
+                          detail={meetingLine(item.deliveryMode, item.meetings)}
+                        />
+                      ))}
+                    </RecordList>
+                  ) : null}
+                  {offering.classesComplete ? null : (
+                    <p>More classes are listed once you join.</p>
+                  )}
                   {offering.applicationsOpen || offering.registrationOpen ? (
                     <Button asChild>
                       <Link

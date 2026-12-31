@@ -8,6 +8,7 @@ import type {
   CredentialRevocationDraft,
   CredentialVersionChoiceDraft,
 } from '@becomuna/brentwood/pages';
+import { awardDate } from '../lib/credential-sharing.js';
 import { useState, type ComponentProps } from 'react';
 import {
   choiceError,
@@ -69,6 +70,9 @@ function statementLine(row: CredentialVersion) {
         ? 'Issued automatically once enough time is verified'
         : 'Issued automatically when a completion is recorded'
       : null,
+    row.state === 'draft'
+      ? 'Once published, learners who already completed what it asks for receive it'
+      : null,
   ]
     .filter(Boolean)
     .join(' · ');
@@ -101,7 +105,7 @@ function issuanceRow(row: CredentialIssuance): CredentialIssuanceRow {
     title: row.title,
     issued:
       'issuedAt' in row
-        ? formatDate(row.issuedAt, { empty: 'Not recorded' })
+        ? awardDate(row.issuedAt, row.timeZone)
         : 'Not recorded',
     history: row.revokedAt ? 'Revoked' : row.replaced ? 'Replaced' : 'Issued',
   };

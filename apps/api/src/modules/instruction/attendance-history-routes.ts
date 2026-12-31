@@ -26,6 +26,12 @@ const siteRoster = collectionSchemaOf(
     sessionState: { type: 'string' },
     revisionId: { ...uuidSchema, nullable: true },
     attendanceState: { type: 'string', nullable: true },
+    reason: {
+      type: 'string',
+      nullable: true,
+      description:
+        'Why the learner was away, for staff who may read or correct this attendance. Null for learners and families.',
+    },
     runId: { ...uuidSchema, nullable: true },
     verificationClosesAt: {
       type: 'string',
@@ -59,6 +65,12 @@ const history = collectionSchemaOf(
     recordedBy: uuidSchema,
     observedAt: { type: 'string', format: 'date-time' },
     isCurrent: { type: 'boolean' },
+    reason: {
+      type: 'string',
+      nullable: true,
+      description:
+        'Why the learner was away, for staff who may read or correct this attendance. Null for learners and families.',
+    },
     supersedesId: { ...uuidSchema, nullable: true },
   }),
 );

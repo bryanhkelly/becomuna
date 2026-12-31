@@ -6770,7 +6770,7 @@ export interface paths {
         };
         /**
          * The learner's released assessment results in a class
-         * @description The caller's own results, newest first, at most 100, with each question, the answer that was scored, its points and its explanation. A graded assessment appears when its grade is released. A practice one appears when its result is final and, if it asks for a review, accepted. Answer keys and scoring criteria are never included. Someone without results here gets an empty list.
+         * @description The caller's own results, newest first, at most 100, with each question, the answer that was scored, its points and its explanation. A graded assessment appears when its grade is released. A practice one whose questions all have an answer key appears as soon as it is submitted; any other when its result is final and, if it asks for a review, accepted. Answer keys and scoring criteria are never included. Someone without results here gets an empty list.
          */
         get: operations["listMyAssessmentResults"];
         put?: never;
@@ -33524,6 +33524,7 @@ export interface operations {
                             expiresAt: string | null;
                             /** Format: date-time */
                             revokedAt: string | null;
+                            timeZone: string | null;
                             verificationCode: string;
                         }[] | null;
                         qualifications: {
@@ -41210,6 +41211,8 @@ export interface operations {
                             sessionState: string;
                             revisionId: string | null;
                             attendanceState: string | null;
+                            /** @description Why the learner was away, for staff who may read or correct this attendance. Null for learners and families. */
+                            reason: string | null;
                             runId: string | null;
                             /** Format: date-time */
                             verificationClosesAt: string | null;
@@ -41338,6 +41341,8 @@ export interface operations {
                             /** Format: date-time */
                             observedAt: string;
                             isCurrent: boolean;
+                            /** @description Why the learner was away, for staff who may read or correct this attendance. Null for learners and families. */
+                            reason: string | null;
                             supersedesId: string | null;
                         }[];
                         nextCursor: string | null;
@@ -59719,6 +59724,8 @@ export interface operations {
                             issuedAt: string | null;
                             /** Format: date-time */
                             revokedAt: string | null;
+                            /** @description The time zone the dates of the award are read in: that of the school that gave it. Null while the database does not record it. */
+                            timeZone: string | null;
                             supersedesId: string | null;
                             replaced: boolean;
                         }[];
@@ -60931,6 +60938,8 @@ export interface operations {
                             issuedAt: string | null;
                             /** Format: date-time */
                             revokedAt: string | null;
+                            /** @description The time zone the dates of the award are read in: that of the school that gave it. Null while the database does not record it. */
+                            timeZone: string | null;
                             supersedesId: string | null;
                             replaced: boolean;
                         }[];
@@ -61529,6 +61538,8 @@ export interface operations {
                             issuedAt: string | null;
                             /** Format: date-time */
                             expiresAt: string | null;
+                            /** @description The time zone the dates of the award are read in: that of the school that gave it. Null while the database does not record it. */
+                            timeZone: string | null;
                             /** Format: date-time */
                             revokedAt: string | null;
                             supersedesId: string | null;
@@ -61765,6 +61776,8 @@ export interface operations {
                         issuedAt: string;
                         /** Format: date-time */
                         expiresAt: string | null;
+                        /** @description The time zone the dates of the award are read in: that of the school that gave it. Null while the database does not record it. */
+                        timeZone: string | null;
                         /** @enum {string} */
                         status: "current" | "expired" | "revoked" | "superseded" | "source_invalid";
                         summary: string | null;
@@ -87015,6 +87028,8 @@ export interface operations {
                             issuedAt: string;
                             /** Format: date-time */
                             expiresAt: string | null;
+                            /** @description The time zone the dates of the award are read in: that of the school that gave it. Null while the database does not record it. */
+                            timeZone: string | null;
                         }[];
                     };
                 };
@@ -155249,6 +155264,26 @@ export interface operations {
                             deliveryMode: string;
                             capacity: number | null;
                             sessionCount: number;
+                            meetings: {
+                                timeZone: string;
+                                startsAt: string | null;
+                                endsAt: string | null;
+                                nextStartsAt: string | null;
+                                sessions: number;
+                                /** @description The weekly times it meets, at most seven. */
+                                times: {
+                                    weekday: number;
+                                    startTime: string;
+                                    endTime: string;
+                                    sessions: number;
+                                }[];
+                                timesComplete: boolean;
+                                places: {
+                                    name: string;
+                                    town: string | null;
+                                    address: string | null;
+                                }[];
+                            } | null;
                         }[];
                     };
                 };
@@ -155331,6 +155366,28 @@ export interface operations {
                             opensAt: string | null;
                             closesAt: string | null;
                             timeZone: string;
+                        } | null;
+                        meetings: {
+                            timeZone: string;
+                            startsAt: string | null;
+                            endsAt: string | null;
+                            nextStartsAt: string | null;
+                            sessions: number;
+                            /** @description The weekly times it meets, at most seven. */
+                            times: {
+                                weekday: number;
+                                startTime: string;
+                                endTime: string;
+                                sessions: number;
+                            }[];
+                            timesComplete: boolean;
+                            places: {
+                                name: string;
+                                town: string | null;
+                                address: string | null;
+                            }[];
+                            /** @description Until when its learners can study, hand in work and take open quizzes: some days after the class ends. Null for a class without an end. */
+                            finishBy: string | null;
                         } | null;
                     };
                 };
@@ -168311,6 +168368,33 @@ export interface operations {
                             /** Format: date-time */
                             applicationsCloseAt: string | null;
                             timeZone: string | null;
+                            /** @description The first classes people can join here, with when and where they meet; at most ten. */
+                            classes: {
+                                classId: string;
+                                title: string;
+                                deliveryMode: string;
+                                meetings: {
+                                    timeZone: string;
+                                    startsAt: string | null;
+                                    endsAt: string | null;
+                                    nextStartsAt: string | null;
+                                    sessions: number;
+                                    /** @description The weekly times it meets, at most seven. */
+                                    times: {
+                                        weekday: number;
+                                        startTime: string;
+                                        endTime: string;
+                                        sessions: number;
+                                    }[];
+                                    timesComplete: boolean;
+                                    places: {
+                                        name: string;
+                                        town: string | null;
+                                        address: string | null;
+                                    }[];
+                                };
+                            }[];
+                            classesComplete: boolean;
                         }[];
                         settings: {
                             programVersionId: string;

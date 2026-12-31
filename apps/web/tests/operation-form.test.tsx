@@ -6,7 +6,14 @@ import { OperationForm } from '../src/components/operation-form.js';
 import { discardUnsavedChanges } from '../src/lib/unsaved-changes.js';
 
 const dom = installTestDom();
-const { act, cleanup, fireEvent, render, waitFor } =
+const dialogPrototype = dom.window.HTMLDialogElement.prototype;
+dialogPrototype.showModal = function showModal(this: HTMLDialogElement) {
+  this.open = true;
+};
+dialogPrototype.close = function close(this: HTMLDialogElement) {
+  this.open = false;
+};
+const { act, cleanup, fireEvent, render, waitFor, within } =
   await import('@testing-library/react');
 afterEach(cleanup);
 after(() => dom.window.close());
@@ -206,4 +213,43 @@ void test('a recoverable form comes back after its tab closed, without private f
   type(third, 'Message', 'Not worth keeping.');
   act(discardUnsavedChanges);
   assert.equal(storage.getItem(key), null);
+});
+
+void test('a change that is hard to undo is asked about first, and only then sent', async () => {
+  const calls: Record<string, unknown>[] = [];
+  const view = render(
+    <OperationForm
+      fields={[{ name: 'title', label: 'Title', initialValue: 'Monday' }]}
+      submitLabel="Cancel session"
+      submitTone="danger"
+      confirm={(values) =>
+        values['title'] === 'Draft'
+          ? undefined
+          : { title: 'Cancel this session?', description: 'It is final.' }
+      }
+      onSubmit={(values) => {
+        calls.push(values);
+        return Promise.resolve({ accepted: true });
+      }}
+    />,
+  );
+  const press = () =>
+    fireEvent.click(view.getByRole('button', { name: 'Cancel session' }));
+  press();
+  const dialog = await view.findByRole('dialog', {
+    name: 'Cancel this session?',
+  });
+  assert.equal(calls.length, 0);
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+  await waitFor(() => assert.equal(view.queryByRole('dialog'), null));
+  assert.equal(calls.length, 0);
+  press();
+  fireEvent.click(
+    within(await view.findByRole('dialog')).getByRole('button', {
+      name: 'Cancel session',
+    }),
+  );
+  await view.findByText('Changes saved.');
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0]?.['title'], 'Monday');
 });

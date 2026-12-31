@@ -371,15 +371,23 @@ void test(
         200,
         JSON.stringify(approved.error),
       );
-      const issued = await client.POST(
+      // She finished before it was published, so publishing gave it to her.
+      const again = await client.POST(
         '/api/v1/classes/{classId}/credential-issuances',
         {
           params: { path: { classId } },
           body: { versionId, outcomeId, idempotencyKey: 'lena-award' },
         },
       );
-      assert.equal(issued.response.status, 201, JSON.stringify(issued.error));
-      const issuanceId = issued.data?.issuanceId ?? '';
+      assert.equal(again.response.status, 409, JSON.stringify(again.error));
+      as(learner);
+      const awards = (
+        await client.GET('/api/v1/my-learning/credentials', {
+          params: { query: {} },
+        })
+      ).data?.items;
+      assert.equal(awards?.length, 1);
+      const issuanceId = awards[0]?.id ?? '';
 
       const wallet = async () =>
         (
@@ -533,19 +541,22 @@ void test(
       const all = await client.GET('/api/v1/my-learning/credentials', {
         params: { query: {} },
       });
+      // Publishing gave her the badge; the corrected completion replaced it.
       assert.deepEqual(
         all.data?.items.map((item) => [item.title, item.status]).sort(),
         [
           ['Foundations of listening', 'revoked'],
           ['Good listener', 'current'],
+          ['Good listener', 'superseded'],
         ],
       );
 
       // The badge image is an Open Badge. A stranger checks it with nothing
       // but the image and the public addresses inside it.
       const badgeId =
-        all.data?.items.find((item) => item.title === 'Good listener')?.id ??
-        '';
+        all.data?.items.find(
+          (item) => item.title === 'Good listener' && item.status === 'current',
+        )?.id ?? '';
       const openBadge = async () => {
         as(learner);
         const image = await client.GET(

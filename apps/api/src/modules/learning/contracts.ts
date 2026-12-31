@@ -20,6 +20,13 @@ const awardKind = {
 } as const;
 
 /** What an award says to anyone who checks it, frozen when it is approved. */
+/** Read the dates of an award on this clock, the school's own. */
+export const awardTimeZone = {
+  type: 'string',
+  nullable: true,
+  description:
+    'The time zone the dates of the award are read in: that of the school that gave it. Null while the database does not record it.',
+} as const;
 const awardStatement = {
   summary: nullableText,
   criteria: nullableText,
@@ -88,6 +95,7 @@ export const publicCredentialSchema = recordSchemaOf({
   },
   issuedAt: { type: 'string', format: 'date-time' },
   expiresAt: nullableInstant,
+  timeZone: awardTimeZone,
   status: {
     type: 'string',
     enum: ['current', 'expired', 'revoked', 'superseded', 'source_invalid'],
@@ -249,6 +257,7 @@ export const learningProjections = {
       kind: awardKind,
       issuedAt: nullableInstant,
       revokedAt: nullableInstant,
+      timeZone: awardTimeZone,
       supersedesId: nullableUuid,
       replaced: { type: 'boolean' },
     }),
@@ -278,6 +287,7 @@ export const learningProjections = {
       verifiedMinutes: nullableText,
       issuedAt: nullableInstant,
       expiresAt: nullableInstant,
+      timeZone: awardTimeZone,
       revokedAt: nullableInstant,
       supersedesId: nullableUuid,
       status: {
