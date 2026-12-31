@@ -1277,7 +1277,7 @@
         {
           "name": "organizations_settings_timezone_allowed",
           "kind": "check",
-          "expression": "settings_timezone IS NULL OR settings_timezone IN ('America/Los_Angeles', 'America/Chicago', 'America/New_York')"
+          "expression": "settings_timezone ~ '^[A-Z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+)*$'"
         },
         {
           "name": "organizations_one_platform",
@@ -55455,7 +55455,7 @@
     },
     "class_session_patterns": {
       "domain": "04 SIS and operations",
-      "meaning": "One request to place a class on a weekly pattern of sessions",
+      "meaning": "One request to place a class on dates, on a weekly pattern or from the plan of its course",
       "introduced_by_forward": "0298-class-session-patterns.sql",
       "columns": [
         {
@@ -55510,7 +55510,7 @@
         {
           "name": "end_time",
           "type": "time",
-          "nullable": false
+          "nullable": true
         },
         {
           "name": "timezone",
@@ -55532,6 +55532,11 @@
           "type": "uuid",
           "nullable": false,
           "references": "persons.id"
+        },
+        {
+          "name": "request",
+          "type": "jsonb",
+          "nullable": true
         }
       ],
       "unique": [],
@@ -55564,7 +55569,8 @@
       ],
       "constraints": [
         "Its sessions are created together, once for each id",
-        "Its sessions are ordinary class sessions and change on their own afterwards"
+        "Its sessions are ordinary class sessions and change on their own afterwards",
+        "The end time is empty when each session is as long as the course plans it"
       ],
       "index_candidates": [],
       "structured_indexes": [
@@ -55589,7 +55595,7 @@
       ],
       "verbs": "Create the sessions of a weekly pattern",
       "history": "Immutable",
-      "security": "No direct table access; written only through create_class_session_pattern."
+      "security": "No direct table access; written only through create_class_dates and create_class_session_pattern."
     },
     "application_windows": {
       "domain": "03 LMS and participation",
@@ -56533,6 +56539,76 @@
       "verbs": "Append once",
       "history": "The first arrival counts",
       "security": "No direct table access; read only as totals by enrollment staff of the organization"
+    },
+    "class_session_plans": {
+      "domain": "04 SIS and operations",
+      "meaning": "What a dated class session was planned as",
+      "introduced_by_forward": "0304-class-dates.sql",
+      "columns": [
+        {
+          "name": "session_id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true,
+          "references": "class_sessions.id"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "pattern_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "class_session_patterns.id"
+        },
+        {
+          "name": "place",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "plan_key",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "plan_session_key",
+          "type": "text",
+          "nullable": true
+        }
+      ],
+      "unique": [],
+      "structured_constraints": [
+        {
+          "name": "class_session_plans_place_check",
+          "kind": "check",
+          "expression": "place IN ('in_person', 'online')"
+        },
+        {
+          "name": "class_session_plans_plan_check",
+          "kind": "check",
+          "expression": "(plan_key IS NULL) = (plan_session_key IS NULL)"
+        }
+      ],
+      "constraints": [
+        "A session without a row was scheduled on its own",
+        "Names a session of the delivery plan in the class's course version"
+      ],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "name": "class_session_plans_pattern_idx",
+          "columns": [
+            "pattern_id"
+          ]
+        }
+      ],
+      "verbs": "Place planned sessions on dates; choose in person or online; move lessons along",
+      "history": "Current plan of the session; a cancelled session keeps its row",
+      "security": "No direct table access; read and written through functions that check who may schedule the class."
     }
   },
   "generated_from": "V0.4.6 f659b4231b853af470b7dc1350f56edc7792cf75",
@@ -57020,6 +57096,7 @@
     "class_follow_ups": "module",
     "class_learning_adjustments": "module",
     "lesson_plans": "module",
-    "class_session_lesson_plans": "module"
+    "class_session_lesson_plans": "module",
+    "class_session_plans": "module"
   }
 }

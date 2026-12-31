@@ -246,7 +246,7 @@ export async function offerProgram(
   return { offeringVersionId, deploymentId };
 }
 
-/** Creates a self-paced class and opens its registration to anyone. */
+/** Creates a class, self-paced unless told otherwise, and opens its registration to anyone. */
 export async function openClass(
   api: Pick<Api, 'client'>,
   input: {
@@ -256,13 +256,14 @@ export async function openClass(
     capacity?: number;
     /** Days from today to the first day; it has started when left out. */
     startsInDays?: number;
+    deliveryMode?: Body<'/api/v1/classes', 'post'>['deliveryMode'];
   },
 ): Promise<{ classId: string }> {
   const placed = await api.client.POST('/api/v1/classes', {
     body: {
       deploymentId: input.deploymentId,
       title: input.title,
-      deliveryMode: 'self_paced',
+      deliveryMode: input.deliveryMode ?? 'self_paced',
       sessionCount: 0,
       startsAt: day(input.startsInDays ?? 0),
       endsAt: day(30),

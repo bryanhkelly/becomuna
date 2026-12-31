@@ -717,6 +717,23 @@ void test('calendar notices classify by context and change', () => {
     family: true,
   });
   assert.equal(notificationTitle(changed), 'Class session cancelled');
+  // One notice for several sessions says how many; one session has no count.
+  const together = (sessions: unknown) => {
+    const subject = classifyNotification({
+      kind: 'workflow',
+      payload: {
+        event: 'calendar.event.changed',
+        change: 'cancelled',
+        context: 'class_session',
+        eventId: id,
+        classId: id,
+        startsAt: '2026-12-18T15:00:00Z',
+        sessions,
+      },
+    });
+    return subject?.type === 'calendar_change' ? subject.sessions : null;
+  };
+  assert.deepEqual([4, 1, '4'].map(together), [4, undefined, undefined]);
   assert.equal(notificationCategory(changed), 'Schedule');
   const reminder = classifyNotification({
     kind: 'reminder',

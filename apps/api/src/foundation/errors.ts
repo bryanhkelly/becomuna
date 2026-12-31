@@ -422,12 +422,16 @@ const patternProblems: readonly (readonly [string, string])[] = [
   ],
   [
     'class pattern has too many dates',
-    'That is more than 200 sessions. Choose fewer days or a shorter time.',
+    'That is more than 200 sessions. Choose fewer.',
   ],
   ['class pattern has no dates', 'Choose at least one date.'],
   [
     'class pattern is invalid',
-    'Check the days, dates and times. A pattern can run for one year.',
+    'Check the days, dates and times. They can cover one year.',
+  ],
+  [
+    'class session cannot change',
+    'One of these sessions has started, or can no longer be changed. Look over the sessions again.',
   ],
 ];
 

@@ -38,6 +38,7 @@ export interface ScheduleRow extends QueryResultRow {
   actual_start: Date | null;
   actual_end: Date | null;
   time_zone: string | null;
+  place: 'in_person' | 'online' | null;
 }
 
 /** The time zone of classes, sessions or duties the caller takes part in. */
@@ -99,8 +100,11 @@ export function schedule(
   after: string | null,
 ) {
   return sql.query<ScheduleRow>(
-    `SELECT session_id AS id, state, delivery_mode, event_title, scheduled_start, scheduled_end, actual_start, actual_end, time_zone
-     FROM becomuna_auth.class_session_schedule($1, $2, $3)`,
+    `SELECT s.session_id AS id, s.state, s.delivery_mode, s.event_title, s.scheduled_start, s.scheduled_end,
+            s.actual_start, s.actual_end, s.time_zone, p.place
+     FROM becomuna_auth.class_session_schedule($1, $2, $3) s
+     LEFT JOIN becomuna_auth.class_session_places($1) p ON p.session_id = s.session_id
+     ORDER BY s.session_id`,
     [classId, limit, after],
   );
 }

@@ -1,6 +1,8 @@
 import { Notice, Panel, QueryState, Stack } from '@becomuna/brentwood';
 import { unwrap } from '../lib/api.js';
+import { workspaceTimeZone } from '../lib/calendar-time.js';
 import { useSdkQuery } from '../lib/query.js';
+import { timeZoneOptions } from '../lib/time-zone-options.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { formText, OperationForm } from './operation-form.js';
 import { OrganizationNativeMediaPanel } from './organization-native-media-panel.js';
@@ -11,12 +13,6 @@ import { OfficialRecordsSetting } from './official-records-setting.js';
 import { SafetyReportingSetting } from './safety-reporting-setting.js';
 import { SafetyAlertSetting } from './safety-alert-setting.js';
 import { OrganizationSessionPolicyPanel } from './organization-session-policy-panel.js';
-
-const timezones = [
-  { value: 'America/Los_Angeles', label: 'Pacific' },
-  { value: 'America/Chicago', label: 'Central' },
-  { value: 'America/New_York', label: 'Eastern' },
-] as const;
 
 /** How the organization is reached, its time zone, sign-in and media rules. */
 export function OrganizationSettings({
@@ -48,7 +44,8 @@ export function OrganizationSettings({
 }
 
 function ContactSettings({ organizationId }: { organizationId: string }) {
-  const { client, scopeKey } = useScopedSdk();
+  const { client, scopeKey, session } = useScopedSdk();
+  const placeZone = workspaceTimeZone(session?.workspace);
   const headers = { 'x-becomuna-organization': organizationId };
   const settings = useSdkQuery(
     `${scopeKey}:organization:${organizationId}:settings:true`,
@@ -101,16 +98,11 @@ function ContactSettings({ organizationId }: { organizationId: string }) {
                 label: 'Time zone',
                 type: 'select',
                 required: true,
-                initialValue: saved.timezone ?? 'America/Los_Angeles',
-                options: timezones,
+                initialValue: saved.timezone ?? placeZone,
+                options: timeZoneOptions(saved.timezone, placeZone),
               },
             ]}
             onSubmit={async (values) => {
-              const timezone = timezones.find(
-                (item) => item.value === formText(values['timezone']),
-              );
-              if (!timezone)
-                throw new Error('Choose Pacific, Central or Eastern.');
               return unwrap(
                 await client.PUT(
                   '/api/v1/organizations/{organizationId}/settings',
@@ -123,7 +115,7 @@ function ContactSettings({ organizationId }: { organizationId: string }) {
                     body: {
                       id: values.idempotencyKey,
                       email: formText(values['email']).trim(),
-                      timezone: timezone.value,
+                      timezone: formText(values['timezone']),
                     },
                   },
                 ),

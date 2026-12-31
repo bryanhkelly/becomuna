@@ -8,6 +8,7 @@ import {
 } from '../../foundation/http.js';
 import { createInstructionService } from './service.js';
 import { registerRoomSupervisionRoutes } from './room-supervision-routes.js';
+import { registerClassDateRoutes } from './class-dates-routes.js';
 import {
   acceptedClashes,
   registerClassScheduleRoutes,
@@ -279,11 +280,19 @@ const scheduleCollection = {
           'actualStart',
           'actualEnd',
           'timezone',
+          'place',
         ],
         properties: {
           id: uuidSchema,
           state: { type: 'string' },
           deliveryMode: { type: 'string' },
+          place: {
+            type: 'string',
+            enum: ['in_person', 'online', null],
+            nullable: true,
+            description:
+              'Where the session is. Null when the class has not said.',
+          },
           title: { type: 'string', nullable: true },
           startsAt: { type: 'string', format: 'date-time', nullable: true },
           endsAt: { type: 'string', format: 'date-time', nullable: true },
@@ -569,6 +578,7 @@ export function registerInstructionRoutes(
   registerSessionAttendanceReadRoutes(app, database);
   registerLearningHoursRoutes(app, database);
   registerClassScheduleRoutes(app, database);
+  registerClassDateRoutes(app, database);
   registerRoomSupervisionRoutes(app, database);
   const service = createInstructionService(database);
   app.post(

@@ -1,4 +1,6 @@
 import { Notice } from '@becomuna/brentwood';
+import { useRef } from 'react';
+import { staffClashText } from '../lib/class-clashes.js';
 import {
   classStaffingDraftKey,
   personTeachingPath,
@@ -28,6 +30,7 @@ export function ClassStaffAssignment({
   timeZone: string;
 }) {
   const { client: api, context, session, scopeKey } = useScopedSdk();
+  const seen = useRef('');
   const personPageOrganization = usePersonPageOrganization();
   const staffOrganizationId = session?.workspace.organizationId ?? '';
   // Do not seed a command from an unchecked query-string id or a bounded
@@ -129,6 +132,41 @@ export function ClassStaffAssignment({
         successLabel="Staff assigned."
         onSubmit={async (values) => {
           const personId = formText(values['personId']);
+          const validFrom = localDateTimeInstant(
+            formText(values['validFrom']),
+            timeZone,
+          );
+          const validTo = formText(values['validTo'])
+            ? localDateTimeInstant(formText(values['validTo']), timeZone)
+            : null;
+          // Grading does not take a person's time during class.
+          if (values['role'] !== 'grader') {
+            const { items } = unwrap(
+              await api.GET('/api/v1/classes/{classId}/staff-clashes', {
+                headers: apiHeaders(context),
+                params: {
+                  path: { classId },
+                  query: {
+                    personId,
+                    from: validFrom,
+                    ...(validTo ? { to: validTo } : {}),
+                  },
+                },
+              }),
+            );
+            const request = JSON.stringify([
+              personId,
+              validFrom,
+              validTo,
+              items,
+            ]);
+            if (items.length && seen.current !== request) {
+              seen.current = request;
+              throw new Error(
+                `${staffClashText(items, timeZone)} Choose Assign staff again to go ahead anyway.`,
+              );
+            }
+          }
           const receipt = unwrap(
             await api.POST('/api/v1/classes/{classId}/staff-assignments', {
               params: { path: { classId } },
@@ -143,13 +181,8 @@ export function ClassStaffAssignment({
                   | 'tutor'
                   | 'assistant'
                   | 'grader',
-                validFrom: localDateTimeInstant(
-                  formText(values['validFrom']),
-                  timeZone,
-                ),
-                validTo: formText(values['validTo'])
-                  ? localDateTimeInstant(formText(values['validTo']), timeZone)
-                  : null,
+                validFrom,
+                validTo,
               },
             }),
           );

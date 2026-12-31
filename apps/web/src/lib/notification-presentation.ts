@@ -411,6 +411,12 @@ function notificationBody(
       if (subject.change === 'scheduled') {
         return `${what} is planned for ${calendarStart(subject.startsAt)}.`;
       }
+      if (subject.sessions) {
+        const many = `${subject.sessions} ${context.className ? `${context.className} ` : 'class '}sessions${subject.family ? ` for ${context.learnerName ?? 'a learner you support'}` : ''}`;
+        return subject.change === 'cancelled'
+          ? `${many} were cancelled, the first on ${calendarStart(subject.startsAt)}.`
+          : `${many} moved. The first is now ${calendarStart(subject.startsAt)}.`;
+      }
       return subject.change === 'cancelled'
         ? `${what} was cancelled.`
         : `${what} moved to ${calendarStart(subject.startsAt)}.`;
