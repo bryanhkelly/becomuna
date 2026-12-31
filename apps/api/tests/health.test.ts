@@ -62,6 +62,8 @@ void test('reports readiness as unavailable until database and identity are conf
       { name: 'external_identity', state: 'not_configured' },
       { name: 'native_media', state: 'not_configured' },
       { name: 'document_files', state: 'not_configured' },
+      { name: 'file_storage', state: 'not_configured' },
+      { name: 'file_scanner', state: 'not_configured' },
       { name: 'website_inquiry_secret', state: 'not_configured' },
     ],
   });
@@ -127,6 +129,8 @@ void test('invalid optional media settings do not block readiness or accept call
           { name: 'external_identity', state: 'not_configured' },
           { name: 'native_media', state },
           { name: 'document_files', state: 'not_configured' },
+          { name: 'file_storage', state: 'not_configured' },
+          { name: 'file_scanner', state: 'not_configured' },
           { name: 'website_inquiry_secret', state: 'not_configured' },
         ],
       });
