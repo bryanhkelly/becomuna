@@ -4,7 +4,7 @@ Status: proposed, not dispatched. A test of whether an agent can write curriculu
 
 ## Prompt for the agent
 
-> Read `docs/development/intake/shcu-curriculum/EXECUTION-BRIEF.md`. Write the package named **[package key]** from its catalog. Start by copying `scripts/shcu/curriculum/example-air-quality`. Use `sources.json` for source material and confirm each source's reuse terms before you copy from it. Finish when `npx tsx scripts/check-curriculum-package.mjs scripts/shcu/curriculum/[package key]` passes with no required file missing, and report what a person still has to review. Do not upload anything.
+> Read `docs/development/intake/shcu-curriculum/EXECUTION-BRIEF.md`. Write the package named **[package key]** from its catalog. Start by copying `scripts/shcu/curriculum/example-air-quality`. Use `sources.json` for source material and confirm each source's reuse terms before you copy from it. Finish when `npx tsx scripts/check-curriculum-package.mjs scripts/shcu/curriculum/[package key]` passes with no required file missing, and report open questions. Do not upload anything.
 
 Give one agent one package. The packages do not depend on each other.
 

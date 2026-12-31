@@ -45,7 +45,7 @@ Use the existing scoped identity, content rights and release authorities. Import
 
 Migration `0180-curriculum-plan-import` and four Programs operations implement the first revision of an import, in an organization-wide workspace with organization catalog authority:
 
-- `importCurriculumPlan` reads an activated `curriculum-plan/v1` upload whose instruction rights are granted, validates all of it, and creates its courses, units, lessons and activities as drafts in one transaction. The same file replays; a different plan with the same package key conflicts.
+- `importCurriculumPlan` reads an activated `curriculum-plan/v1` upload whose instruction rights are granted, validates all of it, and creates its courses, units, lessons and activities as drafts in one transaction. The same file replays; a different plan with the same package key conflicts. A lesson's optional `teacherGuide` and an activity's optional `instructions` are written into the drafts in the same transaction; a replay leaves later edits alone. A plan is refused when content it requires could never load.
 - `loadCurriculumPlanContent` links a batch of up to 20 planned files (200 MiB in all) to every activity the plan places them in, all or nothing, after checking stored bytes and rights. A file loads when its kind and stored type can be delivered and every planned activity can hold that kind.
 - `getCurriculumPlanImport` and `listCurriculumPlanImports` read back courses, delivery requirements and the state of each planned item: planned, loaded, rights not current, or missing from a lesson. Loaded is not editorial approval.
 
@@ -64,7 +64,8 @@ Follow the [ingestion execution brief](../development/intake/curriculum-ingestio
 
 ## Limitations
 
-- A course whose plan requires content that cannot be loaded, because the file is unplaced or its activity cannot hold that kind, stays unpublishable until the plan is corrected.
+- A course imported before that check, whose plan requires content that cannot be loaded, stays unpublishable, because an import cannot be replaced.
+- A learner's activity list is paged by id. The learner page restores lesson and activity order, but not unit order; `packages/database/schema/candidates/class-curriculum-order.sql` is an unregistered fix.
 - Readiness covers a whole course. A course with several delivery plans is not published for one of them alone.
 - Later plan revisions, replacing loaded content, and export are not implemented.
 - Readings, guides, transcripts and assessments load as PDF, text or HTML. Videos load as MP4 or WebM, audio as MP3, MP4 or WebM, images as PNG, JPEG or WebP, presentations as PDF or PowerPoint, and captions as WebVTT or plain text. A reading activity can hold a reading, guide, transcript, captions or assessment. A video activity can hold a video or audio file. Exercise, discussion, project, practice and other activities can hold a presentation, image, guide, assessment, activity, other file or reading.

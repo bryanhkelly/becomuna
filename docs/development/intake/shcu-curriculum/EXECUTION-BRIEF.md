@@ -2,7 +2,7 @@
 
 ## Outcome
 
-One folder per program under `scripts/shcu/curriculum/`, each ready for a person to upload in Curriculum Studio's Import curriculum plan step. Importing creates private drafts. A person reviews and publishes each course.
+One folder per program under `scripts/shcu/curriculum/`, each ready for a person to upload in Curriculum Studio's Import curriculum plan step. Importing creates private drafts. A person opens the files, then approves and publishes each course. This round tests upload, import and use, so it needs no expert content review.
 
 ## Package folder
 
@@ -11,7 +11,6 @@ One folder per program under `scripts/shcu/curriculum/`, each ready for a person
 | `plan.json`        | The curriculum, in the `curriculum-plan/v1` format. This is uploaded first. |
 | `content-map.json` | Which file fills each planned asset, where it came from, and its rights.    |
 | `content/`         | The files learners open. Commit only files written for SHCU.                |
-| `facilitator/`     | Session guides and answer keys. Not imported; see the rules below.          |
 
 `content-map.json` is for this workflow only; Becomuna does not read it. Leave `file` as `null` until a file exists. Keep third-party downloads out of Git and record their URL in `sources.json`.
 
@@ -19,19 +18,20 @@ One folder per program under `scripts/shcu/curriculum/`, each ready for a person
 
 The schema is strict: an unknown field is refused. The authority is `apps/api/src/modules/programs/curriculum-plan.ts`.
 
-| Record   | Fields                                                                                           |
-| -------- | ------------------------------------------------------------------------------------------------ |
-| Plan     | `schemaVersion`, `packageKey`, `revision`, `title`, `modules`, `lessons`, `assets`, `courses`    |
-| Module   | `key`, `title`, `lessonKeys` (at least one)                                                      |
-| Lesson   | `key`, `title`, `objectives` (1 to 50), `assetKeys`, `activities` (1 to 200)                     |
-| Activity | `key`, `title`, `kind`, `assetKeys` (each must also be in the lesson's `assetKeys`)              |
-| Asset    | `key`, `title`, `kind`                                                                           |
-| Course   | `key`, `title`, `moduleKeys`, `deliveryPlans`, optional `lessonKeys` (a subset) and `assetKeys`  |
-| Delivery | `key`, `mode`, `sessions`, `requiredAssetKeys`, `optionalAssetKeys` (an asset cannot be in both) |
-| Session  | `key`, `title`, `minutes` (1 to 1440), `lessonKeys`                                              |
+| Record   | Fields                                                                                                       |
+| -------- | ------------------------------------------------------------------------------------------------------------ |
+| Plan     | `schemaVersion`, `packageKey`, `revision`, `title`, `modules`, `lessons`, `assets`, `courses`                |
+| Module   | `key`, `title`, `lessonKeys` (at least one)                                                                  |
+| Lesson   | `key`, `title`, `objectives` (1 to 50), `assetKeys`, `activities` (1 to 200), optional `teacherGuide`        |
+| Activity | `key`, `title`, `kind`, `assetKeys` (each must also be in the lesson's `assetKeys`), optional `instructions` |
+| Asset    | `key`, `title`, `kind`                                                                                       |
+| Course   | `key`, `title`, `moduleKeys`, `deliveryPlans`, optional `lessonKeys` (a subset) and `assetKeys`              |
+| Delivery | `key`, `mode`, `sessions`, `requiredAssetKeys`, `optionalAssetKeys` (an asset cannot be in both)             |
+| Session  | `key`, `title`, `minutes` (1 to 1440), `lessonKeys`                                                          |
 
 - `revision` is `1`. Later revisions cannot be imported yet.
 - Keys use letters, digits, `.`, `_` and `-`, start with a letter or digit, and are at most 128 characters. Titles are at most 300 characters.
+- `instructions` is what the learner reads with the activity. `teacherGuide` is for staff only; learners never receive it. Each is plain text of at most 20,000 characters.
 - `mode` is `onsite`, `online_live`, `self_paced`, `blended` or `facilitated`. A `self_paced` plan has no sessions.
 
 ### Which file goes in which activity
@@ -58,12 +58,12 @@ A file is at most 100 MiB. An upload batch is at most 20 files and 200 MiB; the 
 
 1. **The import cannot be corrected in place.** Uploading a changed plan under the same package key is a conflict. Finish the plan before anyone uploads it. For a trial, use a package key that starts with `example-`.
 2. **Every lesson needs an activity**, although the schema lets you omit them. The importer refuses the whole plan otherwise.
-3. **Place every asset in an activity.** An asset listed only on a lesson or course can never be loaded, and if it is required the course can never be published.
-4. **There is no field for a web link.** Put links inside an HTML or PDF reading, and check that they open after import.
-5. **A YouTube address is not a video asset.** A video asset needs an MP4 or WebM file that SHCU may redistribute. Otherwise, link to the video from a reading.
+3. **Place every asset in an activity that can hold it.** The importer refuses a plan whose required content could never load.
+4. **To link to a web page or video, add an activity whose `instructions` are only its `https://` address.** Learners see it as a link. An address inside a sentence stays plain text. Use kind `other` and no assets, as the example does.
+5. **A YouTube address is not a video asset.** A video asset needs an MP4 or WebM file that SHCU may redistribute.
 6. **Make every video optional** unless its file and rights are already in hand. A missing required file blocks the course.
 7. **All delivery plans must be ready before a course can be published.** Start with one `onsite` plan and add others only if they will be used.
-8. **The plan has no instructor-only setting.** Keep answer keys and facilitator guides in `facilitator/`, not in the plan.
+8. **Files are always visible to learners.** Put session timing, answer keys and facilitator notes in `teacherGuide`.
 9. **Dates, rooms, prices, instructors and capacity do not belong in a plan.** They are set on the class.
 
 ## Catalog
@@ -95,17 +95,17 @@ Write separate lessons for each grade band; share a lesson only when it truly su
 - A short reading, one thing to do, and something the learner takes home. Discussion needs no file.
 - Aim for a sixth-grade reading level for adults and the lower grade of the band for youth. Define technical words.
 - HTML files need a language, a title, real headings and text for any image. Do not add scripts.
-- A facilitator guide per session in `facilitator/`: timing that adds up to the session length, materials, steps, and how to adapt it.
+- A `teacherGuide` for each lesson: timing that adds up to the session length, materials, steps, and how to adapt it.
 - Mark anything you could not confirm as an open question in your report. Do not invent local facts, statistics, partners or credentials.
 
 ### Subject limits
 
-- **Diabetes.** General education only. Say in every reading that it does not replace medical advice. Give no doses or personal targets. A qualified health professional must review it before publication. CDC's Prevent T2 is for preventing type 2 diabetes, not managing it, so do not present it as this class.
+- **Diabetes.** General education only. Say in every reading that it does not replace medical advice. Give no doses or personal targets. CDC's Prevent T2 is for preventing type 2 diabetes, not managing it, so do not present it as this class.
 - **Emergency preparedness.** Do not call the course CERT training or say it certifies anyone. Hands-on fire or rescue practice needs a qualified instructor.
 - **Air health.** A low-cost sensor gives an indication, not an official reading.
 - **AI.** Learners never enter medical, financial or identity details. Do not depend on one paid product.
 - **Small business.** Tax, legal and permit content points to the official source and is not advice.
-- **Youth.** No accounts, photos or personal details from children. A facilitator previews and shows any video. List materials, allergies and tool safety in the facilitator guide. SHCU's child-safety lead reviews both packages.
+- **Youth.** No accounts, photos or personal details from children. A facilitator previews and shows any video. List materials, allergies and tool safety in the teacher guide.
 
 ## Sources and rights
 
@@ -122,9 +122,11 @@ Start from `sources.json`. The entries came from web search; `pageRead` says whe
 - The checker passes and lists no required file as missing.
 - Session minutes and lesson counts match the course description, and every lesson appears in a session of each plan that has sessions.
 - Every asset has an origin and a rights statement, and every third-party file has confirmed terms.
-- The agent's report lists open questions, proposed facts and the reviews still needed.
+- The agent's report lists open questions and proposed facts.
 
 ## Upload, by a person
+
+The person needs the registrar role for the whole organization. An administrator can grant it.
 
 1. In an organization-wide SHCU workspace, open Curriculum Studio, then Import curriculum plan. Upload `plan.json` and confirm the rights.
 2. Load the content files in the batches the checker printed.
@@ -134,4 +136,4 @@ Try `example-air-quality` first, preferably outside production, because an impor
 
 ## Dependencies
 
-The import, review and publish steps already exist; see [Curriculum Studio](../../../product/CURRICULUM-STUDIO.md) and the [ingestion brief](../curriculum-ingestion/README.md). SHCU must confirm the catalog and name the health and child-safety reviewers.
+The import, review and publish steps already exist; see [Curriculum Studio](../../../product/CURRICULUM-STUDIO.md) and the [ingestion brief](../curriculum-ingestion/README.md). SHCU must confirm the catalog. Expert review of the diabetes and youth content is deferred, not waived: decide on it before real learners use those courses.

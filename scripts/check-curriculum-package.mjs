@@ -8,11 +8,15 @@ import console from 'node:console';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, resolve, sep } from 'node:path';
 import process from 'node:process';
+import {
+  activityHolds,
+  unloadableRequiredContent,
+} from '../apps/api/src/modules/programs/curriculum-plan.ts';
 import { compileCurriculumScaffold } from '../apps/api/src/modules/programs/curriculum-scaffold.ts';
 
 const MiB = 1024 * 1024;
 const document = ['.pdf', '.txt', '.html'];
-// These two tables mirror migration 0185-curriculum-plan-content-kinds.
+// Mirrors the file types of migration 0185-curriculum-plan-content-kinds.
 const extensions = {
   reading: document,
   guide: document,
@@ -26,18 +30,6 @@ const extensions = {
   activity: [...document, '.png', '.jpg', '.jpeg'],
   other: [...document, '.png', '.jpg', '.jpeg'],
 };
-const reading = ['reading', 'guide', 'transcript', 'captions', 'assessment'];
-const task = [
-  'presentation',
-  'image',
-  'guide',
-  'assessment',
-  'activity',
-  'other',
-  'reading',
-];
-const accepts = (activity) =>
-  ({ reading, video: ['video', 'audio'] })[activity] ?? task;
 
 const folder = resolve(process.argv[2] ?? '.');
 const errors = [];
@@ -70,7 +62,7 @@ for (const lesson of plan.lessons) {
   for (const activity of lesson.activities ?? []) {
     for (const key of activity.assetKeys) {
       placed.add(key);
-      if (!accepts(activity.kind).includes(kinds.get(key))) {
+      if (!activityHolds(activity.kind, kinds.get(key))) {
         errors.push(
           `${key} is a ${kinds.get(key)}; the ${activity.kind} activity ${lesson.key}/${activity.key} cannot hold it.`,
         );
@@ -83,24 +75,11 @@ for (const key of kinds.keys()) {
 }
 const required = new Set();
 for (const course of compiled.candidates) {
-  const inCourse = new Set(
-    course.units.flatMap((unit) =>
-      unit.lessons.flatMap((lesson) =>
-        lesson.activities.flatMap((activity) => activity.plannedAssetKeys),
-      ),
-    ),
-  );
   for (const delivery of course.deliveryPlans) {
-    for (const key of delivery.requiredAssetKeys) {
-      required.add(key);
-      if (!inCourse.has(key)) {
-        errors.push(
-          `${course.externalKey} requires ${key} but no activity in that course holds it.`,
-        );
-      }
-    }
+    for (const key of delivery.requiredAssetKeys) required.add(key);
   }
 }
+errors.push(...unloadableRequiredContent(plan).map((problem) => `${problem}.`));
 
 if (map.packageKey !== plan.packageKey) {
   errors.push('content-map.json names a different packageKey.');

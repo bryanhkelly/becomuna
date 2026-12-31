@@ -24,7 +24,8 @@
           "key": "read",
           "title": "Read: What the index tells you",
           "kind": "reading",
-          "assetKeys": ["m1-l1-reading"]
+          "assetKeys": ["m1-l1-reading"],
+          "instructions": "Read the page, then find the color for an index of 120."
         },
         {
           "key": "watch",
@@ -33,12 +34,21 @@
           "assetKeys": ["m1-l1-video"]
         },
         {
+          "key": "web-video",
+          "title": "Watch on the web: DIY air cleaner",
+          "kind": "other",
+          "assetKeys": [],
+          "instructions": "https://www.youtube.com/watch?v=x8fcyfPhbjc"
+        },
+        {
           "key": "practice",
           "title": "Practice: Check the air where you live",
           "kind": "practice",
-          "assetKeys": ["m1-l1-worksheet"]
+          "assetKeys": ["m1-l1-worksheet"],
+          "instructions": "Fill in the worksheet for the place where you live."
         }
-      ]
+      ],
+      "teacherGuide": "60 minutes. Welcome and introductions (10). Read together (15). Pairs look up their own ZIP code and fill in the worksheet (25). Share one thing each person will tell a neighbor (10). Bring printed worksheets in case phones are not available."
     },
     {
       "key": "m1-l2-smoke-day-plan",
@@ -50,15 +60,18 @@
           "key": "discuss",
           "title": "Discuss: Who needs help first on a smoky day?",
           "kind": "discussion",
-          "assetKeys": []
+          "assetKeys": [],
+          "instructions": "Think of your home and your street. Who would feel the smoke first?"
         },
         {
           "key": "project",
           "title": "Project: Our smoke-day plan",
           "kind": "project",
-          "assetKeys": ["m1-l2-plan-template"]
+          "assetKeys": ["m1-l2-plan-template"],
+          "instructions": "Fill in the plan with the people you live with."
         }
-      ]
+      ],
+      "teacherGuide": "60 minutes. Discussion (15). Each person fills in the plan (30). Two volunteers share theirs (10). Close (5). Do not ask anyone to share health details."
     }
   ],
   "assets": [

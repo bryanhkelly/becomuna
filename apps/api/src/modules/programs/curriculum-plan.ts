@@ -3,6 +3,8 @@ import { z } from 'zod';
 const key = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/);
 const title = z.string().trim().min(1).max(300);
 const keys = z.array(key).max(2000);
+// The native lesson content limit.
+const longText = z.string().trim().min(1).max(20_000);
 const mode = z.enum([
   'onsite',
   'online_live',
@@ -26,6 +28,8 @@ const planSchema = z.strictObject({
         title,
         objectives: z.array(z.string().trim().min(1).max(2000)).min(1).max(50),
         assetKeys: keys,
+        // For staff only; learners never receive it.
+        teacherGuide: longText.optional(),
         activities: z
           .array(
             z.strictObject({
@@ -41,6 +45,7 @@ const planSchema = z.strictObject({
                 'other',
               ]),
               assetKeys: keys,
+              instructions: longText.optional(),
             }),
           )
           .min(1)
@@ -199,4 +204,77 @@ export function validateCurriculumPlan(input: unknown): CurriculumPlan {
     }
   }
   return plan;
+}
+
+const readingContent = [
+  'reading',
+  'guide',
+  'transcript',
+  'captions',
+  'assessment',
+];
+const taskContent = [
+  'presentation',
+  'image',
+  'guide',
+  'assessment',
+  'activity',
+  'other',
+  'reading',
+];
+
+/** The placement rule of migration 0185, curriculum_plan_placement_accepts. */
+export function activityHolds(
+  activityKind: string,
+  assetKind: string,
+): boolean {
+  if (activityKind === 'reading') return readingContent.includes(assetKind);
+  if (activityKind === 'video') return ['video', 'audio'].includes(assetKind);
+  return taskContent.includes(assetKind);
+}
+
+/**
+ * Required content that could never load, so its course could never be
+ * published. An import cannot be replaced, so this is refused before one.
+ * Not part of validation: plans imported earlier must still be readable.
+ */
+export function unloadableRequiredContent(plan: CurriculumPlan): string[] {
+  const modules = new Map(plan.modules.map((item) => [item.key, item]));
+  const lessons = new Map(plan.lessons.map((item) => [item.key, item]));
+  const kinds = new Map(plan.assets.map((item) => [item.key, item.kind]));
+  const problems = new Set<string>();
+  for (const course of plan.courses) {
+    const courseLessons = new Set(
+      course.lessonKeys ??
+        course.moduleKeys.flatMap((id) => modules.get(id)!.lessonKeys),
+    );
+    const placed = new Set(
+      [...courseLessons].flatMap((id) =>
+        (lessons.get(id)!.activities ?? []).flatMap((item) => item.assetKeys),
+      ),
+    );
+    for (const asset of course.deliveryPlans.flatMap(
+      (delivery) => delivery.requiredAssetKeys,
+    )) {
+      if (!placed.has(asset)) {
+        problems.add(
+          `Course ${course.key} requires ${asset}, but none of its activities holds it`,
+        );
+      }
+      // Every placement in the plan must accept the file, not only this course's.
+      for (const lesson of plan.lessons) {
+        for (const activity of lesson.activities ?? []) {
+          if (
+            activity.assetKeys.includes(asset) &&
+            !activityHolds(activity.kind, kinds.get(asset)!)
+          ) {
+            problems.add(
+              `${asset} is required, but the ${activity.kind} activity ${activity.key} in lesson ${lesson.key} cannot hold a ${kinds.get(asset)}`,
+            );
+          }
+        }
+      }
+    }
+  }
+  return [...problems];
 }

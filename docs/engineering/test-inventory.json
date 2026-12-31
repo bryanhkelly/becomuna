@@ -1405,6 +1405,13 @@
       "note": ""
     },
     {
+      "path": "apps/api/tests/integration/curriculum-plan-usage.test.ts",
+      "layer": "business_workflow",
+      "rawWriteBaseline": 0,
+      "ownHarness": false,
+      "note": ""
+    },
+    {
       "path": "apps/api/tests/integration/family-materials.test.ts",
       "layer": "business_workflow",
       "rawWriteBaseline": 15,

@@ -16,7 +16,10 @@ import {
   verifyManagedCurriculumBatch,
   type CurriculumContentVerifier,
 } from '../src/modules/programs/curriculum-managed-import.js';
-import { validateCurriculumPlan } from '../src/modules/programs/curriculum-plan.js';
+import {
+  unloadableRequiredContent,
+  validateCurriculumPlan,
+} from '../src/modules/programs/curriculum-plan.js';
 import { compileCurriculumScaffold } from '../src/modules/programs/curriculum-scaffold.js';
 
 function fixture() {
@@ -662,4 +665,68 @@ void test('an unusable plan file is refused with its reason before any write', a
   const storage = await refusal(() => Promise.reject(new Error('offline')));
   assert.equal(storage.statusCode, 503);
   assert.doesNotMatch(storage.message, /offline/);
+});
+
+void test('finds required content that could never load, and leaves optional content alone', () => {
+  const withActivity = (kind: string, assetKeys: string[]) => {
+    const base = fixture();
+    return validateCurriculumPlan({
+      ...base,
+      courses: base.courses.slice(0, 1),
+      lessons: base.lessons.map((lesson) => ({
+        ...lesson,
+        activities: [{ key: 'a1', title: 'Activity', kind, assetKeys }],
+      })),
+    });
+  };
+  assert.deepEqual(
+    unloadableRequiredContent(withActivity('practice', ['slides'])),
+    [],
+  );
+  assert.match(
+    unloadableRequiredContent(withActivity('reading', ['slides'])).join(),
+    /reading activity a1 in lesson l1 cannot hold a presentation/,
+  );
+  assert.match(
+    unloadableRequiredContent(withActivity('practice', [])).join(),
+    /Course c1 requires slides, but none of its activities holds it/,
+  );
+});
+
+void test('carries instructions and teacher guides, and keeps the digest of plans without them', () => {
+  const base = fixture();
+  const lesson = {
+    ...base.lessons[0]!,
+    activities: [{ key: 'a1', title: 'Talk', kind: 'other', assetKeys: [] }],
+  };
+  const plain = { ...base, lessons: [lesson] };
+  const plan = {
+    ...base,
+    lessons: [
+      {
+        ...lesson,
+        teacherGuide: 'Allow ten minutes.',
+        activities: [{ ...lesson.activities[0]!, instructions: 'Discuss.' }],
+      },
+    ],
+  };
+  const compiled = compileCurriculumScaffold(
+    plan,
+    '12345678-1234-4234-8234-123456789abc',
+  );
+  const [scaffolded] = compiled.candidates[0]!.units[0]!.lessons;
+  assert.equal(scaffolded?.teacherGuide, 'Allow ten minutes.');
+  assert.equal(scaffolded?.activities[0]?.instructions, 'Discuss.');
+  assert.doesNotMatch(
+    JSON.stringify(
+      compileCurriculumScaffold(plain, '12345678-1234-4234-8234-123456789abc'),
+    ),
+    /instructions|teacherGuide/,
+  );
+  assert.throws(() =>
+    validateCurriculumPlan({
+      ...plan,
+      lessons: [{ ...plan.lessons[0]!, teacherGuide: 'x'.repeat(20_001) }],
+    }),
+  );
 });

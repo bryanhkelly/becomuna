@@ -6,6 +6,22 @@ export function nextIncompleteActivity(
   return activities.find((activity) => activity.completedAt === null);
 }
 
+/**
+ * Activities in lesson and activity order. The API pages them by id and does
+ * not give a unit's position, so units keep the order they first appear in.
+ */
+export function inLessonOrder(
+  activities: readonly CurriculumActivity[],
+): CurriculumActivity[] {
+  const units = [...new Set(activities.map((activity) => activity.unitId))];
+  return [...activities].sort(
+    (a, b) =>
+      units.indexOf(a.unitId) - units.indexOf(b.unitId) ||
+      a.lessonPosition - b.lessonPosition ||
+      a.activityPosition - b.activityPosition,
+  );
+}
+
 /** A deep link may select only an activity returned in the authorized read. */
 export function selectCurriculumActivity(
   activities: readonly CurriculumActivity[],

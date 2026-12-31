@@ -1737,6 +1737,52 @@ export function scaffoldCurriculumPlan(
   );
 }
 
+/** Write the plan's instructions and teacher guides into its new drafts. */
+export async function writeScaffoldLessonContent(
+  sql: Sql,
+  command: Command,
+  courses: readonly {
+    courseVersionId: string;
+    units: readonly {
+      lessons: readonly {
+        id: string;
+        teacherGuide: string | undefined;
+        activities: readonly { id: string; instructions: string | undefined }[];
+      }[];
+    }[];
+  }[],
+) {
+  for (const course of courses) {
+    const written = course.units
+      .flatMap((unit) => unit.lessons)
+      .map((lesson) => ({
+        ...lesson,
+        activities: lesson.activities.filter((item) => item.instructions),
+      }))
+      .filter((lesson) => lesson.teacherGuide ?? lesson.activities.length);
+    if (!written.length) continue;
+    const { rows } = await sql.query<{ lesson_id: string; revision: string }>(
+      'SELECT DISTINCT lesson_id, revision FROM becomuna_auth.course_lesson_content_with_revision($1)',
+      [course.courseVersionId],
+    );
+    const revisions = new Map(rows.map((row) => [row.lesson_id, row.revision]));
+    for (const lesson of written) {
+      await sql.query(
+        'SELECT becomuna_auth.write_lesson_content_checked($1,$2,$3,$4,$5,$6,$7)',
+        [
+          command.sessionId,
+          command.digest,
+          lesson.id,
+          lesson.teacherGuide ?? '',
+          lesson.activities.map((item) => item.id),
+          lesson.activities.map((item) => item.instructions),
+          revisions.get(lesson.id),
+        ],
+      );
+    }
+  }
+}
+
 export function fulfillCurriculumContent(
   sql: Sql,
   input: Command & {

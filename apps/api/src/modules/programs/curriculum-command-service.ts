@@ -4,7 +4,10 @@ import { withCommandAttributionBoundary } from '../../foundation/context.js';
 import { ApiError, requireVisibleResult } from '../../foundation/errors.js';
 import { deterministicId } from '../../foundation/identity.js';
 import { previewCurriculumImport } from './curriculum-import-preview.js';
-import { validateCurriculumPlan } from './curriculum-plan.js';
+import {
+  unloadableRequiredContent,
+  validateCurriculumPlan,
+} from './curriculum-plan.js';
 import {
   type CurriculumContentVerifier,
   prepareManagedCurriculumScaffold,
@@ -437,17 +440,26 @@ export function createCurriculumCommandService(
           `Every lesson needs at least one activity. Lesson ${blocker.lessonKey} in course ${blocker.courseKey} has none.`,
         );
       }
+      const unloadable = unloadableRequiredContent(prepared.plan);
+      if (unloadable.length) {
+        throw refused(`${unloadable[0]}.`, {
+          requiredAssetKeys: unloadable.slice(0, 20),
+        });
+      }
       const receipt = await withCommandAttributionBoundary(
         database,
         credential,
         false,
-        async (sql, principal) =>
-          writeReceipt.parse(
+        async (sql, principal) => {
+          const command = {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+          };
+          const scaffolded = writeReceipt.parse(
             requireVisibleResult(
               (
                 await repository.scaffoldCurriculumPlan(sql, {
-                  sessionId: principal.sessionId,
-                  digest: principal.digest,
+                  ...command,
                   operationId: body.operationId,
                   importId: deterministicId([
                     'curriculum-plan-import',
@@ -459,7 +471,17 @@ export function createCurriculumCommandService(
                 })
               ).rows,
             ).receipt,
-          ),
+          );
+          // A replay must not undo what authors wrote since the import.
+          if (!scaffolded.replayed) {
+            await repository.writeScaffoldLessonContent(
+              sql,
+              command,
+              prepared.compiled.candidates,
+            );
+          }
+          return scaffolded;
+        },
       );
       return { importId: receipt.importId, replayed: receipt.replayed };
     },
