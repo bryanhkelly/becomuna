@@ -52,7 +52,10 @@
       "listOrganizationPeople",
       "listPersonOperationProfiles"
     ],
-    "Programs": ["getAdmissionApplication"],
+    "Programs": [
+      "getAdmissionApplication",
+      "listLearnerRequirementAssignments"
+    ],
     "SIS": ["recordSchoolOfficeEntry"]
   },
   "not built yet": {

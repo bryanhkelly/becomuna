@@ -99,6 +99,7 @@ import { registerApplicationDocumentRoutes } from './modules/files/application-d
 import { registerMyDocumentRoutes } from './modules/files/my-documents.js';
 import { registerLearnerRequestRoutes } from './modules/learning/learner-request-routes.js';
 import { registerLessonContentRoutes } from './modules/programs/lesson-content-routes.js';
+import { registerPathwayRoutes } from './modules/programs/pathway-routes.js';
 import { registerProgramSupportRoutes } from './modules/programs/program-support-routes.js';
 import { registerApplicationReferenceRoutes } from './modules/programs/application-reference-routes.js';
 import { registerAdmissionRecordRoutes } from './modules/programs/admission-record-routes.js';
@@ -788,6 +789,7 @@ export async function createApp(
   registerSiteComplianceFileRoutes(app, database, fileStorage, fileScanner);
   registerOrganizationLogoRoutes(app, database, fileStorage, fileScanner);
   registerAdmissionRecordRoutes(app, database);
+  registerPathwayRoutes(app, database);
   registerProgramSupportRoutes(app, database);
   registerApplicationReferenceRoutes(app, database);
   registerLessonContentRoutes(app, database);

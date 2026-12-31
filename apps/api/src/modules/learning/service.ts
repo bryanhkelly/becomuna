@@ -556,6 +556,16 @@ export function createLearningService(database: Database) {
             fetchLimit,
             after,
           );
+          const pathways = new Set(
+            (
+              await repository.deploymentPathwayAwardVersions(
+                sql,
+                command,
+                deploymentId,
+                query.permission,
+              )
+            ).rows.map((row) => row.id),
+          );
           const page = pageOf(result.rows, limit, (row) => row.version_id);
           return {
             items: page.items.map((row) => ({
@@ -569,6 +579,7 @@ export function createLearningService(database: Database) {
               approverId: row.approver_id,
               issuesAutomatically: row.issues_automatically ?? false,
               ...awardVersionTerms(row),
+              followsPathway: pathways.has(row.version_id),
               requiredClassIds: row.required_class_ids,
               minimumVerifiedMinutes: row.minimum_minutes,
               namedIssuer: row.named_issuer ?? null,
@@ -712,6 +723,16 @@ export function createLearningService(database: Database) {
       deploymentId: string,
       body: repository.DeploymentAwardDraftInput,
     ) {
+      if (
+        body.followsPathway
+          ? body.requiredClassIds || body.minimumVerifiedMinutes
+          : !body.requiredClassIds
+      )
+        throw new ApiError(
+          422,
+          'invalid_request',
+          'Follow the program pathway, or name the required classes.',
+        );
       return withSessionPrincipal(
         database,
         credential,

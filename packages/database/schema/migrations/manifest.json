@@ -2902,6 +2902,16 @@
       "releaseFirst": true,
       "appliedMessage": "applied 0284-curriculum-plan-revisions and recorded its artifact checksum",
       "skippedMessage": "skipped 0284-curriculum-plan-revisions; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0285-program-pathways",
+      "sql": "0285-program-pathways.sql",
+      "modelSha256": "0d7dab6bf864ebe6610ff90335380e6bd594eae79311953ecc75a9cd7f37b1c1",
+      "schemaSha256": "b92536c163c28e9a5beb90d635da329865bb37c845467dbab99820fff02b3947",
+      "artifact": "../forward/0285-program-pathways.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0285-program-pathways and recorded its artifact checksum",
+      "skippedMessage": "skipped 0285-program-pathways; recorded checksum matches the forward artifact"
     }
   ]
 }

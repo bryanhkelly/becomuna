@@ -372,6 +372,11 @@ export function createProgramsService(database: Database) {
         requiredCourseVersionId?: string;
         refreshAfterDays?: number;
         rule: Record<string, unknown>;
+        arrangement?: {
+          sectionId?: string | null;
+          position: number;
+          after: string[];
+        };
         idempotencyKey: string;
       },
     ) {
@@ -399,6 +404,14 @@ export function createProgramsService(database: Database) {
               rule: body.rule,
             }),
           );
+          if (body.arrangement)
+            await repository.arrangeLearningRequirement(
+              sql,
+              { sessionId: principal.sessionId, digest: principal.digest },
+              body.operationId,
+              requirementId,
+              body.arrangement,
+            );
           return {
             requirementId: defined['requirement_id'],
             offeringVersionId: defined['offering_version_id'],

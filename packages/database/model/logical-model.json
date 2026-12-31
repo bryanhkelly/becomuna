@@ -54707,6 +54707,249 @@
       "verbs": "Mark and unmark a favorite",
       "history": "Deleted when its owner unmarks it",
       "security": "No direct table access; only its owner reads or changes it, and it gives no access to the record"
+    },
+    "learning_requirement_sections": {
+      "domain": "02 Distribution and curriculum",
+      "meaning": "A named part of a program where a learner completes every requirement or chooses some",
+      "introduced_by_forward": "0285-program-pathways.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "offering_version_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "offering_versions.id"
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "choose_count",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "position",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        }
+      ],
+      "unique": [],
+      "structured_constraints": [
+        {
+          "name": "learning_requirement_sections_title_check",
+          "kind": "check",
+          "expression": "title = btrim(title) AND char_length(title) BETWEEN 1 AND 120"
+        },
+        {
+          "name": "learning_requirement_sections_choose_check",
+          "kind": "check",
+          "expression": "choose_count IS NULL OR choose_count BETWEEN 1 AND 100"
+        },
+        {
+          "name": "learning_requirement_sections_position_check",
+          "kind": "check",
+          "expression": "position BETWEEN 0 AND 1000"
+        }
+      ],
+      "constraints": [
+        "No choose count means every requirement in the section"
+      ],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "name": "learning_requirement_sections_offering_idx",
+          "columns": [
+            "offering_version_id"
+          ]
+        }
+      ],
+      "verbs": "Save and remove a section",
+      "history": "How many to choose does not change once a learner has one of its requirements; audited",
+      "security": "No direct table access; read and written only through program pathway functions."
+    },
+    "learning_requirement_placements": {
+      "domain": "02 Distribution and curriculum",
+      "meaning": "Where a requirement sits in its program",
+      "introduced_by_forward": "0285-program-pathways.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true,
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "requirement_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "learning_requirements.id"
+        },
+        {
+          "name": "section_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "learning_requirement_sections.id"
+        },
+        {
+          "name": "position",
+          "type": "integer",
+          "nullable": false
+        }
+      ],
+      "unique": [
+        [
+          "requirement_id"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "learning_requirement_placements_position_check",
+          "kind": "check",
+          "expression": "position BETWEEN 0 AND 1000"
+        }
+      ],
+      "constraints": [
+        "No section, or no placement, means everyone completes it"
+      ],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "name": "learning_requirement_placements_section_idx",
+          "columns": [
+            "section_id"
+          ]
+        }
+      ],
+      "verbs": "Arrange a requirement",
+      "history": "Settled once a learner has the requirement; audited",
+      "security": "No direct table access; read and written only through program pathway functions."
+    },
+    "learning_requirement_prerequisites": {
+      "domain": "02 Distribution and curriculum",
+      "meaning": "A requirement that waits for another of the same program",
+      "introduced_by_forward": "0285-program-pathways.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true,
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "requirement_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "learning_requirements.id"
+        },
+        {
+          "name": "prerequisite_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "learning_requirements.id"
+        }
+      ],
+      "unique": [
+        [
+          "requirement_id",
+          "prerequisite_id"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "learning_requirement_prerequisites_distinct_check",
+          "kind": "check",
+          "expression": "requirement_id <> prerequisite_id"
+        }
+      ],
+      "constraints": [
+        "Requirements never wait for each other in a circle"
+      ],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "name": "learning_requirement_prerequisites_prerequisite_idx",
+          "columns": [
+            "prerequisite_id"
+          ]
+        }
+      ],
+      "verbs": "Arrange a requirement",
+      "history": "Settled once a learner has the requirement; audited",
+      "security": "No direct table access; read and written only through program pathway functions."
+    },
+    "credential_version_pathways": {
+      "domain": "04 Learning and credentials",
+      "meaning": "A program award earned by finishing the program pathway",
+      "introduced_by_forward": "0285-program-pathways.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true,
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "credential_version_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "credential_versions.id"
+        }
+      ],
+      "unique": [
+        [
+          "credential_version_id"
+        ]
+      ],
+      "structured_constraints": [],
+      "constraints": [
+        "Written with the draft award and never changed"
+      ],
+      "index_candidates": [],
+      "structured_indexes": [],
+      "verbs": "Draft an award",
+      "history": "Immutable",
+      "security": "No direct table access; read and written only through program pathway functions."
     }
   },
   "generated_from": "V0.4.6 f659b4231b853af470b7dc1350f56edc7792cf75",
@@ -55179,6 +55422,10 @@
     "exit_codes": "module",
     "communication_thread_records": "module",
     "saved_views": "module",
-    "record_favorites": "module"
+    "record_favorites": "module",
+    "learning_requirement_sections": "module",
+    "learning_requirement_placements": "module",
+    "learning_requirement_prerequisites": "module",
+    "credential_version_pathways": "module"
   }
 }

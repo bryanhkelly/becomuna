@@ -208,6 +208,11 @@ export const learningProjections = {
         description: 'Issued to each learner as soon as they earn it.',
       },
       ...awardTerms,
+      followsPathway: {
+        type: 'boolean',
+        description:
+          'Earned by finishing the program pathway. The classes are those that taught it when this was drafted.',
+      },
       requiredClassIds: { type: 'array', items: uuidSchema },
       minimumVerifiedMinutes: nullableText,
       namedIssuer: {

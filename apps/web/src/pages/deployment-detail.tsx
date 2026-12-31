@@ -23,6 +23,7 @@ import {
   AdmissionLevels,
   DeploymentSites,
 } from '../components/deployment-settings.js';
+import { ProgramLearnerProgress } from '../components/program-requirements/program-learner-progress.js';
 import { OfferingRequirementsPanel } from '../components/program-requirements/offering-requirements-panel.js';
 
 export function DeploymentDetailPage() {
@@ -144,6 +145,11 @@ export function DeploymentDetailPage() {
         ...(record && may('write_enrollment')
           ? [
               {
+                id: 'learner-progress',
+                label: 'Learner progress',
+                content: <ProgramLearnerProgress deploymentId={deploymentId} />,
+              },
+              {
                 id: 'seats',
                 label: 'Seats by grade',
                 content: <AdmissionLevels deploymentId={deploymentId} />,
@@ -163,9 +169,7 @@ export function DeploymentDetailPage() {
                 id: 'requirements',
                 label: 'Requirements',
                 content: (
-                  <OfferingRequirementsPanel
-                    offeringVersionId={record.offeringVersionId}
-                  />
+                  <OfferingRequirementsPanel deploymentId={deploymentId} />
                 ),
               },
             ]

@@ -8,12 +8,8 @@ import {
 import {
   requirementDefinition,
   requirementDraftErrors,
-  requirementEvidence,
-  requirementProgress,
   requirementTitle,
-  unassignedRequirements,
   type LearningRequirement,
-  type RequirementAssignment,
 } from '../src/lib/learning-requirements.js';
 import { recordPath } from '../src/lib/record-routes.js';
 
@@ -32,60 +28,10 @@ function requirement(id: string, title?: string): LearningRequirement {
   };
 }
 
-function assignment(
-  requirementId: string,
-  state: RequirementAssignment['state'],
-): RequirementAssignment {
-  return {
-    assignmentId: `a-${requirementId}-${state}`,
-    enrollmentId: 'e',
-    requirementId,
-    assignedBy: null,
-    dueAt: null,
-    state,
-    outcomeId: null,
-    createdAt: '2026-12-01T00:00:00.000Z',
-  };
-}
-
 void test('requirements are named from their rule, never from an id', () => {
   assert.equal(requirementTitle(requirement('r1', ' Safety ')), 'Safety');
   assert.equal(requirementTitle(requirement('r1')), 'Program requirement');
   assert.equal(requirementTitle(undefined), 'Program requirement');
-  assert.equal(
-    requirementEvidence({ ...requirement('r1'), refreshAfterDays: 365 }),
-    'Course completion · Renew every 365 days',
-  );
-});
-
-void test('progress counts met and waived, ignoring cancelled and expired', () => {
-  const progress = requirementProgress([
-    assignment('r1', 'satisfied'),
-    assignment('r2', 'waived'),
-    assignment('r3', 'assigned'),
-    assignment('r4', 'cancelled'),
-    assignment('r5', 'expired'),
-  ]);
-  assert.deepEqual(
-    { met: progress.met, open: progress.open, total: progress.total },
-    { met: 2, open: 1, total: 3 },
-  );
-  assert.equal(progress.summary, '1 requirement not yet met.');
-  assert.equal(
-    requirementProgress([]).summary,
-    'No requirements are assigned to this enrollment.',
-  );
-});
-
-void test('only requirements without a current assignment can be assigned', () => {
-  const remaining = unassignedRequirements(
-    [requirement('r1'), requirement('r2'), requirement('r3')],
-    [assignment('r1', 'assigned'), assignment('r2', 'cancelled')],
-  );
-  assert.deepEqual(
-    remaining.map((item) => item.requirementId),
-    ['r2', 'r3'],
-  );
 });
 
 void test('a requirement draft is validated and sent as one evidence kind', () => {

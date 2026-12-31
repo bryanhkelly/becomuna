@@ -5,10 +5,7 @@ import type {
   ClassLifecycleEvent,
   ProgramLifecycleEvent,
 } from './enrollment-lifecycle.js';
-import type {
-  LearningRequirement,
-  RequirementAssignment,
-} from './learning-requirements.js';
+import type { LearningRequirement } from './learning-requirements.js';
 import { useOptionalSdkQuery, useSdkQuery } from './query.js';
 import { useScopedSdk } from './use-scoped-sdk.js';
 
@@ -37,29 +34,6 @@ export function useOfferingRequirements(offeringVersionId: string | undefined) {
                   path: { offeringVersionId: id },
                   query: page(cursor),
                 },
-              },
-            ),
-          ),
-        { signal },
-      ),
-  );
-}
-
-/** The learner's requirement assignments for one program enrollment. */
-export function useRequirementAssignments(enrollmentId: string) {
-  const { client, headers, scopeKey } = useScopedSdk();
-  return useSdkQuery(
-    `${scopeKey}:enrollment:${enrollmentId}:requirement-assignments`,
-    (signal) =>
-      iterateCollection<RequirementAssignment>(
-        async (cursor) =>
-          unwrap(
-            await client.GET(
-              '/api/v1/enrollments/{enrollmentId}/learner-requirement-assignments',
-              {
-                headers,
-                signal,
-                params: { path: { enrollmentId }, query: page(cursor) },
               },
             ),
           ),

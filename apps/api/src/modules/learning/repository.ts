@@ -1498,7 +1498,8 @@ export function revokeLearnerCredentialAccess(
 }
 
 export interface DeploymentAwardDraftInput extends AwardDraftInput {
-  requiredClassIds: string[];
+  followsPathway?: boolean;
+  requiredClassIds?: string[];
   minimumVerifiedMinutes?: number | null;
 }
 
@@ -1538,6 +1539,18 @@ export function deploymentAwardVersions(
   return sql.query<DeploymentAwardVersionRow>(
     'SELECT * FROM becomuna_auth.deployment_award_versions($1,$2,$3,$4,$5,$6)',
     [command.sessionId, command.digest, deploymentId, permission, limit, after],
+  );
+}
+
+export function deploymentPathwayAwardVersions(
+  sql: Sql,
+  command: Command,
+  deploymentId: string,
+  permission: AwardPermission,
+) {
+  return sql.query<{ id: string }>(
+    'SELECT id FROM becomuna_auth.deployment_pathway_award_versions($1,$2,$3,$4) AS id',
+    [command.sessionId, command.digest, deploymentId, permission],
   );
 }
 
@@ -1605,10 +1618,16 @@ export function createDeploymentAwardDraft(
     body.revision,
     body.title,
     body.kind,
-    body.requiredClassIds,
-    body.minimumVerifiedMinutes ?? null,
+    ...(body.followsPathway
+      ? []
+      : [body.requiredClassIds, body.minimumVerifiedMinutes ?? null]),
     ...termValues(terms),
   ];
+  if (body.followsPathway)
+    return sql.query<{ id: string }>(
+      `SELECT becomuna_auth.create_pathway_award_draft(${placeholders(values)}) AS id`,
+      values,
+    );
   return sql.query<{ id: string }>(
     `SELECT becomuna_auth.create_deployment_award_draft(${placeholders(values)}) AS id`,
     values,
