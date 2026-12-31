@@ -2782,7 +2782,7 @@
       "version": "0273-my-work-items",
       "sql": "0273-my-work-items.sql",
       "modelSha256": "cd2bb8c2b65f4805a62de1384f2c8615465188aea55b5e991e61a98fc2ca5e6f",
-      "schemaSha256": "8b454321b106c79a3abad5b0e8cb33401010d88d89dc0446281896728e8ce615",
+      "schemaSha256": "cd98c694d314f2b3b7434b913e69133fd15f795f4c32363bc49898a887d56323",
       "artifact": "../forward/0273-my-work-items.sql",
       "recordChecksums": true,
       "appliedMessage": "applied 0273-my-work-items and recorded its artifact checksum",
