@@ -224,7 +224,7 @@ SET LOCAL ROLE becomuna_app;
 SELECT pg_temp.refused('SELECT pg_temp.child_messages(30,22,1100)','42501','after the authority ended');
 RESET ROLE;
 -- The child turns 18: closed, and neither person sees the notice any more.
-UPDATE person_operation_profiles SET birth_date=current_date-interval '18 years' WHERE person_id=pg_temp.k(22);
+UPDATE person_operation_profiles SET birth_date=current_date-1-interval '18 years' WHERE person_id=pg_temp.k(22);
 SET LOCAL ROLE becomuna_app;
 SELECT pg_temp.said(pg_temp.child_threads(33,22) IS NULL,'conversations stay open at 18');
 SELECT pg_temp.refused('SELECT pg_temp.child_messages(33,22,1100)','42501','reading at 18');

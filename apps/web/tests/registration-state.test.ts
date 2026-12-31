@@ -99,7 +99,10 @@ void test('a guardian can select multiple distinct currently authorized children
 });
 
 void test("a birth date is an adult's from the 18th birthday", () => {
-  const today = new Date(2026, 11, 28);
+  // Noon UTC is when the last place on earth begins December 28.
+  const today = new Date('2026-12-28T12:00:00Z');
+  const before = new Date('2026-12-28T11:59:59Z');
+  assert.equal(isAdultBirthDate('2008-12-28', before), false);
   assert.equal(isAdultBirthDate('2008-12-28', today), true);
   assert.equal(isAdultBirthDate('2008-12-29', today), false);
   assert.equal(isAdultBirthDate('1960-02-29', today), true);

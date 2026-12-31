@@ -2982,6 +2982,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0292-class-session-patterns and recorded its artifact checksum",
       "skippedMessage": "skipped 0292-class-session-patterns; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0293-institution-day-checks",
+      "sql": "0293-institution-day-checks.sql",
+      "modelSha256": "384c0dde34fb2afb161f6c456ca81f7c5208de05ecc914a02c92378660996612",
+      "schemaSha256": "cde6c46a7e4c80cb1c2ca2a2e7b05f60941c70f0ce2fa1d253fdbdb7389a9c23",
+      "artifact": "../forward/0293-institution-day-checks.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0293-institution-day-checks and recorded its artifact checksum",
+      "skippedMessage": "skipped 0293-institution-day-checks; recorded checksum matches the forward artifact"
     }
   ]
 }

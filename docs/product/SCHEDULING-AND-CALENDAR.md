@@ -54,6 +54,7 @@ Every time is stored as a moment. The question is whose clock turns it into a da
 - A time with no place named is on the reader's own clock. A form that takes another place's time says so.
 - Repeating appointments and classes on consecutive days keep their clock time when daylight saving begins or ends, so the time between two of them can be 23 or 25 hours.
 - A clock time that is skipped in spring is read as if the clocks had not changed yet, one hour later. A clock time that comes twice in autumn is the second one. Screens and the database agree on both.
+- A person turns 18 for a program once their birthday has begun at every current site of it. Where no institution is known, such as at sign-up, it counts once the day has begun everywhere (migration `0293-institution-day-checks`).
 - A program delivered in several regions has begun a day once any of its current sites has. Attendance for a day that has begun nowhere is refused, and nobody is counted as unmarked where it has not begun.
 
 One helper per layer: `lib/calendar-time.ts` in the web application, and `operation_local_date`, `operation_latest_date`, `event_time_zone` and `workspace_time_zone` in the database (migration `0289-institution-time-zones`, registered, not applied to primary). The session says its workspace's zone as `workspace.timeZone`, and calendar reads say each entry's as `timezone`.
