@@ -16,10 +16,11 @@ Migrations 0306 to 0312 and their application code, integrated on one revision. 
 - Browser suite on the production build: 10 personas, 61 destinations, 224 checks. It ran before the substitute correction, which changes one database function.
 - Database scenarios, unit tests, builds, size limits and every static check passed on the released revision.
 - Nobody has looked at the new screens beyond what the browser suite opens.
+- Two operations had no accepted or no refused request in the tests, which GitHub refused; both have one now.
+- 0306 to 0312 ran on a duplicate of production and then on primary, after API release `4095cbdf3` was live. Both times the only rows that changed were the seven ledger entries and one permission of the room facilitator role; the functions match a fresh build. The duplicate is deleted.
 
 ## Remaining work
 
-- Apply 0306 to 0312 to primary after this release is live, once they pass on a duplicate of production, as the product owner asked. 0309 copies existing course plans; primary had no course version when this was written.
 - A reason for an absence is kept in the audit record only. No screen shows it yet.
 
 ## References
