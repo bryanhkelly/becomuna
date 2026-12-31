@@ -423,6 +423,13 @@
       "layer": "database_integrity",
       "disposition": "keep",
       "dependents": [],
+      "path": "packages/database/schema/scenarios/my_learning.sql",
+      "note": "My Learning counts each class once and confirmed time exactly, for its owner only; rolls back."
+    },
+    {
+      "layer": "database_integrity",
+      "disposition": "keep",
+      "dependents": [],
       "path": "packages/database/schema/scenarios/saved_views_and_favorites.sql",
       "note": "Saved views and favorites belong to one person and give no access."
     },
@@ -1485,6 +1492,13 @@
       "rawWriteBaseline": 0,
       "ownHarness": false,
       "note": "The example package's quiz, assignment, rubric and grading rules from import to a learner's grade."
+    },
+    {
+      "path": "apps/api/tests/integration/my-learning.test.ts",
+      "layer": "business_workflow",
+      "rawWriteBaseline": 0,
+      "ownHarness": false,
+      "note": "One read of a learner's classes, dates and work at two schools, where they go on, refusals and history after leaving."
     },
     {
       "path": "apps/api/tests/integration/program-pathways.test.ts",

@@ -24,6 +24,8 @@ A teacher who may grade a learner can return submitted work with what to change,
 
 Class completion is recorded by a current teacher of the class, or by a registrar or administrator, against the class's completion policy. A policy that requires course completion needs every activity of the adopted course. Only a registrar or administrator chooses the policy or undoes a completion; undoing needs a reason, keeps the original record and waits until any certificate that relies on it is revoked.
 
+My Learning shows a person their own learning at every school: where to go on, open and overdue work, next sessions, program progress, and what they finished and earned. The class to go on with is the one they opened last. What they opened is kept for them alone and is never evidence of study. Program progress comes only from the program's requirements, and learning time only from what a school confirmed. A school does not see another school's records through it, and a learner who leaves keeps their history.
+
 ## Lifecycle
 
 Assign staff, schedule/open and finish live instruction or start/record/end self-paced study; record durable completion against pinned activity.

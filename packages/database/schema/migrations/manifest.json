@@ -3013,6 +3013,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0295-learning-hours-list and recorded its artifact checksum",
       "skippedMessage": "skipped 0295-learning-hours-list; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0296-my-learning",
+      "sql": "0296-my-learning.sql",
+      "modelSha256": "634eb55a6664778b5b7edb883bd92b886feb783b38f5f5cac31dbe7dbea2b9cd",
+      "schemaSha256": "6fd6285be67dc76e9177002b70506679320102ddb6cccea40d570954eca85ac4",
+      "artifact": "../forward/0296-my-learning.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0296-my-learning and recorded its artifact checksum",
+      "skippedMessage": "skipped 0296-my-learning; recorded checksum matches the forward artifact"
     }
   ]
 }

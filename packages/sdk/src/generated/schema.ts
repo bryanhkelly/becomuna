@@ -6154,6 +6154,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/learning": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The signed-in person’s learning at every school in one read: their classes and where to go on in each, what is due or overdue, the next sessions, valid awards and confirmed learning time. It ignores the selected workspace. Program progress comes from listMyProgramPathways. */
+        get: operations["getMyLearning"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/classes/{classId}/learning-position": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Remembers the lesson activity or assignment the signed-in learner opened in a class they are in, so they can go on from it on any device. Only they can read it, and it is not evidence of study or completion. */
+        put: operations["saveMyLearningPosition"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/applications/{applicationId}/documents": {
         parameters: {
             query?: never;
@@ -79367,6 +79401,324 @@ export interface operations {
             };
             /** @description Default Response */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getMyLearning: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Everything there is. A list below that is shorter than its total holds the first of them. */
+                        totals: {
+                            classes: number;
+                            active: number;
+                            completed: number;
+                            overdue: number;
+                            work: number;
+                            sessions: number;
+                            awards: number;
+                            /** @description Learning time a school confirmed and still stands by. Study time that nobody confirmed is not in it. */
+                            confirmedMinutes: number;
+                        };
+                        /** @description One entry for each class, however often they were placed in it: current classes first, at most 100. */
+                        classes: {
+                            classId: string;
+                            classEnrollmentId: string;
+                            enrollmentId: string;
+                            title: string;
+                            organizationId: string;
+                            organizationName: string;
+                            programTitle: string;
+                            /** @enum {string} */
+                            state: "pending" | "active" | "withdrawn" | "transferred" | "completed" | "cancelled";
+                            creditMode: string;
+                            deliveryMode: string;
+                            /** Format: date-time */
+                            startsAt: string | null;
+                            /** Format: date-time */
+                            endsAt: string | null;
+                            /** @description The time zone the class, session or due date belongs to. */
+                            timezone: string;
+                            activityCount: number;
+                            completedActivityCount: number;
+                            /** @description Learning time a school confirmed and still stands by. Study time that nobody confirmed is not in it. */
+                            confirmedMinutes: number;
+                            /** @description What to open to go on: the unfinished activity they were last in, or the next unfinished one. Null when the class cannot be studied now or nothing is left. */
+                            nextActivity: {
+                                activityId: string;
+                                title: string;
+                                lessonTitle: string;
+                                unitTitle: string;
+                            } | null;
+                            lastActivity: {
+                                activityId: string;
+                                title: string;
+                                lessonTitle: string;
+                                unitTitle: string;
+                                /** Format: date-time */
+                                at: string;
+                            } | null;
+                            lastAssignment: {
+                                assignmentId: string;
+                                title: string;
+                                /** Format: date-time */
+                                at: string;
+                                /** @description It still has to be handed in. */
+                                open: boolean;
+                            } | null;
+                            nextSession: {
+                                /** Format: date-time */
+                                startsAt: string;
+                                /** Format: date-time */
+                                endsAt: string;
+                                /** @description The time zone the class, session or due date belongs to. */
+                                timezone: string;
+                            } | null;
+                        }[];
+                        /** @description What they still have to hand in or take, overdue first, then the soonest, at most 20. */
+                        work: {
+                            /** @enum {string} */
+                            kind: "assignment" | "assessment";
+                            id: string;
+                            classId: string;
+                            title: string;
+                            classTitle: string;
+                            organizationName: string;
+                            /**
+                             * @description past_due: late but still inside the class’s grace days. returned: sent back by the teacher. reopened: opened again for this learner.
+                             * @enum {string}
+                             */
+                            need: "due" | "started" | "past_due" | "missing" | "returned" | "reopened";
+                            overdue: boolean;
+                            /** Format: date-time */
+                            dueAt: string | null;
+                            /** @description The time zone the class, session or due date belongs to. */
+                            timezone: string;
+                        }[];
+                        /** @description Their next class sessions, at most 10. */
+                        sessions: {
+                            id: string;
+                            classId: string;
+                            title: string;
+                            classTitle: string;
+                            organizationName: string;
+                            deliveryMode: string;
+                            /** Format: date-time */
+                            startsAt: string;
+                            /** Format: date-time */
+                            endsAt: string;
+                            /** @description The time zone the class, session or due date belongs to. */
+                            timezone: string;
+                        }[];
+                        /** @description The latest certificates and badges that are valid, at most 6. */
+                        awards: {
+                            issuanceId: string;
+                            title: string | null;
+                            kind: string;
+                            issuerName: string | null;
+                            /** Format: date-time */
+                            issuedAt: string;
+                            /** Format: date-time */
+                            expiresAt: string | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    saveMyLearningPosition: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                classId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    kind: "activity" | "assignment";
+                    id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        saved: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -55351,6 +55351,97 @@
       "verbs": "Add, change, remove and list through governed functions",
       "history": "Removed templates are kept with their removal time",
       "security": "No direct table access; staff read shared templates and their own, and only managers change shared ones"
+    },
+    "learner_class_positions": {
+      "domain": "03 LMS and participation",
+      "meaning": "The lesson activity and assignment a learner last opened in a class",
+      "introduced_by_forward": "0296-my-learning.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true,
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "class_enrollment_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "class_enrollments.id"
+        },
+        {
+          "name": "activity_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "activities.id"
+        },
+        {
+          "name": "activity_opened_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "assignment_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "assignments.id"
+        },
+        {
+          "name": "assignment_opened_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "unique": [
+        [
+          "class_enrollment_id"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "learner_class_positions_activity_check",
+          "kind": "check",
+          "expression": "(activity_id IS NULL) = (activity_opened_at IS NULL)"
+        },
+        {
+          "name": "learner_class_positions_assignment_check",
+          "kind": "check",
+          "expression": "(assignment_id IS NULL) = (assignment_opened_at IS NULL)"
+        },
+        {
+          "name": "learner_class_positions_opened_check",
+          "kind": "check",
+          "expression": "num_nonnulls(activity_id, assignment_id) >= 1"
+        }
+      ],
+      "constraints": [
+        "One per class placement. It says where to resume, and is not evidence of study, attendance or completion"
+      ],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "name": "learner_class_positions_activity_idx",
+          "columns": [
+            "activity_id"
+          ]
+        },
+        {
+          "name": "learner_class_positions_assignment_idx",
+          "columns": [
+            "assignment_id"
+          ]
+        }
+      ],
+      "verbs": "Remember what the learner opened",
+      "history": "Overwritten each time; not a record",
+      "security": "No direct table access; only the learner writes it, and only their own My Learning reads it."
     }
   },
   "generated_from": "V0.4.6 f659b4231b853af470b7dc1350f56edc7792cf75",
@@ -55830,6 +55921,7 @@
     "credential_version_pathways": "module",
     "enrollment_deferrals": "module",
     "organization_announcements": "module",
-    "message_templates": "module"
+    "message_templates": "module",
+    "learner_class_positions": "module"
   }
 }
