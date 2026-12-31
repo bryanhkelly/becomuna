@@ -1822,7 +1822,7 @@
     {
       "path": "apps/api/tests/integration/shcu-setup.test.ts",
       "layer": "business_workflow",
-      "rawWriteBaseline": 4,
+      "rawWriteBaseline": 1,
       "ownHarness": false,
       "note": ""
     },
