@@ -1,5 +1,6 @@
 import { useAddressName } from '../lib/use-address-name.js';
 import { ClassLessonGuides } from '../components/lesson-content.js';
+import { ClassLessonPlans } from '../components/lesson-plans.js';
 import { InternalMessagesPanel } from '../components/internal-messages-panel.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { iterateCollection } from '@becomuna/sdk';
@@ -289,6 +290,7 @@ export function StaffClassWorkspacePage() {
     ...(canTeach
       ? [
           'follow-up',
+          'lesson-plans',
           'messages',
           'period-grades',
           'study-groups',
@@ -502,6 +504,21 @@ export function StaffClassWorkspacePage() {
               />
             ) : null,
         },
+        ...(canTeach
+          ? [
+              {
+                id: 'lesson-plans',
+                label: 'Lesson plans',
+                content:
+                  selectedTab === 'lesson-plans' ? (
+                    <ClassLessonPlans
+                      key={`${scopeKey}:${classId}`}
+                      classId={classId}
+                    />
+                  ) : null,
+              },
+            ]
+          : []),
         {
           id: 'lesson-guides',
           label: 'Lesson guides',

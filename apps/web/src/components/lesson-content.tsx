@@ -12,27 +12,15 @@ import { useState } from 'react';
 import { unwrap } from '../lib/api.js';
 import { readableCode } from '../lib/person-record.js';
 import { queryView } from '../lib/page-state.js';
-import { useSdkQuery } from '../lib/query.js';
+import {
+  useClassCurriculum,
+  useLessonContent,
+  type Lesson,
+} from '../lib/lesson-content.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { CoursePlannedWorkPanels } from './course-planned-work.js';
 import { SessionPlans } from './lesson-session-plans.js';
 import { OperationForm, formText } from './operation-form.js';
-
-function useLessonContent(courseVersionId: string) {
-  const { client, headers, scopeKey } = useScopedSdk();
-  return useSdkQuery(
-    `${scopeKey}:lesson-content:${courseVersionId}`,
-    async (signal) =>
-      unwrap(
-        await client.GET(
-          '/api/v1/curriculum/versions/{courseVersionId}/lessons',
-          { headers, signal, params: { path: { courseVersionId } } },
-        ),
-      ),
-  );
-}
-type LessonContent = NonNullable<ReturnType<typeof useLessonContent>['data']>;
-type Lesson = LessonContent['items'][number];
 
 const tooLong = (value: unknown) =>
   formText(value).trim().length > 20_000
@@ -237,18 +225,7 @@ export function LessonContentDrawer({
 
 /** For a class's teachers: the lessons of the curriculum the class uses. */
 export function ClassLessonGuides({ classId }: { classId: string }) {
-  const { client, headers, scopeKey } = useScopedSdk();
-  const curriculum = useSdkQuery(
-    `${scopeKey}:class-curriculum:${classId}`,
-    async (signal) =>
-      unwrap(
-        await client.GET('/api/v1/classes/{classId}/curriculum', {
-          headers,
-          signal,
-          params: { path: { classId } },
-        }),
-      ),
-  );
+  const curriculum = useClassCurriculum(classId);
   const courseVersionId = curriculum.data?.courseVersionId;
   return (
     <QueryState
