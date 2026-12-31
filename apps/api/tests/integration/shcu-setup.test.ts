@@ -22,11 +22,6 @@ const DATABASE = 'becomuna_test_shcu_setup';
 const OUTSIDER = 'f1000000-0000-4000-8000-000000000027';
 const PLATFORM_SCOPE_REF = 'f1000000-0000-4000-8000-0000000000e1';
 const PENDING_ASSIGNMENT = 'f6c00000-0000-4000-8000-000000000001';
-const EVIDENCE = {
-  asset: 'f6c00000-0000-4000-8000-000000000002',
-  document: 'f6c00000-0000-4000-8000-000000000003',
-  version: 'f6c00000-0000-4000-8000-000000000004',
-} as const;
 
 const scalar = (sql: string) => adminPsql(DATABASE, sql).trim();
 
@@ -126,39 +121,33 @@ void test(
         'South Hayward Community University|active|America/Los_Angeles|physical|community_learning',
       );
 
-      // The evidence document the script does not fabricate. Seeded here as in
-      // launch-workflows; production uses Files upload.
-      adminPsql(
-        DATABASE,
-        `INSERT INTO assets(id,owner_id,storage_key,mime_type,digest,rights_state)
-           VALUES('${EVIDENCE.asset}','${SHCU.organization.id}',
-             'shcu/rehearsal-review.pdf','application/pdf','${'0'.repeat(64)}','owned');
-         INSERT INTO documents(id,owner_id,title,classification)
-           VALUES('${EVIDENCE.document}','${SHCU.organization.id}',
-             'Rehearsal website review','internal');
-         INSERT INTO document_versions(id,document_id,revision,asset_id,digest)
-           VALUES('${EVIDENCE.version}','${EVIDENCE.document}',1,
-             '${EVIDENCE.asset}','${'0'.repeat(64)}');`,
-      );
-      const review = {
-        client,
-        websiteId: drafted.websiteId,
-        revisionId: drafted.revisionId,
-        evidenceVersionId: EVIDENCE.version,
-        ids,
-        document,
-        log,
-      };
+      // The administrator names no id: the script finds what it made.
+      const review = { client, ids, document, log };
       // Someone who does not lead SHCU cannot approve its website.
       await signIn('teacher-a');
       await assert.rejects(
-        approveShcuRevision(review),
+        approveShcuRevision({
+          ...review,
+          websiteId: drafted.websiteId,
+          revisionId: drafted.revisionId,
+        }),
         /approveWebsiteRevision failed with HTTP 404/,
       );
       // The administrator who made the revision approves it; no second person.
       await signIn('outsider');
+      await assert.rejects(
+        approveShcuRevision({
+          ...review,
+          document: {
+            ...document,
+            content: { ...document.content, about: 'Other words' },
+          },
+        }),
+        /No revision of the website has this content/,
+      );
       const approved = await approveShcuRevision(review);
       assert.equal(approved.state, 'approved');
+      assert.equal(approved.revisionId, drafted.revisionId);
       assert.deepEqual(await approveShcuRevision(review), approved);
 
       const first = await runShcuSetup({
