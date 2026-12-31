@@ -880,7 +880,8 @@
         "apps/api/tests/integration/launch-workflows.test.ts",
         "apps/api/tests/integration/reference-workflows.test.ts",
         "apps/api/tests/integration/credential-verification.test.ts",
-        "apps/api/tests/integration/program-configuration.test.ts"
+        "apps/api/tests/integration/program-configuration.test.ts",
+        "apps/api/tests/integration/program-interest.test.ts"
       ],
       "activates_operations": [
         "resolveWebsitePreview",
@@ -1087,6 +1088,72 @@
           "test_ref": "apps/api/tests/integration/credential-verification.test.ts",
           "positive": "assert.equal(answer.status, 200)",
           "negative": "[404, 404, 404, 404]"
+        },
+        {
+          "operation_id": "listPublicPrograms",
+          "method": "get",
+          "path": "/api/v1/public/programs",
+          "mode": "public",
+          "workstream": "WS-06",
+          "policy": "Lists only programs with a live public page: title, organization name, summary, next start and whether anyone can apply or join now. No person, enrollment, draft or taken-down page is disclosed; an unreadable page request is refused.",
+          "test_ref": "apps/api/tests/integration/program-interest.test.ts",
+          "positive": "'search',\n        await client.GET('/api/v1/public/programs', {",
+          "negative": "'an unreadable page',"
+        },
+        {
+          "operation_id": "findPublicProgramOfOffering",
+          "method": "get",
+          "path": "/api/v1/public/deployments/{deploymentId}/program",
+          "mode": "public",
+          "workstream": "WS-06",
+          "policy": "Returns only the identifier of the live public program page that lists an offering; an offering on no live page, or an unknown one, is concealed as not found.",
+          "test_ref": "apps/api/tests/integration/program-interest.test.ts",
+          "positive": "'the page of an offering',",
+          "negative": "'an unknown offering',"
+        },
+        {
+          "operation_id": "getPublicProgramContact",
+          "method": "get",
+          "path": "/api/v1/public/programs/{programId}/contact",
+          "mode": "public",
+          "workstream": "WS-06",
+          "policy": "For a live program page only: whether questions are taken, the consent wording and upcoming published public events. No staff member is named and a program without a live page is concealed as not found.",
+          "test_ref": "apps/api/tests/integration/program-interest.test.ts",
+          "positive": "assert.equal(contact.acceptsQuestions, true);",
+          "negative": "'contact of no program',"
+        },
+        {
+          "operation_id": "submitProgramInquiry",
+          "method": "post",
+          "path": "/api/v1/public/programs/{programId}/inquiries",
+          "mode": "public",
+          "workstream": "WS-06",
+          "policy": "Records a question or an interest for a live program page only, limited per organization site and per address. The receipt never says whether the address is known, a changed retry conflicts and any other program is concealed as not found.",
+          "test_ref": "apps/api/tests/integration/program-interest.test.ts",
+          "positive": "ok('question', await ask(question))",
+          "negative": "refused('no such program', await ask(question, nowhere), 404);"
+        },
+        {
+          "operation_id": "registerPublicEventGuest",
+          "method": "post",
+          "path": "/api/v1/public/events/{eventId}/guests",
+          "mode": "public",
+          "workstream": "WS-06",
+          "policy": "Signs a guest up for a published public event that has not ended, with the same limits as questions. Events for members, removed guests and unknown events are concealed as not found.",
+          "test_ref": "apps/api/tests/integration/program-interest.test.ts",
+          "positive": "ok('sign up', await signUp(eventId,",
+          "negative": "'an event for members',"
+        },
+        {
+          "operation_id": "recordProgramPageVisit",
+          "method": "post",
+          "path": "/api/v1/public/programs/{programId}/visits",
+          "mode": "public",
+          "workstream": "WS-06",
+          "policy": "Counts one opening of a live program page by day and source and keeps nothing about the visitor; invented sources are bounded and a program without a live page is concealed as not found.",
+          "test_ref": "apps/api/tests/integration/program-interest.test.ts",
+          "positive": "ok('visit', await visit('Flyer'));",
+          "negative": "'visit of no program',"
         }
       ]
     },

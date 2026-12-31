@@ -8,6 +8,7 @@ import {
   Panel,
   Select,
   Stack,
+  Typography,
 } from '@becomuna/brentwood';
 import { useEffect, useRef, useState } from 'react';
 import { apiHeaders, unwrap } from '../lib/api.js';
@@ -84,7 +85,9 @@ export function ClassDates({
         )}
       </Notice>
     ) : (
-      <p role="status">Loading the dates of this class.</p>
+      <Typography as="p" role="status">
+        Loading the dates of this class.
+      </Typography>
     );
   const shared = {
     classId,
@@ -524,7 +527,9 @@ function LessonOrder({
         {requestErrorMessage(order.error, 'The new order could not be loaded.')}
       </Notice>
     ) : (
-      <p role="status">Looking up the new order.</p>
+      <Typography as="p" role="status">
+        Looking up the new order.
+      </Typography>
     );
   return (
     <Notice tone="info">
@@ -862,9 +867,9 @@ function Dates({
   return (
     <fieldset id={id} disabled={disabled}>
       <Stack>
-        <p role="status">
+        <Typography as="p" role="status">
           {data ? datesSummary(items, wanted) : 'Looking up the dates.'}
-        </p>
+        </Typography>
         {items.map((item) => {
           const about = item.chosen
             ? [item.title, placeText(item.place), item.lessons.join(', ')]
