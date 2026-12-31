@@ -61,7 +61,10 @@ export function ClassResultSetup({
   const data = setup.data;
   if (setup.error instanceof Error)
     return <Notice tone="danger">{setup.error.message}</Notice>;
-  if (!data || planned.loading) return <p>Loading the class result.</p>;
+  // Only the first read of the plan holds the form back. A later one runs when
+  // the form is saved, and hiding the form then would lose its confirmation.
+  if (!data || (planned.loading && !planned.data && !planned.error))
+    return <p>Loading the class result.</p>;
   // A class that has no result yet starts from what its course plans.
   const grading = data.checkpointId ? null : planned.data?.grading;
   const bands = data.bands.length ? data.bands : (grading?.bands ?? []);

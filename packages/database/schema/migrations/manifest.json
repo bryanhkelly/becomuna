@@ -2917,7 +2917,7 @@
       "version": "0286-finish-launch-and-retire-room",
       "sql": "0286-finish-launch-and-retire-room.sql",
       "modelSha256": "89cb14f23449e7561eff2e7c2def796ccd583189a056fccfc86216cb6c6c328d",
-      "schemaSha256": "2008ec55820dd0d79aa6462feb6de127c677d18dd70730607866634b68fad3d1",
+      "schemaSha256": "52e192c04197fa0571f74142e442f91d3fd0daa84792bca9bfa250361660996e",
       "artifact": "../forward/0286-finish-launch-and-retire-room.sql",
       "recordChecksums": true,
       "appliedMessage": "applied 0286-finish-launch-and-retire-room and recorded its artifact checksum",

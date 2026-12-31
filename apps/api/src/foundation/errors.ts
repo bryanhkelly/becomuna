@@ -441,6 +441,10 @@ const siteSetupRefusals: readonly (readonly [string, string])[] = [
     'Some launch tasks are not done yet. Complete them, then finish the launch.',
   ],
   [
+    'room is retired',
+    'This room is retired. Cancel the session and schedule a new one in another room.',
+  ],
+  [
     'room still has bookings ahead',
     'Classes or events still use this room. Move or cancel them first, then retire the room.',
   ],

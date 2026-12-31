@@ -125184,7 +125184,8 @@ GRANT EXECUTE ON FUNCTION becomuna_auth.publish_curriculum_assessments(uuid,text
 --    changes, and its answers stay readable.
 -- 2. An organization retires a room it no longer uses, once no booking that is
 --    still ahead holds it. Past bookings and records keep the room.
--- Existing tables; adds functions only.
+-- 3. A booking can't be made or moved to a time ahead in a retired room.
+-- Existing tables; adds functions and one trigger, and changes no rows.
 
 CREATE FUNCTION becomuna_auth.ws06_finish_launch(
   p_session uuid, p_digest text, p_organization uuid, p_operation uuid,
@@ -125255,6 +125256,22 @@ BEGIN
   RETURN QUERY SELECT room.id,room.site_id,room.name,room.kind,'retired'::text,room.capacity;
 END $$;
 
+-- A session that was never held keeps its past booking, and moving the session
+-- to a new time moves the booking with it. Every booking command locks the room
+-- first, so this reads the status the room has now.
+CREATE FUNCTION becomuna_auth.keep_retired_room_free() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+BEGIN
+  IF NEW.state IN ('held','confirmed') AND NEW.ends_at>now()
+    AND EXISTS (SELECT 1 FROM public.spaces sp WHERE sp.id=NEW.space_id AND sp.status='retired') THEN
+    RAISE EXCEPTION 'room is retired' USING ERRCODE='23514';
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER resource_reservations_retired_room BEFORE INSERT OR UPDATE ON public.resource_reservations
+  FOR EACH ROW EXECUTE FUNCTION becomuna_auth.keep_retired_room_free();
+
+REVOKE ALL ON FUNCTION becomuna_auth.keep_retired_room_free() FROM PUBLIC;
 REVOKE ALL ON FUNCTION becomuna_auth.ws06_finish_launch(uuid,text,uuid,uuid,uuid,uuid),
   becomuna_auth.launch_find_completed(uuid,uuid,uuid),
   becomuna_auth.retire_space(uuid,text,uuid,uuid) FROM PUBLIC;

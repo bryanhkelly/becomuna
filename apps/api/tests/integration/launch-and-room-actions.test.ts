@@ -4,7 +4,9 @@ import test from 'node:test';
 import {
   accountMailbox,
   approveLaunch,
+  contextHeaders,
   foundSite,
+  giveSiteAddress,
   platformOperator,
 } from './support/builders.js';
 import { disposableRun, startDisposableApi } from './support/disposable-api.js';
@@ -173,41 +175,7 @@ void test(
       const sitePath = { organizationId, siteId };
       credentials.replace(site.credential);
 
-      const profile = await client.GET(
-        '/api/v1/organizations/{organizationId}/sites/{siteId}/profile',
-        { headers, params: { path: sitePath } },
-      );
-      assert.ok(profile.data);
-      const addressed = await client.POST(
-        '/api/v1/organizations/{organizationId}/sites/{siteId}/setup-details',
-        {
-          headers,
-          params: { path: sitePath },
-          body: {
-            id: randomUUID(),
-            expected: {
-              siteId,
-              organizationId,
-              profileRevision: profile.data.profileRevision,
-              status: profile.data.status,
-            },
-            delivery: 'in_person',
-            address: {
-              line1: '12 Harbor Street',
-              city: 'Oakland',
-              postalCode: '94607',
-              country: 'US',
-            },
-            mailingAddress: null,
-            description: null,
-            communityServed: null,
-            contactEmail: null,
-            contactPhone: null,
-            websiteUrl: null,
-          },
-        },
-      );
-      assert.equal(addressed.response.status, 200);
+      await giveSiteAddress(api, sitePath);
       const spaceId = randomUUID();
       const created = await client.POST(
         '/api/v1/organizations/{organizationId}/spaces',
@@ -312,6 +280,153 @@ void test(
         rooms.data?.items.map(({ id, status }) => [id, status]),
         [[spaceId, 'retired']],
       );
+    } finally {
+      await api.close();
+    }
+  },
+);
+
+void test(
+  'A session that was never held cannot be moved into a room retired since',
+  disposableRun,
+  async () => {
+    const organizationId = 'f1000000-0000-4000-8000-000000000001';
+    const siteId = 'f1000000-0000-4000-8000-000000000004';
+    const operationId = 'f1000000-0000-4000-8000-000000000006';
+    const minutes = (count: number) => inDays(0, count / 60);
+    const api = await startDisposableApi({
+      database: 'becomuna_test_retired_room_booking',
+      poolMax: 2,
+    });
+    try {
+      const { client, database } = api;
+      const headers = contextHeaders(organizationId, operationId);
+      await api.signIn('staff-a');
+      await giveSiteAddress(api, { organizationId, siteId });
+      const spaceId = randomUUID();
+      const room = await client.POST(
+        '/api/v1/organizations/{organizationId}/spaces',
+        {
+          headers,
+          params: { path: { organizationId } },
+          body: { id: spaceId, siteId, name: 'Elm room', kind: 'classroom' },
+        },
+      );
+      assert.equal(room.response.status, 201);
+      const placed = await client.POST('/api/v1/classes', {
+        headers,
+        body: {
+          deploymentId: 'f1000000-0000-4000-8000-000000000010',
+          title: 'Pottery',
+          deliveryMode: 'onsite',
+          sessionCount: 1,
+          startsAt: minutes(-180),
+          endsAt: inDays(7),
+          idempotencyKey: randomUUID(),
+        },
+      });
+      assert.equal(placed.response.status, 200);
+      const classId = placed.data?.classId ?? '';
+      const personId = 'f1000000-0000-4000-8000-000000000021';
+      const role = await client.POST(
+        '/api/v1/organizations/{organizationId}/role-assignments',
+        {
+          headers,
+          params: { path: { organizationId } },
+          body: {
+            assignmentId: randomUUID(),
+            personId,
+            roleCode: 'room_facilitator',
+            scopeKind: 'operation',
+            scopeId: operationId,
+          },
+        },
+      );
+      assert.equal(role.response.status, 201);
+      const hired = await client.POST(
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/staff-assignments',
+        {
+          headers,
+          params: { path: { organizationId, operationId } },
+          body: {
+            assignmentId: randomUUID(),
+            personId,
+            role: 'facilitator',
+            validFrom: minutes(-175),
+          },
+        },
+      );
+      assert.equal(hired.response.status, 200);
+      const staffed = await client.POST(
+        '/api/v1/classes/{classId}/staff-assignments',
+        {
+          headers,
+          params: { path: { classId } },
+          body: {
+            assignmentId: randomUUID(),
+            personId,
+            role: 'facilitator',
+            validFrom: minutes(-170),
+          },
+        },
+      );
+      assert.equal(staffed.response.status, 200);
+      const occurrenceId = randomUUID();
+      const [startsAt, endsAt] = [minutes(-120), minutes(-60)];
+      const scheduled = await client.POST(
+        '/api/v1/classes/{classId}/sessions',
+        {
+          headers,
+          params: { path: { classId } },
+          body: {
+            occurrenceId,
+            eventId: randomUUID(),
+            calendarId: 'f1000000-0000-4000-8000-000000000040',
+            title: 'Pottery',
+            startsAt,
+            endsAt,
+          },
+        },
+      );
+      assert.equal(scheduled.response.status, 200);
+      const reserved = await client.POST(
+        '/api/v1/class-sessions/{occurrenceId}/room-reservations',
+        {
+          headers,
+          params: { path: { occurrenceId } },
+          body: { spaceId, reservationId: randomUUID() },
+        },
+      );
+      assert.equal(reserved.response.status, 200);
+
+      // The booking is over, so the room can go, and the booking stays.
+      const retired = await client.POST(
+        '/api/v1/organizations/{organizationId}/spaces/{spaceId}/retirement',
+        { headers, params: { path: { organizationId, spaceId } } },
+      );
+      assert.equal(retired.response.status, 200);
+      const bookings = () =>
+        database.read(
+          `SELECT state||' '||(ends_at<now())::text FROM resource_reservations WHERE space_id='${spaceId}'`,
+        );
+      assert.equal(bookings(), 'confirmed true');
+
+      const moved = await client.POST(
+        '/api/v1/class-sessions/{occurrenceId}/reschedule',
+        {
+          headers,
+          params: { path: { occurrenceId } },
+          body: {
+            expectedStart: startsAt,
+            expectedEnd: endsAt,
+            startsAt: inDays(1),
+            endsAt: inDays(1, 1),
+          },
+        },
+      );
+      assert.equal(moved.response.status, 422);
+      assert.match(moved.error?.message ?? '', /room is retired/);
+      assert.equal(bookings(), 'confirmed true');
     } finally {
       await api.close();
     }

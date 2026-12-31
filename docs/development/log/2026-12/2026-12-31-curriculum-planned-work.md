@@ -22,7 +22,8 @@ Date: 2026-12-31. The product owner asked whether the plan format holds everythi
 - API unit tests (505), web tests (755), the full database scenario suite and `db:apply` passed, as did lint, format, type checks and the repository checks.
 - Fifteen integration suites that publish curriculum, publish or open work, or use the changed helpers passed. This container's browser is older than the one Playwright asks for, so the suites that make PDFs ran against the installed browser.
 - In a production web build against a disposable API, a teacher added the planned assignment and found its 20 points filled in, chose the quiz, and saw the class result form start from the plan. An author read the quiz and grading in the Lessons drawer.
-- Not exercised: the remaining integration suites, the scripted browser regression, `verify` and `browser-regression` in CI, primary, or any deployment.
+- At integration the full API suite passed (147 tests). The browser regression first failed: after a teacher saved the class result, the form was replaced by its loading text while the plan was read again, so the confirmation was lost. The form now stays, and `planned-work.test.tsx` fails without that change.
+- The full browser regression then passed (10 personas, 60 destinations, 222 checks), with the unit tests (web 756, API 505). `0285` was applied to primary at 2026-12-31 04:27:55 UTC, before this release (register).
 
 ## Limitations
 
@@ -33,7 +34,6 @@ Date: 2026-12-31. The product owner asked whether the plan format holds everythi
 
 ## Remaining work
 
-- The coordinator applies `0285` to primary before the API release that uses it.
 - Other areas follow in [test setup through the API](2026-12-31-test-setup-through-the-api.md).
 
 ## References
