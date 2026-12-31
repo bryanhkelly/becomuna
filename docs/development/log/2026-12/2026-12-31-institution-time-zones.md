@@ -12,7 +12,15 @@ Dates, times and deadlines now follow one written rule for whose clock decides. 
 
 ## Verification
 
-VERIFICATION
+On the merge with `0285-curriculum-planned-work`:
+
+- Passed: formatting and lint on changed files, typecheck, `sdk:prepare`, `db:verify`, `db:apply`, `migrations:check`, `architecture:check`, `features:check`, `brentwood:check`, `brentwood:pages`, 770 web unit tests, 505 API unit tests and the whole scenario runner.
+- `calendar-time.test.ts` covers days of 23 and 25 hours, skipped and repeated clock times with the moments PostgreSQL gives, clocks that change at midnight, classes in another region and day boundaries. Before the merge the web tests also ran on machines set to Tokyo and Honolulu; one older test assumed UTC and was corrected.
+- `scenarios/institution_time_zones.sql` covers the database rules, and `institution-time-zones.test.ts` the accepted and refused requests under the restricted role.
+- Integration files that use the changed functions passed one at a time: reference workflows, organization journeys, launch, school office, attendance letters, study groups, communications, program configuration and organization structure.
+- Before the merge, the forward file on the previous schema gave the same schema as a fresh build. The migration wrapper itself was not run.
+- `docs:check` reports one error: `STATE.json` must name `0287` as the next migration id. The coordinator changes that file.
+- Not run: the rest of the integration suite, the browser suite and the production build. Nobody has looked at the changed screens in a browser.
 
 ## Remaining work
 
