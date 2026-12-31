@@ -37,6 +37,21 @@ export interface ScheduleRow extends QueryResultRow {
   scheduled_end: Date | null;
   actual_start: Date | null;
   actual_end: Date | null;
+  time_zone: string | null;
+}
+
+/** The time zone of classes, sessions or duties the caller takes part in. */
+export async function timeZones(
+  sql: Sql,
+  kind: 'class' | 'session' | 'duty',
+  ids: readonly string[],
+) {
+  if (!ids.length) return new Map<string, string>();
+  const { rows } = await sql.query<{ id: string; time_zone: string }>(
+    'SELECT id, time_zone FROM becomuna_auth.my_schedule_time_zones($1,$2::uuid[])',
+    [kind, ids],
+  );
+  return new Map(rows.map((row) => [row.id, row.time_zone]));
 }
 
 export function teachingClasses(sql: Sql, limit: number, after: string | null) {
@@ -84,8 +99,8 @@ export function schedule(
   after: string | null,
 ) {
   return sql.query<ScheduleRow>(
-    `SELECT session_id AS id, state, delivery_mode, event_title, scheduled_start, scheduled_end, actual_start, actual_end
-     FROM becomuna_auth.class_schedule($1, $2, $3)`,
+    `SELECT session_id AS id, state, delivery_mode, event_title, scheduled_start, scheduled_end, actual_start, actual_end, time_zone
+     FROM becomuna_auth.class_session_schedule($1, $2, $3)`,
     [classId, limit, after],
   );
 }
@@ -392,6 +407,7 @@ export interface OccurrenceInput {
   title: string;
   startsAt: string;
   endsAt: string;
+  acceptedClashes?: string[];
 }
 
 interface CommandScope {
@@ -512,8 +528,8 @@ export function scheduleOccurrence(
   input: OccurrenceInput,
 ) {
   return sql.query<{ id: string }>(
-    `SELECT becomuna_auth.instruction_schedule_occurrence(
-       $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11
+    `SELECT becomuna_auth.schedule_class_session(
+       $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12
      ) AS id`,
     [
       scope.sessionId,
@@ -527,6 +543,7 @@ export function scheduleOccurrence(
       input.endsAt,
       scope.organizationId,
       scope.operationId,
+      input.acceptedClashes ?? [],
     ],
   );
 }
@@ -560,19 +577,17 @@ export interface ScheduleChangeInput {
   expectedEnd: string;
   startsAt?: string;
   endsAt?: string;
+  acceptedClashes?: string[];
 }
 
-export function changeOccurrence(
+export function moveOccurrence(
   sql: Sql,
   scope: CommandScope,
   occurrenceId: string,
   input: ScheduleChangeInput,
-  cancel: boolean,
 ) {
   return sql.query<{ id: string }>(
-    `SELECT becomuna_auth.instruction_change_occurrence(
-       $1,$2,$3,$4,$5,$6,$7,$8,$9,$10
-     ) AS id`,
+    'SELECT becomuna_auth.move_class_session($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) AS id',
     [
       scope.sessionId,
       scope.digest,
@@ -583,7 +598,29 @@ export function changeOccurrence(
       input.expectedEnd,
       input.startsAt ?? null,
       input.endsAt ?? null,
-      cancel,
+      input.acceptedClashes ?? [],
+    ],
+  );
+}
+
+export function cancelOccurrence(
+  sql: Sql,
+  scope: CommandScope,
+  occurrenceId: string,
+  input: ScheduleChangeInput,
+) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.instruction_change_occurrence(
+       $1,$2,$3,$4,$5,$6,$7,NULL,NULL,true
+     ) AS id`,
+    [
+      scope.sessionId,
+      scope.digest,
+      occurrenceId,
+      scope.organizationId,
+      scope.operationId,
+      input.expectedStart,
+      input.expectedEnd,
     ],
   );
 }

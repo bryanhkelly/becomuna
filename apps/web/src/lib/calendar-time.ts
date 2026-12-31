@@ -60,6 +60,12 @@ export function today(timeZone?: string, now = new Date()): string {
   return dayOf(now, timeZone);
 }
 
+/** The day that has begun everywhere. Where no institution is known, someone
+ * reaches an age on it, as the server decides too. */
+export function dayEverywhere(now = new Date()): string {
+  return today('Etc/GMT+12', now);
+}
+
 /** Whether the text names a day that exists. */
 export function isDay(value: string): boolean {
   if (!dateKeyPattern.test(value)) return false;

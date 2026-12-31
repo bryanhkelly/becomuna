@@ -40,6 +40,18 @@ export function timeThere(
   return `${label}${endsAt > startsAt ? ` – ${formatTime(endsAt, { timeZone })}` : ''} ${timeZoneLabel(timeZone)}`;
 }
 
+/** A time on the reader's clock, with the time where it happens beside it when
+ * that clock differs. */
+export function withTimeThere(
+  label: string,
+  startsAt: string,
+  endsAt: string | null | undefined,
+  timeZone: string | null | undefined,
+): string {
+  const there = timeThere(startsAt, endsAt ?? startsAt, timeZone);
+  return there ? `${label} (${there})` : label;
+}
+
 /** Sessions in the order they happen; those without a time come last. */
 export function inStartOrder<T extends { startsAt: string | null }>(
   items: readonly T[],

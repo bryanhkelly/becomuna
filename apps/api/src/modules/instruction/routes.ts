@@ -8,6 +8,10 @@ import {
 } from '../../foundation/http.js';
 import { createInstructionService } from './service.js';
 import { registerRoomSupervisionRoutes } from './room-supervision-routes.js';
+import {
+  acceptedClashes,
+  registerClassScheduleRoutes,
+} from './class-schedule-routes.js';
 import { registerLearningHoursRoutes } from './learning-hours-routes.js';
 import { registerSessionAttendanceReadRoutes } from './attendance-history-routes.js';
 import type { Database } from '../../foundation/database.js';
@@ -210,6 +214,7 @@ const classCollection = {
           'deliveryMode',
           'startsAt',
           'endsAt',
+          'timezone',
         ],
         properties: {
           id: uuidSchema,
@@ -218,6 +223,7 @@ const classCollection = {
           deliveryMode: { type: 'string' },
           startsAt: { type: 'string', format: 'date-time', nullable: true },
           endsAt: { type: 'string', format: 'date-time', nullable: true },
+          timezone: { type: 'string', nullable: true },
         },
       },
     },
@@ -272,6 +278,7 @@ const scheduleCollection = {
           'endsAt',
           'actualStart',
           'actualEnd',
+          'timezone',
         ],
         properties: {
           id: uuidSchema,
@@ -282,6 +289,7 @@ const scheduleCollection = {
           endsAt: { type: 'string', format: 'date-time', nullable: true },
           actualStart: { type: 'string', format: 'date-time', nullable: true },
           actualEnd: { type: 'string', format: 'date-time', nullable: true },
+          timezone: { type: 'string', nullable: true },
         },
       },
     },
@@ -307,6 +315,7 @@ const supervisionCollection = {
           'endsAt',
           'assignedAt',
           'releasedAt',
+          'timezone',
         ],
         properties: {
           id: uuidSchema,
@@ -318,6 +327,7 @@ const supervisionCollection = {
           endsAt: { type: 'string', format: 'date-time' },
           assignedAt: { type: 'string', format: 'date-time' },
           releasedAt: { type: 'string', format: 'date-time', nullable: true },
+          timezone: { type: 'string', nullable: true },
         },
       },
     },
@@ -530,6 +540,7 @@ const facilitatedSessionCollection = {
           'actualEnd',
           'operationId',
           'siteId',
+          'timezone',
         ],
         properties: {
           id: uuidSchema,
@@ -543,6 +554,7 @@ const facilitatedSessionCollection = {
           actualEnd: { type: 'string', format: 'date-time', nullable: true },
           operationId: uuidSchema,
           siteId: { ...uuidSchema, nullable: true },
+          timezone: { type: 'string', nullable: true },
         },
       },
     },
@@ -556,6 +568,7 @@ export function registerInstructionRoutes(
   const app = server.withTypeProvider<SchemaTypes>();
   registerSessionAttendanceReadRoutes(app, database);
   registerLearningHoursRoutes(app, database);
+  registerClassScheduleRoutes(app, database);
   registerRoomSupervisionRoutes(app, database);
   const service = createInstructionService(database);
   app.post(
@@ -1329,6 +1342,7 @@ export function registerInstructionDeliveryRoutes(
             title: { type: 'string', minLength: 1, maxLength: 250 },
             startsAt: { type: 'string', format: 'date-time' },
             endsAt: { type: 'string', format: 'date-time' },
+            acceptedClashes,
           },
         },
         response: {
@@ -1436,6 +1450,7 @@ export function registerInstructionDeliveryRoutes(
             expectedEnd: { type: 'string', format: 'date-time' },
             startsAt: { type: 'string', format: 'date-time' },
             endsAt: { type: 'string', format: 'date-time' },
+            acceptedClashes,
           },
         },
         response: {

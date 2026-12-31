@@ -135,6 +135,9 @@ SCENARIOS = [
     ROOT / "schema" / "scenarios" / "attendance_letters_and_exit_codes.sql",
     ROOT / "schema" / "scenarios" / "program_pathways.sql",
     ROOT / "schema" / "scenarios" / "institution_time_zones.sql",
+    ROOT / "schema" / "scenarios" / "class_schedule_clashes.sql",
+    ROOT / "schema" / "scenarios" / "class_session_patterns.sql",
+    ROOT / "schema" / "scenarios" / "institution_day_checks.sql",
 ]
 
 

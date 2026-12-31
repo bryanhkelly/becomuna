@@ -408,6 +408,22 @@ const minorRefusals: readonly (readonly [string, string])[] = [
   ],
 ];
 
+const patternProblems: readonly (readonly [string, string])[] = [
+  [
+    'class pattern date unavailable',
+    'One of these dates can no longer have a session. Look over the dates again.',
+  ],
+  [
+    'class pattern has too many dates',
+    'That is more than 200 sessions. Choose fewer days or a shorter time.',
+  ],
+  ['class pattern has no dates', 'Choose at least one date.'],
+  [
+    'class pattern is invalid',
+    'Check the days, dates and times. A pattern can run for one year.',
+  ],
+];
+
 const minorConflicts: readonly (readonly [string, string])[] = [
   ['username is taken', 'That username is taken. Choose another.'],
   [
@@ -761,6 +777,18 @@ function translateKnownDatabaseError(error: unknown): ApiError {
   );
   if (code === '23P01' && conferenceConflict) {
     return new ApiError(409, 'conflict', conferenceConflict[1]);
+  }
+  const patternProblem = patternProblems.find(([text]) =>
+    message.includes(text),
+  );
+  if (patternProblem)
+    return new ApiError(422, 'invalid_precondition', patternProblem[1]);
+  if (message.includes('class session clash not accepted')) {
+    return new ApiError(
+      409,
+      'schedule_clash',
+      'A teacher is already booked then, or the school is closed. Look at the clashes before you go ahead.',
+    );
   }
 
   const minorConflict = minorConflicts.find(([text]) => message.includes(text));

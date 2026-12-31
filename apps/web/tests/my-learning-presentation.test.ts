@@ -170,11 +170,14 @@ void test('classes read for another person never claim an enrollment outcome', (
         title: 'Class a',
         state: 'completed',
         deliveryMode: 'self_paced',
-        startsAt: null,
-        endsAt: null,
+        // 11 PM on January 17 in Denver is already January 18 in UTC.
+        startsAt: '2027-01-18T06:00:00.000Z',
+        endsAt: '2027-03-06T06:59:00.000Z',
+        timezone: 'America/Denver',
       },
     ],
   });
+  assert.equal(result.items[0]?.dates, 'Jan 17, 2027 to Mar 5, 2027');
   assert.equal(result.complete, false);
   assert.equal(result.items[0]?.status.category, 'other');
   assert.equal(result.items[0]?.status.label, 'Enrollment status unavailable');

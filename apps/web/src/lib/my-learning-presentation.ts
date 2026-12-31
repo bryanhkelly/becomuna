@@ -121,19 +121,23 @@ export function projectLearningClasses(
 ): Collection<MyLearningRow> {
   return {
     complete: classes.complete,
-    items: classes.items.map((item) => ({
-      id: item.id,
-      title: item.title,
-      dates: [
-        formatDate(item.startsAt),
-        item.endsAt ? formatDate(item.endsAt) : '',
-      ]
-        .filter(Boolean)
-        .join(' to '),
-      delivery: delivery(item.deliveryMode),
-      status: status(undefined),
-      openAllowed: true,
-      href: '/learning/classes/' + encodeURIComponent(item.id),
-    })),
+    items: classes.items.map((item) => {
+      // A class's first and last days are days at its school.
+      const zone = item.timezone ? { timeZone: item.timezone } : {};
+      return {
+        id: item.id,
+        title: item.title,
+        dates: [
+          formatDate(item.startsAt, zone),
+          item.endsAt ? formatDate(item.endsAt, zone) : '',
+        ]
+          .filter(Boolean)
+          .join(' to '),
+        delivery: delivery(item.deliveryMode),
+        status: status(undefined),
+        openAllowed: true,
+        href: '/learning/classes/' + encodeURIComponent(item.id),
+      };
+    }),
   };
 }

@@ -2,6 +2,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useAddressNames } from '../lib/use-address-name.js';
 import { dailyAgenda, localDayRange } from '../lib/daily-agenda.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { withTimeThere } from '../lib/calendar-span.js';
 import { formatDateTime as dateTime } from '../lib/format.js';
 import { TeachingDashboardPage as TeachingDashboardView } from '@becomuna/brentwood/pages';
 import { useReportLinks } from '../components/reporting-links.js';
@@ -186,7 +187,12 @@ export function TeachingDashboardPage({
                             label: item.state,
                             tone: 'neutral' as const,
                           },
-                          when: `${dateTime(item.startsAt)} – ${dateTime(item.endsAt)}`,
+                          when: withTimeThere(
+                            `${dateTime(item.startsAt)} – ${dateTime(item.endsAt)}`,
+                            item.startsAt,
+                            item.endsAt,
+                            item.timezone,
+                          ),
                           scheduleHref: recordPath({
                             kind: 'class',
                             classId: item.classId,
@@ -208,8 +214,18 @@ export function TeachingDashboardPage({
                     id: item.id,
                     role: item.role,
                     space: item.spaceName,
-                    starts: dateTime(item.startsAt),
-                    through: dateTime(item.endsAt),
+                    starts: withTimeThere(
+                      dateTime(item.startsAt),
+                      item.startsAt,
+                      null,
+                      item.timezone,
+                    ),
+                    through: withTimeThere(
+                      dateTime(item.endsAt),
+                      item.endsAt,
+                      null,
+                      item.timezone,
+                    ),
                     assignment: item.releasedAt
                       ? 'Released assignment'
                       : 'Active assignment',
@@ -253,7 +269,12 @@ export function TeachingDashboardPage({
                     status: { label: item.state, tone: 'neutral' as const },
                     delivery: item.deliveryMode,
                     starts: item.startsAt
-                      ? dateTime(item.startsAt)
+                      ? withTimeThere(
+                          dateTime(item.startsAt),
+                          item.startsAt,
+                          null,
+                          item.timezone,
+                        )
                       : 'No start time',
                     links: [
                       ...(teacher

@@ -17,7 +17,7 @@ import { ClassSessionMeeting } from './class-session-meeting.js';
 import { unwrap } from '../lib/api.js';
 
 import { useSdkQuery } from '../lib/query.js';
-import { inStartOrder } from '../lib/calendar-span.js';
+import { inStartOrder, withTimeThere } from '../lib/calendar-span.js';
 import { formatDateTime as dateTime } from '../lib/format.js';
 import { messageOf } from '../lib/error-message.js';
 export function SchedulePanel({
@@ -50,8 +50,28 @@ export function SchedulePanel({
           <RecordFacts
             columns={2}
             items={[
-              { label: 'Scheduled start', value: dateTime(session.startsAt) },
-              { label: 'Scheduled end', value: dateTime(session.endsAt) },
+              {
+                label: 'Scheduled start',
+                value: session.startsAt
+                  ? withTimeThere(
+                      dateTime(session.startsAt),
+                      session.startsAt,
+                      null,
+                      session.timezone,
+                    )
+                  : dateTime(null),
+              },
+              {
+                label: 'Scheduled end',
+                value: session.endsAt
+                  ? withTimeThere(
+                      dateTime(session.endsAt),
+                      session.endsAt,
+                      null,
+                      session.timezone,
+                    )
+                  : dateTime(null),
+              },
               {
                 label: 'Actual start',
                 value: dateTime(session.actualStart, { empty: 'Not recorded' }),

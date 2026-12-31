@@ -54,9 +54,23 @@ Every time is stored as a moment. The question is whose clock turns it into a da
 - A time with no place named is on the reader's own clock. A form that takes another place's time says so.
 - Repeating appointments and classes on consecutive days keep their clock time when daylight saving begins or ends, so the time between two of them can be 23 or 25 hours.
 - A clock time that is skipped in spring is read as if the clocks had not changed yet, one hour later. A clock time that comes twice in autumn is the second one. Screens and the database agree on both.
+- A person turns 18 for a program once their birthday has begun at every current site of it. Where no institution is known, such as at sign-up, it counts once the day has begun everywhere (migration `0299-institution-day-checks`).
 - A program delivered in several regions has begun a day once any of its current sites has. Attendance for a day that has begun nowhere is refused, and nobody is counted as unmarked where it has not begun.
 
 One helper per layer: `lib/calendar-time.ts` in the web application, and `operation_local_date`, `operation_latest_date`, `event_time_zone` and `workspace_time_zone` in the database (migration `0289-institution-time-zones`, registered, not applied to primary). The session says its workspace's zone as `workspace.timeZone`, and calendar reads say each entry's as `timezone`.
+
+### Clashes when a class session is placed or moved
+
+Staff who may schedule a class (`write_catalog` for it) are warned before a session is saved, whether it is new or moved:
+
+- A teacher, facilitator or assistant of the class who is already teaching or booked at that time. The other class is named only to someone who may schedule it too; any other booking says only that the person is booked.
+- A closure of the school that overlaps the session.
+
+They may go ahead with the clashes they were shown, and each is recorded with who accepted it. A clash that appears in between stops the request. A room already reserved, and a session that overlaps another of the same class, are always refused. The check is the one appointments use for invitees (`calendar_person_bookings`, migration `0297-class-schedule-clashes`). The same staff may read the class's schedule; its roster has its own permission.
+
+### Weekly class sessions
+
+Staff who may schedule a class can place it on chosen weekdays between two dates, for up to a year and 200 sessions. Every date is shown first with its closures, booked teachers and anything that makes it impossible; closed days start left out. The chosen dates are created together or not at all, and repeating the request creates nothing more (`class_session_patterns`, migration `0298-class-session-patterns`). Each date keeps its clock time at the school when clocks change. Afterwards each session is moved or cancelled on its own.
 
 ## Lifecycle
 

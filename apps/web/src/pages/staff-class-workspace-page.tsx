@@ -48,7 +48,7 @@ import { confirmLeave } from '../lib/unsaved-changes.js';
 import { fileLabel } from '../lib/file-label.js';
 import { gradeNumber } from '../lib/grading.js';
 import { useClassPlannedWork } from '../lib/planned-work.js';
-import { inStartOrder } from '../lib/calendar-span.js';
+import { inStartOrder, withTimeThere } from '../lib/calendar-span.js';
 import { formatDateTime as dateTime } from '../lib/format.js';
 import { recordWindow } from '../lib/window-state.js';
 import { recordPath } from '../lib/record-routes.js';
@@ -403,7 +403,16 @@ export function StaffClassWorkspacePage() {
               name: item.title || 'Class session',
               href: recordPath({ kind: 'session', occurrenceId: item.id }),
               status: { label: item.state, tone: 'neutral' as const },
-              planned: `${dateTime(item.startsAt)} · planned end ${dateTime(item.endsAt)} · ${item.deliveryMode}`,
+              planned: `${
+                item.startsAt
+                  ? withTimeThere(
+                      `${dateTime(item.startsAt)} · planned end ${dateTime(item.endsAt)}`,
+                      item.startsAt,
+                      item.endsAt,
+                      item.timezone,
+                    )
+                  : dateTime(null)
+              } · ${item.deliveryMode}`,
               actual: [
                 item.actualStart
                   ? `Actual start ${dateTime(item.actualStart)}`

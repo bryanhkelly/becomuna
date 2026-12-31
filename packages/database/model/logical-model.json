@@ -55442,6 +55442,144 @@
       "verbs": "Remember what the learner opened",
       "history": "Overwritten each time; not a record",
       "security": "No direct table access; only the learner writes it, and only their own My Learning reads it."
+    },
+    "class_session_patterns": {
+      "domain": "04 SIS and operations",
+      "meaning": "One request to place a class on a weekly pattern of sessions",
+      "introduced_by_forward": "0298-class-session-patterns.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "class_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "classes.id"
+        },
+        {
+          "name": "calendar_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "calendars.id"
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "weekdays",
+          "type": "integer[]",
+          "nullable": false
+        },
+        {
+          "name": "first_date",
+          "type": "date",
+          "nullable": false
+        },
+        {
+          "name": "last_date",
+          "type": "date",
+          "nullable": false
+        },
+        {
+          "name": "start_time",
+          "type": "time",
+          "nullable": false
+        },
+        {
+          "name": "end_time",
+          "type": "time",
+          "nullable": false
+        },
+        {
+          "name": "timezone",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "skipped_dates",
+          "type": "date[]",
+          "nullable": false
+        },
+        {
+          "name": "session_count",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        }
+      ],
+      "unique": [],
+      "structured_constraints": [
+        {
+          "name": "class_session_patterns_title_check",
+          "kind": "check",
+          "expression": "btrim(title) <> '' AND char_length(title) <= 250"
+        },
+        {
+          "name": "class_session_patterns_weekdays_check",
+          "kind": "check",
+          "expression": "cardinality(weekdays) BETWEEN 1 AND 7 AND weekdays <@ ARRAY[1,2,3,4,5,6,7]"
+        },
+        {
+          "name": "class_session_patterns_dates_check",
+          "kind": "check",
+          "expression": "last_date >= first_date AND last_date - first_date <= 366"
+        },
+        {
+          "name": "class_session_patterns_times_check",
+          "kind": "check",
+          "expression": "end_time > start_time"
+        },
+        {
+          "name": "class_session_patterns_session_count_check",
+          "kind": "check",
+          "expression": "session_count BETWEEN 1 AND 200"
+        }
+      ],
+      "constraints": [
+        "Its sessions are created together, once for each id",
+        "Its sessions are ordinary class sessions and change on their own afterwards"
+      ],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "name": "class_session_patterns_class_idx",
+          "columns": [
+            "class_id"
+          ]
+        },
+        {
+          "name": "class_session_patterns_calendar_idx",
+          "columns": [
+            "calendar_id"
+          ]
+        },
+        {
+          "name": "class_session_patterns_created_by_idx",
+          "columns": [
+            "created_by"
+          ]
+        }
+      ],
+      "verbs": "Create the sessions of a weekly pattern",
+      "history": "Immutable",
+      "security": "No direct table access; written only through create_class_session_pattern."
     }
   },
   "generated_from": "V0.4.6 f659b4231b853af470b7dc1350f56edc7792cf75",
@@ -55922,6 +56060,7 @@
     "enrollment_deferrals": "module",
     "organization_announcements": "module",
     "message_templates": "module",
-    "learner_class_positions": "module"
+    "learner_class_positions": "module",
+    "class_session_patterns": "module"
   }
 }

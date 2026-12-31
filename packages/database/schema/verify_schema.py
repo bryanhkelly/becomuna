@@ -26,6 +26,8 @@ from compile_schema import MODEL_PATH, SQL_PATH, compile_sql  # noqa: E402
 TYPE_SQL = {
     "uuid": "uuid",
     "uuid[]": "uuid[]",
+    "integer[]": "integer[]",
+    "date[]": "date[]",
     "text[]": "text[]",
     "timestamptz": "timestamp with time zone",
     "text": "text",
@@ -81,7 +83,7 @@ PROTECTED = {
     "session_activity_responses",
     "verified_learning_time",
 }
-PRIVATE_EVIDENCE = {"learning_requirement_sections", "learning_requirement_placements", "learning_requirement_prerequisites", "credential_version_pathways",
+PRIVATE_EVIDENCE = {"class_session_patterns", "learning_requirement_sections", "learning_requirement_placements", "learning_requirement_prerequisites", "credential_version_pathways",
     # Forward 0292 announcements and message templates: governed functions only.
     "organization_announcements", "message_templates",
     # Forward 0275 what a conversation is about: governed functions only.

@@ -1,4 +1,5 @@
 import { inStartOrder } from '../lib/calendar-span.js';
+import { useClashCheck } from '../lib/use-clash-check.js';
 import { timeZoneLabel, workspaceTimeZone } from '../lib/calendar-time.js';
 import { usePersonPageOrganization } from '../lib/person-names.js';
 import { useAddressName } from '../lib/use-address-name.js';
@@ -18,6 +19,7 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { choiceField, type RecordChoice } from '../components/record-choice.js';
+import { ClassWeeklySessions } from '../components/class-weekly-sessions.js';
 import { ClassStaffAssignment } from '../components/class-staff-assignment.js';
 import {
   classOccurrenceLink,
@@ -47,6 +49,11 @@ export function ClassDetailPage() {
   const { session, scopeKey } = useSession();
   // A session is planned on the clock of the place it happens in.
   const placeZone = workspaceTimeZone(session?.workspace);
+  const acceptClashes = useClashCheck(
+    { client: api, context },
+    classId,
+    placeZone,
+  );
   const personPageOrganization = usePersonPageOrganization();
   const canManageOrganization =
     session?.workspace.capabilities.includes('manage_organization') ?? false;
@@ -60,6 +67,8 @@ export function ClassDetailPage() {
     session?.workspace.capabilities.some(
       (item) => item === 'write_enrollment' || item === 'manage_completion',
     ) ?? false;
+  const canSchedule =
+    session?.workspace.capabilities.includes('write_catalog') ?? false;
   const chosenSessions = useRef(new Map<string, RecordChoice>());
   const [selectedTab, setSelectedTab] = useState('overview');
   const meetingScheduleRequests = useRef(
@@ -274,6 +283,26 @@ export function ClassDetailPage() {
               },
             ]
           : []),
+        ...(canSchedule &&
+        data &&
+        data.registration.deliveryMode !== 'self_paced'
+          ? [
+              {
+                id: 'weekly',
+                label: 'Weekly sessions',
+                content:
+                  selectedTab === 'weekly' ? (
+                    <ClassWeeklySessions
+                      key={`${scopeKey}:${classId}`}
+                      classId={classId}
+                      organizationId={session?.workspace.organizationId ?? ''}
+                      timeZone={placeZone}
+                      refresh={query.refetch}
+                    />
+                  ) : null,
+              },
+            ]
+          : []),
         ...(data ? [historyTab('class', classId, selectedTab)] : []),
       ]}
       management={{
@@ -444,6 +473,10 @@ export function ClassDetailPage() {
                     'This shared meeting is no longer available. Refresh and choose another meeting.',
                   );
                 }
+                const time = {
+                  startsAt: localDateTimeInstant(values['startsAt'], placeZone),
+                  endsAt: localDateTimeInstant(values['endsAt'], placeZone),
+                };
                 const session = unwrap(
                   await api.POST('/api/v1/classes/{classId}/sessions', {
                     params: { path: { classId } },
@@ -453,11 +486,11 @@ export function ClassDetailPage() {
                       eventId: ids.eventId,
                       calendarId: String(values['calendarId']),
                       title: String(values['title']),
-                      startsAt: localDateTimeInstant(
-                        values['startsAt'],
-                        placeZone,
+                      ...time,
+                      acceptedClashes: await acceptClashes(
+                        'Schedule session',
+                        time,
                       ),
-                      endsAt: localDateTimeInstant(values['endsAt'], placeZone),
                     },
                   }),
                 );
@@ -573,32 +606,30 @@ export function ClassDetailPage() {
                 },
               ]}
               submitLabel="Reschedule"
-              onSubmit={async (values) =>
-                unwrap(
+              onSubmit={async (values) => {
+                const occurrenceId = String(values['occurrenceId']);
+                const time = {
+                  startsAt: localDateTimeInstant(values['startsAt'], placeZone),
+                  endsAt: localDateTimeInstant(values['endsAt'], placeZone),
+                };
+                return unwrap(
                   await api.POST(
                     '/api/v1/class-sessions/{occurrenceId}/reschedule',
                     {
-                      params: {
-                        path: {
-                          occurrenceId: String(values['occurrenceId']),
-                        },
-                      },
+                      params: { path: { occurrenceId } },
                       headers: apiHeaders(context),
                       body: {
                         ...expectedTimes(values),
-                        startsAt: localDateTimeInstant(
-                          values['startsAt'],
-                          placeZone,
-                        ),
-                        endsAt: localDateTimeInstant(
-                          values['endsAt'],
-                          placeZone,
-                        ),
+                        ...time,
+                        acceptedClashes: await acceptClashes('Reschedule', {
+                          ...time,
+                          occurrenceId,
+                        }),
                       },
                     },
                   ),
-                )
-              }
+                );
+              }}
               refresh={[query.refetch]}
             />
           ),
