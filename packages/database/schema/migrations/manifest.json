@@ -2983,6 +2983,36 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0292-announcements-templates-follow-up and recorded its artifact checksum",
       "skippedMessage": "skipped 0292-announcements-templates-follow-up; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0293-workspace-items-by-grant",
+      "sql": "0293-workspace-items-by-grant.sql",
+      "modelSha256": "d79c1ffaa3371be77e7585a6d1df4e8d160a37de050d6116ad7d386fe5afe49a",
+      "schemaSha256": "6d03c4a7c16c9d9fd0958e0b5fc2a3b2897a0cf2d6aa684d19bb21f19f841146",
+      "artifact": "../forward/0293-workspace-items-by-grant.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0293-workspace-items-by-grant and recorded its artifact checksum",
+      "skippedMessage": "skipped 0293-workspace-items-by-grant; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0294-work-queue-learning-hours",
+      "sql": "0294-work-queue-learning-hours.sql",
+      "modelSha256": "d79c1ffaa3371be77e7585a6d1df4e8d160a37de050d6116ad7d386fe5afe49a",
+      "schemaSha256": "c7f1729d1fe515e8d99516f309f988c6f8d5dededbac4e60c4ef721c506a4b7c",
+      "artifact": "../forward/0294-work-queue-learning-hours.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0294-work-queue-learning-hours and recorded its artifact checksum",
+      "skippedMessage": "skipped 0294-work-queue-learning-hours; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0295-learning-hours-list",
+      "sql": "0295-learning-hours-list.sql",
+      "modelSha256": "d79c1ffaa3371be77e7585a6d1df4e8d160a37de050d6116ad7d386fe5afe49a",
+      "schemaSha256": "6e6220d6d279d6c6758be942949ad1d446b2136d57217ca875df7685a3280b0f",
+      "artifact": "../forward/0295-learning-hours-list.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0295-learning-hours-list and recorded its artifact checksum",
+      "skippedMessage": "skipped 0295-learning-hours-list; recorded checksum matches the forward artifact"
     }
   ]
 }

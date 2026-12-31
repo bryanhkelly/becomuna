@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
+import { iterateCollection } from '@becomuna/sdk';
 import {
   accountMailbox,
   contextHeaders,
@@ -156,6 +157,120 @@ void test(
       ]);
       const invited = await invite();
       assert.equal(invited.response.status, 200, JSON.stringify(invited.error));
+    } finally {
+      await api.close();
+    }
+  },
+);
+
+void test(
+  'the organization page lists every operation and site when there is more than one page of them',
+  disposableRun,
+  async () => {
+    const api = await startDisposableApi({
+      database: 'becomuna_test_org_long_lists',
+    });
+    try {
+      const { client, signIn } = api;
+      const headers = contextHeaders(organizationId);
+      const path = { organizationId };
+      /** The largest page the API gives, as the organization page asks for. */
+      const limit = 99;
+      const query = (cursor: string | null) => ({
+        limit,
+        ...(cursor ? { cursor } : {}),
+      });
+      const readOperations = (cursor: string | null) =>
+        client.GET('/api/v1/organizations/{organizationId}/operations', {
+          headers,
+          params: { path, query: query(cursor) },
+        });
+      const readSites = (cursor: string | null) =>
+        client.GET('/api/v1/organizations/{organizationId}/sites', {
+          headers,
+          params: { path, query: query(cursor) },
+        });
+
+      await signIn('staff-a');
+      const operationIds = [operationId];
+      const siteIds = [siteId];
+      for (let number = 1; number <= limit + 6; number += 1) {
+        const operation = randomUUID();
+        const site = randomUUID();
+        const madeOperation = await client.POST(
+          '/api/v1/organizations/{organizationId}/operations',
+          {
+            headers,
+            params: { path },
+            body: {
+              id: operation,
+              name: `Program ${number}`,
+              kind: 'community_learning',
+            },
+          },
+        );
+        assert.equal(
+          madeOperation.response.status,
+          201,
+          JSON.stringify(madeOperation.error),
+        );
+        const madeSite = await client.POST(
+          '/api/v1/organizations/{organizationId}/sites',
+          {
+            headers,
+            params: { path },
+            body: {
+              id: site,
+              operationId,
+              name: `Hall ${number}`,
+              kind: 'physical',
+              timezone: 'America/Los_Angeles',
+            },
+          },
+        );
+        assert.equal(
+          madeSite.response.status,
+          201,
+          JSON.stringify(madeSite.error),
+        );
+        operationIds.push(operation);
+        siteIds.push(site);
+      }
+
+      const lists = [
+        { read: readOperations, expected: operationIds },
+        { read: readSites, expected: siteIds },
+      ];
+      for (const { read, expected } of lists) {
+        const pages: number[] = [];
+        const found = await iterateCollection(async (cursor) => {
+          const page = await read(cursor);
+          assert.ok(page.data, JSON.stringify(page.error));
+          pages.push(page.data.items.length);
+          return page.data;
+        });
+        // A full page, then the rest: nothing missing, nothing twice.
+        assert.deepEqual(pages, [limit, expected.length - limit]);
+        assert.equal(found.complete, true);
+        assert.deepEqual(
+          found.items.map((item) => item.id).sort(),
+          [...expected].sort(),
+        );
+      }
+
+      // Someone outside the organization gets no page of either list.
+      const second = (await readSites(null)).data?.nextCursor ?? null;
+      assert.ok(second);
+      await signIn('outsider');
+      for (const { read } of lists)
+        for (const cursor of [null, second]) {
+          const { response, data } = await read(cursor);
+          assert.ok(
+            [403, 404].includes(response.status),
+            `status ${response.status}`,
+          );
+          assert.equal(data, undefined);
+        }
     } finally {
       await api.close();
     }
