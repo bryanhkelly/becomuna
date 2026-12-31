@@ -13,6 +13,7 @@ import {
   Textarea,
   type DirectoryColumn,
 } from '@becomuna/brentwood';
+import { useState } from 'react';
 import { unwrap } from '../lib/api.js';
 import { gradeNumber } from '../lib/grading.js';
 import { formText } from '../lib/operation-draft.js';
@@ -27,7 +28,8 @@ import {
   type RubricCriterion,
   type ScoreDraft,
 } from '../lib/rubrics.js';
-import type { useLearnerRubrics } from '../lib/use-rubrics.js';
+import { useClassRubrics, type useLearnerRubrics } from '../lib/use-rubrics.js';
+import { OtherClassField } from './reuse-assignment.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { OperationForm } from './operation-form.js';
 
@@ -106,6 +108,7 @@ export function RubricScoring({
 }
 
 function CriteriaEditor({
+  classId,
   id,
   drafts,
   maxPoints,
@@ -113,6 +116,7 @@ function CriteriaEditor({
   disabled,
   onChange,
 }: {
+  classId: string;
   id: string;
   drafts: readonly CriterionDraft[];
   maxPoints: string;
@@ -125,10 +129,28 @@ function CriteriaEditor({
       drafts.map((row) => (row.id === draft.id ? { ...row, ...part } : row)),
     );
   const total = addPoints(drafts.map(({ points }) => points));
+  const [otherClass, setOtherClass] = useState('');
+  const elsewhere = useClassRubrics(otherClass, otherClass !== '');
+  const sources = otherClass ? (elsewhere.data?.items ?? []) : others;
   return (
     <div id={id}>
       <Stack>
-        {others.length ? (
+        <OtherClassField
+          classId={classId}
+          value={otherClass}
+          disabled={disabled}
+          description="To copy criteria from work there."
+          onChange={setOtherClass}
+        />
+        {otherClass && elsewhere.error != null ? (
+          <Notice tone="attention">
+            The criteria of that class could not be loaded.
+          </Notice>
+        ) : null}
+        {otherClass && elsewhere.data && !sources.length ? (
+          <Notice tone="info">No work in that class has criteria.</Notice>
+        ) : null}
+        {sources.length ? (
           <Field
             label="Copy criteria from"
             description="Replaces the criteria below. The other work keeps its own."
@@ -137,14 +159,14 @@ function CriteriaEditor({
               value=""
               disabled={disabled}
               onChange={(event) => {
-                const source = others.find(
+                const source = sources.find(
                   ({ itemId }) => itemId === event.target.value,
                 );
                 if (source) onChange(criterionDrafts(source.criteria));
               }}
             >
               <option value="">Choose other work</option>
-              {others.map((other) => (
+              {sources.map((other) => (
                 <option key={other.itemId} value={other.itemId}>
                   {other.title}
                 </option>
@@ -254,6 +276,7 @@ export function RubricEditor({
             validate: (value) => rubricProblem(draftsOf(value), item.maxPoints),
             renderControl: ({ id, value, onChange, disabled }) => (
               <CriteriaEditor
+                classId={classId}
                 id={id}
                 drafts={draftsOf(value)}
                 maxPoints={item.maxPoints}

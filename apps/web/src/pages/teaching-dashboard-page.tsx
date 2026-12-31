@@ -1,6 +1,7 @@
 import { useSearchParams } from 'react-router-dom';
 import { useAddressNames } from '../lib/use-address-name.js';
 import { dailyAgenda, localDayRange } from '../lib/daily-agenda.js';
+import { useTeachingClasses } from '../lib/teaching-classes.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { withTimeThere } from '../lib/calendar-span.js';
 import { formatDateTime as dateTime } from '../lib/format.js';
@@ -43,22 +44,7 @@ export function TeachingDashboardPage({
   view?: 'home' | 'classes' | 'sessions';
 }) {
   const { client, session, headers, scopeKey } = useScopedSdk();
-  const teaching = useOptionalSdkQuery(
-    view !== 'sessions',
-    `${scopeKey}:teaching-classes`,
-    (signal) =>
-      iterateCollection(
-        async (cursor) =>
-          unwrap(
-            await client.GET('/api/v1/teaching-classes', {
-              headers,
-              signal,
-              params: { query: { limit: 50, ...(cursor ? { cursor } : {}) } },
-            }),
-          ),
-        { maxPages: 4, signal },
-      ),
-  );
+  const teaching = useTeachingClasses(view !== 'sessions');
 
   useAddressNames(teaching.data?.items);
   const facilitated = useOptionalSdkQuery(

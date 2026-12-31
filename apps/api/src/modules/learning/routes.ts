@@ -16,6 +16,8 @@ import {
 } from './contracts.js';
 import { registerGradebookRoutes } from './gradebook-routes.js';
 import { registerPublishedWorkRoutes } from './published-work-routes.js';
+import { registerClassFollowUpRoutes } from './class-follow-up-routes.js';
+import { registerLessonPlanRoutes } from './lesson-plan-routes.js';
 import { rubricScoresSchema } from './rubric-scores.js';
 import { createLearningService } from './service.js';
 import type { SchemaTypes } from '../../foundation/schema-types.js';
@@ -35,6 +37,8 @@ export function registerLearningRoutes(
   const service = createLearningService(database);
   registerGradebookRoutes(server, database);
   registerPublishedWorkRoutes(server, database);
+  registerClassFollowUpRoutes(server, database);
+  registerLessonPlanRoutes(server, database);
 
   const awardErrors = {
     400: errorSchema,

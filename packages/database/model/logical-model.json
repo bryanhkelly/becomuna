@@ -55696,6 +55696,419 @@
       "verbs": "Name the file as its upload starts",
       "history": "The first name stays",
       "security": "No direct table access; only the person sending the file names it, and only people who may open the file read it"
+    },
+    "class_follow_ups": {
+      "domain": "03 LMS and participation",
+      "meaning": "What a teacher did to follow up with a learner of a class, and when to look again",
+      "introduced_by_forward": "0302-teaching-follow-up.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "class_enrollment_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "class_enrollments.id"
+        },
+        {
+          "name": "author_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "kind",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "note",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "check_on",
+          "type": "date",
+          "nullable": true
+        },
+        {
+          "name": "closed_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "closed_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        }
+      ],
+      "unique": [],
+      "structured_constraints": [
+        {
+          "name": "class_follow_ups_kind_check",
+          "kind": "check",
+          "expression": "kind IN ('message','call','conversation','meeting','note')"
+        },
+        {
+          "name": "class_follow_ups_note_check",
+          "kind": "check",
+          "expression": "length(btrim(note)) BETWEEN 1 AND 2000"
+        },
+        {
+          "name": "class_follow_ups_closed_check",
+          "kind": "check",
+          "expression": "(closed_at IS NULL) = (closed_by IS NULL) AND (closed_at IS NULL OR check_on IS NOT NULL)"
+        }
+      ],
+      "constraints": [
+        "The note is for the class's teachers and never for the learner's file or support record"
+      ],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "name": "class_follow_ups_enrollment_idx",
+          "columns": [
+            "class_enrollment_id",
+            "created_at"
+          ]
+        },
+        {
+          "name": "class_follow_ups_author_idx",
+          "columns": [
+            "author_id"
+          ]
+        },
+        {
+          "name": "class_follow_ups_closed_by_idx",
+          "columns": [
+            "closed_by"
+          ]
+        }
+      ],
+      "verbs": "Append what was done; the day to look again is closed once",
+      "history": "Rows stay; a later entry or closing settles the day to look again",
+      "security": "No direct table access; written and read only by the class's own teachers, for learners on their roster."
+    },
+    "class_learning_adjustments": {
+      "domain": "03 LMS and participation",
+      "meaning": "What a teacher does differently for one learner of a class, never why",
+      "introduced_by_forward": "0302-teaching-follow-up.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true,
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "class_enrollment_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "class_enrollments.id"
+        },
+        {
+          "name": "extra_days",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "adjustments",
+          "type": "text[]",
+          "nullable": false
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "set_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        }
+      ],
+      "unique": [
+        [
+          "class_enrollment_id"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "class_learning_adjustments_extra_days_check",
+          "kind": "check",
+          "expression": "extra_days BETWEEN 0 AND 60"
+        },
+        {
+          "name": "class_learning_adjustments_revision_check",
+          "kind": "check",
+          "expression": "revision >= 1"
+        },
+        {
+          "name": "class_learning_adjustments_adjustments_check",
+          "kind": "check",
+          "expression": "array_position(adjustments, NULL) IS NULL AND adjustments <@ ARRAY[ 'quiet_space','breaks','read_aloud','large_print','captions','written_instructions','shared_notes','spoken_answers','assistive_technology']"
+        }
+      ],
+      "constraints": [
+        "Choices from a fixed list and a number of extra days; there is no free text"
+      ],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "name": "class_learning_adjustments_set_by_idx",
+          "columns": [
+            "set_by"
+          ]
+        }
+      ],
+      "verbs": "Set what to do differently for one learner",
+      "history": "Current choice with a revision; each change is in the audit trail",
+      "security": "No direct table access; written and read only by the class's own teachers. It holds no reason."
+    },
+    "lesson_plans": {
+      "domain": "03 LMS and participation",
+      "meaning": "A plan for a class session that its author can use again and share with teachers of the organization",
+      "introduced_by_forward": "0302-teaching-follow-up.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "organization_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "owner_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "minutes",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "goals",
+          "type": "text",
+          "nullable": false,
+          "default": "''"
+        },
+        {
+          "name": "steps",
+          "type": "text",
+          "nullable": false,
+          "default": "''"
+        },
+        {
+          "name": "materials",
+          "type": "text",
+          "nullable": false,
+          "default": "''"
+        },
+        {
+          "name": "support",
+          "type": "text",
+          "nullable": false,
+          "default": "''"
+        },
+        {
+          "name": "stretch",
+          "type": "text",
+          "nullable": false,
+          "default": "''"
+        },
+        {
+          "name": "shared",
+          "type": "boolean",
+          "nullable": false,
+          "default": "false"
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "nullable": false,
+          "default": "1"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "removed_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "unique": [],
+      "structured_constraints": [
+        {
+          "name": "lesson_plans_title_check",
+          "kind": "check",
+          "expression": "length(btrim(title)) BETWEEN 1 AND 200"
+        },
+        {
+          "name": "lesson_plans_minutes_check",
+          "kind": "check",
+          "expression": "minutes BETWEEN 1 AND 1440"
+        },
+        {
+          "name": "lesson_plans_text_check",
+          "kind": "check",
+          "expression": "greatest(length(goals), length(steps), length(materials), length(support), length(stretch)) <= 10000"
+        },
+        {
+          "name": "lesson_plans_revision_check",
+          "kind": "check",
+          "expression": "revision >= 1"
+        }
+      ],
+      "constraints": [
+        "One author; a colleague saves their own copy"
+      ],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "name": "lesson_plans_organization_idx",
+          "columns": [
+            "organization_id"
+          ]
+        },
+        {
+          "name": "lesson_plans_owner_idx",
+          "columns": [
+            "owner_id"
+          ]
+        }
+      ],
+      "verbs": "Write, share and take out of use a plan",
+      "history": "Current text with a revision; a plan taken out stays with the sessions that used it",
+      "security": "No direct table access; its author changes it, and teachers of the organization read it once it is shared."
+    },
+    "class_session_lesson_plans": {
+      "domain": "03 LMS and participation",
+      "meaning": "The plan used for a class session and how it went",
+      "introduced_by_forward": "0302-teaching-follow-up.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true,
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "session_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "class_sessions.id"
+        },
+        {
+          "name": "lesson_plan_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "lesson_plans.id"
+        },
+        {
+          "name": "reflection",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "updated_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        }
+      ],
+      "unique": [
+        [
+          "session_id"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "class_session_lesson_plans_reflection_check",
+          "kind": "check",
+          "expression": "reflection IS NULL OR length(btrim(reflection)) BETWEEN 1 AND 4000"
+        }
+      ],
+      "constraints": [
+        "One per class session"
+      ],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "name": "class_session_lesson_plans_plan_idx",
+          "columns": [
+            "lesson_plan_id"
+          ]
+        },
+        {
+          "name": "class_session_lesson_plans_updated_by_idx",
+          "columns": [
+            "updated_by"
+          ]
+        }
+      ],
+      "verbs": "Choose a plan for a session and note how it went",
+      "history": "Current choice and note for the session",
+      "security": "No direct table access; written and read only by the class's own teachers."
     }
   },
   "generated_from": "V0.4.6 f659b4231b853af470b7dc1350f56edc7792cf75",
@@ -56179,6 +56592,10 @@
     "learner_class_positions": "module",
     "class_session_patterns": "module",
     "application_windows": "module",
-    "file_upload_names": "module"
+    "file_upload_names": "module",
+    "class_follow_ups": "module",
+    "class_learning_adjustments": "module",
+    "lesson_plans": "module",
+    "class_session_lesson_plans": "module"
   }
 }

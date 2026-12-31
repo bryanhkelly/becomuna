@@ -1,5 +1,6 @@
 import { useAddressName } from '../lib/use-address-name.js';
 import { ClassLessonGuides } from '../components/lesson-content.js';
+import { ClassLessonPlans } from '../components/lesson-plans.js';
 import { InternalMessagesPanel } from '../components/internal-messages-panel.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { iterateCollection } from '@becomuna/sdk';
@@ -21,6 +22,11 @@ import {
   staffGradebookKey,
   staffSubmissionsKey,
 } from '../lib/class-grade-queries.js';
+import {
+  ClassAtAGlance,
+  ClassFollowUp,
+} from '../components/class-follow-up.js';
+import { ReuseAssignment } from '../components/reuse-assignment.js';
 import { OutstandingWork } from '../components/outstanding-work.js';
 import { TeacherPeriodGrades } from '../components/teacher-period-grades.js';
 import { StudyGroupsPanel } from '../components/study-groups-panel.js';
@@ -285,7 +291,14 @@ export function StaffClassWorkspacePage() {
     'lesson-guides',
     'documents',
     ...(canTeach
-      ? ['messages', 'period-grades', 'study-groups', 'assignments']
+      ? [
+          'follow-up',
+          'lesson-plans',
+          'messages',
+          'period-grades',
+          'study-groups',
+          'assignments',
+        ]
       : []),
     ...(canScore ? ['grades', 'assessments'] : []),
   ];
@@ -323,13 +336,9 @@ export function StaffClassWorkspacePage() {
           ? reportLinks
           : []
       }
-      overviewContent={
-        <Notice tone="info">
-          This class serves both credit and noncredit learners. Session
-          delivery, participation, attendance, grading, and official credit
-          remain separate records.
-        </Notice>
-      }
+      {...(canTeach && selectedTab === 'overview'
+        ? { overviewContent: <ClassAtAGlance classId={classId} /> }
+        : {})}
       {...(curriculum.error != null && !curriculum.data
         ? {
             rail: (
@@ -472,6 +481,21 @@ export function StaffClassWorkspacePage() {
             </Stack>
           ),
         },
+        ...(canTeach
+          ? [
+              {
+                id: 'follow-up',
+                label: 'Follow up',
+                content:
+                  selectedTab === 'follow-up' ? (
+                    <ClassFollowUp
+                      key={`${scopeKey}:${classId}`}
+                      classId={classId}
+                    />
+                  ) : null,
+              },
+            ]
+          : []),
         {
           id: 'announcements',
           label: 'Announcements',
@@ -483,6 +507,21 @@ export function StaffClassWorkspacePage() {
               />
             ) : null,
         },
+        ...(canTeach
+          ? [
+              {
+                id: 'lesson-plans',
+                label: 'Lesson plans',
+                content:
+                  selectedTab === 'lesson-plans' ? (
+                    <ClassLessonPlans
+                      key={`${scopeKey}:${classId}`}
+                      classId={classId}
+                    />
+                  ) : null,
+              },
+            ]
+          : []),
         {
           id: 'documents',
           label: 'Documents',
@@ -662,6 +701,13 @@ export function StaffClassWorkspacePage() {
                     New assignment
                   </Button>
                 ) : null}
+                <ReuseAssignment
+                  classId={classId}
+                  onAdded={async (assignmentId) => {
+                    await assignments.refetch();
+                    confirmLeave(() => setDraftSelection(assignmentId));
+                  }}
+                />
                 <AssignmentAuthoringPanel
                   key={`${selectedDraft?.assignmentId || 'new'}:${plannedPoints ?? ''}`}
                   initialDraft={selectedDraft}

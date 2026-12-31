@@ -14,6 +14,7 @@ export function ReopenWork({
   evaluationId,
   submissionId,
   learner,
+  ahead = false,
   refresh,
 }: {
   classId: string;
@@ -21,12 +22,15 @@ export function ReopenWork({
   /** The latest submission; absent when nothing was submitted. */
   submissionId?: string;
   learner: string;
+  /** The work is not late yet, so this is a later date and not late work. */
+  ahead?: boolean;
   refresh: () => Promise<void>;
 }) {
   const { client, headers } = useScopedSdk();
+  const action = ahead ? 'Give more time' : 'Accept late work';
   return (
     <DisclosureSection
-      title={submissionId ? 'Return for revision' : 'Accept late work'}
+      title={submissionId ? 'Return for revision' : action}
       description={`${learner} is notified and can submit until the time you set.`}
       headingLevel="h4"
     >
@@ -54,8 +58,10 @@ export function ReopenWork({
                 : 'Choose a time that is still ahead.',
           },
         ]}
-        submitLabel={submissionId ? 'Return work' : 'Accept late work'}
-        successLabel={`${learner} can submit again.`}
+        submitLabel={submissionId ? 'Return work' : action}
+        successLabel={
+          ahead ? `${learner} has more time.` : `${learner} can submit again.`
+        }
         refresh={[refresh]}
         onSubmit={async (values) =>
           unwrap(
