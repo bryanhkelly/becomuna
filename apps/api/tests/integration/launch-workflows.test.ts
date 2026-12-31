@@ -572,7 +572,27 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
     );
     assert.equal(documentReplay.response.status, 200);
     assert.deepEqual(documentReplay.data, document.data);
+    // The uploader reads what the next version of the document needs.
+    const ownDocument = () =>
+      client.GET(
+        '/api/v1/operations/{operationId}/files/documents/versions/{versionId}',
+        {
+          params: {
+            path: { operationId: IDS.operation, versionId: uploadedVersionId },
+          },
+          headers: harborHeaders,
+        },
+      );
+    const readable = await ownDocument();
+    assert.equal(readable.response.status, 200, JSON.stringify(readable.error));
+    assert.deepEqual(readable.data, {
+      documentId: uploadedDocumentId,
+      title: 'Uploaded facility evidence',
+      revision: 1,
+    });
     await signIn('outsider');
+    const foreignRead = await ownDocument();
+    assert.ok([403, 404].includes(foreignRead.response.status));
     const foreignDocument = await client.POST(
       '/api/v1/operations/{operationId}/files/documents/versions',
       {
@@ -2391,6 +2411,60 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
       { audience: 'older-adults', interest: 'creative studio' },
     );
     assert.equal(scalar('SELECT count(*) FROM website_form_submissions'), '1');
+
+    // The question form: turned on once, then updated in place, so the hosted
+    // page still finds one form.
+    const formsPath =
+      '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/forms' as const;
+    const formsParams = { path: { ...path, websiteId } };
+    const askQuestions = (consentText: string, idempotencyKey: string) =>
+      client.POST(formsPath, {
+        params: formsParams,
+        headers: harborHeaders,
+        body: {
+          kind: 'inquiry',
+          configuration: { fields: ['name', 'email', 'message'] },
+          consentText,
+          idempotencyKey,
+        },
+      });
+    const turnedOn = await askQuestions('We reply by email.', 'ws06-ask-1');
+    assert.equal(turnedOn.response.status, 200, JSON.stringify(turnedOn.error));
+    const reworded = await askQuestions('We reply soon.', 'ws06-ask-2');
+    assert.equal(reworded.response.status, 200, JSON.stringify(reworded.error));
+    assert.equal(reworded.data?.id, turnedOn.data?.id);
+    assert.equal(reworded.data?.revision, 2);
+    const repeated = await askQuestions('We reply by email.', 'ws06-ask-1');
+    assert.deepEqual(repeated.data, turnedOn.data);
+    const listedForms = await client.GET(formsPath, {
+      params: formsParams,
+      headers: harborHeaders,
+    });
+    assert.equal(listedForms.response.status, 200);
+    // This run sets no website form key, and the read says so.
+    assert.equal(listedForms.data?.hostedDelivery, 'not_configured');
+    assert.deepEqual(
+      listedForms.data.items
+        .map((item) => [item.kind, item.revision, item.consentText])
+        .sort(),
+      [
+        ['inquiry', 2, 'We reply soon.'],
+        [
+          'interest',
+          1,
+          'I agree to use this interest response for site launch follow-up.',
+        ],
+      ],
+    );
+    await signIn('outsider');
+    const foreignForms = await client.GET(formsPath, {
+      params: formsParams,
+      headers: harborHeaders,
+    });
+    assert.ok([403, 404].includes(foreignForms.response.status));
+    const foreignForm = await askQuestions('Not theirs.', 'ws06-ask-foreign');
+    assert.ok([403, 404].includes(foreignForm.response.status));
+    await signIn('staff-a');
 
     const openRegistration = await client.POST(
       '/api/v1/classes/{classId}/registration',

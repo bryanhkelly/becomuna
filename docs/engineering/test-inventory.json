@@ -553,8 +553,15 @@
       "path": "packages/database/schema/scenarios/file_platform.sql",
       "layer": "database_function",
       "disposition": "keep",
-      "dependents": [],
+      "dependents": ["submitted_file_names.sql"],
       "note": "File intents, scanning and transfer commands."
+    },
+    {
+      "path": "packages/database/schema/scenarios/submitted_file_names.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Restricted application role. A learner's own submitted file after the due date, a colleague's file kept on a shared draft, the document its uploader may extend, and one question form per website, each with a refused person. Rolls back."
     },
     {
       "path": "packages/database/schema/scenarios/resource_meetings.sql",

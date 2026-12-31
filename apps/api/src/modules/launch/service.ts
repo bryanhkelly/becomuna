@@ -122,6 +122,7 @@ export function createLaunchService(
   publicAppOrigin?: string,
   domains?: DomainProvider,
   siteAddressDomain?: string,
+  hostedFormsKeyed = false,
 ) {
   const previewAppOrigin = publicAppOrigin ?? previewFallbackOrigin;
 
@@ -1149,6 +1150,36 @@ export function createLaunchService(
             ).rows,
           );
           return { id: row.id, revokedAt: row.revoked_at.toISOString() };
+        },
+      );
+    },
+    /** A website's published forms, and whether this API signs hosted forms
+     * with a key that outlives a restart. */
+    listWebsiteForms(
+      credential: string,
+      scope: LaunchScope,
+      websiteId: string,
+    ) {
+      return withAttributedPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requireLaunchScope(principal, scope);
+          const { rows } = await repository.websiteForms(sql, scope, websiteId);
+          return {
+            hostedDelivery: hostedFormsKeyed
+              ? ('ready' as const)
+              : ('not_configured' as const),
+            items: rows.map((row) => ({
+              id: row.id,
+              kind: row.kind,
+              versionId: row.version_id,
+              revision: row.revision,
+              consentText: row.consent_text,
+              publishedAt: row.published_at.toISOString(),
+            })),
+          };
         },
       );
     },

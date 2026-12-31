@@ -9,7 +9,7 @@ import {
   formText,
   type OperationField,
 } from './operation-form.js';
-import { choiceField } from './record-choice.js';
+import { documentField } from './document-choice.js';
 
 const launch =
   '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launches/{launchId}' as const;
@@ -70,16 +70,15 @@ function sourceField(kind: Kind, target: Target): OperationField {
       },
     };
   }
-  return choiceField(
+  return documentField(
     {
       name: 'documentVersionId',
       label: 'Document',
       description:
-        'A document already uploaded to this organization. This does not extract its text.',
+        'Choose one your organization already has, or upload it here. Its text is not read.',
       required: true,
     },
     target.organizationId,
-    'document_version',
     { relatedId: target.operationId },
   );
 }

@@ -62,20 +62,14 @@
       "matchProfessionalEngagement",
       "reserveOrReleaseLearnerBenefit"
     ],
-    "Files": [
-      "cancelFileUpload",
-      "createOwnedUploadDownload",
-      "createUploadedDocumentVersion",
-      "setAssignmentFiles"
-    ],
+    "Files": ["cancelFileUpload"],
     "Launch": [
       "assignLaunchTask",
       "evaluateSiteRequirement",
       "linkLaunchOutput",
       "listSiteRequirementEvaluations",
       "publishLaunchCommunicationPackage",
-      "publishSiteRequirement",
-      "publishWebsiteForm"
+      "publishSiteRequirement"
     ],
     "Organization": ["updateTag"],
     "Resources": [

@@ -43,6 +43,7 @@ import { useClassRubrics } from '../lib/use-rubrics.js';
 import { useRecentDestinationScope } from '../lib/recent-destination-scope.js';
 import { useRecordRecentDestination } from '../lib/recent-destinations.js';
 import { confirmLeave } from '../lib/unsaved-changes.js';
+import { fileLabel } from '../lib/file-label.js';
 import { gradeNumber } from '../lib/grading.js';
 import { formatDateTime as dateTime } from '../lib/format.js';
 import { recordWindow } from '../lib/window-state.js';
@@ -599,6 +600,16 @@ export function StaffClassWorkspacePage() {
                             </Button>
                           ) : null}
                           <p>{item.instructions}</p>
+                          {item.files.length ? (
+                            <p>
+                              Files for learners:{' '}
+                              {item.files
+                                .map((file) =>
+                                  fileLabel(file.contentType, file.size),
+                                )
+                                .join('; ')}
+                            </p>
+                          ) : null}
                           <small>Due {dateTime(item.dueAt)}</small>
                         </li>
                       ))}
@@ -627,6 +638,7 @@ export function StaffClassWorkspacePage() {
                 <AssignmentAuthoringPanel
                   key={selectedDraft?.assignmentId || 'new'}
                   initialDraft={selectedDraft}
+                  assignments={assignments.data?.items ?? []}
                   onPublished={() => setDraftSelection(null)}
                   classId={classId}
                   reload={() => assignments.refetch()}

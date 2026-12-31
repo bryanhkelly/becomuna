@@ -21,6 +21,8 @@ import {
 } from '@becomuna/brentwood';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { RecordMessageLink } from './messages/message-record.js';
+import { AssignmentFilesEditor } from './assignment-files-editor.js';
+import { fileLabel } from '../lib/file-label.js';
 import { ReopenWork } from './reopen-work.js';
 import { FeedbackInput } from './saved-comments.js';
 import { SubmissionComments } from './submission-comments.js';
@@ -39,9 +41,12 @@ export function AssignmentAuthoringPanel({
   classId,
   reload,
   initialDraft,
+  assignments,
   onPublished,
 }: {
   classId: string;
+  /** The class's saved assignments, which carry the files of this draft. */
+  assignments: readonly StaffAssignment[];
   reload: () => Promise<void>;
   initialDraft?: StaffAssignment | undefined;
   onPublished: () => void;
@@ -58,6 +63,10 @@ export function AssignmentAuthoringPanel({
   const [draft, setDraft] = useState<
     { assignmentId: string; revisionId: string; revision: number } | undefined
   >(initialDraft);
+  const savedDraft = assignments.find(
+    (item) =>
+      item.assignmentId === draft?.assignmentId && item.state === 'draft',
+  );
   const [owner] = useState(() => Symbol('assignment-authoring'));
   const [saved, setSaved] = useState(() =>
     JSON.stringify([title, instructions, dueAt]),
@@ -196,6 +205,16 @@ export function AssignmentAuthoringPanel({
             onChange={(event) => setMaxPoints(event.target.value)}
           />
         </Field>
+        {savedDraft ? (
+          <AssignmentFilesEditor
+            key={savedDraft.assignmentId}
+            classId={classId}
+            assignment={savedDraft}
+            reload={reload}
+          />
+        ) : (
+          <p>To give learners files, create the draft first.</p>
+        )}
         <div className="action-row">
           <Button
             type="button"
@@ -415,7 +434,7 @@ export function SubmissionReviewItem({
           variant="outline"
           onClick={() => void download(file.assetId)}
         >
-          Open attachment ({file.contentType})
+          Open attachment ({fileLabel(file.contentType)})
         </Button>
       ))}
       {responseText || attachments.length ? (

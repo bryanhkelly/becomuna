@@ -18,7 +18,6 @@
     "Files": [
       "cancelFileUpload",
       "createLearnerAssignmentFileDownload",
-      "createOwnedUploadDownload",
       "getFileUpload"
     ],
     "Identity": [
@@ -300,14 +299,12 @@
       "cancelFileUpload",
       "completeFileUpload",
       "createLearnerAssignmentFileDownload",
-      "createOwnedUploadDownload",
       "createTeacherSubmissionFileDownload",
       "downloadMyCredentialArtifact",
       "getClassroomPresentationCaptions",
       "getFileUpload",
       "listClassroomRehearsalMedia",
-      "listLearnerAssignmentFiles",
-      "setAssignmentFiles"
+      "listLearnerAssignmentFiles"
     ],
     "Identity": [
       "confirmCurrentSession",
@@ -407,7 +404,6 @@
       "publishLaunchCommunicationPackage",
       "publishSiteQualification",
       "publishSiteRequirement",
-      "publishWebsiteForm",
       "publishWebsiteRevision",
       "reconsiderLaunchDecision",
       "redactLaunchInput",

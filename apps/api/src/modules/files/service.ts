@@ -129,6 +129,46 @@ export function createFileUploadService(
     );
   }
 
+  /**
+   * A file the caller handed in stays theirs to open after the due date, when
+   * the upload rule `inspect` applies has ended. Any other upload follows it.
+   */
+  function inspectForDownload(
+    credential: string,
+    operationId: string,
+    uploadId: string,
+  ) {
+    return withCommandAttributionBoundary(
+      database,
+      credential,
+      true,
+      async (sql, principal) => {
+        const values = [
+          principal.sessionId,
+          principal.digest,
+          operationId,
+          uploadId,
+        ];
+        const submitted = await sql.query<IntentRow>(
+          'SELECT * FROM becomuna_auth.read_own_submitted_file($1,$2,$3,$4)',
+          values,
+        );
+        const row =
+          submitted.rows[0] ??
+          requireVisibleResult(
+            (
+              await sql.query<IntentRow>(
+                'SELECT * FROM becomuna_auth.read_file_upload($1,$2,$3,$4)',
+                values,
+              )
+            ).rows,
+          );
+        requireUploadWorkspace(principal, operationId, row);
+        return row;
+      },
+    );
+  }
+
   async function inspectCurriculumFile(
     credential: string,
     operationId: string,
@@ -556,7 +596,7 @@ export function createFileUploadService(
     },
 
     async download(credential: string, operationId: string, uploadId: string) {
-      const row = await inspect(credential, operationId, uploadId);
+      const row = await inspectForDownload(credential, operationId, uploadId);
       if (row.state !== 'verified' || row.activated_asset_id !== row.id) {
         throw new ApiError(404, 'not_found', 'The resource was not found.');
       }
@@ -920,6 +960,39 @@ export function createFileUploadService(
         60,
       );
       return { assetId: row.asset_id, url, expiresInSeconds: 60 };
+    },
+
+    /** The document a new version would join, for the person who may add it. */
+    ownUploadedDocument(
+      credential: string,
+      operationId: string,
+      versionId: string,
+    ) {
+      return withAttributedPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requireOperationWorkspace(principal, operationId.toLowerCase());
+          const row = requireVisibleResult(
+            (
+              await sql.query<{
+                document_id: string;
+                title: string;
+                revision: number;
+              }>(
+                'SELECT * FROM becomuna_auth.read_own_uploaded_document($1,$2,$3,$4)',
+                [principal.sessionId, principal.digest, operationId, versionId],
+              )
+            ).rows,
+          );
+          return {
+            documentId: row.document_id,
+            title: row.title,
+            revision: row.revision,
+          };
+        },
+      );
     },
 
     async createDocumentVersion(

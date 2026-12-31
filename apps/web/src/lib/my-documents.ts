@@ -147,9 +147,10 @@ export function documentRecordPath(
     case 'student-work':
       return classId
         ? recordPath({
-            kind: 'class-assignment',
+            kind: 'assignment',
             classId,
             assignmentId: recordId,
+            as: 'teaching',
           })
         : null;
     case 'site-document':
