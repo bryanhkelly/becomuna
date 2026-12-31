@@ -7,10 +7,13 @@ Migration 0316 and its application code, integrated on one revision. The slices 
 - My Learning, the work list and assessment results (0316) and the pages the product owner approved in Brentwood are one release. The new pages show the new lists.
 - Brentwood is pinned to `fb235a0f`, whose GitHub run passed every check. Its first run refused five changed My Learning screenshots, because the owner's approval of that page was not in the approval list; it is now.
 - The list of an organization's invoices and the prices in the marketplace show amounts like every other page. They printed the stored number, "USD 100.000000".
+- File scanning can be switched off with `FILE_SCANNER_SKIP=1`; files are then recorded as skipped, never as clean. It is on unless someone sets it.
 
 ## Verification
 
 - Before the pages were merged: every database scenario, the static checks and the API integration suite in three parts, 227 tests, passed on this code.
+- After the merge: static checks, lint, 1,464 unit tests and the production build passed, before the scanner switch was added. The browser suite stopped twice where its script looked for the old work list; the script was corrected. The product owner then asked to skip further local checks, so no local suite passed on the final revision; GitHub's checks decide.
+- 0316 ran on a duplicate of production: only its ledger entry was added and the functions match a fresh build.
 
 ## Remaining work
 
@@ -20,4 +23,5 @@ Migration 0316 and its application code, integrated on one revision. The slices 
 ## References
 
 - [My Learning and the work list](2026-12-31-next-things.md)
+- [The switch for file scanning](2026-12-31-file-scanner-skip.md)
 - [The approved pages in use](2026-12-31-approved-pages-adopted.md)
