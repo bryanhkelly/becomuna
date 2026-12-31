@@ -8,6 +8,9 @@ import {
 } from '../lib/enrollment-queues.js';
 import { useUrlChoice } from '../lib/url-state.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { ApplicationProgressPanel } from './application-progress.js';
+import { ClassWaitlists } from './class-waitlists.js';
+import { DeferredEnrollments } from './deferred-enrollments.js';
 import { GuardianConfirmations } from './guardian-confirmations.js';
 import { ProgramAgeExceptions } from './program-age-exceptions.js';
 import { RegistrarAdmissionQueue } from './registrar-admission-queue.js';
@@ -59,6 +62,9 @@ export function EnrollmentQueues() {
         <ProgramAgeExceptions />
       </>
     ),
+    waitlists: <ClassWaitlists operationId={operationId} />,
+    deferred: <DeferredEnrollments operationId={operationId} />,
+    progress: <ApplicationProgressPanel operationId={operationId} />,
     guardians: <GuardianConfirmations />,
     'course-changes': (
       <Panel title="Class changes">

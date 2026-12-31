@@ -11,6 +11,8 @@ import { useAdmissionOfferConditions } from '../lib/admission-queries.js';
 import { admissionStatus, offerResponse } from '../lib/admission-workflow.js';
 import { formatDateTime } from '../lib/format.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { useMyEnrollmentDeferrals } from '../lib/admission-follow-up.js';
+import { formatDay } from './enrollment-deferral.js';
 import { AdmissionOfferConditions } from './admission-offer-conditions.js';
 import { ConfirmedCommand } from './command-confirmation.js';
 
@@ -36,6 +38,9 @@ export function AdmissionOfferResponse({
 }) {
   const { client, headers } = useScopedSdk();
   const conditions = useAdmissionOfferConditions(offerId);
+  const deferral = useMyEnrollmentDeferrals().data?.items.find(
+    (item) => item.offerId === offerId,
+  );
   const status = admissionStatus(offerState);
   const response = offerResponse({
     offerState,
@@ -74,6 +79,12 @@ export function AdmissionOfferResponse({
             },
           ]}
         />
+        {deferral ? (
+          <Notice tone="info">
+            Your start was moved to {formatDay(deferral.returnOn)}. To start
+            earlier, accept the offer and choose a class.
+          </Notice>
+        ) : null}
         <AdmissionOfferConditions
           offerId={offerId}
           offerState={offerState}

@@ -117,6 +117,29 @@ export function recordPeople(
   );
 }
 
+export interface RecordConversationRow {
+  thread_id: string;
+  subject: string;
+  peer_name: string;
+  started_at: Date;
+  message_count: number;
+  last_author_name: string | null;
+  last_is_own: boolean | null;
+  last_body: string | null;
+  last_message_at: Date | null;
+}
+
+export function recordConversations(
+  sql: Sql,
+  context: ActorContext,
+  record: MessageRecordRef,
+) {
+  return sql.query<RecordConversationRow>(
+    'SELECT * FROM becomuna_auth.list_record_conversations($1,$2,$3,$4)',
+    [...context, record.kind, record.id],
+  );
+}
+
 export function readThread(sql: Sql, context: ScopedContext) {
   return sql.query<PrivateThreadRow>(
     'SELECT * FROM becomuna_auth.read_private_thread($1,$2,$3)',

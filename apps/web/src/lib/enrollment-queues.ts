@@ -1,6 +1,9 @@
 export const enrollmentQueues = [
   'inquiries',
   'applications',
+  'waitlists',
+  'deferred',
+  'progress',
   'guardians',
   'course-changes',
   'health',
@@ -11,6 +14,9 @@ export const enrollmentQueueLabels: Readonly<Record<EnrollmentQueue, string>> =
   {
     inquiries: 'Inquiries',
     applications: 'Applications',
+    waitlists: 'Waitlists',
+    deferred: 'Deferred',
+    progress: 'From application to class',
     guardians: 'Guardians',
     'course-changes': 'Class changes',
     health: 'Health updates',

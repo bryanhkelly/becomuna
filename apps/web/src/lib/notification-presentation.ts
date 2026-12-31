@@ -154,6 +154,12 @@ export function notificationDestination(
       return custodyReleasePath(subject.itemId);
     case 'safety_alert_reply':
       return `/learning/support?${new URLSearchParams({ alert: subject.reportId }).toString()}`;
+    case 'class_seat_offered':
+      return `/register/${encodeURIComponent(subject.classId)}${
+        subject.family && learnerId
+          ? `?personId=${encodeURIComponent(learnerId)}`
+          : ''
+      }`;
     case 'admission_submitted':
     case 'admission_offer_responded':
       return `/enrollments?application=${encodeURIComponent(subject.applicationId)}`;
@@ -322,6 +328,7 @@ function presentedTitle(
     case 'report_card':
       return learnerName ? `${title} for ${learnerName}` : title;
     case 'learning_credential':
+    case 'class_seat_offered':
     case 'grade': {
       const whose = learnerName ? `${title} for ${learnerName}` : title;
       return context.title ? `${whose}: ${context.title}` : whose;
@@ -446,6 +453,14 @@ function notificationBody(
       return context.preview
         ? `${context.title ? `From ${context.title}: ` : ''}“${context.preview}”`
         : 'Someone reported a message. Review it and decide what to do.';
+    case 'class_seat_offered': {
+      const until = context.endsAt
+        ? ` until ${calendarStart(context.endsAt)}`
+        : ' for a short time';
+      return subject.family
+        ? `A seat${context.title ? ` in ${context.title}` : ''} is held for ${learner}${until}. Take it or let it go.`
+        : `A seat${context.title ? ` in ${context.title}` : ''} is held for you${until}. Take it or let it go.`;
+    }
     case 'admission_submitted':
       return `An application${toProgram} is ready for review.`;
     case 'admission_offer_responded':
@@ -635,6 +650,8 @@ function actionLabel(subject: NotificationSubject): string {
       return 'Open custody hold';
     case 'message_reported':
       return 'Review report';
+    case 'class_seat_offered':
+      return 'Open registration';
     case 'admission_submitted':
     case 'admission_offer_responded':
       return 'Review application';

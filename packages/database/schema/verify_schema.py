@@ -141,6 +141,8 @@ PRIVATE_EVIDENCE = {"learning_requirement_sections", "learning_requirement_place
     "academic_gpa_policies", "class_credit_values", "academic_standing_decisions",
     # Forward 0264 admission questions and references: restricted commands only.
     "admission_requirements", "admission_questions", "application_question_answers", "application_references",
+    # Forward 0291 an offer or enrollment put off: restricted commands only.
+    "enrollment_deferrals",
     # Forward 0238 family purchase retries: restricted commands only.
     "material_purchase_retry_keys",
 }
@@ -148,6 +150,9 @@ PRIVATE_EVIDENCE = {"learning_requirement_sections", "learning_requirement_place
 # policy, so no role reads it except through a function that bypasses the rule.
 FORCED_PRIVATE = {"communication_thread_records"}
 EXPECTED_TRIGGERS = {
+    # Forward 0291: no offer is accepted with open conditions, and enrolling ends a deferral.
+    ("admission_offers", "admission_offers_conditions_met"),
+    ("enrollments", "enrollments_close_deferral"),
     # Forward 0275: what a conversation is about never changes.
     ("communication_thread_records", "communication_thread_records_immutable"),
     # Forward 0256: muted notices arrive read, and reading a message reads its notice.

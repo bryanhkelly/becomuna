@@ -752,6 +752,106 @@ void test(
       const waived = await pathwayOf(eli);
       assert.equal(waived.complete, true);
       assert.match(waived.credentials[0]?.earnedOn ?? '', /^\d{4}/);
+
+      // -- The order of classes also holds for places staff give and hold ------
+      const gus = await person('Gus', 'Hale');
+      const hana = await person('Hana', 'Ito');
+      const plainReason = /earlier classes of this program first/;
+      const queue = (learner: Person) => {
+        as(learner);
+        return client.POST('/api/v1/waitlist-entries', {
+          body: {
+            personId: learner.personId,
+            classId: classes.teach,
+            creditMode: 'noncredit',
+            idempotencyKey: `${learner.personId}-waits`,
+          },
+        });
+      };
+      refused('waiting for it', await queue(gus), 422, plainReason);
+      await api.signIn('staff-a');
+      const byStaff = await client.POST('/api/v1/class-enrollments', {
+        body: {
+          personId: gus.personId,
+          classId: classes.teach,
+          creditMode: 'noncredit',
+          idempotencyKey: 'gus-by-staff',
+        },
+      });
+      refused('staff placing him', byStaff, 422, plainReason);
+      const leavePrepare = async (learner: Person) => {
+        as(learner);
+        ok(
+          'leave prepare',
+          await client.POST(
+            '/api/v1/class-enrollments/{classEnrollmentId}/withdrawal',
+            {
+              params: {
+                path: {
+                  classEnrollmentId:
+                    placements.get(`${learner.personId}:prepare`) ?? '',
+                },
+              },
+            },
+          ),
+        );
+      };
+      for (const learner of [gus, hana]) {
+        ok('joins prepare', await join(learner, 'prepare'));
+        ok('waits for teach', await queue(learner));
+      }
+      await leavePrepare(gus);
+      await api.signIn('staff-a');
+      const line = ok(
+        'line',
+        await client.GET('/api/v1/operations/{operationId}/class-waitlists', {
+          params: { path, query: { classId: classes.teach } },
+        }),
+      );
+      assert.deepEqual(
+        line.items.map((item) => [item.personId, item.waitsForEarlier]),
+        [
+          [gus.personId, true],
+          [hana.personId, false],
+        ],
+      );
+      // A seat goes to the first person who could take it.
+      const seat = ok(
+        'seat offer',
+        await client.POST('/api/v1/classes/{classId}/seat-offers', {
+          params: { path: { classId: classes.teach } },
+          body: { days: 3, idempotencyKey: 'teach-seat' },
+        }),
+      );
+      assert.equal(seat.personId, hana.personId);
+      const claim = () =>
+        client.POST('/api/v1/seat-reservations/{reservationId}/claim', {
+          params: { path: { reservationId: seat.reservationId } },
+          body: {
+            personId: hana.personId,
+            creditMode: 'noncredit',
+            idempotencyKey: 'hana-claims',
+          },
+        });
+      await leavePrepare(hana);
+      refused('claiming too soon', await claim(), 422, plainReason);
+      // Staff let her go ahead, and the seat held for her is still hers.
+      const earlier = (await pathwayOf(hana)).steps.find(
+        (step) => step.requirementId === prepare,
+      );
+      await api.signIn('staff-a');
+      ok(
+        'waive the earlier one',
+        await client.POST(
+          '/api/v1/learner-requirement-assignments/{assignmentId}/transitions',
+          {
+            params: { path: { assignmentId: earlier?.assignmentId ?? '' } },
+            body: { expectedState: 'assigned', nextState: 'waived' },
+          },
+        ),
+      );
+      as(hana);
+      ok('claims the held seat', await claim());
     } finally {
       await api.close();
     }

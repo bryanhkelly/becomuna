@@ -108,6 +108,35 @@ export function createPrivateMessagingService(database: Database) {
         };
       });
     },
+    /** The conversations about a record this person takes part in. */
+    recordConversations(credential: string, ref: MessageRecordRef) {
+      return withActor(database, credential, true, async (sql, principal) => {
+        const { rows } = await repository.recordConversations(
+          sql,
+          [principal.sessionId, principal.digest],
+          ref,
+        );
+        return {
+          items: rows.slice(0, 100).map((row) => ({
+            threadId: row.thread_id,
+            subject: row.subject,
+            peerName: row.peer_name,
+            startedAt: instant(row.started_at),
+            messageCount: row.message_count,
+            lastMessage:
+              row.last_body === null
+                ? null
+                : {
+                    authorName: row.last_author_name ?? '',
+                    own: row.last_is_own === true,
+                    body: row.last_body,
+                    sentAt: instant(row.last_message_at),
+                  },
+          })),
+          truncated: rows.length > 100,
+        };
+      });
+    },
     thread(credential: string, threadId: string) {
       return withActor(database, credential, true, async (sql, principal) => {
         const row = (

@@ -23,15 +23,15 @@ void test('independent reminder transactions continue after a failure without an
           calls.push(statement);
           if (statement.includes('issue_assignment_due_reminders'))
             return Promise.reject(new Error('unavailable'));
-          return Promise.resolve({ rows: [{ issued: 1 }] });
+          return Promise.resolve({ rows: [{ issued: 1, available: true }] });
         },
       });
     },
   } as unknown as Database;
   const result = await runReminderPass(database);
-  assert.equal(transactions, 6);
+  assert.equal(transactions, 7);
   assert.equal(result.failures.length, 1);
-  assert.equal(result.reminders, 3);
+  assert.equal(result.reminders, 4);
   assert.ok(
     calls.some((statement) =>
       statement.includes('issue_site_compliance_reminders'),
@@ -40,7 +40,7 @@ void test('independent reminder transactions continue after a failure without an
   await assert.rejects(runDispatchPass(database, { limit: 20 }), {
     message: 'Communications lanes failed: assignment reminders',
   });
-  assert.equal(transactions, 12);
+  assert.equal(transactions, 14);
 });
 void test('production reminders are provider-independent and development is opt-in', () => {
   const env = {

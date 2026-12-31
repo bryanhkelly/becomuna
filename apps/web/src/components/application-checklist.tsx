@@ -24,7 +24,7 @@ export function ApplicationChecklist({
   return (
     <Panel
       title="Steps to starting"
-      description="What is done, what the family still has to do, and what is with the school."
+      description="What is done, what is still to do, and what is with the school."
     >
       <QueryState
         state={queryView(query, 'Loading the steps.')}

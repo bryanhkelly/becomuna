@@ -27,6 +27,7 @@ import {
 } from '../../lib/person-record.js';
 import { recordPath } from '../../lib/record-routes.js';
 import { useScopedSdk } from '../../lib/use-scoped-sdk.js';
+import { EnrollmentDeferral } from '../enrollment-deferral.js';
 import { RecordLinks } from '../person-record-links.js';
 import { AssignmentActions } from '../program-requirements/assignment-actions.js';
 import {
@@ -164,12 +165,19 @@ export function PersonProgramEnrollment({
         </Panel>
         {manages ? (
           ['pending', 'active'].includes(enrollment.state) ? (
-            <EndEnrollment
-              enrollmentId={enrollmentId}
-              learner={learner}
-              programName={programName}
-              refresh={refresh}
-            />
+            <>
+              <EnrollmentDeferral
+                about={{ enrollmentId }}
+                name={learner}
+                refresh={refresh}
+              />
+              <EndEnrollment
+                enrollmentId={enrollmentId}
+                learner={learner}
+                programName={programName}
+                refresh={refresh}
+              />
+            </>
           ) : (
             <EnrollmentExit
               enrollmentId={enrollmentId}

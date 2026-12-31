@@ -472,6 +472,10 @@ const curriculumRefundRefusals: readonly (readonly [string, string])[] = [
 
 const programRefusals: readonly (readonly [string, string])[] = [
   [
+    'applications are closed',
+    'Applications for this program are closed. Contact the school if you still want to apply.',
+  ],
+  [
     'earlier program classes come first',
     'Register for the earlier classes of this program first, or finish them. Your program shows which ones.',
   ],
@@ -569,6 +573,25 @@ const programRefusals: readonly (readonly [string, string])[] = [
     'This reference was already answered or is no longer needed.',
   ],
   ['this request is closed', 'This request is closed.'],
+  ['deferral is not valid', 'Choose the date to return and write down why.'],
+  [
+    'return date must be later than today',
+    'Choose a return date after today, within three years.',
+  ],
+  [
+    'only a current offer can be deferred',
+    'This offer is no longer open, so it cannot be deferred.',
+  ],
+  [
+    'defer the enrollment instead',
+    'This person is already enrolled. Defer the enrollment instead.',
+  ],
+  ['seat offer is not valid', 'Hold a seat for 1 to 14 days.'],
+  [
+    'no seat can be offered',
+    'No seat is free, or nobody is waiting. Refresh the list.',
+  ],
+  ['choose up to three years', 'Choose a period of up to three years.'],
 ];
 
 const learningHoursRefusals: readonly (readonly [string, string])[] = [

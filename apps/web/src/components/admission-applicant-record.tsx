@@ -26,7 +26,7 @@ import { ApplicationReferences } from './application-references.js';
 import { ApplicationDetailsPanel } from './application-details.js';
 import { ApplicationDocuments } from './application-documents.js';
 import { ConfirmedCommand } from './command-confirmation.js';
-import { RecordMessageLink } from './messages/message-record.js';
+import { RecordConversations } from './messages/record-conversations.js';
 
 /** One application as its applicant or their representative sees it. */
 export function AdmissionApplicantRecord({
@@ -55,13 +55,6 @@ export function AdmissionApplicantRecord({
       <Stack>
         <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
         <Notice tone="info">{applicantNextStep(application)}</Notice>
-        <span>
-          <RecordMessageLink
-            record={{ kind: 'application', id: applicationId }}
-          >
-            Message admissions
-          </RecordMessageLink>
-        </span>
         <RecordFacts
           items={[
             {
@@ -155,6 +148,12 @@ export function AdmissionApplicantRecord({
           applicationState={application.state}
           staff={false}
           refresh={refresh}
+        />
+        <RecordConversations
+          record={{ kind: 'application', id: applicationId }}
+          title="Messages with admissions"
+          description="Questions and answers about this application."
+          subject={`Application to ${opportunity}`.slice(0, 120)}
         />
         <DisclosureSection
           title="History"

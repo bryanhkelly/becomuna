@@ -233,6 +233,8 @@ type PublicOffering = {
   startsAt: string | null;
   endsAt: string | null;
   registrationClosesAt: string | null;
+  /** Missing on a database without the admission-to-class migration. */
+  takesApplications?: boolean;
 };
 
 function projectRelease(release: StoredRelease) {
@@ -1285,6 +1287,7 @@ export function createProgramConfigurationService(database: Database) {
           startsAt: instant(offering.startsAt),
           endsAt: instant(offering.endsAt),
           registrationClosesAt: instant(offering.registrationClosesAt),
+          takesApplications: offering.takesApplications ?? false,
         })),
         settings: projectSettings({
           ...settings,
