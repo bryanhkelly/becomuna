@@ -1,5 +1,4 @@
 import { useAddressName } from '../lib/use-address-name.js';
-import { ClassLessonGuides } from '../components/lesson-content.js';
 import { InternalMessagesPanel } from '../components/internal-messages-panel.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { iterateCollection } from '@becomuna/sdk';
@@ -11,7 +10,12 @@ import { unwrap } from '../lib/api.js';
 import { classConnections } from '../lib/class-connections.js';
 import { MeetingLaunchButton } from '../components/meeting-launch-button.js';
 import { useReportLinks } from '../components/reporting-links.js';
-import { ClassGradebook } from '../components/class-gradebook.js';
+import {
+  ClassAssessmentsTab,
+  ClassGradebook,
+  ClassLessonGuides,
+  TeacherPeriodGrades,
+} from '../components/class-tab-panels.js';
 import {
   PublishedAssignmentEditor,
   RemovedWork,
@@ -22,7 +26,6 @@ import {
   staffSubmissionsKey,
 } from '../lib/class-grade-queries.js';
 import { OutstandingWork } from '../components/outstanding-work.js';
-import { TeacherPeriodGrades } from '../components/teacher-period-grades.js';
 import { StudyGroupsPanel } from '../components/study-groups-panel.js';
 import { ClassCalendarExport } from '../components/class-calendar-export.js';
 import {
@@ -33,7 +36,6 @@ import { ClassAnnouncementsPanel } from '../components/class-announcements-panel
 import { ClassCompletionPanel } from '../components/class-completion-panel.js';
 import { ClassRosterPanel } from '../components/class-roster-panel.js';
 import { PlannedAssignments } from '../components/class-planned-work.js';
-import { ClassAssessmentsTab } from '../components/class-assessments-tab.js';
 import { useDirectoryOrganization } from '../lib/directory-organization.js';
 import { usePersonPageOrganization } from '../lib/person-names.js';
 import { useOptionalSdkQuery, useSdkQuery } from '../lib/query.js';
@@ -281,6 +283,7 @@ export function StaffClassWorkspacePage() {
     'schedule',
     'roster',
     'announcements',
+    'lesson-guides',
     ...(canTeach
       ? ['messages', 'period-grades', 'study-groups', 'assignments']
       : []),

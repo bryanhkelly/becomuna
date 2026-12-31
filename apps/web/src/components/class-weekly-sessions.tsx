@@ -1,4 +1,10 @@
-import { CheckboxField, Notice, Panel, Stack } from '@becomuna/brentwood';
+import {
+  CheckboxField,
+  Notice,
+  Panel,
+  Stack,
+  Typography,
+} from '@becomuna/brentwood';
 import { useEffect, useRef } from 'react';
 import { apiHeaders, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
@@ -266,11 +272,11 @@ function LookedUpDates({
   return (
     <fieldset id={id} disabled={disabled}>
       <Stack>
-        <p role="status">
+        <Typography as="p" role="status">
           {data.items.length
             ? `${count} of ${data.items.length} dates will get a session.`
             : 'No date falls on those days.'}
-        </p>
+        </Typography>
         {data.items.map((item) => {
           const closed = item.clashes.some((clash) => clash.kind === 'closure');
           const notes = [
