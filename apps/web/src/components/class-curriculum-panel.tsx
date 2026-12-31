@@ -23,6 +23,7 @@ import { formatDateTime as dateTime } from '../lib/format.js';
 import { createApi, unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
 import { selectCurriculumActivity } from '../lib/learner-rules.js';
+import { useOpenedPosition } from '../lib/learning-position.js';
 import { apiHeaders } from '../lib/api.js';
 type Client = ReturnType<typeof createApi>;
 type Headers = ReturnType<typeof apiHeaders>;
@@ -334,6 +335,16 @@ export function CurriculumPanel({
 }) {
   const { client, headers } = useScopedSdk();
   const selected = selectCurriculumActivity(activities, requestedActivityId);
+  useOpenedPosition(classId, 'activity', selected?.activityId);
+  // On a phone the outline is above the activity, so an activity that was asked
+  // for is brought into view instead of being searched for.
+  const opened = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const panel = opened.current;
+    if (!requestedActivityId || !panel) return;
+    if (panel.getBoundingClientRect().top > window.innerHeight * 0.7)
+      panel.scrollIntoView({ block: 'center' });
+  }, [requestedActivityId]);
   const attempt = useSdkMutation<{ attemptNo: number; state: string }>();
   const [studyRevision, setStudyRevision] = useState(0);
   const [resourceError, setResourceError] = useState<string>();
@@ -449,62 +460,66 @@ export function CurriculumPanel({
       <aside className="rail-stack" aria-label="Selected activity">
         {selected ? (
           <>
-            <Panel
-              title={selected.title}
-              description={`${selected.kind} activity`}
-            >
-              <RecordFacts
-                columns={1}
-                items={[
-                  { label: 'Lesson', value: selected.lessonTitle },
-                  { label: 'Unit', value: selected.unitTitle },
-                  {
-                    label: 'Completion',
-                    value: selected.completedAt
-                      ? `Completed ${dateTime(selected.completedAt)}`
-                      : 'Incomplete',
-                  },
-                ]}
-              />
-              {details.length ? (
+            <div ref={opened}>
+              <Panel
+                title={selected.title}
+                description={`${selected.kind} activity`}
+              >
                 <RecordFacts
                   columns={1}
-                  items={details.map((item) => ({
-                    label: item.label,
-                    value: item.href ? (
-                      <a
-                        href={item.href}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        {item.value}
-                      </a>
-                    ) : (
-                      item.value
-                    ),
-                  }))}
+                  items={[
+                    { label: 'Lesson', value: selected.lessonTitle },
+                    { label: 'Unit', value: selected.unitTitle },
+                    {
+                      label: 'Completion',
+                      value: selected.completedAt
+                        ? `Completed ${dateTime(selected.completedAt)}`
+                        : 'Incomplete',
+                    },
+                  ]}
                 />
-              ) : null}
-              {resourceError ? (
-                <Notice tone="danger">{resourceError}</Notice>
-              ) : null}
-              {selected.assetIds.length ? (
-                <div className="action-row">
-                  {selected.assetIds.map((assetId) => (
-                    <Button
-                      key={assetId}
-                      type="button"
-                      variant="outline"
-                      onClick={() => openResource(selected.activityId, assetId)}
-                    >
-                      Open file
-                    </Button>
-                  ))}
-                </div>
-              ) : (
-                <p>No file is attached.</p>
-              )}
-            </Panel>
+                {details.length ? (
+                  <RecordFacts
+                    columns={1}
+                    items={details.map((item) => ({
+                      label: item.label,
+                      value: item.href ? (
+                        <a
+                          href={item.href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          {item.value}
+                        </a>
+                      ) : (
+                        item.value
+                      ),
+                    }))}
+                  />
+                ) : null}
+                {resourceError ? (
+                  <Notice tone="danger">{resourceError}</Notice>
+                ) : null}
+                {selected.assetIds.length ? (
+                  <div className="action-row">
+                    {selected.assetIds.map((assetId) => (
+                      <Button
+                        key={assetId}
+                        type="button"
+                        variant="outline"
+                        onClick={() =>
+                          openResource(selected.activityId, assetId)
+                        }
+                      >
+                        Open file
+                      </Button>
+                    ))}
+                  </div>
+                ) : (
+                  <p>No file is attached.</p>
+                )}
+              </Panel>
+            </div>
             <LessonNotes
               key={`${selected.lessonId}:${enrollmentId}`}
               classId={classId}

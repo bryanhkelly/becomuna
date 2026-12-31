@@ -1,14 +1,27 @@
-import type {
-  Collection,
-  LearningClass,
-  PersonalClassPlacement,
-} from './learner-data.js';
-import { formatDate } from './format.js';
+import type { MyLearningClass as LearningCard } from '@becomuna/brentwood/pages';
+import { formatDate, formatDateTimeRange } from './format.js';
+import type { Collection, LearningClass } from './learner-data.js';
+import {
+  classDates,
+  classToResume,
+  dueLine,
+  nextStep,
+  type MyLearning,
+} from './my-learning.js';
+import { deliveryLabels } from './program-detail.js';
 
 type Category = 'active' | 'completed' | 'other';
 type Tone = 'neutral' | 'info' | 'success' | 'attention';
 
-export type MyLearningRow = {
+export type MyLearningRow = Pick<
+  LearningCard,
+  | 'description'
+  | 'organization'
+  | 'next'
+  | 'resumeHref'
+  | 'progress'
+  | 'scheduledDate'
+> & {
   id: string;
   title: string;
   dates: string;
@@ -41,56 +54,86 @@ function status(state: string | undefined): MyLearningRow['status'] {
   }
 }
 
-/** Map the scoped SDK resource to the shared page's presentation contract.
- * Personal history only enriches already-authorized class IDs. Neither class
- * lifecycle nor dates imply an enrollment outcome. Repeated placements must
- * not be merged into an invented single outcome; a partial history is not
- * sufficient to determine whether a placement is unique.
- */
+const delivery = (mode: string) => deliveryLabels[mode] ?? mode;
+
+/** A learner's classes at every school, with where each one goes on. */
 export function projectMyLearning(
-  classes: Collection<LearningClass>,
-  placements?: Collection<PersonalClassPlacement>,
-): Collection<MyLearningRow> {
-  const states = new Map<string, string[]>();
-  if (placements?.complete) {
-    for (const row of placements.items) {
-      const existing = states.get(row.classId) ?? [];
-      existing.push(row.state);
-      states.set(row.classId, existing);
-    }
-  }
+  summary: Pick<MyLearning, 'classes' | 'work'>,
+): MyLearningRow[] {
+  return summary.classes.map((item) => {
+    const next = nextStep(item, summary.work);
+    const session = item.nextSession;
+    return {
+      id: item.classId,
+      title: item.title,
+      description: item.programTitle,
+      organization: item.organizationName,
+      dates: classDates(item),
+      delivery: delivery(item.deliveryMode),
+      status: status(item.state),
+      openAllowed: true,
+      href: '/learning/classes/' + encodeURIComponent(item.classId),
+      ...(next ? { next: next.title, resumeHref: next.href } : {}),
+      // A school can finish a class without every activity, so a finished one
+      // does not show what was left.
+      ...(item.activityCount && item.state !== 'completed'
+        ? {
+            progress: {
+              value: item.completedActivityCount,
+              max: item.activityCount,
+              description: `${item.completedActivityCount} of ${item.activityCount} ${item.activityCount === 1 ? 'activity' : 'activities'} completed`,
+            },
+          }
+        : {}),
+      ...(session
+        ? {
+            scheduledDate: `Meets ${formatDateTimeRange(session.startsAt, session.endsAt)}`,
+          }
+        : {}),
+    };
+  });
+}
+
+/** The one thing to press to go on, or undefined when nothing waits. */
+export function resumeCard(summary: Pick<MyLearning, 'classes' | 'work'>) {
+  const item = classToResume(summary);
+  const next = item && nextStep(item, summary.work);
+  const row = item && projectMyLearning({ ...summary, classes: [item] }).at(0);
+  if (!next || !row) return undefined;
+  // The next date is said here because the page lists work further down.
+  const due = summary.work.find((entry) => entry.dueAt && !entry.overdue);
   return {
-    complete: classes.complete,
-    items: classes.items.map((item) => {
-      const matches = states.get(item.id);
-      return {
-        id: item.id,
-        title: item.title,
-        dates: [
-          formatDate(item.startsAt),
-          item.endsAt ? formatDate(item.endsAt) : '',
-        ]
-          .filter(Boolean)
-          .join(' to '),
-        delivery: item.deliveryMode,
-        status: status(matches?.length === 1 ? matches[0] : undefined),
-        openAllowed: true,
-        href: '/learning/classes/' + encodeURIComponent(item.id),
-      };
-    }),
+    ...row,
+    next: next.title,
+    activityLabel: next.label,
+    activityDescription: next.place,
+    ...(due
+      ? { activityMeta: `Next due: ${due.title}. ${dueLine(due)}.` }
+      : {}),
+    ...(next.label === 'Start here' ? { resumeLabel: 'Start learning' } : {}),
   };
 }
 
-/** Group only the enrollment categories already established by the projection. */
-export function groupMyLearning(items: readonly MyLearningRow[]) {
-  return (
-    [
-      { category: 'active', title: 'In progress' },
-      { category: 'completed', title: 'Completed classes' },
-      { category: 'other', title: 'Other classes' },
-    ] as const
-  ).map((group) => ({
-    ...group,
-    items: items.filter((item) => item.status.category === group.category),
-  }));
+/** Classes someone acting for another person may open. Whose enrollment each
+ * one is, and how it ended, is not theirs to read here. */
+export function projectLearningClasses(
+  classes: Collection<LearningClass>,
+): Collection<MyLearningRow> {
+  return {
+    complete: classes.complete,
+    items: classes.items.map((item) => ({
+      id: item.id,
+      title: item.title,
+      dates: [
+        formatDate(item.startsAt),
+        item.endsAt ? formatDate(item.endsAt) : '',
+      ]
+        .filter(Boolean)
+        .join(' to '),
+      delivery: delivery(item.deliveryMode),
+      status: status(undefined),
+      openAllowed: true,
+      href: '/learning/classes/' + encodeURIComponent(item.id),
+    })),
+  };
 }

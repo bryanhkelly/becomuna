@@ -637,6 +637,19 @@ void test(
         (item) => item.title === 'Community Health Volunteer Certificate',
       );
       assert.equal(certificate?.status, 'current');
+      const learned = ok(
+        'my learning',
+        await client.GET('/api/v1/me/learning'),
+      );
+      assert.equal(learned.totals.awards, 1);
+      assert.equal(
+        learned.awards[0]?.title,
+        'Community Health Volunteer Certificate',
+      );
+      assert.deepEqual(
+        [learned.totals.completed, learned.totals.active],
+        [learned.totals.classes, 0],
+      );
       api.credentials.replace('');
       const checked = ok(
         'public check',

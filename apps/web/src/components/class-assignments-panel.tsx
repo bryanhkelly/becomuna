@@ -29,6 +29,10 @@ import type { Assignment, Submission } from '../lib/learner-data.js';
 import { putToStorage, unwrap } from '../lib/api.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { useSdkQuery } from '../lib/query.js';
+import {
+  useOpenedPosition,
+  useRememberPosition,
+} from '../lib/learning-position.js';
 import { formatDateTime as dateTime } from '../lib/format.js';
 import { messageOf } from '../lib/error-message.js';
 import { fileLabel } from '../lib/file-label.js';
@@ -132,6 +136,7 @@ function AssignmentSubmission({
   refresh: () => Promise<void>;
 }) {
   const { client, headers, scopeKey, session } = useScopedSdk();
+  const remember = useRememberPosition(classId, 'assignment');
   const rubrics = useLearnerRubrics(
     classId,
     session?.context.representedPersonId ?? '',
@@ -373,6 +378,7 @@ function AssignmentSubmission({
               <Textarea
                 value={response}
                 onChange={(event) => setResponse(event.target.value)}
+                onFocus={() => remember(assignment.assignmentId)}
                 disabled={mutation.pending}
               />
             </Field>
@@ -469,6 +475,11 @@ export function AssignmentsPanel({
   const visible = data.data?.assignments.filter(
     (item) =>
       !requestedAssignmentId || item.assignmentId === requestedAssignmentId,
+  );
+  useOpenedPosition(
+    classId,
+    'assignment',
+    requestedAssignmentId ? visible?.at(0)?.assignmentId : undefined,
   );
   return (
     <CollectionState

@@ -2,9 +2,13 @@ import { useAddressNames } from '../lib/use-address-name.js';
 import { Button, Inline, Link, PageSection } from '@becomuna/brentwood';
 import { MyLearningPage as BrentwoodMyLearningPage } from '@becomuna/brentwood/pages';
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
-import { LearnerDailyAgenda } from '../components/learner-daily-agenda.js';
+import {
+  MyLearningOverview,
+  OverdueNotice,
+} from '../components/my-learning-overview.js';
 import { ProgramProgress } from '../components/program-requirements/program-progress.js';
 import { LearnerRecordsSection } from '../components/learner-records-section.js';
+import { resumeCard } from '../lib/my-learning-presentation.js';
 import { useMyLearningClasses } from '../lib/my-learning-queries.js';
 import { queryFailure } from '../lib/collection-view.js';
 import { useUrlChoice } from '../lib/url-state.js';
@@ -25,10 +29,12 @@ export function MyLearningPage() {
   const failure = queryFailure(learning);
   const navigate = useNavigate();
   const items = learning.data?.items ?? [];
+  const summary = learning.data?.summary;
+  const resume = summary && resumeCard(summary);
   useAddressNames(learning.data?.items);
   const destination = (item: (typeof items)[number]) =>
     item.status.category === 'active'
-      ? `${item.href}?view=curriculum`
+      ? (item.resumeHref ?? `${item.href}?view=curriculum`)
       : item.href;
 
   return (
@@ -43,7 +49,13 @@ export function MyLearningPage() {
           Refresh
         </Button>
       }
-      overview={<LearnerDailyAgenda />}
+      {...(resume ? { resume } : {})}
+      {...(summary
+        ? {
+            relatedNavigation: <OverdueNotice summary={summary} />,
+            overview: <MyLearningOverview summary={summary} />,
+          }
+        : {})}
       sections={[
         {
           id: 'programs',

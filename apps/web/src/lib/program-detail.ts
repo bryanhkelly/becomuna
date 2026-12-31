@@ -28,7 +28,7 @@ export interface ProgramClass {
 
 const DAY = 86_400_000;
 
-const deliveryLabels: Record<string, string> = {
+export const deliveryLabels: Record<string, string> = {
   onsite: 'In person',
   online_live: 'Online, live',
   self_paced: 'Self-paced',
