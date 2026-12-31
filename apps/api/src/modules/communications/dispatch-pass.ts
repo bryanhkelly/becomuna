@@ -122,24 +122,23 @@ export async function runReminderPass(
         }),
       ),
     );
-  counts.push(
-    await attempt('unclaimed seats', () =>
-      database.run({ readOnly: false }, async (sql) => {
-        if (
-          !(await hasDatabaseFunction(
-            sql,
-            'becomuna_auth.pass_on_unclaimed_seats(integer)',
-          ))
-        )
-          return 0;
-        const result = await sql.query<{ issued: number }>(
-          'SELECT becomuna_auth.pass_on_unclaimed_seats($1) AS issued',
-          [calendarReminderBatch],
-        );
-        return result.rows[0]?.issued ?? 0;
-      }),
-    ),
-  );
+  // Jobs of newer migrations, skipped until the database has them.
+  for (const [lane, job] of [
+    ['unclaimed seats', 'becomuna_auth.pass_on_unclaimed_seats'],
+    ['inquiry emails', 'becomuna_auth.issue_inquiry_emails'],
+  ] as const)
+    counts.push(
+      await attempt(lane, () =>
+        database.run({ readOnly: false }, async (sql) => {
+          if (!(await hasDatabaseFunction(sql, `${job}(integer)`))) return 0;
+          const result = await sql.query<{ issued: number }>(
+            `SELECT ${job}($1) AS issued`,
+            [calendarReminderBatch],
+          );
+          return result.rows[0]?.issued ?? 0;
+        }),
+      ),
+    );
   return {
     safeguardingOverdue,
     careOverdue,

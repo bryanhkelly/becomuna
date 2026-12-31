@@ -4,6 +4,7 @@ import { calendarFileDocument } from '../src/foundation/calendar-file.js';
 import { urlForLog } from '../src/app.js';
 import {
   guestEmail,
+  inquiryEmail,
   referenceEmail,
   type GuestEmailContent,
 } from '../src/modules/communications/guest-invitation-dispatch.js';
@@ -108,4 +109,43 @@ void test('the log never keeps an invitation token', () => {
     urlForLog(`/api/v1/public/event-invitations/${token}/response`),
     '/api/v1/public/event-invitations/[redacted]/response',
   );
+});
+
+void test('someone who signed up themselves is not told they were invited', () => {
+  const email = guestEmail(
+    'invitation',
+    { ...content, registered: true },
+    0,
+    token,
+    origin,
+  );
+  assert.equal(email.subject, 'You signed up: Open house');
+  assert.match(email.text, /^You signed up for Open house, by Harbor School\./);
+  assert.doesNotMatch(email.text, /invited you/);
+});
+
+void test('news about a program says when places close in the time zone of the school, and how to stop', () => {
+  const program = {
+    programId: 'F9700000-0000-4000-8000-000000000002',
+    programTitle: 'Community Health',
+    organizationName: 'Harbor School',
+    timezone: 'America/New_York',
+    closesAt: '2027-01-16T00:30:00Z',
+    startsAt: '2027-01-18T15:00:00Z',
+    keepInformed: true,
+  };
+  const closing = inquiryEmail('program_closing', program, token, origin);
+  assert.equal(closing.subject, 'Places close soon: Community Health');
+  assert.match(closing.text, /closes on Friday, January 15, 2027 at 7:30\sPM/);
+  assert.ok(closing.text.includes(`${origin}/unsubscribe/programs/${token}`));
+  assert.ok(
+    closing.text.includes(`${origin}/public/programs/${program.programId}`),
+  );
+  const opened = inquiryEmail(
+    'program_opened',
+    { ...program, closesAt: null },
+    token,
+    origin,
+  );
+  assert.doesNotMatch(opened.text, /closes/);
 });

@@ -125,6 +125,13 @@ const gradedWorkRefusals: [string, string][] = [
 ];
 
 const guestRefusals: readonly (readonly [string, string])[] = [
+  [
+    'inquiry is incomplete',
+    'Enter your name and a complete email address, and write a question or ask to be emailed.',
+  ],
+  ['too many inquiries', 'Too many messages arrived at once. Try again later.'],
+  ['event sign-up limit reached', 'This event is full.'],
+  ['the day to follow up has passed', 'Choose today or a later day.'],
   ['guest email address is not valid', 'Enter a complete email address.'],
   [
     'guest email address is the organizer',

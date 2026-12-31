@@ -153,6 +153,8 @@ PRIVATE_EVIDENCE = {"learner_class_positions", "class_session_patterns", "learni
     "file_upload_names",
     # Forward 0302 following up with learners and lesson plans: restricted commands only.
     "class_follow_ups", "class_learning_adjustments", "lesson_plans", "class_session_lesson_plans",
+    # Forward 0303 people who ask about a program and where they came from: restricted commands only.
+    "prospect_inquiries", "prospect_follow_ups", "program_page_visits", "program_arrivals",
     # Forward 0238 family purchase retries: restricted commands only.
     "material_purchase_retry_keys",
 }
@@ -160,6 +162,9 @@ PRIVATE_EVIDENCE = {"learner_class_positions", "class_session_patterns", "learni
 # policy, so no role reads it except through a function that bypasses the rule.
 FORCED_PRIVATE = {"communication_thread_records"}
 EXPECTED_TRIGGERS = {
+    # Forward 0303: enrollment staff hear that someone asked.
+    ("prospect_inquiries", "prospect_inquiries_notify"),
+    ("website_form_submissions", "website_form_submissions_notify"),
     # Forward 0302: a learner's extra days reach assignments published, given or moved later.
     ("assignment_recipients", "assignment_recipients_extra_days"),
     ("assignment_revisions", "assignment_revisions_extra_days"),
@@ -843,6 +848,8 @@ WHERE extname = 'btree_gist';
         # decided about a mark.
         signature("on session_attendance participant_id where not is_current"),
         signature("on verified_learning_time attendance_id where is_current"),
+        # Forward 0303 finds a person by the address they verified.
+        signature("on person_contacts lower(btrim(value)) where kind = 'email' and verified_at is not null"),
     }
     got_scheduling = {signature(definition) for definition in scheduling_indexes}
     if got_scheduling != expected_scheduling:
