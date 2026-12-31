@@ -15,7 +15,9 @@ import {
   downloadCalendar,
 } from '../lib/calendar-download.js';
 import { seriesLabel } from '../lib/calendar-series.js';
-import { formatDateTime } from '../lib/format.js';
+import { timeThere } from '../lib/calendar-span.js';
+import { timeZoneLabel } from '../lib/calendar-time.js';
+import { formatDateTime, viewerTimeZone } from '../lib/format.js';
 import { commandState, queryView } from '../lib/page-state.js';
 import { organizationRecordLink } from '../lib/person-record-links.js';
 import { appointmentRelationKinds } from '../lib/personal-calendar.js';
@@ -43,6 +45,13 @@ function dialogState(
   return state.kind === 'failed' && mutation.error instanceof Error
     ? { kind: 'failed' as const, detail: mutation.error.message }
     : state;
+}
+
+/** A moment on the reader's clock, with the organizer's when it differs. */
+function onBothClocks(instant: string, timeZone: string) {
+  const there = timeThere(instant, instant, timeZone);
+  const here = formatDateTime(instant, { dateStyle: 'full' });
+  return there ? `${here} (${there})` : here;
 }
 
 export function PersonalCalendarEventPage() {
@@ -81,16 +90,11 @@ export function PersonalCalendarEventPage() {
                   }
                 : {}),
               startsAt: event.startsAt,
-              startsLabel: formatDateTime(event.startsAt, {
-                timeZone: event.timezone,
-                dateStyle: 'full',
-              }),
+              startsLabel: onBothClocks(event.startsAt, event.timezone),
               endsAt: event.endsAt,
-              endsLabel: formatDateTime(event.endsAt, {
-                timeZone: event.timezone,
-                dateStyle: 'full',
-              }),
-              timezone: event.timezone,
+              endsLabel: onBothClocks(event.endsAt, event.timezone),
+              // The edit form reads the reader's own clock.
+              timezone: timeZoneLabel(viewerTimeZone()),
               ...(series.data
                 ? { repeatsLabel: seriesLabel(series.data) }
                 : {}),
@@ -117,9 +121,7 @@ export function PersonalCalendarEventPage() {
                 ...(participant.respondedAt
                   ? {
                       respondedAt: participant.respondedAt,
-                      respondedLabel: formatDateTime(participant.respondedAt, {
-                        timeZone: event.timezone,
-                      }),
+                      respondedLabel: formatDateTime(participant.respondedAt),
                     }
                   : {}),
               })),

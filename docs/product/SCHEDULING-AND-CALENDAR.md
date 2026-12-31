@@ -50,6 +50,7 @@ Every time is stored as a moment. The question is whose clock turns it into a da
 
 - When an event's clock differs from the reader's at that time, the screen shows the reader's time and then the time there, such as "8:00 PM – 10:00 PM" and "6:00 PM – 8:00 PM Denver time". The day is named when it differs. Two zones showing the same clock that day count as the same.
 - A date with no time, such as a birth date or the first day of a term, never shifts.
+- A closed day is the day where it was declared, whatever zone the reader is in.
 - A time with no place named is on the reader's own clock. A form that takes another place's time says so.
 - Repeating appointments and classes on consecutive days keep their clock time when daylight saving begins or ends, so the time between two of them can be 23 or 25 hours.
 - A clock time that is skipped in spring is read as if the clocks had not changed yet, one hour later. A clock time that comes twice in autumn is the second one. Screens and the database agree on both.
