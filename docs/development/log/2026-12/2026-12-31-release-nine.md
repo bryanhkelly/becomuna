@@ -10,7 +10,8 @@ Migrations 0313 to 0315 and their application code, integrated on one revision. 
 
 ## Verification
 
-- Typecheck, contract, SDK, schema, migration, architecture, documentation and Brentwood checks pass on the integrated revision.
+- Typecheck, contract, SDK, schema, migration, architecture, documentation and Brentwood checks pass on the integrated revision, as do every database scenario, the unit tests, the migration, PDF, renderer and release checks, and the production build.
+- API integration suite in three parts, 227 tests. One journey failed and was corrected: its program asked people to apply first, which the new rule holds them to, and community classes take open registration. A certificate that is published now reaches earlier finishers by itself, so issuing one by hand is tested for the case that remains, a replacement for one taken back.
 
 ## Remaining work
 

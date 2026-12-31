@@ -34,7 +34,7 @@ import {
 import { useSession } from '../lib/session.js';
 import { useEnrollmentApplicants } from '../lib/use-enrollment-applicants.js';
 import { meetingFacts } from '../lib/class-meetings.js';
-import { codeLabel, formatDateTime } from '../lib/format.js';
+import { formatDateTime } from '../lib/format.js';
 import { entryWaits, useProgramAccess } from '../lib/program-access.js';
 import { ProgramEntryNotice } from '../components/program-entry-notice.js';
 import {
