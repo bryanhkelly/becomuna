@@ -655,7 +655,21 @@
       "note": "Commands and projections under the application role; rolls back."
     },
     {
+      "path": "packages/database/schema/scenarios/class_curriculum_order.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Commands and projections under the application role; rolls back."
+    },
+    {
       "path": "packages/database/schema/scenarios/curriculum_plan_content_kinds.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Commands and projections under the application role; rolls back."
+    },
+    {
+      "path": "packages/database/schema/scenarios/curriculum_plan_discard.sql",
       "layer": "database_function",
       "disposition": "keep",
       "dependents": [],

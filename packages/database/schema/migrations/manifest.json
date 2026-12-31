@@ -2798,6 +2798,27 @@
       "releaseFirst": true,
       "appliedMessage": "applied 0274-record-search-more-kinds and recorded its artifact checksum",
       "skippedMessage": "skipped 0274-record-search-more-kinds; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0275-curriculum-import-discard",
+      "sql": "0275-curriculum-import-discard.sql",
+      "modelSha256": "cd2bb8c2b65f4805a62de1384f2c8615465188aea55b5e991e61a98fc2ca5e6f",
+      "schemaSha256": "6e8ecb6257be7c211c18a5e1bd74aec311e4160bdcb1c95fddc18a27a06cbcac",
+      "artifact": "../forward/0275-curriculum-import-discard.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0275-curriculum-import-discard and recorded its artifact checksum",
+      "skippedMessage": "skipped 0275-curriculum-import-discard; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0276-class-curriculum-order",
+      "sql": "0276-class-curriculum-order.sql",
+      "modelSha256": "cd2bb8c2b65f4805a62de1384f2c8615465188aea55b5e991e61a98fc2ca5e6f",
+      "schemaSha256": "fe1820f6e20bde829ae02189ed06a171ad6028f135670538c18b8176458e2e7f",
+      "artifact": "../forward/0276-class-curriculum-order.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0276-class-curriculum-order and recorded its artifact checksum",
+      "skippedMessage": "skipped 0276-class-curriculum-order; recorded checksum matches the forward artifact"
     }
   ]
 }

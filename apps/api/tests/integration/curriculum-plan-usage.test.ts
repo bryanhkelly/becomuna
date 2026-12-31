@@ -179,7 +179,33 @@ void test(
       assert.equal(hopeless.response.status, 422);
       assert.match(hopeless.error?.message ?? '', /m1-l1-reading is required/);
 
-      // The same package key is still free for the corrected plan.
+      // A mistake found after importing is corrected by discarding the import.
+      const discard = (id: string) =>
+        client.POST('/api/v1/curriculum/plan-imports/{importId}/discard', {
+          headers,
+          params: { path: { importId: id } },
+          body: { operationId },
+        });
+      const mistaken = await uploadJson({ ...plan, title: 'Wrong title' });
+      const first = await importPlan(mistaken);
+      const firstId = first.data?.importId ?? '';
+      assert.equal(
+        (await importPlan(await upload(planBytes, 'application/json'))).response
+          .status,
+        409,
+      );
+      assert.deepEqual((await discard(firstId)).data, {
+        importId: firstId,
+        replayed: false,
+      });
+      assert.equal((await discard(firstId)).data?.replayed, true);
+      // The very same file can be imported again, as a new import.
+      const again = await importPlan(mistaken);
+      assert.equal(again.data?.replayed, false, JSON.stringify(again.error));
+      assert.notEqual(again.data?.importId, firstId);
+      assert.ok((await discard(again.data?.importId ?? '')).data);
+
+      // The same package key is free for the corrected plan.
       const planFile = await upload(planBytes, 'application/json');
       const imported = await importPlan(planFile);
       assert.ok(imported.data, JSON.stringify(imported.error));
@@ -291,6 +317,9 @@ void test(
         },
       });
       assert.ok(published.data, JSON.stringify(published.error));
+      const late = await discard(importId);
+      assert.equal(late.response.status, 422);
+      assert.match(late.error?.message ?? '', /was published/);
 
       // Use it: a program, a class that adopts the course, and a learner.
       const { deploymentId } = await offerProgram(api, {
@@ -336,12 +365,7 @@ void test(
           { params: { path: { classId } } },
         );
         assert.ok(read.data, JSON.stringify(read.error));
-        // Listed by id; the learner page puts them in lesson order.
-        return read.data.items.toSorted(
-          (a, b) =>
-            a.lessonPosition - b.lessonPosition ||
-            a.activityPosition - b.activityPosition,
-        );
+        return read.data.items;
       };
       const activities = await listed();
       assert.deepEqual(

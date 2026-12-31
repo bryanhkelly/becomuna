@@ -13450,7 +13450,7 @@ export interface paths {
         put?: never;
         /**
          * Import a curriculum plan as private course drafts
-         * @description Reads an activated curriculum-plan/v1 JSON upload whose instruction rights are granted, validates all of it, and creates its courses, units, lessons and activities as drafts in one transaction, with any activity instructions and teacher guides the plan holds. A plan is refused when content it requires could never be loaded. Importing the same file again returns the original import; a different plan with the same package key is a conflict. First revision only. An imported course can be published once it is ready and its content is reviewed.
+         * @description Reads an activated curriculum-plan/v1 JSON upload whose instruction rights are granted, validates all of it, and creates its courses, units, lessons and activities as drafts in one transaction, with any activity instructions and teacher guides the plan holds. A plan is refused when content it requires could never be loaded. Importing the same file again returns the original import; a different plan with the same package key is a conflict until the earlier import is discarded. First revision only. An imported course can be published once it is ready and its content is reviewed.
          */
         post: operations["importCurriculumPlan"];
         delete?: never;
@@ -13473,6 +13473,26 @@ export interface paths {
         get: operations["getCurriculumPlanImport"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/curriculum/plan-imports/{importId}/discard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Discard an imported curriculum plan that is still a draft
+         * @description Deletes the draft courses of an import, with any changes made to them, and frees its package key so a corrected plan can be imported. Refused once any course of the import was published, or while anything else uses one of its drafts. The import record, uploaded files and their rights are kept. Discarding it again changes nothing.
+         */
+        post: operations["discardCurriculumPlanImport"];
         delete?: never;
         options?: never;
         head?: never;
@@ -150269,6 +150289,167 @@ export interface operations {
             };
             /** @description Default Response */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    discardCurriculumPlanImport: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                importId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    operationId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        importId: string;
+                        replayed: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

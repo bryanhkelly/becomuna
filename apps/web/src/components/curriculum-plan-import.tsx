@@ -23,6 +23,7 @@ import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { CurriculumAssetUpload } from './curriculum-asset-upload.js';
 import {
   ContentLoader,
+  DiscardImport,
   ImportedPlanSummary,
 } from './curriculum-imported-plan.js';
 import { CourseReleases } from './curriculum-course-release.js';
@@ -35,6 +36,7 @@ export function CurriculumPlanImport() {
   const [confirmed, setConfirmed] = useState(false);
   const [selected, setSelected] = useState('');
   const command = useSdkMutation<{ importId: string; replayed: boolean }>();
+  const discard = useSdkMutation<string>();
   const imports = useSdkQuery(
     `${scopeKey}:curriculum-plan-imports:${operationId}`,
     async (signal) =>
@@ -59,6 +61,7 @@ export function CurriculumPlanImport() {
           setAssetId(activated);
           setConfirmed(false);
           command.reset();
+          discard.reset();
         }}
       />
       {assetId ? (
@@ -102,6 +105,15 @@ export function CurriculumPlanImport() {
             : undefined
         }
       />
+      <MutationNotice
+        error={discard.error}
+        refreshError={discard.refreshError}
+        accepted={
+          discard.accepted
+            ? `${discard.result} was discarded. You can import a corrected plan.`
+            : undefined
+        }
+      />
       {view.kind === 'error' ? (
         <Notice tone="danger">
           {view.message}{' '}
@@ -141,6 +153,32 @@ export function CurriculumPlanImport() {
           key={open}
           importId={open}
           onLoaded={() => imports.refetch()}
+          discarding={discard.pending}
+          onDiscard={(title) =>
+            void discard.execute(
+              async () => {
+                unwrap(
+                  await client.POST(
+                    '/api/v1/curriculum/plan-imports/{importId}/discard',
+                    {
+                      headers: organizationHeaders,
+                      params: { path: { importId: open } },
+                      body: { operationId },
+                    },
+                  ),
+                );
+                return title;
+              },
+              {
+                intent: open,
+                onAccepted: () => {
+                  setSelected('');
+                  command.reset();
+                },
+                refresh: [imports.refetch],
+              },
+            )
+          }
         />
       ) : null}
     </Stack>
@@ -150,9 +188,13 @@ export function CurriculumPlanImport() {
 function ImportedPlan({
   importId,
   onLoaded,
+  discarding,
+  onDiscard,
 }: {
   importId: string;
   onLoaded: () => Promise<void>;
+  discarding: boolean;
+  onDiscard: (title: string) => void;
 }) {
   const { client, organizationHeaders, operationId, scopeKey } = useScopedSdk();
   const [step, setStep] = useState('');
@@ -304,6 +346,11 @@ function ImportedPlan({
         error={release.error}
         refreshError={release.refreshError}
         accepted={release.accepted ? release.result : undefined}
+      />
+      <DiscardImport
+        plan={data}
+        pending={discarding || command.pending || release.pending}
+        onDiscard={() => onDiscard(data.title)}
       />
     </Stack>
   );

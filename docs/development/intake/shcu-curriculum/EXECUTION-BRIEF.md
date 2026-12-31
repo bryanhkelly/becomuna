@@ -56,7 +56,7 @@ A file is at most 100 MiB. An upload batch is at most 20 files and 200 MiB; the 
 
 ## Rules that are easy to get wrong
 
-1. **The import cannot be corrected in place.** Uploading a changed plan under the same package key is a conflict. Finish the plan before anyone uploads it. For a trial, use a package key that starts with `example-`.
+1. **An import is corrected by discarding it.** Until one of its courses is published, a person can discard the import and upload the corrected plan under the same package key; content is then loaded again. After that, a published course cannot change. For a trial, use a package key that starts with `example-`.
 2. **Every lesson needs an activity**, although the schema lets you omit them. The importer refuses the whole plan otherwise.
 3. **Place every asset in an activity that can hold it.** The importer refuses a plan whose required content could never load.
 4. **To link to a web page or video, add an activity whose `instructions` are only its `https://` address.** Learners see it as a link. An address inside a sentence stays plain text. Use kind `other` and no assets, as the example does.
@@ -132,7 +132,7 @@ The person needs the registrar role for the whole organization. An administrator
 2. Load the content files in the batches the checker printed.
 3. Open each file, follow its links, then approve and publish the course.
 
-Try `example-air-quality` first, preferably outside production, because an import cannot be replaced.
+Try `example-air-quality` first, preferably outside production, because a published course cannot be deleted.
 
 ## Dependencies
 

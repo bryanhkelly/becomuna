@@ -73,6 +73,11 @@ export const contentStates = {
   placement_missing: { label: 'Missing from a lesson', tone: 'attention' },
 } as const;
 
+/** An import can be taken back until one of its courses leaves draft. */
+export function canDiscard(plan: CurriculumPlanImport) {
+  return plan.courses.every((course) => course.state === 'draft');
+}
+
 export type ImportedCourse = CurriculumPlanImport['courses'][number];
 type Blocker = ImportedCourse['release']['blockers'][number];
 
@@ -185,9 +190,12 @@ export async function importCurriculumPlan(
       }),
     );
   } catch (error) {
-    if (error instanceof ApiRequestError && error.body?.code === 'conflict') {
+    if (
+      error instanceof ApiRequestError &&
+      ['conflict', 'conflict_revision'].includes(error.body?.code ?? '')
+    ) {
       throw new Error(
-        'A plan with this package key is already imported. Open it below, or give the new plan its own package key.',
+        'A plan with this package key is already imported. To correct it, open it below and discard it, then create the drafts again. Or give the new plan its own package key.',
       );
     }
     throw error;

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { Database } from '../../foundation/database.js';
 import { withCommandAttributionBoundary } from '../../foundation/context.js';
@@ -419,6 +420,25 @@ export function createCurriculumCommandService(
         decision: reviewed.decision,
       };
     },
+    async discard(credential: string, input: unknown) {
+      const body = readRequest.parse(input);
+      const discarded = await withCommandAttributionBoundary(
+        database,
+        credential,
+        false,
+        async (sql, principal) =>
+          requireVisibleResult(
+            (
+              await repository.discardCurriculumPlanImport(sql, {
+                sessionId: principal.sessionId,
+                digest: principal.digest,
+                ...body,
+              })
+            ).rows,
+          ),
+      );
+      return { importId: discarded.import_id, replayed: discarded.replayed };
+    },
     async scaffold(credential: string, input: unknown) {
       const body = request.parse(input);
       const prepared = await checked('The plan', () =>
@@ -461,11 +481,8 @@ export function createCurriculumCommandService(
                 await repository.scaffoldCurriculumPlan(sql, {
                   ...command,
                   operationId: body.operationId,
-                  importId: deterministicId([
-                    'curriculum-plan-import',
-                    prepared.sourceAssetId,
-                    prepared.sourceDigest,
-                  ]),
+                  // Used only for a new import; a replay returns the first.
+                  importId: randomUUID(),
                   rightsGrantId: body.rightsGrantId,
                   ...prepared,
                 })

@@ -85,6 +85,8 @@ SCENARIOS = [
     ROOT / "schema" / "scenarios" / "curriculum_plan_import.sql",
     ROOT / "schema" / "scenarios" / "curriculum_plan_release.sql",
     ROOT / "schema" / "scenarios" / "curriculum_plan_content_kinds.sql",
+    ROOT / "schema" / "scenarios" / "curriculum_plan_discard.sql",
+    ROOT / "schema" / "scenarios" / "class_curriculum_order.sql",
     ROOT / "schema" / "scenarios" / "organization_event_registration.sql",
     ROOT / "schema" / "scenarios" / "ai_job_execution_durability.sql",
     ROOT / "schema" / "scenarios" / "launch_foundation.sql",

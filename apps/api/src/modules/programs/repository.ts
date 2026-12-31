@@ -1854,6 +1854,16 @@ export function readCurriculumPlanRelease(
   );
 }
 
+export function discardCurriculumPlanImport(
+  sql: Sql,
+  input: Command & { operationId: string; importId: string },
+) {
+  return sql.query<{ import_id: string; replayed: boolean }>(
+    'SELECT import_id, replayed FROM becomuna_auth.discard_curriculum_plan_import($1,$2,$3,$4)',
+    [input.sessionId, input.digest, input.operationId, input.importId],
+  );
+}
+
 export function reviewCurriculumPlanCourse(
   sql: Sql,
   input: Command & {

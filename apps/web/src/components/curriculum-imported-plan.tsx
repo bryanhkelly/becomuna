@@ -1,4 +1,5 @@
 import {
+  ActionDialog,
   Button,
   CheckboxField,
   DirectoryTable,
@@ -14,6 +15,7 @@ import {
 } from '@becomuna/brentwood';
 import { useState } from 'react';
 import {
+  canDiscard,
   contentAccept,
   contentFileDescription,
   contentBatchMaximumFiles,
@@ -29,6 +31,49 @@ const deliveryModes: Record<string, string> = {
   facilitated: 'Facilitated',
 };
 const contentPage = 50;
+
+/** Take back an import that has a mistake, while all of it is a draft. */
+export function DiscardImport({
+  plan,
+  pending,
+  onDiscard,
+}: {
+  plan: PlanImport;
+  pending: boolean;
+  onDiscard: () => void;
+}) {
+  const [asking, setAsking] = useState(false);
+  if (!canDiscard(plan)) return null;
+  return (
+    <>
+      <p>
+        Found a mistake in the plan? Discard this import, then upload the
+        corrected plan with the same package key.
+      </p>
+      <Button
+        type="button"
+        variant="outline"
+        disabled={pending}
+        onClick={() => setAsking(true)}
+      >
+        Discard import
+      </Button>
+      <ActionDialog
+        open={asking}
+        title={`Discard ${plan.title}?`}
+        description="This deletes its draft courses and any changes made to them. It cannot be undone. Your uploaded files are kept, but you will need to load content again after importing the corrected plan."
+        confirmLabel="Discard import"
+        destructive
+        pending={pending}
+        onConfirm={() => {
+          setAsking(false);
+          onDiscard();
+        }}
+        onClose={() => setAsking(false)}
+      />
+    </>
+  );
+}
 
 /** The courses an import created and the state of everything it planned. */
 export function ImportedPlanSummary({

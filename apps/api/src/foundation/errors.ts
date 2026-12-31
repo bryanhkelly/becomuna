@@ -75,6 +75,16 @@ export function translateDatabaseError(error: unknown): ApiError {
 }
 
 /** Refusals an organizer can act on when inviting by email address. */
+const curriculumImportRefusals: [string, string][] = [
+  [
+    'a course of this import was published',
+    'A course from this plan was published, so the import can no longer be discarded.',
+  ],
+  [
+    'a draft of this import is used elsewhere',
+    'Something else uses a draft from this plan, so the import cannot be discarded.',
+  ],
+];
 const gradedWorkRefusals: [string, string][] = [
   [
     'the rubric sets the points of this work',
@@ -701,6 +711,7 @@ function translateKnownDatabaseError(error: unknown): ApiError {
     }
     const completionRefusal = [
       ...completionRefusals,
+      ...curriculumImportRefusals,
       ...learningHoursRefusals,
       ...officialRecordRefusals,
       ...programRefusals,

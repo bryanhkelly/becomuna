@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { installTestDom } from './dom.js';
 import {
   ContentLoader,
+  DiscardImport,
   ImportedPlanSummary,
 } from '../src/components/curriculum-imported-plan.js';
 import { CourseReleases } from '../src/components/curriculum-course-release.js';
@@ -16,13 +17,20 @@ import {
 } from '../src/lib/curriculum-plan-import.js';
 
 const dom = installTestDom();
+const dialogPrototype = dom.window.HTMLDialogElement.prototype;
+dialogPrototype.showModal = function showModal(this: HTMLDialogElement) {
+  this.setAttribute('open', '');
+};
+dialogPrototype.close = function close(this: HTMLDialogElement) {
+  this.removeAttribute('open');
+};
 // jsdom has no layout; the content table only needs the observer to exist.
 globalThis.ResizeObserver ??= class {
   observe() {}
   unobserve() {}
   disconnect() {}
 };
-const { cleanup, fireEvent, render, waitFor } =
+const { cleanup, fireEvent, render, waitFor, within } =
   await import('@testing-library/react');
 afterEach(cleanup);
 after(() => dom.window.close());
@@ -146,10 +154,12 @@ void test('importing confirms rights with a key that follows the file, so a retr
     uploadId: id(6),
     rightsGrantId: id(9),
   });
-  await assert.rejects(
-    importCurriculumPlan(fakeClient('conflict').client, {}, input),
-    /already imported/,
-  );
+  for (const code of ['conflict', 'conflict_revision']) {
+    await assert.rejects(
+      importCurriculumPlan(fakeClient(code).client, {}, input),
+      /already imported.*discard it/,
+    );
+  }
 });
 
 void test('loading content uploads each file, then a list pinned to the plan', async () => {
@@ -307,4 +317,28 @@ void test('a course is approved after confirmation, published only once approved
   view.rerender(show({ ...ready, review: 'approved' }, 'published'));
   assert.ok(view.getByText('Published'));
   assert.equal(view.queryAllByRole('button').length, 0);
+});
+
+void test('an import is discarded after confirmation, and not once a course is published', async () => {
+  let discards = 0;
+  const show = (state: 'draft' | 'published') => (
+    <DiscardImport
+      plan={{ ...plan, courses: [{ ...plan.courses[0]!, state }] }}
+      pending={false}
+      onDiscard={() => (discards += 1)}
+    />
+  );
+  const view = render(show('draft'));
+  fireEvent.click(view.getByRole('button', { name: 'Discard import' }));
+  const dialog = await view
+    .findByRole('alertdialog')
+    .catch(() => view.findByRole('dialog'));
+  assert.match(dialog.textContent ?? '', /cannot be undone/);
+  assert.equal(discards, 0);
+  fireEvent.click(
+    within(dialog).getByRole('button', { name: 'Discard import' }),
+  );
+  assert.equal(discards, 1);
+  view.rerender(show('published'));
+  assert.equal(view.queryByRole('button', { name: 'Discard import' }), null);
 });

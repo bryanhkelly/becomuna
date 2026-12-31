@@ -14,13 +14,13 @@ Date: 2026-12-31. The product owner asked for a specification another agent can 
 
 - `apps/api/tests/integration/curriculum-plan-usage.test.ts` takes the example package through the API, with no direct database writes: refused variant, upload, import, author edit and replay, content, approval, publication, class adoption, enrollment, learner instructions and files, withheld teacher guide, and a recorded completion.
 - It and `curriculum-plan-import.test.ts` passed on a disposable local PostgreSQL 16 with every migration through 0274. Storage and the malware scanner were test doubles.
-- `packages/database/schema/candidates/class-curriculum-order.sql` was tried on that database in a rolled-back transaction: 42 activities in five units, paged five at a time, came back once each and in order.
+- The fix that became `0276-class-curriculum-order` was tried on that database in a rolled-back transaction: 42 activities in five units, paged five at a time, came back once each and in order.
 - Not exercised: the browser screens for this journey, real private storage, primary, or any deployment.
 
 ## Remaining work
 
-- Allocate a migration for `class-curriculum-order.sql`. Until then units can appear in the wrong order in a class.
-- Later plan revisions and replacing loaded content. A mistake found after import still needs a new package key.
+- Unit order and import corrections: see [the follow-up](2026-12-31-curriculum-corrections-and-order.md).
+- Later plan revisions of a published course.
 - Most intake sources and all their reuse terms are unconfirmed.
 
 ## References

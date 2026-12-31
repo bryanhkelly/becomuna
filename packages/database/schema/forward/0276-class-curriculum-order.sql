@@ -1,7 +1,8 @@
--- Candidate, not a registered migration and not applied anywhere.
--- A class's activities are paged in unit, lesson and activity order. They were
--- paged by activity id, so learners saw a course out of order. The cursor stays
--- an activity id, so the API and its clients do not change.
+-- 0276-class-curriculum-order: list a class's activities in course order.
+-- They were paged by activity id, so a course appeared out of order. They now
+-- follow unit, lesson and activity position. The cursor is still an activity
+-- id, so the signature, the API and its clients do not change.
+
 CREATE OR REPLACE FUNCTION becomuna_auth.my_class_curriculum(p_class uuid, p_limit integer DEFAULT 50, p_after uuid DEFAULT NULL::uuid)
  RETURNS TABLE(activity_id uuid, lesson_id uuid, lesson_title text, unit_id uuid, unit_title text, activity_title text, kind text, configuration jsonb, lesson_position integer, activity_position integer, completed_at timestamp with time zone, asset_ids uuid[])
  LANGUAGE sql

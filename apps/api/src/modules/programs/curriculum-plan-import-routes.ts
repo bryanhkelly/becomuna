@@ -189,7 +189,7 @@ export function registerCurriculumPlanImportRoutes(
         tags: ['Programs'],
         summary: 'Import a curriculum plan as private course drafts',
         description:
-          'Reads an activated curriculum-plan/v1 JSON upload whose instruction rights are granted, validates all of it, and creates its courses, units, lessons and activities as drafts in one transaction, with any activity instructions and teacher guides the plan holds. A plan is refused when content it requires could never be loaded. Importing the same file again returns the original import; a different plan with the same package key is a conflict. First revision only. An imported course can be published once it is ready and its content is reviewed.',
+          'Reads an activated curriculum-plan/v1 JSON upload whose instruction rights are granted, validates all of it, and creates its courses, units, lessons and activities as drafts in one transaction, with any activity instructions and teacher guides the plan holds. A plan is refused when content it requires could never be loaded. Importing the same file again returns the original import; a different plan with the same package key is a conflict until the earlier import is discarded. First revision only. An imported course can be published once it is ready and its content is reviewed.',
         security,
         body: recordSchemaOf(managedFile),
         response: {
@@ -224,6 +224,31 @@ export function registerCurriculumPlanImportRoutes(
         importId: request.params.importId.toLowerCase(),
       });
     },
+  );
+
+  app.post(
+    '/api/v1/curriculum/plan-imports/:importId/discard',
+    {
+      schema: {
+        operationId: 'discardCurriculumPlanImport',
+        tags: ['Programs'],
+        summary: 'Discard an imported curriculum plan that is still a draft',
+        description:
+          'Deletes the draft courses of an import, with any changes made to them, and frees its package key so a corrected plan can be imported. Refused once any course of the import was published, or while anything else uses one of its drafts. The import record, uploaded files and their rights are kept. Discarding it again changes nothing.',
+        security,
+        params: recordSchemaOf({ importId: uuidSchema }),
+        body: recordSchemaOf({ operationId: uuidSchema }),
+        response: {
+          200: recordSchemaOf({ importId: uuidSchema, replayed: flag }),
+          ...writeErrors,
+        },
+      },
+    },
+    async (request) =>
+      service.discard(organizationWideCredential(request), {
+        operationId: request.body.operationId,
+        importId: request.params.importId.toLowerCase(),
+      }),
   );
 
   app.post(
