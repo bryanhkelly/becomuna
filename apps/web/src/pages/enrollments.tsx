@@ -11,6 +11,7 @@ import {
   requiredErrors,
 } from '../components/form-pickers.js';
 import { choicePicker } from '../components/record-choice.js';
+import { SavedViews } from '../components/saved-views.js';
 import { EnrollmentQueues } from '../components/enrollment-queues.js';
 import { useAdministrationForm } from '../lib/administration-form.js';
 import { apiHeaders, unwrap } from '../lib/api';
@@ -260,6 +261,7 @@ function EnrollmentWorkspace() {
       context="Applications, held seats, waitlists and enrollments for your classes."
       actions={
         <>
+          <SavedViews list="enrollments" />
           {list.filtered ? (
             <Button asChild variant="secondary">
               <Link to="/enrollments">Show all enrollments</Link>

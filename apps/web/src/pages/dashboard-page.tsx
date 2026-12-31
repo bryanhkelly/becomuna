@@ -10,11 +10,8 @@ import {
 } from '../lib/workspace-actions.js';
 import { LearnerDailyAgenda } from '../components/learner-daily-agenda.js';
 import { queryView } from '../lib/page-state.js';
-import {
-  clearRecentDestinations,
-  recentDestinationKindLabels,
-  useRecentDestinations,
-} from '../lib/recent-destinations.js';
+import { clearRecentDestinations } from '../lib/recent-destinations.js';
+import { useRecordShortcuts } from '../lib/record-shortcuts.js';
 import { useRecentDestinationScope } from '../lib/recent-destination-scope.js';
 import { useSdkQuery } from '../lib/query.js';
 import { recordPath } from '../lib/record-routes.js';
@@ -61,7 +58,7 @@ export function DashboardPage() {
   const capabilities = session?.workspace.capabilities ?? [];
   const unread = useUnreadNotificationCount();
   const recentScope = useRecentDestinationScope();
-  const recent = useRecentDestinations(recentScope);
+  const { recent } = useRecordShortcuts();
   const kinds = new Set(sections.map((item) => item.kind));
   const nextSteps = [
     ...(unread.unread
@@ -132,9 +129,9 @@ export function DashboardPage() {
       allClassesHref="/learning"
       findClassHref="/discover"
       recentDestinations={recent.map((item) => ({
-        href: item.path,
-        label: item.label,
-        kindLabel: recentDestinationKindLabels[item.kind],
+        href: item.href,
+        label: item.title,
+        kindLabel: item.kindLabel,
       }))}
       onClearRecentDestinations={() => clearRecentDestinations(recentScope)}
       otherWork={otherWork.map((item) => ({

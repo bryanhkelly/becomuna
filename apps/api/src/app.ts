@@ -58,6 +58,7 @@ import { registerPrivateMessagingRoutes } from './modules/communications/private
 import { registerCommunicationsRoutes } from './modules/communications/routes.js';
 import { registerConferenceRoutes } from './modules/conferences/routes.js';
 import { registerMinorAccountRoutes } from './modules/people/minor-account-routes.js';
+import { registerShortcutRoutes } from './modules/people/shortcut-routes.js';
 import { registerPeopleRoutes } from './modules/people/routes.js';
 import { registerCrmRoutes } from './modules/crm/routes.js';
 import { registerIdentityRoutes } from './modules/identity/routes.js';
@@ -795,6 +796,7 @@ export async function createApp(
   registerConferenceRoutes(app, database);
   registerPeopleRoutes(app, database);
   registerMinorAccountRoutes(app, database);
+  registerShortcutRoutes(app, database);
   registerSisRoutes(app, database);
   registerWorkspaceRoutes(app, database);
   registerCommerceRoutes(

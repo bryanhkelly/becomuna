@@ -2828,6 +2828,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0277-submitted-file-names and recorded its artifact checksum",
       "skippedMessage": "skipped 0277-submitted-file-names; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0280-saved-views-and-favorites",
+      "sql": "0280-saved-views-and-favorites.sql",
+      "modelSha256": "ab519c221622c52a142fdae85298496b876d897584baf354bc16d22d58e01b0d",
+      "schemaSha256": "db1be1dea18c020fe83d484ebff2daaa0f04384564874e80082e475e6e6c056c",
+      "artifact": "../forward/0280-saved-views-and-favorites.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0280-saved-views-and-favorites and recorded its artifact checksum",
+      "skippedMessage": "skipped 0280-saved-views-and-favorites; recorded checksum matches the forward artifact"
     }
   ]
 }

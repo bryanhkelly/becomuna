@@ -21,6 +21,9 @@ import {
   useAdministrationForm,
 } from '../lib/administration-form.js';
 import { unwrap } from '../lib/api.js';
+import { useKeepDeviceDraft } from '../lib/device-draft.js';
+import { useDeviceDraftKey } from '../lib/device-draft-key.js';
+import { readDeviceDraft } from '../lib/device-draft-storage.js';
 import { commandState, queryView } from '../lib/page-state.js';
 import {
   answeredAudience,
@@ -159,6 +162,12 @@ function steps(
   }));
 }
 
+const emptyStart: ProgramStartDraft = {
+  blueprintId: null,
+  title: '',
+  description: '',
+};
+
 /**
  * Program Studio for a new program: choose a starting point, then say who it
  * is for. Saving who it's for creates the draft program and continues in its
@@ -170,11 +179,11 @@ export function NewProgramStudioPage() {
   const navigate = useNavigate();
   const { options, blueprints } = useProgramCatalogs(organizationId);
   const [step, setStep] = useState<'start' | 'audience'>('start');
-  const [start, setStart] = useState<ProgramStartDraft>({
-    blueprintId: null,
-    title: '',
-    description: '',
-  });
+  const setupKey = useDeviceDraftKey('program-setup');
+  const [start, setStart] = useState<ProgramStartDraft>(() => ({
+    ...emptyStart,
+    ...readDeviceDraft<ProgramStartDraft>(setupKey('new.start'), ''),
+  }));
   const blueprint = blueprints.data?.items.find(
     (item) => item.blueprintVersionId === start.blueprintId,
   );
@@ -192,6 +201,7 @@ export function NewProgramStudioPage() {
   const audience = useAdministrationForm<ProgramAudienceDraft, Configuration>({
     initial: blueprintAudience(blueprint?.fields),
     draftKey: `new:${start.blueprintId ?? 'blank'}`,
+    recoverKey: setupKey(`new.${start.blueprintId ?? 'blank'}`),
     validate: audienceErrors,
     accepted: 'Program created.',
     submit: async (draft, idempotencyKey) =>
@@ -213,6 +223,14 @@ export function NewProgramStudioPage() {
         replace: true,
       }),
   });
+  const [startOwner] = useState(() => Symbol('program-start'));
+  useKeepDeviceDraft(
+    startOwner,
+    setupKey('new.start'),
+    '',
+    start,
+    !audience.acceptedResult && Boolean(start.title || start.description),
+  );
   // The name and description travel with the create command, so changing
   // them starts a new command rather than retrying the last one with a
   // different payload.
@@ -355,12 +373,19 @@ function ProgramStudio({ programId }: { programId: string }) {
     setSearch({ step }, { replace: true }),
   );
 
+  // Prices are not kept on the device; every other step is.
+  const setupKey = useDeviceDraftKey('program-setup');
+  const recoverStep = (step: string) =>
+    writable && settings && data
+      ? setupKey(`${data.programVersionId}.${step}`)
+      : undefined;
   const audienceDraft = settings
     ? savedAudience(settings.audience)
     : blueprintAudience(fields);
   const audience = useAdministrationForm<ProgramAudienceDraft, Settings>({
     initial: audienceDraft,
     draftKey: studioDraftKey(data?.programVersionId, audienceDraft),
+    recoverKey: recoverStep('audience'),
     commandScope: data?.programVersionId ?? '',
     validate: audienceErrors,
     accepted: "Who it's for saved.",
@@ -386,6 +411,7 @@ function ProgramStudio({ programId }: { programId: string }) {
   const outcomes = useAdministrationForm<ProgramOutcomesDraft, Settings>({
     initial: outcomesDraft,
     draftKey: studioDraftKey(data?.programVersionId, outcomesDraft),
+    recoverKey: recoverStep('outcomes'),
     commandScope: data?.programVersionId ?? '',
     validate: (draft) => outcomesCheck(draft, options.data).errors,
     accepted: 'What learners earn saved.',
@@ -413,6 +439,7 @@ function ProgramStudio({ programId }: { programId: string }) {
   const rules = useAdministrationForm<ProgramRulesDraft, Settings>({
     initial: rulesDraft,
     draftKey: studioDraftKey(data?.programVersionId, rulesDraft),
+    recoverKey: recoverStep('rules'),
     commandScope: data?.programVersionId ?? '',
     validate: (draft) => rulesCheck(draft).errors,
     accepted: 'Rules saved.',
@@ -438,6 +465,7 @@ function ProgramStudio({ programId }: { programId: string }) {
   const calendar = useAdministrationForm<ProgramCalendarDraft, Settings>({
     initial: calendarDraft,
     draftKey: studioDraftKey(data?.programVersionId, calendarDraft),
+    recoverKey: recoverStep('calendar'),
     commandScope: data?.programVersionId ?? '',
     validate: (draft) => calendarCheck(draft).errors,
     accepted: 'Calendar saved.',
@@ -463,6 +491,7 @@ function ProgramStudio({ programId }: { programId: string }) {
   const admission = useAdministrationForm<ProgramAdmissionDraft, Settings>({
     initial: admissionDraft,
     draftKey: studioDraftKey(data?.programVersionId, admissionDraft),
+    recoverKey: recoverStep('admission'),
     commandScope: data?.programVersionId ?? '',
     validate: (draft) => admissionCheck(draft).errors,
     accepted: 'Admission saved.',
@@ -529,6 +558,7 @@ function ProgramStudio({ programId }: { programId: string }) {
   const page = useAdministrationForm<ProgramWebsiteDraft, Settings>({
     initial: pageDraft,
     draftKey: studioDraftKey(data?.programVersionId, pageDraft),
+    recoverKey: recoverStep('page'),
     commandScope: data?.programVersionId ?? '',
     validate: (draft) => pageCheck(draft).errors,
     accepted: 'Page saved.',

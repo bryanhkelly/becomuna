@@ -1,5 +1,8 @@
 import { formatDateTime } from '../lib/format.js';
 import { useAddressName } from '../lib/use-address-name.js';
+import { FavoriteButton } from '../components/favorite-button.js';
+import { useRecentDestinationScope } from '../lib/recent-destination-scope.js';
+import { useRecordRecentDestination } from '../lib/recent-destinations.js';
 import { useSession } from '../lib/session.js';
 import { Button, Panel } from '@becomuna/brentwood';
 import {
@@ -46,6 +49,10 @@ export function DeploymentDetailPage() {
   const classesHref = `/classes?deployment=${encodeURIComponent(deploymentId)}`;
   const record = query.data;
   useAddressName(deploymentId, record?.name);
+  const shortcut = record
+    ? { kind: 'deployment' as const, id: deploymentId }
+    : undefined;
+  useRecordRecentDestination(useRecentDestinationScope(), shortcut);
   const state: DeploymentRecordPageProps['state'] = !configured
     ? {
         kind: 'restricted',
@@ -186,6 +193,7 @@ export function DeploymentDetailPage() {
             <Button asChild variant="outline">
               <Link to="/programs">Programs</Link>
             </Button>
+            <FavoriteButton record={shortcut} />
             <Button asChild variant="outline">
               <Link to={`/deployments/${deploymentId}/credentials`}>
                 Program credentials

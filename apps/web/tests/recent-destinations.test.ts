@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  clearAccountRecentDestinations,
   clearAllRecentDestinations,
+  clearNamedRecentDestinations,
   readRecentDestinations,
   recentDestinationKey,
   recentDestinationLimit,
   recordRecentDestination,
-  safeRecentPath,
   withRecentDestination,
+  type RecentRecord,
 } from '../src/lib/recent-destinations.js';
 
 class MemoryStorage implements Storage {
@@ -39,82 +39,50 @@ const scope = {
   operationId: '',
 };
 
-void test('recents are newest first, unique by path and bounded', () => {
-  let list = withRecentDestination(
-    [],
-    { path: '/classes/1', label: 'Digital Skills', kind: 'class' },
-    new Date('2026-12-01T00:00:00Z'),
-  );
-  list = withRecentDestination(list, {
-    path: '/calendar/events/2',
-    label: 'Community orientation',
-    kind: 'event',
-  });
-  list = withRecentDestination(list, {
-    path: '/classes/1',
-    label: 'Introduction to Digital Skills',
-    kind: 'class',
-  });
-  assert.deepEqual(
-    list.map((item) => [item.path, item.label]),
-    [
-      ['/classes/1', 'Introduction to Digital Skills'],
-      ['/calendar/events/2', 'Community orientation'],
-    ],
-  );
-  for (let index = 0; index < 20; index += 1)
-    list = withRecentDestination(list, {
-      path: `/calendar/events/${index}`,
-      label: `Event ${index}`,
-      kind: 'event',
-    });
+const id = (number: number) =>
+  `c2800000-0000-4000-8000-${String(number).padStart(12, '0')}`;
+const entry: RecentRecord = { kind: 'class', id: id(1) };
+
+void test('recents are newest first, one per record and bounded', () => {
+  let list = withRecentDestination([], entry);
+  list = withRecentDestination(list, { kind: 'event', id: id(2) });
+  list = withRecentDestination(list, entry);
+  assert.deepEqual(list, [entry, { kind: 'event', id: id(2) }]);
+  for (let number = 0; number < 20; number += 1)
+    list = withRecentDestination(list, { kind: 'event', id: id(number) });
   assert.equal(list.length, recentDestinationLimit);
 });
 
-void test('only plain in-application paths are kept', () => {
-  assert.equal(
-    safeRecentPath('/organizations/1/people'),
-    '/organizations/1/people',
+void test('only the kind and id of a record are kept', () => {
+  const storage = new MemoryStorage();
+  recordRecentDestination(
+    scope,
+    { ...entry, title: 'Ada Lovelace' } as RecentRecord,
+    storage,
   );
-  assert.equal(safeRecentPath('https://evil.example/'), null);
-  assert.equal(safeRecentPath('//evil.example/'), null);
-  assert.equal(safeRecentPath('/register/1?token=secret'), null);
-  assert.equal(safeRecentPath('/a#b'), null);
+  assert.equal(
+    storage.getItem(recentDestinationKey(scope)),
+    JSON.stringify([entry]),
+  );
   assert.deepEqual(
-    withRecentDestination([], {
-      path: '//evil.example',
-      label: 'Phish',
-      kind: 'event',
-    }),
+    withRecentDestination([], { kind: 'class', id: '../../admin' }),
     [],
   );
 });
 
-void test('lists are separated by account and workspace and ignore corrupt data', () => {
+void test('each account and workspace has its own list', () => {
   const storage = new MemoryStorage();
-  recordRecentDestination(
-    scope,
-    { path: '/classes/1', label: 'Class one', kind: 'class' },
-    storage,
-  );
+  recordRecentDestination(scope, entry, storage);
   assert.equal(readRecentDestinations(storage, scope).length, 1);
-  assert.equal(
-    readRecentDestinations(storage, { ...scope, organizationId: 'org-2' })
-      .length,
-    0,
-  );
-  assert.equal(
-    readRecentDestinations(storage, { ...scope, accountId: 'account-b' })
-      .length,
-    0,
-  );
-  assert.equal(
-    readRecentDestinations(storage, { ...scope, accountId: '' }).length,
-    0,
-  );
+  for (const other of [
+    { ...scope, organizationId: 'org-2' },
+    { ...scope, accountId: 'account-b' },
+    { ...scope, accountId: '' },
+  ])
+    assert.deepEqual(readRecentDestinations(storage, other), []);
   storage.setItem(
     recentDestinationKey({ ...scope, organizationId: 'org-3' }),
-    '[{"path":"https://evil.example","label":"x","kind":"class","viewedAt":"x"}, 4',
+    '{broken',
   );
   assert.deepEqual(
     readRecentDestinations(storage, { ...scope, organizationId: 'org-3' }),
@@ -122,52 +90,16 @@ void test('lists are separated by account and workspace and ignore corrupt data'
   );
 });
 
-void test('signing out removes every workspace list for that account only', () => {
+void test('ending a session forgets every list, and older lists that held names go at once', () => {
   const storage = new MemoryStorage();
-  const entry = {
-    path: '/classes/1',
-    label: 'Class one',
-    kind: 'class',
-  } as const;
-  recordRecentDestination(scope, entry, storage);
-  recordRecentDestination(
-    { ...scope, organizationId: 'org-2' },
-    entry,
-    storage,
-  );
-  recordRecentDestination({ ...scope, accountId: 'account-b' }, entry, storage);
-  storage.setItem('becomuna.appearance.v1:account-a', '{}');
-  clearAccountRecentDestinations('account-a', storage);
-  assert.equal(readRecentDestinations(storage, scope).length, 0);
-  assert.equal(
-    readRecentDestinations(storage, { ...scope, organizationId: 'org-2' })
-      .length,
-    0,
-  );
-  assert.equal(
-    readRecentDestinations(storage, { ...scope, accountId: 'account-b' })
-      .length,
-    1,
-  );
-  assert.equal(storage.getItem('becomuna.appearance.v1:account-a'), '{}');
-});
-
-void test('any session ending on the device removes every account list and nothing else', () => {
-  const storage = new MemoryStorage();
-  const entry = {
-    path: '/classes/1',
-    label: 'Class one',
-    kind: 'class',
-  } as const;
   recordRecentDestination(scope, entry, storage);
   recordRecentDestination({ ...scope, accountId: 'account-b' }, entry, storage);
-  storage.setItem('becomuna.appearance.v1:account-a', '{}');
+  storage.setItem('becomuna.recent.v1:account-a:-:-', '[{"label":"Ada"}]');
+  storage.setItem('unrelated', 'kept');
+  clearNamedRecentDestinations(storage);
+  assert.equal(storage.length, 3);
+  assert.equal(readRecentDestinations(storage, scope).length, 1);
   clearAllRecentDestinations(storage);
-  assert.equal(readRecentDestinations(storage, scope).length, 0);
-  assert.equal(
-    readRecentDestinations(storage, { ...scope, accountId: 'account-b' })
-      .length,
-    0,
-  );
-  assert.equal(storage.getItem('becomuna.appearance.v1:account-a'), '{}');
+  assert.equal(storage.length, 1);
+  assert.equal(storage.getItem('unrelated'), 'kept');
 });

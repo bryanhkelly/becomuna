@@ -89,8 +89,15 @@ export function validateOperationValues(
   return errors;
 }
 
-export function useOperationDraft(fields: readonly OperationField[]) {
-  const [values, setValues] = useState(() => initialOperationValues(fields));
+export function useOperationDraft(
+  fields: readonly OperationField[],
+  /** Values recovered from an earlier visit, over the starting ones. */
+  recovered?: Readonly<Record<string, unknown>>,
+) {
+  const [values, setValues] = useState(() => ({
+    ...initialOperationValues(fields),
+    ...recovered,
+  }));
   const [errors, setErrors] = useState<Record<string, string>>({});
   return {
     values,
@@ -104,6 +111,10 @@ export function useOperationDraft(fields: readonly OperationField[]) {
               next[field.name] = field.type === 'checkbox' ? false : '';
         return next;
       });
+      setErrors({});
+    },
+    restart() {
+      setValues(initialOperationValues(fields));
       setErrors({});
     },
     validate() {

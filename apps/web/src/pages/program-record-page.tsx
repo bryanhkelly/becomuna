@@ -20,6 +20,9 @@ import {
 } from '../components/program-offerings.js';
 import { requestErrorMessage } from '../lib/api-error.js';
 import { formatDate } from '../lib/format.js';
+import { FavoriteButton } from '../components/favorite-button.js';
+import { useRecentDestinationScope } from '../lib/recent-destination-scope.js';
+import { useRecordRecentDestination } from '../lib/recent-destinations.js';
 import {
   classEnrollment,
   classLocation,
@@ -146,6 +149,10 @@ export function ProgramRecordPage() {
   );
   const program = query.data;
   useAddressName(programId, program?.title);
+  const shortcut = program
+    ? { kind: 'program' as const, id: programId }
+    : undefined;
+  useRecordRecentDestination(useRecentDestinationScope(), shortcut);
   /** The published version of an offering, which can be offered and priced. */
   const versionOf = (offeringId: string) => {
     const offering = program?.offerings.find(
@@ -332,6 +339,7 @@ export function ProgramRecordPage() {
         }
         onTabChange={setTab}
         onRetry={() => void query.refetch()}
+        actions={<FavoriteButton record={shortcut} />}
         breadcrumbs={
           <>
             <Link to="/programs">Programs</Link>

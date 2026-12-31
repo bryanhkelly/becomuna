@@ -10,11 +10,15 @@ import { Link } from 'react-router-dom';
 import { ApiRequestError } from '../lib/api-error.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { useQueryEpoch } from '../lib/query.js';
+import { useKeepDeviceDraft } from '../lib/device-draft.js';
+import { readDeviceDraft } from '../lib/device-draft-storage.js';
 import { MutationNotice } from './mutation-notice.js';
+import { RecoveredDraftNotice } from './recovered-draft-notice.js';
 import { OperationFieldControl } from './operation-field-control.js';
 import { OperationReceipt } from './operation-receipt.js';
 import { useUnsavedChangesRegistration } from '../lib/unsaved-changes.js';
 import {
+  initialOperationValues,
   operationDraftChanged,
   useOperationDraft,
   type OperationField,
@@ -35,6 +39,9 @@ interface OperationFormProps<TName extends string, TResult> {
   refresh?: readonly (() => Promise<void>)[];
   /** Explicitly identify a different command target or external draft. */
   draftKey?: string;
+  /** Keeps these fields on the device until they are saved, so a closed tab
+   * loses nothing. Never name a field that asks for something private. */
+  recover?: { key: string | undefined; fields: readonly NoInfer<TName>[] };
   successLabel?: string;
   submitTone?: 'primary' | 'danger';
   compact?: boolean;
@@ -70,15 +77,38 @@ function OperationFormInstance<TName extends string, TResult>({
   submitTone = 'primary',
   compact = false,
   nextActions,
+  recover,
 }: OperationFormProps<TName, TResult>) {
   const formId = useId();
-  const draft = useOperationDraft(fields);
+  const keep = (values: Readonly<Record<string, unknown>>) =>
+    Object.fromEntries(
+      (recover?.fields ?? []).flatMap((name) =>
+        values[name] === undefined ? [] : [[name, values[name]]],
+      ),
+    );
+  const base = JSON.stringify(keep(initialOperationValues(fields)));
+  const [recovered] = useState(() =>
+    readDeviceDraft<Record<string, unknown>>(recover?.key, base),
+  );
+  const [showRecovered, setShowRecovered] = useState(Boolean(recovered));
+  const draft = useOperationDraft(
+    fields,
+    recovered ? keep(recovered) : undefined,
+  );
   const mutation = useSdkMutation<TResult>();
   const { pending, accepted, result, error, refreshError } = mutation;
   const [owner] = useState(() => Symbol('operation-form'));
   // Accepted input is no longer at risk; failed or unsent edits still are.
   const dirty = !accepted && operationDraftChanged(fields, draft.values);
   useUnsavedChangesRegistration(owner, dirty);
+  const kept = keep(draft.values);
+  useKeepDeviceDraft(
+    owner,
+    recover?.key,
+    base,
+    kept,
+    !accepted && JSON.stringify(kept) !== base,
+  );
   const serverFields =
     error instanceof ApiRequestError ? error.body?.details?.fields : undefined;
 
@@ -124,7 +154,18 @@ function OperationFormInstance<TName extends string, TResult>({
             })}
           </Grid>
         ))}
-        {dirty && !pending ? <UnsavedChangesNotice /> : null}
+        {showRecovered && dirty ? (
+          <RecoveredDraftNotice
+            onStartOver={() => {
+              if (pending) return;
+              setShowRecovered(false);
+              draft.restart();
+              mutation.reset();
+            }}
+          />
+        ) : dirty && !pending ? (
+          <UnsavedChangesNotice />
+        ) : null}
         <MutationNotice
           error={error}
           refreshError={refreshError}

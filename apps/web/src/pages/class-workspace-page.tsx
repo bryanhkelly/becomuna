@@ -34,10 +34,10 @@ import {
 } from '../components/class-participation-panels.js';
 import { queryFailure } from '../lib/collection-view.js';
 import { useOptionalSdkQuery, useSdkQuery } from '../lib/query.js';
+import { FavoriteButton } from '../components/favorite-button.js';
 import { useRecentDestinationScope } from '../lib/recent-destination-scope.js';
 import { useRecordRecentDestination } from '../lib/recent-destinations.js';
 import { confirmLeave } from '../lib/unsaved-changes.js';
-import { recordPath } from '../lib/record-routes.js';
 
 export function ClassWorkspacePage() {
   const { classId = '' } = useParams();
@@ -326,16 +326,10 @@ export function ClassWorkspacePage() {
     : [];
 
   useAddressName(classId, workspace.data?.registration.title);
-  useRecordRecentDestination(
-    useRecentDestinationScope(),
-    workspace.data?.registration.title
-      ? {
-          path: recordPath({ kind: 'class', classId: classId }),
-          label: workspace.data.registration.title,
-          kind: 'class',
-        }
-      : null,
-  );
+  const shortcut = workspace.data?.registration.title
+    ? { kind: 'class' as const, id: classId }
+    : undefined;
+  useRecordRecentDestination(useRecentDestinationScope(), shortcut);
 
   const failure = queryFailure(workspace);
 
@@ -366,6 +360,7 @@ export function ClassWorkspacePage() {
                     <Button asChild variant="secondary">
                       <Link to="/learning">Back to My Learning</Link>
                     </Button>
+                    <FavoriteButton record={shortcut} />
                   </>
                 ),
                 related: (

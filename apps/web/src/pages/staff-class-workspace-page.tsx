@@ -40,6 +40,7 @@ import { useSharedRecords } from '../lib/shared-records.js';
 import { matchesGradebookFilter } from '../lib/work-queues.js';
 import { useState } from 'react';
 import { useClassRubrics } from '../lib/use-rubrics.js';
+import { FavoriteButton } from '../components/favorite-button.js';
 import { useRecentDestinationScope } from '../lib/recent-destination-scope.js';
 import { useRecordRecentDestination } from '../lib/recent-destinations.js';
 import { confirmLeave } from '../lib/unsaved-changes.js';
@@ -104,20 +105,10 @@ export function StaffClassWorkspacePage() {
       ),
   );
   useAddressName(classId, registration.data?.title);
-  useRecordRecentDestination(
-    useRecentDestinationScope(),
-    registration.data?.title
-      ? {
-          path: recordPath({
-            kind: 'class',
-            classId: classId,
-            view: { as: 'teaching' },
-          }),
-          label: registration.data.title,
-          kind: 'class',
-        }
-      : null,
-  );
+  const shortcut = registration.data?.title
+    ? { kind: 'class' as const, id: classId }
+    : undefined;
+  useRecordRecentDestination(useRecentDestinationScope(), shortcut);
 
   const curriculum = useOptionalSdkQuery(
     view === 'overview' || view === 'curriculum',
@@ -299,6 +290,7 @@ export function StaffClassWorkspacePage() {
           <Button asChild variant="secondary">
             <Link to="/teaching">Back to teaching classes</Link>
           </Button>
+          <FavoriteButton record={shortcut} />
           <Button asChild variant="secondary">
             <Link to={`/classes/${classId}/credentials`}>Credentials</Link>
           </Button>

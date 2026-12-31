@@ -54543,6 +54543,170 @@
       "verbs": "Written by start_private_thread_about and start_private_class_thread_about",
       "history": "Never changed or deleted",
       "security": "No direct table access; a reader learns of the record only while they can open it"
+    },
+    "saved_views": {
+      "domain": "01 Foundation",
+      "meaning": "A list and its filters that a person saved under a name",
+      "introduced_by_forward": "0280-saved-views-and-favorites.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "owner_person_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "organization_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "organizations.id"
+        },
+        {
+          "name": "list_code",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "filters",
+          "type": "jsonb",
+          "nullable": false
+        }
+      ],
+      "unique": [],
+      "structured_constraints": [
+        {
+          "name": "saved_views_list_check",
+          "kind": "check",
+          "expression": "list_code IN ('people', 'classes', 'enrollments', 'documents', 'work', 'attendance')"
+        },
+        {
+          "name": "saved_views_name_check",
+          "kind": "check",
+          "expression": "name = btrim(name) AND char_length(name) BETWEEN 1 AND 60"
+        },
+        {
+          "name": "saved_views_filters_check",
+          "kind": "check",
+          "expression": "jsonb_typeof(filters) = 'object'"
+        }
+      ],
+      "constraints": [
+        "Private to its owner; at most 100 per person and organization. Filters are closed choices and ids, never typed words or results"
+      ],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "name": "saved_views_owner_idx",
+          "columns": [
+            "owner_person_id",
+            "organization_id"
+          ]
+        },
+        {
+          "name": "saved_views_organization_idx",
+          "columns": [
+            "organization_id"
+          ]
+        }
+      ],
+      "verbs": "Save, rename and remove a view",
+      "history": "Deleted when its owner removes it",
+      "security": "No direct table access; only its owner reads or changes it, and it gives no access to the list"
+    },
+    "record_favorites": {
+      "domain": "01 Foundation",
+      "meaning": "A record a person marked as a favorite, by kind and id only",
+      "introduced_by_forward": "0280-saved-views-and-favorites.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true,
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "owner_person_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "organization_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "organizations.id"
+        },
+        {
+          "name": "record_kind",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "record_id",
+          "type": "uuid",
+          "nullable": false
+        }
+      ],
+      "unique": [],
+      "structured_constraints": [
+        {
+          "name": "record_favorites_kind_check",
+          "kind": "check",
+          "expression": "record_kind IN ('organization', 'class', 'deployment', 'program', 'event')"
+        }
+      ],
+      "constraints": [
+        "Private to its owner; at most 200 per person and organization. The name is read from the record each time and only while its owner can open it. People are kept in person_favorites"
+      ],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "name": "record_favorites_owner_idx",
+          "columns": [
+            "owner_person_id",
+            "organization_id"
+          ]
+        },
+        {
+          "name": "record_favorites_organization_idx",
+          "columns": [
+            "organization_id"
+          ]
+        }
+      ],
+      "verbs": "Mark and unmark a favorite",
+      "history": "Deleted when its owner unmarks it",
+      "security": "No direct table access; only its owner reads or changes it, and it gives no access to the record"
     }
   },
   "generated_from": "V0.4.6 f659b4231b853af470b7dc1350f56edc7792cf75",
@@ -55013,6 +55177,8 @@
     "attendance_letters": "module",
     "attendance_letter_deliveries": "module",
     "exit_codes": "module",
-    "communication_thread_records": "module"
+    "communication_thread_records": "module",
+    "saved_views": "module",
+    "record_favorites": "module"
   }
 }

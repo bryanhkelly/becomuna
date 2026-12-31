@@ -7,6 +7,7 @@ import {
   StatusBadge,
 } from '@becomuna/brentwood';
 import { useClassAnnouncements } from '../lib/class-announcements.js';
+import { useDeviceDraftKey } from '../lib/device-draft-key.js';
 import { formatDateTime } from '../lib/format.js';
 import { useBrentwoodConfirmation } from '../lib/use-brentwood-confirmation.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
@@ -19,6 +20,7 @@ export function ClassAnnouncementsPanel({ classId }: { classId: string }) {
   const { announcements, items, canPost, incomplete, post, withdraw } =
     useClassAnnouncements(classId);
   const withdrawal = useSdkMutation<unknown>();
+  const draftKey = useDeviceDraftKey('class-announcement');
   const confirmation = useBrentwoodConfirmation();
   return (
     <Stack>
@@ -28,6 +30,7 @@ export function ClassAnnouncementsPanel({ classId }: { classId: string }) {
           description="Learners and their guardians are notified in the app, and by email if they chose to receive announcements."
         >
           <OperationForm
+            recover={{ key: draftKey(classId), fields: ['title', 'body'] }}
             fields={[
               { name: 'title', label: 'Title', required: true },
               {

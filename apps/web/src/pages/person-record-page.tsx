@@ -26,13 +26,13 @@ import { formatDate } from '../lib/format.js';
 import {
   currentClassCount,
   personName,
-  personRecordHref,
   personRecordTabs,
   personRoleSummary,
   personStatus,
   type PersonRecordTab,
 } from '../lib/person-record.js';
 import { useSdkQuery } from '../lib/query.js';
+import { FavoriteButton } from '../components/favorite-button.js';
 import { useRecentDestinationScope } from '../lib/recent-destination-scope.js';
 import { useRecordRecentDestination } from '../lib/recent-destinations.js';
 import {
@@ -119,16 +119,8 @@ export function PersonRecordPage() {
   );
   const data = record.data;
   const messageHref = useMessageHref(personId, organizationId);
-  useRecordRecentDestination(
-    useRecentDestinationScope(),
-    data
-      ? {
-          path: personRecordHref(organizationId, personId),
-          label: personName(data),
-          kind: 'administration',
-        }
-      : null,
-  );
+  const shortcut = data ? { kind: 'person' as const, id: personId } : undefined;
+  useRecordRecentDestination(useRecentDestinationScope(), shortcut);
   const refreshRecord = record.refetch;
   const refreshDetails = detailsQuery.refetch;
   const refresh = useCallback(async () => {
@@ -352,15 +344,14 @@ export function PersonRecordPage() {
         setSearch(next, { replace: true });
       }}
       breadcrumbs={breadcrumbs}
-      {...(messageHref
-        ? {
-            actions: (
-              <Button onClick={() => void navigate(messageHref)}>
-                Message
-              </Button>
-            ),
-          }
-        : {})}
+      actions={
+        <>
+          <FavoriteButton record={shortcut} />
+          {messageHref ? (
+            <Button onClick={() => void navigate(messageHref)}>Message</Button>
+          ) : null}
+        </>
+      }
       onRetry={() => void record.refetch()}
     />
   );

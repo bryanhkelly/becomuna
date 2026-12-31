@@ -54,6 +54,7 @@ import { useSdkQuery } from '../lib/query.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { isAccessRefusal, requestErrorMessage } from '../lib/api-error.js';
+import { FavoriteButton } from '../components/favorite-button.js';
 import { useRecentDestinationScope } from '../lib/recent-destination-scope.js';
 import { useRecordRecentDestination } from '../lib/recent-destinations.js';
 import { useUrlChoice } from '../lib/url-state.js';
@@ -198,16 +199,9 @@ export function OrganizationEventPage() {
   );
   const event = query.data;
   useAddressName(eventId, event?.title);
-  useRecordRecentDestination(
-    useRecentDestinationScope(),
-    event && eventId
-      ? {
-          path: `/calendar/events/${eventId}`,
-          label: event.title,
-          kind: 'event',
-        }
-      : null,
-  );
+  const shortcut =
+    event && eventId ? { kind: 'event' as const, id: eventId } : undefined;
+  useRecordRecentDestination(useRecentDestinationScope(), shortcut);
   const open =
     event?.state === 'scheduled' && Date.parse(event.endsAt) > Date.now();
   const online = useEventOnline(event?.calendarEventId ?? null);
@@ -326,6 +320,7 @@ export function OrganizationEventPage() {
       <Button asChild variant="outline">
         <RouterLink to="/calendar">Calendar</RouterLink>
       </Button>
+      <FavoriteButton record={shortcut} />
       {event && open && event.publicationState === 'draft' ? (
         <Button
           type="button"

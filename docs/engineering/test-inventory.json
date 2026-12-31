@@ -420,6 +420,13 @@
       "note": "Record search returns only records whose page the person may open; rolls back."
     },
     {
+      "layer": "database_integrity",
+      "disposition": "keep",
+      "dependents": [],
+      "path": "packages/database/schema/scenarios/saved_views_and_favorites.sql",
+      "note": "Saved views and favorites belong to one person and give no access."
+    },
+    {
       "path": "packages/database/schema/scenarios/join_and_share_reads.sql",
       "layer": "database_integrity",
       "disposition": "keep",

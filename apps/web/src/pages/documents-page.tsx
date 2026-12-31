@@ -34,6 +34,7 @@ import {
   useSdkQuery,
 } from '../lib/query.js';
 import { useUrlChoice } from '../lib/url-state.js';
+import { SavedViews } from '../components/saved-views.js';
 import { useDebounced } from '../lib/use-debounced.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 
@@ -69,19 +70,22 @@ export function DocumentsPage() {
       searchLabel="Find a document"
       searchPlaceholder="Name, class or person"
       filters={
-        <Inline>
-          {choices.map((choice) => (
-            <Button
-              key={choice || 'all'}
-              type="button"
-              variant={group === choice ? 'secondary' : 'outline'}
-              aria-pressed={group === choice}
-              onClick={() => setGroup(choice)}
-            >
-              {choice ? documentGroupLabels[choice] : 'All'}
-            </Button>
-          ))}
-        </Inline>
+        <Stack>
+          <Inline>
+            {choices.map((choice) => (
+              <Button
+                key={choice || 'all'}
+                type="button"
+                variant={group === choice ? 'secondary' : 'outline'}
+                aria-pressed={group === choice}
+                onClick={() => setGroup(choice)}
+              >
+                {choice ? documentGroupLabels[choice] : 'All'}
+              </Button>
+            ))}
+          </Inline>
+          <SavedViews list="documents" />
+        </Stack>
       }
     >
       <DocumentList key={`${group}:${search}`} group={group} search={search} />

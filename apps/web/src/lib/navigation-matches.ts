@@ -4,6 +4,7 @@ import {
   navigationContext,
   type NavigationContext,
 } from '../navigation-model.js';
+import type { RecordShortcut } from './record-shortcut.js';
 import type { SessionData } from './session.js';
 
 const words = (query: string) =>
@@ -97,4 +98,41 @@ export function searchNavigation(
     });
   }
   return [...byGroup.values()];
+}
+
+/** Favorites, then records opened lately, whose name matches every word. */
+export function shortcutGroups(
+  shortcuts: {
+    favorites: readonly RecordShortcut[];
+    recent: readonly RecordShortcut[];
+  },
+  query: string,
+): WorkspaceSearchGroup[] {
+  const terms = words(query);
+  const favorites = new Set(shortcuts.favorites.map((item) => item.href));
+  const group = (
+    id: string,
+    label: string,
+    items: readonly RecordShortcut[],
+  ) => ({
+    id,
+    label,
+    items: items
+      .filter((item) =>
+        terms.every((term) => item.title.toLocaleLowerCase().includes(term)),
+      )
+      .map((item) => ({
+        id: item.href,
+        label: item.title,
+        detail: item.kindLabel,
+      })),
+  });
+  return [
+    group('favorites', 'Favorites', shortcuts.favorites),
+    group(
+      'recent',
+      'Recently opened',
+      shortcuts.recent.filter((item) => !favorites.has(item.href)),
+    ),
+  ].filter(({ items }) => items.length > 0);
 }

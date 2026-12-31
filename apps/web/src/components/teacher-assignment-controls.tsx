@@ -31,7 +31,11 @@ import { useBrentwoodConfirmation } from '../lib/use-brentwood-confirmation.js';
 import { requestId, unwrap } from '../lib/api.js';
 import { localDateTimeInput } from '../lib/personal-calendar.js';
 import { formatDateTime } from '../lib/format.js';
+import { useKeepDeviceDraft } from '../lib/device-draft.js';
+import { useDeviceDraftKey } from '../lib/device-draft-key.js';
+import { readDeviceDraft } from '../lib/device-draft-storage.js';
 import { useUnsavedChangesRegistration } from '../lib/unsaved-changes.js';
+import { RecoveredDraftNotice } from './recovered-draft-notice.js';
 import type { paths } from '@becomuna/sdk';
 import { messageOf } from '../lib/error-message.js';
 type StaffAssignment =
@@ -52,13 +56,23 @@ export function AssignmentAuthoringPanel({
   onPublished: () => void;
 }) {
   const { client, headers } = useScopedSdk();
-  const [title, setTitle] = useState(initialDraft?.title || '');
+  const draftKey = useDeviceDraftKey('assignment');
+  const [started] = useState(() => ({
+    title: initialDraft?.title || '',
+    instructions: initialDraft?.instructions || '',
+    dueAt: initialDraft?.dueAt ? localDateTimeInput(initialDraft.dueAt) : '',
+  }));
+  const [recovered, setRecovered] = useState(() =>
+    readDeviceDraft<typeof started>(
+      draftKey(initialDraft?.assignmentId ?? `new.${classId}`),
+      JSON.stringify(Object.values(started)),
+    ),
+  );
+  const [title, setTitle] = useState(recovered?.title ?? started.title);
   const [instructions, setInstructions] = useState(
-    initialDraft?.instructions || '',
+    recovered?.instructions ?? started.instructions,
   );
-  const [dueAt, setDueAt] = useState(
-    initialDraft?.dueAt ? localDateTimeInput(initialDraft.dueAt) : '',
-  );
+  const [dueAt, setDueAt] = useState(recovered?.dueAt ?? started.dueAt);
   const [maxPoints, setMaxPoints] = useState('100');
   const [draft, setDraft] = useState<
     { assignmentId: string; revisionId: string; revision: number } | undefined
@@ -69,11 +83,18 @@ export function AssignmentAuthoringPanel({
   );
   const [owner] = useState(() => Symbol('assignment-authoring'));
   const [saved, setSaved] = useState(() =>
-    JSON.stringify([title, instructions, dueAt]),
+    JSON.stringify(Object.values(started)),
   );
   const snapshot = JSON.stringify([title, instructions, dueAt]);
   const dirty = saved !== snapshot;
   useUnsavedChangesRegistration(owner, dirty);
+  useKeepDeviceDraft(
+    owner,
+    draftKey(draft?.assignmentId ?? `new.${classId}`),
+    saved,
+    { title, instructions, dueAt },
+    dirty,
+  );
   const confirmation = useBrentwoodConfirmation();
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState<string>();
@@ -122,6 +143,7 @@ export function AssignmentAuthoringPanel({
         });
         setNotice(`Draft revision ${result.revision} was saved.`);
       }
+      setRecovered(undefined);
       setSaved(snapshot);
       await reload();
     } catch (cause) {
@@ -158,6 +180,7 @@ export function AssignmentAuthoringPanel({
           },
         }),
       );
+      setRecovered(undefined);
       setNotice(`Assignment published for ${result.recipientCount} learners.`);
       setDraft(undefined);
       setTitle('');
@@ -179,6 +202,16 @@ export function AssignmentAuthoringPanel({
       description="Save assignment details before publishing. Maximum points are set when publishing."
     >
       <div className="form-stack">
+        {recovered && dirty ? (
+          <RecoveredDraftNotice
+            onStartOver={() => {
+              setRecovered(undefined);
+              setTitle(started.title);
+              setInstructions(started.instructions);
+              setDueAt(started.dueAt);
+            }}
+          />
+        ) : null}
         <Field label="Title">
           <Input
             value={title}

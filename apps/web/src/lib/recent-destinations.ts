@@ -1,25 +1,23 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 
 /**
- * A small, device-local list of in-application destinations the signed-in
- * account opened in one workspace. Only a path, a display label and a kind are
- * kept. Nothing here grants access: reopening a destination performs the
- * page's ordinary authorized reads, which may deny or no longer find it.
+ * A small, device-local list of the records the signed-in account opened in
+ * one workspace. Only what kind of record it was and its id are kept, never a
+ * name. Names are read again each time from the API, which leaves out what the
+ * person may no longer open, and opening one performs its page's own reads.
  */
-export const recentDestinationKinds = [
+export const recentRecordKinds = [
   'class',
   'event',
   'organization',
-  'administration',
   'deployment',
+  'program',
+  'person',
 ] as const;
-export type RecentDestinationKind = (typeof recentDestinationKinds)[number];
 
-export interface RecentDestination {
-  path: string;
-  label: string;
-  kind: RecentDestinationKind;
-  viewedAt: string;
+export interface RecentRecord {
+  kind: (typeof recentRecordKinds)[number];
+  id: string;
 }
 
 export interface RecentDestinationScope {
@@ -29,75 +27,54 @@ export interface RecentDestinationScope {
 }
 
 export const recentDestinationLimit = 8;
-const keyPrefix = 'becomuna.recent.v1:';
-const maxLabelLength = 120;
+const anyVersion = 'becomuna.recent.';
+const keyPrefix = `${anyVersion}v2:`;
 
 export function recentDestinationKey(scope: RecentDestinationScope): string {
   return `${keyPrefix}${scope.accountId}:${scope.organizationId || '-'}:${scope.operationId || '-'}`;
 }
 
-export const recentDestinationKindLabels: Record<
-  RecentDestinationKind,
-  string
-> = {
-  class: 'Class',
-  event: 'Event',
-  organization: 'Organization',
-  administration: 'Administration',
-  deployment: 'Site program',
-};
+const uuid = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
-/** Only same-application absolute paths without query strings or fragments. */
-export function safeRecentPath(path: string): string | null {
-  if (!path.startsWith('/') || path.startsWith('//')) return null;
-  if (/[?#\\\s]/.test(path)) return null;
-  return path;
-}
-
-function validEntry(value: unknown): value is RecentDestination {
+function validEntry(value: unknown): value is RecentRecord {
   if (!value || typeof value !== 'object') return false;
-  const entry = value as Record<string, unknown>;
+  const { kind, id } = value as Record<string, unknown>;
   return (
-    typeof entry['path'] === 'string' &&
-    safeRecentPath(entry['path']) !== null &&
-    typeof entry['label'] === 'string' &&
-    entry['label'].length > 0 &&
-    recentDestinationKinds.some((kind) => kind === entry['kind']) &&
-    typeof entry['viewedAt'] === 'string'
+    recentRecordKinds.some((known) => known === kind) &&
+    typeof id === 'string' &&
+    uuid.test(id)
   );
 }
 
 export function readRecentDestinations(
   storage: Pick<Storage, 'getItem'>,
   scope: RecentDestinationScope,
-): RecentDestination[] {
+): RecentRecord[] {
   if (!scope.accountId) return [];
   try {
     const value: unknown = JSON.parse(
       storage.getItem(recentDestinationKey(scope)) ?? '[]',
     );
     return Array.isArray(value)
-      ? value.filter(validEntry).slice(0, recentDestinationLimit)
+      ? value
+          .filter(validEntry)
+          .map(({ kind, id }) => ({ kind, id }))
+          .slice(0, recentDestinationLimit)
       : [];
   } catch {
     return [];
   }
 }
 
-/** Most recent first, one entry per path, bounded. */
+/** Most recent first, one entry per record, bounded. */
 export function withRecentDestination(
-  current: readonly RecentDestination[],
-  entry: Omit<RecentDestination, 'viewedAt'>,
-  now: Date = new Date(),
-): RecentDestination[] {
-  const path = safeRecentPath(entry.path);
-  const label = Array.from(entry.label.trim())
-    .slice(0, maxLabelLength)
-    .join('');
-  if (!path || !label) return [...current];
+  current: readonly RecentRecord[],
+  { kind, id }: RecentRecord,
+): RecentRecord[] {
+  if (!validEntry({ kind, id })) return [...current];
   return [
-    { path, label, kind: entry.kind, viewedAt: now.toISOString() },
-    ...current.filter((item) => item.path !== path),
+    { kind, id },
+    ...current.filter((item) => item.kind !== kind || item.id !== id),
   ].slice(0, recentDestinationLimit);
 }
 
@@ -126,7 +103,7 @@ function browserStorage(): Storage | null {
 
 export function recordRecentDestination(
   scope: RecentDestinationScope,
-  entry: Omit<RecentDestination, 'viewedAt'>,
+  entry: RecentRecord,
   storage: Pick<Storage, 'getItem' | 'setItem'> | null = browserStorage(),
 ) {
   if (!storage || !scope.accountId) return;
@@ -156,33 +133,26 @@ export function clearRecentDestinations(
   publish();
 }
 
-/** Remove every workspace's list for one account, for example on sign-out. */
 /** Forget every account's recent destinations on this device. Called whenever
  * a session ends here, however it ends, so the next person using a shared
- * device cannot read the previous person's record names from storage. */
+ * device cannot read what the previous person opened. Lists written before
+ * names were left out go too. */
 export function clearAllRecentDestinations(
   storage: Storage | null = browserStorage(),
 ) {
-  if (!storage) return;
-  try {
-    const keys: string[] = [];
-    for (let index = 0; index < storage.length; index += 1) {
-      const key = storage.key(index);
-      if (key?.startsWith(keyPrefix)) keys.push(key);
-    }
-    for (const key of keys) storage.removeItem(key);
-  } catch {
-    return;
-  }
+  removeLists(storage, anyVersion);
 }
 
-export function clearAccountRecentDestinations(
-  accountId: string,
+/** Forget lists from before names were left out, which held names. */
+export function clearNamedRecentDestinations(
   storage: Storage | null = browserStorage(),
 ) {
-  if (!storage || !accountId) return;
+  removeLists(storage, `${anyVersion}v1:`);
+}
+
+function removeLists(storage: Storage | null, prefix: string) {
+  if (!storage) return;
   try {
-    const prefix = `${keyPrefix}${accountId}:`;
     const keys: string[] = [];
     for (let index = 0; index < storage.length; index += 1) {
       const key = storage.key(index);
@@ -192,12 +162,11 @@ export function clearAccountRecentDestinations(
   } catch {
     return;
   }
-  publish();
 }
 
 export function useRecentDestinations(
   scope: RecentDestinationScope,
-): RecentDestination[] {
+): RecentRecord[] {
   const current = useSyncExternalStore(
     subscribe,
     () => version,
@@ -216,20 +185,19 @@ export function useRecentDestinations(
   }, [current, accountId, organizationId, operationId]);
 }
 
-/** Record a destination once its authorized read has produced a label. */
+/** Remember a record once its page has opened it for this person. */
 export function useRecordRecentDestination(
   scope: RecentDestinationScope,
-  entry: Omit<RecentDestination, 'viewedAt'> | null,
+  entry: RecentRecord | undefined,
 ) {
   const { accountId, organizationId, operationId } = scope;
-  const path = entry?.path;
-  const label = entry?.label;
   const kind = entry?.kind;
+  const id = entry?.id;
   useEffect(() => {
-    if (!path || !label || !kind) return;
+    if (!kind || !id) return;
     recordRecentDestination(
       { accountId, organizationId, operationId },
-      { path, label, kind },
+      { kind, id },
     );
-  }, [accountId, organizationId, operationId, path, label, kind]);
+  }, [accountId, organizationId, operationId, kind, id]);
 }

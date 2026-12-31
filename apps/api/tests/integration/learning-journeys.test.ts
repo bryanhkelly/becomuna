@@ -1052,6 +1052,107 @@ void test(
         [],
       );
 
+      // Saved views, favorites and names are private and open nothing.
+      const viewId = 'c2800000-0000-4000-8000-000000000001';
+      const viewPath = { params: { path: { viewId } } };
+      const saveView = (name: string, filters: Record<string, string>) =>
+        client.PUT('/api/v1/me/saved-views/{viewId}', {
+          ...viewPath,
+          body: { list: 'documents', name, filters },
+        });
+      const savedView = await saveView(' Certificates ', {
+        group: 'certificate',
+      });
+      assert.equal(savedView.response.status, 200, JSON.stringify(savedView));
+      assert.deepEqual(savedView.data, {
+        viewId,
+        list: 'documents',
+        name: 'Certificates',
+        filters: { group: 'certificate' },
+      });
+      const renamedView = await saveView('Awards', { group: 'certificate' });
+      assert.equal(renamedView.data?.name, 'Awards');
+      const typedWords = await saveView('Ada', { name: 'Ada Lovelace' });
+      assert.equal(typedWords.response.status, 422);
+      const recordId = IDS.classId;
+      const starPath = {
+        params: { path: { kind: 'class' as const, recordId } },
+      };
+      const starred = await client.PUT(
+        '/api/v1/me/favorites/{kind}/{recordId}',
+        { ...starPath, body: { favorite: true } },
+      );
+      assert.equal(starred.response.status, 200, JSON.stringify(starred));
+      const favorites = await client.GET('/api/v1/me/favorites');
+      assert.equal(favorites.response.status, 200);
+      assert.deepEqual(
+        favorites.data?.items.map((item) => [item.kind, item.id, item.title]),
+        [['class', recordId, 'WS-04 self-paced writing']],
+      );
+      const nameQuery = {
+        params: {
+          query: {
+            records: `class.${recordId},class.c2800000-0000-4000-8000-000000000009`,
+          },
+        },
+      };
+      const names = await client.GET('/api/v1/me/record-names', nameQuery);
+      assert.equal(names.response.status, 200, JSON.stringify(names.error));
+      assert.deepEqual(
+        names.data?.items.map((item) => [item.id, item.favorite]),
+        [[recordId, true]],
+      );
+      await signIn('teacher-a', IDS.harbor);
+      assert.deepEqual(
+        (await client.GET('/api/v1/me/saved-views')).data?.items,
+        [],
+      );
+      assert.deepEqual(
+        (await client.GET('/api/v1/me/favorites')).data?.items,
+        [],
+      );
+      assert.equal(
+        (await saveView('Taken', { group: 'certificate' })).response.status,
+        404,
+      );
+      const unknownRecord = await client.PUT(
+        '/api/v1/me/favorites/{kind}/{recordId}',
+        {
+          params: {
+            path: {
+              kind: 'class',
+              recordId: 'c2800000-0000-4000-8000-000000000009',
+            },
+          },
+          body: { favorite: true },
+        },
+      );
+      assert.equal(unknownRecord.response.status, 404);
+      const signedOutHeaders = { headers: { authorization: 'Bearer none' } };
+      for (const refused of [
+        await client.GET('/api/v1/me/saved-views', signedOutHeaders),
+        await client.GET('/api/v1/me/favorites', signedOutHeaders),
+        await client.GET('/api/v1/me/record-names', {
+          ...nameQuery,
+          ...signedOutHeaders,
+        }),
+        await client.DELETE('/api/v1/me/saved-views/{viewId}', {
+          ...viewPath,
+          ...signedOutHeaders,
+        }),
+      ])
+        assert.equal(refused.response.status, 401);
+      await signIn('learner-a');
+      assert.equal(
+        (await client.GET('/api/v1/me/saved-views')).data?.items.length,
+        1,
+      );
+      const removedView = await client.DELETE(
+        '/api/v1/me/saved-views/{viewId}',
+        viewPath,
+      );
+      assert.equal(removedView.data?.deleted, true);
+
       await signIn('teacher-a', IDS.harbor);
       const item = await client.POST(
         '/api/v1/assessment-item-banks/{bankId}/items',

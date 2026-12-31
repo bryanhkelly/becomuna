@@ -34,7 +34,7 @@ export function withUrlValue(
  * drawing must start from the router's history, not from the drawn parameters,
  * or it would undo the first.
  */
-function useUrlParams(): [
+export function useUrlParams(): [
   URLSearchParams,
   (change: (current: URLSearchParams) => URLSearchParams) => void,
 ] {
