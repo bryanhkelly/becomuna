@@ -5665,7 +5665,7 @@ try {
     await visitSchoolPage(registrarPage, 'registrar', '/work', 'Work queue');
     const courseChange = registrarPage
       .getByRole('main')
-      .getByRole('heading', { level: 3, name: /Add Family robotics/ });
+      .getByText(/^Add Family robotics/);
     await courseChange.waitFor();
     const queueHeadings = await registrarPage
       .getByRole('main')
