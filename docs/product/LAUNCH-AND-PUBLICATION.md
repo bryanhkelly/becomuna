@@ -22,9 +22,11 @@ Site settings is arranged like personal settings, with a menu of sections: Overv
 
 A conversation turn is append-only. The assistant's suggested answers become a proposal that a person adds to the brief or declines; the assistant cannot confirm a fact, change an approved decision or write outside its section. A section has at most one reply in flight, and an organization at most 200 assistant replies in any 24 hours. A reply that may have reached the provider without an answer is recorded as uncertain and not retried automatically. An accepted answer that the site's records would refuse (for example a malformed phone number, or online while the site has in-person learning spaces) stays in the brief and is not saved to the site. A site with in-person learning spaces can't be made online only; the form says so before the person tries. A site can't go live until it has a description and a public contact (`site_details_incomplete`). Task dependencies are acyclic. Publish immutable snapshots; public reads expose only active publication. Preview token is purpose-bound, revocable and not a bearer credential. Keep Brentwood as authenticated product authority; public partner branding is a distinct surface.
 
+**A launch can be finished, and a room retired (owner directed December 31, 2026).** Whoever runs a site's launch finishes it on the launch overview once the launch approval is in force and every launch task is done. It then takes no more changes, its answers stay readable, the site is no longer listed as unfinished setup, and the site may start another launch. An organization administrator retires a room from site settings ("Rooms you no longer use") once no class or event ahead holds it. A retired room takes no more bookings and can't be brought back; past bookings keep it. A site moves online once its in-person rooms are retired (migration `0286-finish-launch-and-retire-room`).
+
 ## Lifecycle
 
-Establish site, evaluate requirements, prepare/version brand and content, preview, publish, withdraw/revoke.
+Establish site, evaluate requirements, prepare/version brand and content, preview, publish, withdraw/revoke, finish the launch.
 
 ## Authorization
 

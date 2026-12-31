@@ -85,10 +85,13 @@ function sourceField(kind: Kind, target: Target): OperationField {
 export function LaunchInputs({
   target,
   selected,
+  editable,
   labels,
 }: {
   target: Target;
   selected: Workstream;
+  /** False once the launch is finished: sources can only be removed. */
+  editable: boolean;
   labels: Record<Workstream, string>;
 }) {
   const { client, scopeKey } = useScopedSdk();
@@ -118,60 +121,64 @@ export function LaunchInputs({
           AI provider. Source references stay private; interpretation requires
           separate authorization.
         </Notice>
-        <div className="action-row">
-          {(['text', 'url', 'document'] as const).map((option) => (
-            <Button
-              key={option}
-              variant={kind === option ? 'default' : 'outline'}
-              onClick={() => setKind(option)}
-              aria-pressed={kind === option}
-            >
-              {kindLabels[option]}
-            </Button>
-          ))}
-        </div>
-        <OperationForm
-          draftKey={`${selected}:${kind}`}
-          fields={[
-            { name: 'label', label: 'Source title', required: true },
-            sourceField(kind, target),
-            rights,
-          ]}
-          submitLabel="Save source to selected workstream"
-          onSubmit={async (values) => {
-            const body: InputBody = {
-              kind,
-              workstream: selected,
-              label: formText(values['label']),
-              rightsBasis: formText(
-                values['rights'],
-              ) as InputBody['rightsBasis'],
-              idempotencyKey: values.idempotencyKey,
-              ...(kind === 'text'
-                ? { content: formText(values['content']) }
-                : {}),
-              ...(kind === 'url'
-                ? { sourceUri: formText(values['sourceUri']).trim() }
-                : {}),
-              ...(kind === 'document'
-                ? {
-                    documentVersionId: formText(
-                      values['documentVersionId'],
-                    ).trim(),
-                  }
-                : {}),
-            };
-            return unwrap(
-              await client.POST(inputPath, {
-                headers,
-                params: { path: target },
-                body,
-              }),
-            );
-          }}
-          refresh={[inputs.refetch]}
-          successLabel="Source reference saved."
-        />
+        {editable ? (
+          <>
+            <div className="action-row">
+              {(['text', 'url', 'document'] as const).map((option) => (
+                <Button
+                  key={option}
+                  variant={kind === option ? 'default' : 'outline'}
+                  onClick={() => setKind(option)}
+                  aria-pressed={kind === option}
+                >
+                  {kindLabels[option]}
+                </Button>
+              ))}
+            </div>
+            <OperationForm
+              draftKey={`${selected}:${kind}`}
+              fields={[
+                { name: 'label', label: 'Source title', required: true },
+                sourceField(kind, target),
+                rights,
+              ]}
+              submitLabel="Save source to selected workstream"
+              onSubmit={async (values) => {
+                const body: InputBody = {
+                  kind,
+                  workstream: selected,
+                  label: formText(values['label']),
+                  rightsBasis: formText(
+                    values['rights'],
+                  ) as InputBody['rightsBasis'],
+                  idempotencyKey: values.idempotencyKey,
+                  ...(kind === 'text'
+                    ? { content: formText(values['content']) }
+                    : {}),
+                  ...(kind === 'url'
+                    ? { sourceUri: formText(values['sourceUri']).trim() }
+                    : {}),
+                  ...(kind === 'document'
+                    ? {
+                        documentVersionId: formText(
+                          values['documentVersionId'],
+                        ).trim(),
+                      }
+                    : {}),
+                };
+                return unwrap(
+                  await client.POST(inputPath, {
+                    headers,
+                    params: { path: target },
+                    body,
+                  }),
+                );
+              }}
+              refresh={[inputs.refetch]}
+              successLabel="Source reference saved."
+            />
+          </>
+        ) : null}
         <QueryState
           loading={inputs.loading ? 'Loading saved sources.' : undefined}
           error={

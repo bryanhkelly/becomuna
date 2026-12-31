@@ -228,8 +228,12 @@ export function createLaunchConversationService(
         true,
         async (sql, principal) => {
           requireLaunchScope(principal, scope);
-          const { rows } = await conversations.findOpenLaunch(sql, scope);
-          return { launchId: rows[0]?.launch_id ?? null };
+          const open = await conversations.findOpenLaunch(sql, scope);
+          const completed = await conversations.findCompletedLaunch(sql, scope);
+          return {
+            launchId: open.rows[0]?.launch_id ?? null,
+            completedLaunchId: completed.rows[0]?.launch_id ?? null,
+          };
         },
       );
     },

@@ -10,6 +10,7 @@ import {
 import { becomunaError, iterateCollection, type paths } from '@becomuna/sdk';
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
+import { SiteRoomRetirement } from '../components/site-room-retirement.js';
 import { SiteDeviceAdministration } from '../components/site-device-administration.js';
 import {
   choiceError,
@@ -139,6 +140,11 @@ export function SiteSettingsPage() {
     ['', 'open'],
     '',
   );
+  const [retiring, setRetiring] = useUrlChoice<'' | 'retire'>(
+    'rooms',
+    ['', 'retire'],
+    '',
+  );
   // Device administration runs in the selected operation workspace.
   const canManageDevices =
     workspace?.state === 'resolved' &&
@@ -180,20 +186,23 @@ export function SiteSettingsPage() {
   const saved = profile.data;
   const data = site.data;
   // Every Launch Studio item is listed here with where it is changed; its
-  // progress comes from the site's open launch, when it has one.
+  // progress comes from the site's launch, when it has one.
   const operationId = data?.operationId ?? '';
   const launch = useSdkQuery(
     `${scopeKey}:site-settings-launch:${organizationId}:${operationId}:${siteId}`,
     async (signal) => {
       if (!canManageSite || !operationId) return null;
       const scope = { organizationId, operationId, siteId };
-      const { launchId } = unwrap(
+      const current = unwrap(
         await client.GET(
           '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launches/current',
           { headers, signal, params: { path: scope } },
         ),
       );
-      if (!launchId) return { launchId: null, progress: undefined };
+      // Once the launch is finished its answers stay readable from here.
+      const launchId = current.launchId ?? current.completedLaunchId;
+      if (!launchId)
+        return { launchId: null, openLaunchId: null, progress: undefined };
       const progress = unwrap(
         await client.GET(launchSetupProgressPath, {
           headers,
@@ -201,7 +210,7 @@ export function SiteSettingsPage() {
           params: { path: { ...scope, launchId } },
         }),
       );
-      return { launchId, progress };
+      return { launchId, openLaunchId: current.launchId, progress };
     },
   );
   const closed = data?.status === 'closed';
@@ -391,6 +400,8 @@ export function SiteSettingsPage() {
         ? undefined
         : ('address' as const);
 
+  const roomItems = (spaces.data?.items ?? []).map(spaceRow);
+  const roomsInUse = roomItems.some((room) => room.status !== 'retired');
   const status = setupStatus(launch.data?.progress);
   const launchOverview =
     launch.data?.launchId && operationId
@@ -409,7 +420,7 @@ export function SiteSettingsPage() {
                   ...(status ? { summary: status.website.summary } : {}),
                   action: {
                     label: 'Edit website and brand',
-                    href: `/organizations/${organizationId}/operations/${operationId}/sites/${siteId}/website${launch.data?.launchId ? `?launchId=${launch.data.launchId}` : ''}`,
+                    href: `/organizations/${organizationId}/operations/${operationId}/sites/${siteId}/website${launch.data?.openLaunchId ? `?launchId=${launch.data.openLaunchId}` : ''}`,
                   },
                 },
                 {
@@ -465,6 +476,20 @@ export function SiteSettingsPage() {
                 ]
               : [],
           ),
+          ...(canManageOrganization && roomsInUse
+            ? [
+                {
+                  id: 'retire-rooms',
+                  title: 'Rooms you no longer use',
+                  description:
+                    'Retire a room so it can no longer be booked. A site moves online only once its in-person rooms are retired.',
+                  action: {
+                    label: 'Retire a room',
+                    href: `${sitePath}/settings?rooms=retire`,
+                  },
+                },
+              ]
+            : []),
           {
             id: 'history',
             title: 'Site history',
@@ -557,7 +582,7 @@ export function SiteSettingsPage() {
           ? { lifecycle: { closed, form: lifecycleForm } }
           : {})}
         spaces={queryView(spaces, 'Loading spaces.')}
-        spaceItems={(spaces.data?.items ?? []).map(spaceRow)}
+        spaceItems={roomItems}
         spacesIncomplete={spaces.data?.complete === false}
         onRetrySpaces={() => void spaces.refetch()}
         {...(canManageDevices && data?.status === 'active'
@@ -597,6 +622,18 @@ export function SiteSettingsPage() {
         {canManageSite && history === 'open' ? (
           <RecordHistory kind="site" recordId={siteId} />
         ) : null}
+      </Drawer>
+      <Drawer
+        open={canManageOrganization && !closed && retiring === 'retire'}
+        title="Retire a room"
+        {...(data ? { description: data.name } : {})}
+        onClose={() => setRetiring('')}
+      >
+        <SiteRoomRetirement
+          organizationId={organizationId}
+          rooms={roomItems}
+          refresh={[spaces.refetch, profile.refetch]}
+        />
       </Drawer>
     </>
   );
