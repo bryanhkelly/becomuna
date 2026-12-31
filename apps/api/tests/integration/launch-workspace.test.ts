@@ -6,7 +6,7 @@ import {
   credentialStore,
 } from '../../../../packages/sdk/src/index.js';
 import { disposableRun, startDisposableApi } from './support/disposable-api.js';
-import { fileStore, uploadDocument } from './support/builders.js';
+import { fileStore, revokeRoles, uploadDocument } from './support/builders.js';
 import { createDatabase } from '../../src/foundation/database.js';
 import { withSessionPrincipal } from '../../src/foundation/context.js';
 import { resolvePrivateLaunchSource } from '../../src/modules/launch/intelligence-source.js';
@@ -756,9 +756,9 @@ void test(
       );
 
       // Revoking authority takes effect on the next request.
-      psql(
-        DATABASE,
-        `UPDATE role_assignments SET revoked_at=now() WHERE person_id='${STAFF}' AND revoked_at IS NULL`,
+      await revokeRoles(
+        { client: resumed },
+        { organizationId: ORGANIZATION, personId: STAFF },
       );
       const revoked = await resumed.GET(`${launch}/workspace`, {
         params: { path },

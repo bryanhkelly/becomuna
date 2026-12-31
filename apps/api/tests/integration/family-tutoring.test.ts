@@ -1,7 +1,17 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
-import { accountMailbox } from './support/builders.js';
+import {
+  accountMailbox,
+  appointTeacher,
+  approveLaunch,
+  createTeenager,
+  enrollTeenager,
+  foundSite,
+  offerProgram,
+  openClass,
+  platformOperator,
+} from './support/builders.js';
 import {
   disposableRun,
   startDisposableApi,
@@ -24,87 +34,84 @@ void test(
       });
       const { client, credentials, database, selectOrganization } = api;
 
-      /** A new person signs up and creates a site in a new organization. */
-      const signUp = async (email: string, siteName: string) => {
-        const sent = await client.POST('/api/v1/site-signups', {
-          body: {
-            email,
-            givenName: 'Ada',
-            familyName: 'Lovelace',
-            siteName,
-            timezone: 'America/New_York',
-            siteKind: 'physical',
-          },
-        });
-        assert.equal(sent.response.status, 202);
-        const challengeId = sent.data?.challengeId ?? '';
-        const code = await mailbox.codeFor(challengeId);
-        const created = await client.POST(
-          '/api/v1/site-signups/{challengeId}/completion',
+      const admin1 = await foundSite(api, mailbox, {
+        email: 'admin@example.test',
+        siteName: 'Message Site',
+      });
+      await approveLaunch(api, admin1, await platformOperator(api));
+      const { organizationId, operationId } = admin1;
+      const tutor = await foundSite(api, mailbox, {
+        email: 'tutor@example.test',
+        siteName: 'Tutor Site',
+      });
+      const tutorId = tutor.personId;
+      const headers = { 'X-Becomuna-Organization': organizationId };
+      const path = { organizationId };
+      const family = await createTeenager(api, mailbox, {
+        familyName: 'Lovelace',
+        teenager: { email: 'learner@example.test', givenName: 'Lena' },
+        parent: { email: 'guardian@example.test', givenName: 'Gwen' },
+      });
+      const { teenager: learner, parent: guardian } = family;
+      const learnerId = learner.personId;
+      credentials.replace(admin1.credential);
+      const { deploymentId } = await offerProgram(api, {
+        operationId,
+        title: 'Grade nine',
+        key: 'family-tutoring',
+      });
+      const { classId } = await openClass(api, {
+        deploymentId,
+        title: 'Mathematics',
+        key: 'family-tutoring',
+      });
+      await appointTeacher(api, {
+        organizationId,
+        operationId,
+        classId,
+        administrator: admin1,
+        teacher: tutor,
+      });
+      await enrollTeenager(api, {
+        family,
+        administrator: admin1,
+        organizationId,
+        deploymentId,
+        classId,
+        key: 'family-tutoring',
+        scope: { enrollment: true, purchase: true },
+      });
+      const qualify = async (
+        kind: 'certification' | 'clearance',
+        title: string,
+      ) => {
+        const recorded = await client.PUT(
+          '/api/v1/organizations/{organizationId}/people/{personId}/qualifications/{qualificationId}',
           {
-            params: { path: { challengeId } },
+            headers,
+            params: {
+              path: {
+                organizationId,
+                personId: tutorId,
+                qualificationId: randomUUID(),
+              },
+            },
             body: {
-              email,
-              code,
-              accessCode: 'Curriculum-Reads-2026!',
+              kind,
+              title,
+              issuer: 'State',
+              validFrom: new Date(Date.now() - 86_400_000).toISOString(),
+              verified: true,
             },
           },
         );
-        assert.equal(created.response.status, 201);
-        assert.ok(created.data);
-        return created.data;
-      };
-      const admin1 = await signUp('admin@example.test', 'Message Site');
-      const tutor = await signUp('tutor@example.test', 'Tutor Site');
-      const learner = await signUp('learner@example.test', 'Learner Site');
-      const guardian = await signUp('guardian@example.test', 'Guardian Site');
-      const organizationId = admin1.site.organizationId;
-      const headers = { 'X-Becomuna-Organization': organizationId };
-      const path = { organizationId };
-      const personOf = (id: string) =>
-        database.read(
-          `SELECT DISTINCT ra.person_id FROM role_assignments ra
-           WHERE becomuna_auth.organization_of_ref(ra.scope_id)='${id}'`,
+        assert.equal(
+          recorded.response.status,
+          200,
+          JSON.stringify(recorded.error),
         );
-      const adminId = personOf(organizationId);
-      const tutorId = personOf(tutor.site.organizationId);
-      const learnerId = personOf(learner.site.organizationId);
-      const guardianId = personOf(guardian.site.organizationId);
-      const signedUp = [admin1, tutor, learner, guardian]
-        .map((session) => `'${session.site.organizationId}'`)
-        .join(',');
-      const operationId = randomUUID();
-      const [program, version, offering, offeringVersion, deployment] =
-        Array.from({ length: 5 }, () => randomUUID());
-      database.admin(
-        `UPDATE organizations SET status='active' WHERE id IN (${signedUp});
-         UPDATE sites SET status='active' WHERE owner_id IN (${signedUp});
-         -- The two families hold no role anywhere.
-         UPDATE role_assignments SET revoked_at=now() WHERE person_id IN ('${learnerId}','${guardianId}');
-         INSERT INTO currencies(id,code,minor_units) VALUES(gen_random_uuid(),'USD',2) ON CONFLICT DO NOTHING;
-         INSERT INTO operations(id,operator_id,name,kind,status) VALUES('${operationId}','${organizationId}','School','school','active');
-         INSERT INTO entity_refs(id,operation_id,kind) VALUES(gen_random_uuid(),'${operationId}','operation') ON CONFLICT DO NOTHING;
-         SELECT becomuna_auth.ensure_role_permission(becomuna_auth.ensure_role('materials_seller','Seller'),code)
-           FROM unnest(ARRAY['write_catalog','read_catalog','manage_organization','write_finance','read_finance','write_enrollment']) code;
-         INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from)
-           SELECT gen_random_uuid(),'${adminId}',becomuna_auth.ensure_role('materials_seller','Seller'),e.id,now()-interval '1 day'
-           FROM entity_refs e WHERE e.organization_id='${organizationId}' AND e.kind='organization';
-         INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from)
-           SELECT gen_random_uuid(),'${tutorId}',becomuna_auth.ensure_role('teacher','Teacher'),e.id,now()-interval '1 day'
-           FROM entity_refs e WHERE e.operation_id='${operationId}' AND e.kind='operation';
-         INSERT INTO professional_qualifications(id,person_id,organization_id,kind,title,issuer,valid_from,state,recorded_by,verified_by,verified_at)
-           VALUES(gen_random_uuid(),'${tutorId}','${organizationId}','certification','Teaching','State',now()-interval '1 day','verified','${adminId}','${adminId}',now());
-         INSERT INTO guardian_authorities(id,guardian_id,dependent_id,scope,verified_by,valid_from)
-           VALUES(gen_random_uuid(),'${guardianId}','${learnerId}','{"purchase":true}','${adminId}',now()-interval '1 day');
-         INSERT INTO person_operation_profiles(id,person_id,operation_id,display_name,birth_date)
-           VALUES(gen_random_uuid(),'${learnerId}','${operationId}','Lena',current_date-interval '10 years');
-         INSERT INTO programs(id,publisher_id,title,status) VALUES('${program}','${organizationId}','Program','active');
-         INSERT INTO program_versions(id,program_id,revision,description,configuration,state) VALUES('${version}','${program}',1,'Fixture','{}','published');
-         INSERT INTO offerings(id,program_id,title,status) VALUES('${offering}','${program}','Offering','available');
-         INSERT INTO offering_versions(id,offering_id,program_version_id,revision,configuration,state) VALUES('${offeringVersion}','${offering}','${version}',1,'{}','published');
-         INSERT INTO deployments(id,operation_id,offering_version_id,name,state) VALUES('${deployment}','${operationId}','${offeringVersion}','Now','active');
-         INSERT INTO enrollments(id,person_id,deployment_id,state,starts_at) VALUES(gen_random_uuid(),'${learnerId}','${deployment}','active',now()-interval '1 day');`,
-      );
+      };
+      await qualify('certification', 'Teaching');
       // The tutor teaches at the school and runs her own site, so she works
       // in the school's workspace; everyone else belongs to one organization.
       const as = (session: { credential?: string | null }) => {
@@ -259,10 +266,7 @@ void test(
       const uncleared = await assign();
       assert.equal(uncleared.response.status, 422);
       assert.match(uncleared.error?.message ?? '', /clearance/);
-      database.admin(
-        `INSERT INTO professional_qualifications(id,person_id,organization_id,kind,title,issuer,valid_from,state,recorded_by,verified_by,verified_at)
-         VALUES(gen_random_uuid(),'${tutorId}','${organizationId}','clearance','Background check','State',now()-interval '1 day','verified','${adminId}','${adminId}',now())`,
-      );
+      await qualify('clearance', 'Background check');
       assert.deepEqual(await tutors(), [tutorId]);
       const assigned = await assign();
       assert.equal(
