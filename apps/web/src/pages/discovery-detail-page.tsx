@@ -8,13 +8,16 @@ import {
   type DiscoveryDetailPurchase,
 } from '@becomuna/brentwood/pages';
 import { useParams, useSearchParams } from 'react-router-dom';
+import { ProgramEntryNotice } from '../components/program-entry-notice.js';
 import { AdmissionState } from '../components/admission-application-state.js';
 import {
   programApplicationPage,
+  programByInvitationPage,
   programName,
 } from '../components/program-application.js';
 import { PurchaseState } from '../components/purchase-state.js';
 import { loadDeployment } from '../lib/learner-data.js';
+import { useProgramAccess } from '../lib/program-access.js';
 import { queryView } from '../lib/page-state.js';
 import { useSdkQuery } from '../lib/query.js';
 
@@ -35,7 +38,7 @@ const unloadedPurchase: DiscoveryDetailPurchase = {
 export function DiscoveryDetailPage() {
   const { deploymentId = '' } = useParams();
   const [search] = useSearchParams();
-  const { client, context, scopeKey } = useScopedSdk();
+  const { client, context, scopeKey, session } = useScopedSdk();
   const detail = useSdkQuery(
     `${scopeKey}:discovery:${deploymentId}`,
     (signal) => loadDeployment({ api: context, client }, deploymentId, signal),
@@ -49,8 +52,28 @@ export function DiscoveryDetailPage() {
   const data = detail.data;
   useAddressName(deploymentId, data?.name);
   useProgramArrival(data ? deploymentId : undefined);
+  const personId = session?.actor.personId;
+  const access = useProgramAccess(data ? deploymentId : undefined, personId);
+  const policy = access.data?.policy;
   if (!data)
     return <DiscoveryDetailView {...view} purchase={unloadedPurchase} />;
+  // Registering takes an invitation, so the page says how to get one.
+  if (policy === 'invitation' && search.get('show') !== 'classes')
+    return (
+      <ClassRegistrationPage
+        {...programByInvitationPage(
+          data,
+          context,
+          <ProgramEntryNotice
+            access={access.data}
+            deploymentId={data.id}
+            personId={personId ?? ''}
+          />,
+          access.data?.step === 'needs_invitation' ||
+            access.data?.step === 'accept_invitation',
+        )}
+      />
+    );
   // Without credit, applying has a page of its own; classes and prices stay here.
   if (
     data.takesApplications &&
@@ -66,7 +89,7 @@ export function DiscoveryDetailPage() {
       >
         {(admission) => (
           <ClassRegistrationPage
-            {...programApplicationPage(data, admission, context)}
+            {...programApplicationPage(data, admission, context, policy)}
           />
         )}
       </AdmissionState>
@@ -88,7 +111,7 @@ export function DiscoveryDetailPage() {
   return (
     <PurchaseState deploymentId={data.id}>
       {(purchase) =>
-        data.creditEligible ? (
+        data.creditEligible && data.takesApplications ? (
           <AdmissionState
             deploymentId={data.id}
             submissionOpen={data.applicationsOpen}

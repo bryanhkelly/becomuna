@@ -6,6 +6,7 @@ import { useSdkQuery } from '../lib/query.js';
 import { recordPath } from '../lib/record-routes.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { OperationForm, formText } from './operation-form.js';
+import { placementReason, placementReasonField } from './placement-reason.js';
 
 /** Staff put an admitted person in a class of the program they applied to. */
 export function PlaceAdmittedLearner({
@@ -78,6 +79,7 @@ export function PlaceAdmittedLearner({
                   { value: 'audit', label: 'As a listener (audit)' },
                 ],
               },
+              placementReasonField,
             ]}
             submitLabel="Enroll"
             successLabel={`${name} is enrolled.`}
@@ -92,6 +94,7 @@ export function PlaceAdmittedLearner({
                     creditMode: formText(values.creditMode) as
                       'credit' | 'noncredit' | 'audit',
                     admissionOfferId: offerId,
+                    ...placementReason(values.placementReason),
                     idempotencyKey: values.idempotencyKey,
                   },
                 }),

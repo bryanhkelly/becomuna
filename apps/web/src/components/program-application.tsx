@@ -11,7 +11,7 @@ import type {
   ClassRegistrationPage,
   DiscoveryDetailAdmission,
 } from '@becomuna/brentwood/pages';
-import type { ComponentProps } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { formatDate } from '../lib/format.js';
 import { deadlineText, opensLater } from '../lib/registration-dates.js';
@@ -24,6 +24,8 @@ type Deployment = Awaited<ReturnType<typeof loadDeployment>>;
 export const programName = (deployment: Deployment) =>
   deployment.name || 'this program';
 
+type Context = Parameters<typeof learningDestination>[1];
+
 /**
  * Applying to a program that takes applications and carries no credit: who
  * applies, the application with its next step, and the classes an admitted
@@ -32,7 +34,8 @@ export const programName = (deployment: Deployment) =>
 export function programApplicationPage(
   deployment: Deployment,
   admission: DiscoveryDetailAdmission,
-  context: Parameters<typeof learningDestination>[1],
+  context: Context,
+  policy?: string | null,
 ): ComponentProps<typeof ClassRegistrationPage> {
   if (admission.kind === 'switch-context')
     return {
@@ -68,9 +71,18 @@ export function programApplicationPage(
       kind: 'ready',
       data: {
         title: programName(deployment),
-        subtitle: 'Apply first. Once you are admitted, you choose a class.',
+        subtitle:
+          policy === 'approval'
+            ? 'Ask for a place first. Once the organization says yes, you confirm it and choose a class.'
+            : 'Apply first. Once you are admitted, you choose a class.',
         status: open
-          ? { label: 'Applications open', tone: 'success' }
+          ? {
+              label:
+                policy === 'approval'
+                  ? 'Open for requests'
+                  : 'Applications open',
+              tone: 'success',
+            }
           : {
               label: opensLater(deployment.applicationDates)
                 ? 'Applications not open yet'
@@ -116,29 +128,96 @@ export function programApplicationPage(
               Choose who is applying to see their application.
             </Notice>
           ),
-        participationTitle: 'Classes for admitted people',
+        participationTitle:
+          policy === 'approval'
+            ? 'Classes for approved people'
+            : 'Classes for admitted people',
         participation: classes.length ? (
-          <RecordList label="Classes" presentation="plain">
-            {classes.map((item) => (
-              <RecordRow
-                key={item.id}
-                title={item.title}
-                status={
-                  <Button asChild size="sm" variant="secondary">
-                    <Link
-                      to={learningDestination(`/register/${item.id}`, context)}
-                      aria-label={`Open registration for ${item.title}`}
-                    >
-                      Open registration
-                    </Link>
-                  </Button>
-                }
-              />
-            ))}
-          </RecordList>
+          <ClassLinks classes={classes} context={context} />
         ) : (
           <p>No class is set up yet. You can still apply.</p>
         ),
+      },
+    },
+  };
+}
+
+function ClassLinks({
+  classes,
+  context,
+}: {
+  classes: Deployment['classes'];
+  context: Context;
+}) {
+  return (
+    <RecordList label="Classes" presentation="plain">
+      {classes.map((item) => (
+        <RecordRow
+          key={item.id}
+          title={item.title}
+          status={
+            <Button asChild size="sm" variant="secondary">
+              <Link
+                to={learningDestination(`/register/${item.id}`, context)}
+                aria-label={`Open registration for ${item.title}`}
+              >
+                Open registration
+              </Link>
+            </Button>
+          }
+        />
+      ))}
+    </RecordList>
+  );
+}
+
+/** A program people join by invitation only. */
+export function programByInvitationPage(
+  deployment: Deployment,
+  context: Context,
+  notice: ReactNode,
+  waits: boolean,
+): ComponentProps<typeof ClassRegistrationPage> {
+  const timeZone = deployment.timezone || deployment.applicationDates?.timeZone;
+  const day = (at: string | null | undefined) =>
+    formatDate(at, { ...(timeZone ? { timeZone } : {}), empty: 'Not set' });
+  const classes = deployment.classes.filter((item) => item.state === 'active');
+  return {
+    frameId: 'main-content',
+    actions: (
+      <Button asChild variant="secondary">
+        <Link to="/discover">Back to discovery</Link>
+      </Button>
+    ),
+    state: {
+      kind: 'ready',
+      data: {
+        title: programName(deployment),
+        subtitle: 'People join this program by invitation.',
+        status: { label: 'By invitation', tone: 'info' },
+        availability: [
+          { label: 'Starts', value: day(deployment.startsAt) },
+          { label: 'Ends', value: day(deployment.endsAt) },
+          { label: 'Classes', value: classes.length },
+        ],
+        participant: <p>Myself</p>,
+        registrationStatus: waits ? (
+          notice
+        ) : (
+          <Notice tone="success">
+            You are invited, so you can choose a class.
+          </Notice>
+        ),
+        ...(waits
+          ? {}
+          : {
+              participationTitle: 'Choose a class',
+              participation: classes.length ? (
+                <ClassLinks classes={classes} context={context} />
+              ) : (
+                <p>No class is set up yet.</p>
+              ),
+            }),
       },
     },
   };

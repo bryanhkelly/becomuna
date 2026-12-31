@@ -5102,7 +5102,7 @@ try {
         await page
           .getByRole('heading', { name: 'Admission', exact: true })
           .waitFor();
-        await page.getByRole('radio', { name: /^Direct registration/ }).check();
+        await page.getByRole('radio', { name: /^Open registration/ }).check();
         // The commitment is a segmented control: its visible label takes the click.
         await page
           .getByRole('group', { name: 'How learners join' })

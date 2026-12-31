@@ -4,12 +4,12 @@ import { FavoriteButton } from '../components/favorite-button.js';
 import { useRecentDestinationScope } from '../lib/recent-destination-scope.js';
 import { useRecordRecentDestination } from '../lib/recent-destinations.js';
 import { useSession } from '../lib/session.js';
-import { Button, Stack } from '@becomuna/brentwood';
+import { Button, Spinner, Stack } from '@becomuna/brentwood';
 import {
   DeploymentRecordPage as DeploymentRecordView,
   type DeploymentRecordPageProps,
 } from '@becomuna/brentwood/pages';
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { apiHeaders, unwrap } from '../lib/api';
 import { useApiContext } from '../lib/api-context';
@@ -26,6 +26,12 @@ import {
 } from '../components/deployment-settings.js';
 import { ProgramLearnerProgress } from '../components/program-requirements/program-learner-progress.js';
 import { OfferingRequirementsPanel } from '../components/program-requirements/offering-requirements-panel.js';
+
+const ProgramEntryTab = lazy(() =>
+  import('../components/program-entry-tab.js').then((module) => ({
+    default: module.ProgramEntryTab,
+  })),
+);
 
 export function DeploymentDetailPage() {
   const { deploymentId = '' } = useParams();
@@ -134,6 +140,23 @@ export function DeploymentDetailPage() {
       onTabChange={setTab}
       onRetry={() => void query.refetch()}
       additionalTabs={[
+        ...(record && (may('write_enrollment') || may('write_catalog'))
+          ? [
+              {
+                id: 'joining',
+                label: 'How people join',
+                content: (
+                  <Suspense fallback={<Spinner label="Loading…" />}>
+                    <ProgramEntryTab
+                      deploymentId={deploymentId}
+                      invites={may('write_enrollment')}
+                      refresh={query.refetch}
+                    />
+                  </Suspense>
+                ),
+              },
+            ]
+          : []),
         ...(record && may('write_catalog')
           ? [
               {

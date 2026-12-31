@@ -57,6 +57,7 @@ import {
   CampaignUnsubscribePage,
   ApplicationReferencePage,
   EventInvitationPage,
+  PublicProgramInvitationPage,
   InvitationEmailStopPage,
   NotificationUnsubscribePage,
   ClassroomDisplayPage,
@@ -1011,6 +1012,18 @@ export function App() {
             <Suspense fallback={<Spinner label="Loading…" />}>
               <PublicDocumentPage kind="help" signedIn={false} />
             </Suspense>
+          }
+        />
+        <Route
+          path="/program-invitations/:token"
+          element={
+            restoreFailed ? (
+              <SessionRetry />
+            ) : (
+              <Suspense fallback={<Spinner label="Loading…" />}>
+                <PublicProgramInvitationPage signIn={<SignInPage />} />
+              </Suspense>
+            )
           }
         />
         <Route
