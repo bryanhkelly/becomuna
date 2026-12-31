@@ -1,3 +1,4 @@
+import { dayLabel, dayOf, isDay } from './calendar-time.js';
 import {
   classifyNotification,
   notificationCategory,
@@ -12,6 +13,7 @@ import { learnerAssessmentPath, scoringPath } from './assessment-governance.js';
 import { custodyReleasePath } from './child-release.js';
 import { enrollmentQueuePath } from './enrollment-queues.js';
 import { familyPath } from './family.js';
+import { formatDateTime } from './format.js';
 import { recordPath } from './record-routes.js';
 import { learnerSupportPath, supportCaseloadPath } from './student-support.js';
 
@@ -33,10 +35,7 @@ function atRequest(path: string, requestId: string): string {
 
 /** The day of an instant in the viewer's time zone, as the calendar takes it. */
 function calendarDate(instant: string): string {
-  const date = new Date(instant);
-  if (Number.isNaN(date.getTime())) return '';
-  const pad = (part: number) => String(part).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  return Number.isNaN(Date.parse(instant)) ? '' : dayOf(instant);
 }
 
 /** A child's class session in the guardian's calendar, or the day it is on. */
@@ -155,6 +154,12 @@ export function notificationDestination(
       return custodyReleasePath(subject.itemId);
     case 'safety_alert_reply':
       return `/learning/support?${new URLSearchParams({ alert: subject.reportId }).toString()}`;
+    case 'class_seat_offered':
+      return `/register/${encodeURIComponent(subject.classId)}${
+        subject.family && learnerId
+          ? `?personId=${encodeURIComponent(learnerId)}`
+          : ''
+      }`;
     case 'admission_submitted':
     case 'admission_offer_responded':
       return `/enrollments?application=${encodeURIComponent(subject.applicationId)}`;
@@ -246,13 +251,7 @@ export function notificationWorkspace(
 }
 
 function calendarStart(startsAt: string): string {
-  const date = new Date(startsAt);
-  return Number.isNaN(date.getTime())
-    ? 'soon'
-    : new Intl.DateTimeFormat(undefined, {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-      }).format(date);
+  return formatDateTime(startsAt, { empty: 'soon' });
 }
 
 function calendarSubject(
@@ -285,14 +284,9 @@ function online(subject: { online?: true }): string {
 
 /** A date without a time, which no time zone may move to another day. */
 function calendarDay(day: string): string {
-  const date = new Date(`${day}T12:00:00`);
-  return Number.isNaN(date.getTime())
-    ? day
-    : new Intl.DateTimeFormat(undefined, {
-        weekday: 'long',
-        month: 'long',
-        day: 'numeric',
-      }).format(date);
+  return isDay(day)
+    ? dayLabel(day, { weekday: 'long', month: 'long', day: 'numeric' })
+    : day;
 }
 
 /** The stored title, saying who and what when the reader may know it. */
@@ -334,6 +328,7 @@ function presentedTitle(
     case 'report_card':
       return learnerName ? `${title} for ${learnerName}` : title;
     case 'learning_credential':
+    case 'class_seat_offered':
     case 'grade': {
       const whose = learnerName ? `${title} for ${learnerName}` : title;
       return context.title ? `${whose}: ${context.title}` : whose;
@@ -458,6 +453,14 @@ function notificationBody(
       return context.preview
         ? `${context.title ? `From ${context.title}: ` : ''}“${context.preview}”`
         : 'Someone reported a message. Review it and decide what to do.';
+    case 'class_seat_offered': {
+      const until = context.endsAt
+        ? ` until ${calendarStart(context.endsAt)}`
+        : ' for a short time';
+      return subject.family
+        ? `A seat${context.title ? ` in ${context.title}` : ''} is held for ${learner}${until}. Take it or let it go.`
+        : `A seat${context.title ? ` in ${context.title}` : ''} is held for you${until}. Take it or let it go.`;
+    }
     case 'admission_submitted':
       return `An application${toProgram} is ready for review.`;
     case 'admission_offer_responded':
@@ -647,6 +650,8 @@ function actionLabel(subject: NotificationSubject): string {
       return 'Open custody hold';
     case 'message_reported':
       return 'Review report';
+    case 'class_seat_offered':
+      return 'Open registration';
     case 'admission_submitted':
     case 'admission_offer_responded':
       return 'Review application';

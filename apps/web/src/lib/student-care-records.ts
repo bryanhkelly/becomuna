@@ -1,5 +1,6 @@
 import type { StatusTone } from '@becomuna/brentwood';
 import type { paths } from '@becomuna/sdk';
+import { dateTimeInput, isDay, momentOfInput } from './calendar-time.js';
 
 type Json<T extends { content: { 'application/json': unknown } }> =
   T['content']['application/json'];
@@ -150,15 +151,7 @@ export function readDoseDates(value: string): {
     .split(/[\s,;]+/)
     .map((part) => part.trim())
     .filter(Boolean);
-  const real = (date: string) => {
-    const at = new Date(`${date}T00:00:00Z`);
-    return (
-      /^\d{4}-\d{2}-\d{2}$/.test(date) &&
-      !Number.isNaN(at.getTime()) &&
-      at.toISOString().startsWith(date)
-    );
-  };
-  const wrong = dates.find((date) => !real(date));
+  const wrong = dates.find((date) => !isDay(date));
   if (wrong)
     return {
       dates: [],
@@ -173,14 +166,12 @@ export function readDoseDates(value: string): {
 
 /** A moment as a date and time field shows it, where the person is. */
 export function localMoment(at: Date): string {
-  const two = (value: number) => String(value).padStart(2, '0');
-  return `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}T${two(at.getHours())}:${two(at.getMinutes())}`;
+  return dateTimeInput(at);
 }
 
 /** The moment a date and time field holds; an error the form shows if none. */
 export function momentOf(value: string): string {
-  const at = new Date(value);
-  if (!value || Number.isNaN(at.getTime()))
-    throw new Error('Enter the date and time.');
+  const at = momentOfInput(value);
+  if (!at) throw new Error('Enter the date and time.');
   return at.toISOString();
 }

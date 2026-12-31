@@ -1,3 +1,4 @@
+import { momentOfInput } from './calendar-time.js';
 import { decodeUuidPathParam, type paths } from '@becomuna/sdk';
 
 type ResolvedLink =
@@ -25,13 +26,9 @@ export function resolvedLearningPath(link: ResolvedLink): string | null {
 }
 
 export function classLinkWindow(start: string, end: string) {
-  const startsAt = new Date(start);
-  const expiresAt = end ? new Date(end) : null;
-  if (
-    !Number.isFinite(startsAt.getTime()) ||
-    (expiresAt &&
-      (!Number.isFinite(expiresAt.getTime()) || expiresAt <= startsAt))
-  )
+  const startsAt = momentOfInput(start);
+  const expiresAt = end ? momentOfInput(end) : null;
+  if (!startsAt || (end && (!expiresAt || expiresAt <= startsAt)))
     throw new Error('Choose a valid start and an expiration after the start.');
   return {
     startsAt: startsAt.toISOString(),

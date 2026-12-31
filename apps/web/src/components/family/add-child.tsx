@@ -1,3 +1,4 @@
+import { today } from '../../lib/calendar-time.js';
 import { DisclosureSection, Notice, Stack } from '@becomuna/brentwood';
 import {
   childBirthDateError,
@@ -55,10 +56,7 @@ export function AddChild({
             {
               ...dateField('birthDate', 'Birth date', true),
               validate: (value) =>
-                childBirthDateError(
-                  formText(value),
-                  new Date().toISOString().slice(0, 10),
-                ),
+                childBirthDateError(formText(value), today()),
             },
             {
               name: 'relationship',

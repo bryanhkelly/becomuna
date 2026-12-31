@@ -2,11 +2,16 @@ import { useAddressName } from '../lib/use-address-name.js';
 import { learningDestination } from '../lib/learning-destination.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
+  ClassRegistrationPage,
   DiscoveryDetailPage as DiscoveryDetailView,
   type DiscoveryDetailPurchase,
 } from '@becomuna/brentwood/pages';
-import { useParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { AdmissionState } from '../components/admission-application-state.js';
+import {
+  programApplicationPage,
+  programName,
+} from '../components/program-application.js';
 import { PurchaseState } from '../components/purchase-state.js';
 import { loadDeployment } from '../lib/learner-data.js';
 import { queryView } from '../lib/page-state.js';
@@ -28,6 +33,7 @@ const unloadedPurchase: DiscoveryDetailPurchase = {
 
 export function DiscoveryDetailPage() {
   const { deploymentId = '' } = useParams();
+  const [search] = useSearchParams();
   const { client, context, scopeKey } = useScopedSdk();
   const detail = useSdkQuery(
     `${scopeKey}:discovery:${deploymentId}`,
@@ -43,7 +49,25 @@ export function DiscoveryDetailPage() {
   useAddressName(deploymentId, data?.name);
   if (!data)
     return <DiscoveryDetailView {...view} purchase={unloadedPurchase} />;
-  const active = data.state === 'active';
+  // Without credit, applying has a page of its own; classes and prices stay here.
+  if (
+    data.takesApplications &&
+    !data.creditEligible &&
+    search.get('show') !== 'classes'
+  )
+    return (
+      <AdmissionState
+        deploymentId={data.id}
+        submissionOpen={data.applicationsOpen}
+        opportunity={programName(data)}
+      >
+        {(admission) => (
+          <ClassRegistrationPage
+            {...programApplicationPage(data, admission, context)}
+          />
+        )}
+      </AdmissionState>
+    );
   const opportunity = {
     state: data.state,
     authorization: data.authorizationState || 'Not required',
@@ -64,7 +88,7 @@ export function DiscoveryDetailPage() {
         data.creditEligible ? (
           <AdmissionState
             deploymentId={data.id}
-            submissionOpen={active}
+            submissionOpen={data.applicationsOpen}
             opportunity={data.name || 'this opportunity'}
           >
             {(admission) => (

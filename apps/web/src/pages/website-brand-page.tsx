@@ -1,3 +1,4 @@
+import { momentOfInput } from '../lib/calendar-time.js';
 import {
   WebsiteBrandPage as WebsiteBrandView,
   type AdministrationFormState,
@@ -1007,11 +1008,8 @@ function useWebsitePreview(
         expiresAt: requiredError(draft.expiresAt),
       }),
     submit: async (draft, idempotencyKey) => {
-      const expiration = new Date(draft.expiresAt);
-      if (
-        !Number.isFinite(expiration.getTime()) ||
-        expiration.getTime() <= Date.now()
-      ) {
+      const expiration = momentOfInput(draft.expiresAt);
+      if (!expiration || expiration.getTime() <= Date.now()) {
         throw new Error('Choose a future expiration.');
       }
       const record = unwrap(
@@ -1149,7 +1147,7 @@ function useWebsiteDistribution(
     submit: async (draft, idempotencyKey) => {
       const code = draft.code.trim();
       const destination = draft.destination.trim();
-      const expiration = draft.expiresAt ? new Date(draft.expiresAt) : null;
+      const expiration = momentOfInput(draft.expiresAt);
       if (!/^[A-Za-z0-9_-]{6,80}$/.test(code)) {
         throw new Error('Use a 6–80 character link code.');
       }
@@ -1157,9 +1155,8 @@ function useWebsiteDistribution(
         throw new Error('Use a local learning, application, or event path.');
       }
       if (
-        expiration &&
-        (!Number.isFinite(expiration.getTime()) ||
-          expiration.getTime() <= Date.now())
+        draft.expiresAt &&
+        (!expiration || expiration.getTime() <= Date.now())
       ) {
         throw new Error('Choose a future expiration.');
       }

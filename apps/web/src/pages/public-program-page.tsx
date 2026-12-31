@@ -180,9 +180,9 @@ export function PublicProgramPage() {
                   <Button asChild>
                     <Link
                       to={`/discover/${offering.deploymentId}`}
-                      aria-label={`Join at ${offering.organizationName}`}
+                      aria-label={`${offering.takesApplications ? 'Apply' : 'Join'} at ${offering.organizationName}`}
                     >
-                      Join
+                      {offering.takesApplications ? 'Apply' : 'Join'}
                     </Link>
                   </Button>
                 </section>

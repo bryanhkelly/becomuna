@@ -191,6 +191,7 @@ void test('native sessions use the common workspace without OIDC', async () => {
     roles: ['platform_operator'],
     capabilities: ['administer_accounts'],
     operationIds: [],
+    timeZone: null,
   });
 });
 

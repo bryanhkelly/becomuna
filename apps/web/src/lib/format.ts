@@ -157,13 +157,6 @@ export function formatDateTimeRange(
   return `${from} to ${time}`;
 }
 
-export function formatMonth(value: Date, locale?: string): string {
-  return new Intl.DateTimeFormat(locale ?? display.locale, {
-    month: 'long',
-    year: 'numeric',
-  }).format(value);
-}
-
 /** The person's chosen time zone, or this device's when they have not chosen one. */
 export function viewerTimeZone(): string {
   return display.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;

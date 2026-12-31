@@ -38,6 +38,8 @@ interface ChoiceOptions {
   onRecord?: (record: RecordChoice | undefined) => void;
   /** Where an added record belongs when the list is not narrowed to one. */
   addTo?: string;
+  /** Whose clock the times are on; the reader's when absent. */
+  timeZone?: string;
   /** Lets the person add the record they need without leaving the form. */
   add?: ComponentType<AddChoiceProps>;
 }
@@ -59,6 +61,7 @@ export function RecordChoiceSelector({
   onRecord,
   add: Add,
   addTo,
+  timeZone,
 }: ChoiceOptions & {
   id: string;
   value: string;
@@ -102,7 +105,7 @@ export function RecordChoiceSelector({
   const options = useMemo(() => {
     const listed: ComboboxOption[] = (records.data?.items ?? [])
       .map((item) => {
-        const description = choiceDescription(item, kind);
+        const description = choiceDescription(item, kind, timeZone);
         return {
           value: item.id,
           label: item.label,
@@ -119,7 +122,7 @@ export function RecordChoiceSelector({
             : { value, label: `Chosen ${choiceNouns[kind]}` },
           ...listed,
         ];
-  }, [records.data, selected, value, kind]);
+  }, [records.data, selected, value, kind, timeZone]);
   const selector = (
     <div
       // A list read before the last command may offer what it just changed.
@@ -166,7 +169,7 @@ export function RecordChoiceSelector({
         value={value}
         disabled={disabled || waiting}
         onAdded={(record) => {
-          const description = choiceDescription(record, kind);
+          const description = choiceDescription(record, kind, timeZone);
           setSelected({
             value: record.id,
             label: record.label,

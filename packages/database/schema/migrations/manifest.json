@@ -2944,14 +2944,35 @@
       "skippedMessage": "skipped 0288-program-pathways; recorded checksum matches the forward artifact"
     },
     {
-      "version": "0289-curriculum-purchase-refunds",
-      "sql": "0289-curriculum-purchase-refunds.sql",
+      "version": "0289-institution-time-zones",
+      "sql": "0289-institution-time-zones.sql",
       "modelSha256": "384c0dde34fb2afb161f6c456ca81f7c5208de05ecc914a02c92378660996612",
-      "schemaSha256": "f77af039ae8cc32d098bf3f1cf0fb188280638575bb2e99743991819b741f85d",
-      "artifact": "../forward/0289-curriculum-purchase-refunds.sql",
+      "schemaSha256": "7fae6715bdfdbb16fe47363a8596c3f9f20f7bb15c3c301cc6f765fd3136f5b6",
+      "artifact": "../forward/0289-institution-time-zones.sql",
       "recordChecksums": true,
-      "appliedMessage": "applied 0289-curriculum-purchase-refunds and recorded its artifact checksum",
-      "skippedMessage": "skipped 0289-curriculum-purchase-refunds; recorded checksum matches the forward artifact"
+      "appliedMessage": "applied 0289-institution-time-zones and recorded its artifact checksum",
+      "skippedMessage": "skipped 0289-institution-time-zones; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0290-curriculum-purchase-refunds",
+      "sql": "0290-curriculum-purchase-refunds.sql",
+      "modelSha256": "384c0dde34fb2afb161f6c456ca81f7c5208de05ecc914a02c92378660996612",
+      "schemaSha256": "86cd00749b7334048dddca0a28a7bd1d28a9911b263cccf369782ad1f1e4dc89",
+      "artifact": "../forward/0290-curriculum-purchase-refunds.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0290-curriculum-purchase-refunds and recorded its artifact checksum",
+      "skippedMessage": "skipped 0290-curriculum-purchase-refunds; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0291-admission-to-class",
+      "sql": "0291-admission-to-class.sql",
+      "modelSha256": "7c432cad879e6e47240b5bb81f1d647aaf27013e20639b64f9aa785630ad8796",
+      "schemaSha256": "973f71f88d232bddc46cddc31d9d3478c8c0b49f2444da0f6f8353260dfa0255",
+      "artifact": "../forward/0291-admission-to-class.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0291-admission-to-class and recorded its artifact checksum",
+      "skippedMessage": "skipped 0291-admission-to-class; recorded checksum matches the forward artifact"
     }
   ]
 }

@@ -1,5 +1,6 @@
 import type { QueryResultRow } from 'pg';
 import type { Sql } from '../../foundation/database.js';
+import { hasDatabaseFunction } from '../../foundation/installed-function.js';
 
 export interface ProgramRow extends QueryResultRow {
   id: string;
@@ -187,6 +188,23 @@ export function deployment(sql: Sql, deploymentId: string) {
   );
 }
 
+/** Whether people apply to a program and can now. Undefined on a database
+ * without the admission-to-class migration. */
+export async function deploymentAdmission(sql: Sql, deploymentId: string) {
+  if (
+    !(await hasDatabaseFunction(
+      sql,
+      'becomuna_auth.deployment_admission(uuid)',
+    ))
+  )
+    return undefined;
+  const { rows } = await sql.query<{
+    takes_applications: boolean;
+    applications_open: boolean;
+  }>('SELECT * FROM becomuna_auth.deployment_admission($1)', [deploymentId]);
+  return rows[0];
+}
+
 export function deploymentClasses(sql: Sql, deploymentId: string) {
   return sql.query<DeploymentClassRow>(
     `SELECT id, title, state, delivery_mode, capacity, session_count
@@ -215,6 +233,28 @@ export function registrationReadback(
      FROM becomuna_auth.class_registration_readback($1, $2)`,
     [classId, personId],
   );
+}
+
+/** How a class relates to applying, for the person registering. Undefined on
+ * a database without the admission-to-class migration. */
+export async function classAdmission(
+  sql: Sql,
+  classId: string,
+  personId: string,
+) {
+  if (
+    !(await hasDatabaseFunction(
+      sql,
+      'becomuna_auth.class_admission(uuid,uuid)',
+    ))
+  )
+    return undefined;
+  const { rows } = await sql.query<{
+    deployment_id: string;
+    takes_applications: boolean;
+    accepted_offer_id: string | null;
+  }>('SELECT * FROM becomuna_auth.class_admission($1,$2)', [classId, personId]);
+  return rows[0];
 }
 
 export function curriculum(sql: Sql, classId: string) {

@@ -1154,6 +1154,173 @@ export async function enrollTeenager(
 }
 
 /**
+ * Publishes a free, noncredit program for adults that takes applications, with
+ * every answer a program asks for, and puts its page live with registration
+ * open. `setRegistration` opens and closes applications afterwards.
+ */
+export async function publishAdultProgram(
+  api: Pick<DisposableApi, 'client'>,
+  input: { organizationId: string; siteId: string; title: string; key: string },
+) {
+  const { organizationId, key } = input;
+  const headers = contextHeaders(organizationId);
+  const created = await api.client.POST(
+    '/api/v1/organizations/{organizationId}/configured-programs',
+    {
+      headers,
+      params: { path: { organizationId } },
+      body: {
+        blueprintVersionId: null,
+        title: input.title,
+        description: `${input.title}, for adults.`,
+        audience: {
+          audience: 'adults',
+          minorBasis: null,
+          minorBands: [],
+          adultBands: [
+            'adult_early',
+            'adult_core',
+            'adult_older',
+            'adult_senior',
+          ],
+          customMinAge: null,
+          customMaxAge: null,
+          ageMeasuredOn: 'program_start',
+          ageCutoffDate: null,
+          familyParticipation: 'none',
+          ageExceptionsAllowed: false,
+        },
+        idempotencyKey: `${key}-program`,
+      },
+    },
+  );
+  ok('configured program', created, 200);
+  const programId = created.data?.programId ?? '';
+  const programVersionId = created.data?.programVersionId ?? '';
+  const version = {
+    headers,
+    params: { path: { organizationId, programVersionId } },
+  };
+  const answers = {
+    outcomes: { isCredit: false, isCertificate: false, credentials: [] },
+    rules: {
+      attendanceStyle: 'per_session',
+      minimumAttendancePercent: null,
+      minimumSeatHours: null,
+      assessmentRequired: false,
+      learnersPerAdult: null,
+      curriculumApprovalRequired: false,
+      eligibility: [],
+    },
+    calendar: {
+      startsOn: day(-1).slice(0, 10),
+      endsOn: day(60).slice(0, 10),
+      ongoing: false,
+      reviewOn: null,
+      calendarSource: 'own',
+      academicYearId: null,
+      dates: [],
+      pattern: 'self_paced',
+      daysOfWeek: [],
+      startTime: null,
+      endTime: null,
+      timezone: 'America/New_York',
+      deliveryMode: 'self_paced',
+      onsiteDaysPerWeek: null,
+      onsiteSupervised: false,
+      siteId: input.siteId,
+    },
+    admission: {
+      admission: 'application',
+      commitment: 'full_program',
+      capacity: null,
+      waitlist: false,
+      familyEnrollment: false,
+      registrationWindows: [],
+    },
+    pricing: {
+      priceModel: 'free',
+      amount: null,
+      currency: null,
+      billingInterval: null,
+      refundPolicy: null,
+      refundTerms: null,
+      fundingSources: [],
+    },
+    page: {
+      headline: input.title,
+      summary: `${input.title} is free and open to adults.`,
+      highlights: [],
+      sections: [],
+      questions: [],
+    },
+    review: { jurisdictionId: null },
+  };
+  let revision = 1;
+  for (const [step, answer] of Object.entries(answers)) {
+    const saved = await api.client.PUT(
+      `/api/v1/organizations/{organizationId}/program-versions/{programVersionId}/${step}` as '/api/v1/organizations/{organizationId}/program-versions/{programVersionId}/review',
+      {
+        ...version,
+        body: {
+          expectedRevision: revision,
+          ...answer,
+          idempotencyKey: `${key}-program-${step}`,
+        } as never,
+      },
+    );
+    ok(`program ${step}`, saved, 200);
+    revision += 1;
+  }
+  const published = await api.client.POST(
+    '/api/v1/organizations/{organizationId}/program-versions/{programVersionId}/publication',
+    {
+      ...version,
+      body: {
+        expectedRevision: revision,
+        idempotencyKey: `${key}-program-publish`,
+      },
+    },
+  );
+  ok('program publication', published, 200);
+  let released = published.data?.revision ?? 1;
+  const setRegistration = async (open: boolean) => {
+    const changed = await api.client.PUT(
+      '/api/v1/organizations/{organizationId}/program-versions/{programVersionId}/registration',
+      {
+        ...version,
+        body: {
+          expectedRevision: released,
+          open,
+          idempotencyKey: `${key}-program-open-${released}`,
+        },
+      },
+    );
+    ok('program registration', changed, 200);
+    released = changed.data?.revision ?? released + 1;
+  };
+  await setRegistration(true);
+  const live = await api.client.PUT(
+    '/api/v1/organizations/{organizationId}/program-versions/{programVersionId}/page-state',
+    {
+      ...version,
+      body: {
+        expectedRevision: released,
+        live: true,
+        idempotencyKey: `${key}-program-live`,
+      },
+    },
+  );
+  ok('program page', live, 200);
+  released = live.data?.revision ?? released + 1;
+  return {
+    programId,
+    offeringVersionId: published.data?.offeringVersionId ?? '',
+    setRegistration,
+  };
+}
+
+/**
  * The school replaces what a guardian may do for a learner: it ends the
  * authority they hold and verifies a new one.
  */

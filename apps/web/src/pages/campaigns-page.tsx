@@ -1,3 +1,4 @@
+import { momentOfInput } from '../lib/calendar-time.js';
 import { useAddressName } from '../lib/use-address-name.js';
 import { formatDateTime } from '../lib/format.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
@@ -105,11 +106,8 @@ function CampaignDetail({
       if (!draft.confirmed) {
         throw new Error('Confirm campaign details first.');
       }
-      const scheduledAt = new Date(draft.scheduledAt);
-      if (
-        !Number.isFinite(scheduledAt.getTime()) ||
-        scheduledAt.getTime() <= Date.now()
-      ) {
+      const scheduledAt = momentOfInput(draft.scheduledAt);
+      if (!scheduledAt || scheduledAt.getTime() <= Date.now()) {
         throw new Error('Choose a future date and time.');
       }
       return unwrap(

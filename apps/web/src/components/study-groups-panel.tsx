@@ -1,3 +1,4 @@
+import { momentOfInput } from '../lib/calendar-time.js';
 import { requestStatus } from '../lib/request-status.js';
 import { formatDateTime as dateTime } from '../lib/format.js';
 import {
@@ -109,9 +110,8 @@ function settingsBody(
 }
 
 function iso(value: unknown) {
-  const date = new Date(formText(value));
-  if (!Number.isFinite(date.getTime()))
-    throw new Error('Choose a valid date and time.');
+  const date = momentOfInput(value);
+  if (!date) throw new Error('Choose a valid date and time.');
   return date.toISOString();
 }
 export function StudyGroupsPanel({
@@ -675,7 +675,7 @@ function GroupWorkspace({
           </Panel>
           <Panel
             title="Sessions"
-            description="Times are shown in your local timezone. Sessions appear on members' calendars."
+            description="Times are shown in your own time zone. Sessions appear on members' calendars."
           >
             {manage && active ? (
               <OperationForm

@@ -1,3 +1,5 @@
+import { isDay, today } from './calendar-time.js';
+
 /** Presentation gates only. The API remains the authority for participation. */
 export interface RegistrationAuthority {
   personId: string;
@@ -43,11 +45,9 @@ export function registrationActions(input: {
 }
 
 /** Whether a `YYYY-MM-DD` birth date belongs to someone 18 or older today. */
-export function isAdultBirthDate(value: string, today = new Date()): boolean {
-  const [year, month, day] = value.split('-').map(Number);
-  if (!year || !month || !day || year <= 1900) return false;
-  return (
-    new Date(year + 18, month - 1, day).getTime() <=
-    new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime()
-  );
+export function isAdultBirthDate(value: string, now = new Date()): boolean {
+  const [year = 0] = value.split('-').map(Number);
+  if (!isDay(value) || year <= 1900) return false;
+  // Someone born on February 29 turns 18 on March 1 of a shorter year.
+  return `${year + 18}${value.slice(4)}` <= today(undefined, now);
 }

@@ -12,7 +12,7 @@ import {
 import { ClassRegistrationPage } from '@becomuna/brentwood/pages';
 import { hasWorkspaceExperience, type paths } from '@becomuna/sdk';
 import { useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { dateField } from '../components/school-operations.js';
 import { OperationForm, formText } from '../components/operation-form.js';
 import {
@@ -26,6 +26,7 @@ import { familyPath } from '../lib/family.js';
 import { commandState, queryView } from '../lib/page-state.js';
 import { isPersonalContext } from '../lib/personal-context.js';
 import { useSdkQuery } from '../lib/query.js';
+import { recordPath } from '../lib/record-routes.js';
 import {
   isAdultBirthDate,
   registrationActions,
@@ -82,7 +83,12 @@ function RegistrationJourney({ classId }: { classId: string }) {
   );
   const { authorities, dependents, canRepresent, canSelect } =
     useEnrollmentApplicants();
-  const [selectedPerson, setSelectedPerson] = useState('');
+  // A notice about a child opens with the child chosen.
+  const [search] = useSearchParams();
+  const [selectedPerson, setSelectedPerson] = useState(() => {
+    const named = search.get('personId') ?? '';
+    return named === session?.actor.personId ? '' : named;
+  });
   const personId = selectedPerson || session?.actor.personId;
   const authorizedSelection = Boolean(personId && canSelect(personId));
   // Registration state is read back from the server for the selected person
@@ -146,6 +152,16 @@ function RegistrationJourney({ classId }: { classId: string }) {
   const pendingPlacement = data?.enrollmentPlacements.find(
     (item) => item.state === 'pending',
   );
+  const admission = data?.admission;
+  // Credit, and a class for admitted people, need the accepted offer.
+  const offer = admission?.acceptedOfferId
+    ? { admissionOfferId: admission.acceptedOfferId }
+    : {};
+  const applyFirst = Boolean(
+    admission?.takesApplications &&
+    !admission.acceptedOfferId &&
+    (registration.data?.audience === 'invited' || creditMode === 'credit'),
+  );
   const liveEntry = data?.waitlistEntries.find(
     (item) =>
       item.windowId === currentWindow &&
@@ -170,6 +186,7 @@ function RegistrationJourney({ classId }: { classId: string }) {
       !activePlacement &&
       !pendingPlacement &&
       !liveEntry &&
+      !applyFirst &&
       (creditMode !== 'credit' || Boolean(registration.data?.creditEligible)),
     windowState: currentWindow ? registration.data?.windowState : 'closed',
     remaining: registration.data?.remaining,
@@ -263,7 +280,7 @@ function RegistrationJourney({ classId }: { classId: string }) {
       const result = unwrap(
         await client.POST('/api/v1/class-enrollments', {
           headers,
-          body: { personId, classId, creditMode, idempotencyKey },
+          body: { personId, classId, creditMode, ...offer, idempotencyKey },
         }),
       );
       return `Enrollment status: ${result.state}.`;
@@ -276,7 +293,7 @@ function RegistrationJourney({ classId }: { classId: string }) {
       const result = unwrap(
         await client.POST('/api/v1/seat-reservations', {
           headers,
-          body: { personId, classId, creditMode, idempotencyKey },
+          body: { personId, classId, creditMode, ...offer, idempotencyKey },
         }),
       );
       return `Seat reservation status: ${result.state}.`;
@@ -289,7 +306,7 @@ function RegistrationJourney({ classId }: { classId: string }) {
       const result = unwrap(
         await client.POST('/api/v1/waitlist-entries', {
           headers,
-          body: { personId, classId, creditMode, idempotencyKey },
+          body: { personId, classId, creditMode, ...offer, idempotencyKey },
         }),
       );
       return `Waitlist status: ${result.state}.`;
@@ -599,6 +616,23 @@ function RegistrationJourney({ classId }: { classId: string }) {
             <option value="audit">Audit</option>
           </Select>
         </Field>
+        {applyFirst && admission ? (
+          <Notice tone="info">
+            This class is for admitted people. Apply first, then accept your
+            offer.{' '}
+            <Button asChild size="sm" variant="secondary">
+              <Link
+                to={recordPath({
+                  kind: 'own-application',
+                  deploymentId: admission.deploymentId,
+                  personId: personId ?? '',
+                })}
+              >
+                Go to the application
+              </Link>
+            </Button>
+          </Notice>
+        ) : null}
         {!consentReady ? (
           <Notice tone="info">
             Record the current consent before registering.

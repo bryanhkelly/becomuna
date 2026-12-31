@@ -68,6 +68,9 @@ export const programResponses = {
     endsAt: nullable(string),
     timezone: string,
     creditEligible: boolean,
+    /** People apply first: always for credit, otherwise when staff chose it. */
+    takesApplications: boolean,
+    applicationsOpen: boolean,
     classes: {
       type: 'array',
       items: record({
@@ -136,6 +139,13 @@ export const programResponses = {
         },
       }),
     },
+    admission: nullable(
+      record({
+        deploymentId: uuidSchema,
+        takesApplications: boolean,
+        acceptedOfferId: nullable(uuidSchema),
+      }),
+    ),
   }),
   getClassCurriculum: record({
     classId: uuidSchema,

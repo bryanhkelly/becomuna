@@ -1,4 +1,4 @@
--- 0289-curriculum-purchase-refunds
+-- 0290-curriculum-purchase-refunds
 -- Seller finance refunds curriculum another organization bought. The payment
 -- provider, the verified refund event and the reconciliation that ends the
 -- license already handle an organization as payer; only the request and the

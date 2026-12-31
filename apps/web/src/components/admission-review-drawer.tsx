@@ -29,7 +29,9 @@ import { ApplicationDetailsPanel } from './application-details.js';
 import { ApplicationDocuments } from './application-documents.js';
 import { ConfirmedCommand } from './command-confirmation.js';
 import { AdmissionReviewItems } from './admission-review-items.js';
-import { RecordMessageLink } from './messages/message-record.js';
+import { EnrollmentDeferral } from './enrollment-deferral.js';
+import { RecordConversations } from './messages/record-conversations.js';
+import { PlaceAdmittedLearner } from './place-admitted-learner.js';
 
 /**
  * The registrar review of one application beside the admissions queue:
@@ -111,16 +113,21 @@ export function AdmissionReviewDrawer({
               Open {application.deploymentName}
             </Link>
           </Button>
-          <RecordMessageLink
-            record={{ kind: 'application', id: application.applicationId }}
-            unavailable={`You can message ${name} or their family here once they have an active enrollment. Until then, use the contact details on the application.`}
-          >
-            Message about this application
-          </RecordMessageLink>
         </Inline>
+        <RecordConversations
+          record={{ kind: 'application', id: application.applicationId }}
+          title="Messages about this application"
+          description="Conversations here stay with this application. Other staff do not see yours. Someone under 18 is written to through a guardian."
+          subject={`Your application to ${application.deploymentName}`}
+          unavailable={
+            application.state === 'draft'
+              ? `You can write to ${name} here once the application is submitted.`
+              : `Nobody can be written to about this application here. ${name} may have no account yet, or the decision was made more than 90 days ago. Use the contact details on the application.`
+          }
+        />
         <Notice tone="info">
-          Accepting an offer does not enroll the learner in a class. Enroll them
-          separately, once consent is given and a seat is open.
+          Accepting an offer does not enroll the person in a class. They choose
+          one, or you enroll them below.
         </Notice>
         {application.state === 'draft' ? (
           <SubmitForApplicant application={application} refresh={refresh} />
@@ -183,6 +190,22 @@ export function AdmissionReviewDrawer({
               staff
               refresh={refresh}
             />
+            {application.offerState === 'accepted' ? (
+              <PlaceAdmittedLearner
+                deploymentId={application.deploymentId}
+                personId={application.personId}
+                offerId={application.offerId}
+                name={name}
+                refresh={refresh}
+              />
+            ) : null}
+            {['pending', 'accepted'].includes(application.offerState ?? '') ? (
+              <EnrollmentDeferral
+                about={{ offerId: application.offerId }}
+                name={name}
+                refresh={refresh}
+              />
+            ) : null}
           </Stack>
         ) : null}
       </Stack>

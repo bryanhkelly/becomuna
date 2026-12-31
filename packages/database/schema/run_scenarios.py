@@ -41,6 +41,7 @@ SCENARIOS = [
     ROOT / "schema" / "scenarios" / "gradebook_published_work.sql",
     ROOT / "schema" / "scenarios" / "gpa_and_academic_standing.sql",
     ROOT / "schema" / "scenarios" / "admission_questions_and_references.sql",
+    ROOT / "schema" / "scenarios" / "admission_to_class.sql",
     ROOT / "schema" / "scenarios" / "program_sites_and_requests.sql",
     ROOT / "schema" / "scenarios" / "authorized_commands.sql",
     ROOT / "schema" / "scenarios" / "persona_operations.sql",
@@ -131,6 +132,7 @@ SCENARIOS = [
     ROOT / "schema" / "scenarios" / "student_care_records.sql",
     ROOT / "schema" / "scenarios" / "attendance_letters_and_exit_codes.sql",
     ROOT / "schema" / "scenarios" / "program_pathways.sql",
+    ROOT / "schema" / "scenarios" / "institution_time_zones.sql",
 ]
 
 

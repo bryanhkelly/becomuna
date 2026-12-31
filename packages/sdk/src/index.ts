@@ -311,8 +311,12 @@ export interface PersonalCalendarEvent {
   startsAt: string;
   endsAt: string;
   source: PersonalCalendarSource;
+  /** The calendar event of a session, conference or duty. */
+  eventId?: string;
   classId?: string;
   deliveryMode?: string;
+  /** The zone of the place the event happens in. */
+  timezone?: string;
 }
 
 /**
@@ -365,8 +369,10 @@ export async function loadPersonalCalendar(
       startsAt: row.startsAt,
       endsAt: row.endsAt,
       source: row.source,
+      ...(row.eventId ? { eventId: row.eventId } : {}),
       ...(row.classId ? { classId: row.classId } : {}),
       ...(row.deliveryMode ? { deliveryMode: row.deliveryMode } : {}),
+      timezone: row.timezone,
     }));
   return {
     items: items.sort(

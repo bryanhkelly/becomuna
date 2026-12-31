@@ -837,6 +837,13 @@
       "note": "Program questions, required answers and references by email link; rolls back."
     },
     {
+      "path": "packages/database/schema/scenarios/admission_to_class.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Applications without credit, writing about an application, seats for those waiting and deferrals; rolls back."
+    },
+    {
       "path": "packages/database/schema/scenarios/program_sites_and_requests.sql",
       "layer": "database_function",
       "disposition": "keep",
@@ -1047,6 +1054,13 @@
       "note": "Earlier classes first on every way in, where a learner stands and who may read it; rolls back."
     },
     {
+      "path": "packages/database/schema/scenarios/institution_time_zones.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Which zone decides a day or an event's clock, classes across both clock changes, and who is told a workspace's zone; rolls back."
+    },
+    {
       "path": "packages/database/schema/candidates/attendance-operations-scenario.sql",
       "layer": "database_function",
       "disposition": "keep",
@@ -1210,6 +1224,13 @@
       "note": "A program's own questions, and references written from an emailed link."
     },
     {
+      "path": "apps/api/tests/integration/admission-to-class.test.ts",
+      "layer": "api_integration",
+      "rawWriteBaseline": 0,
+      "ownHarness": false,
+      "note": "An adult from the public page of a free program to the first class, with messages, a deferral and a waitlist."
+    },
+    {
       "path": "apps/api/tests/integration/ai-execution-crash-windows.test.ts",
       "layer": "database_function",
       "rawWriteBaseline": 2,
@@ -1257,6 +1278,13 @@
       "rawWriteBaseline": 3,
       "ownHarness": false,
       "note": "WS-03 facilitated delivery; storage and scanner are controlled providers."
+    },
+    {
+      "path": "apps/api/tests/integration/institution-time-zones.test.ts",
+      "layer": "api_integration",
+      "rawWriteBaseline": 0,
+      "ownHarness": false,
+      "note": ""
     },
     {
       "path": "apps/api/tests/integration/integrity-closure.test.ts",
@@ -1452,17 +1480,17 @@
       "note": "The example package's quiz, assignment, rubric and grading rules from import to a learner's grade."
     },
     {
-      "path": "apps/api/tests/integration/curriculum-refunds.test.ts",
-      "layer": "business_workflow",
-      "rawWriteBaseline": 0,
-      "ownHarness": false
-    },
-    {
       "path": "apps/api/tests/integration/program-pathways.test.ts",
       "layer": "business_workflow",
       "rawWriteBaseline": 0,
       "ownHarness": false,
       "note": "A program from its author's setup to each learner's certificate, with progress and refusals."
+    },
+    {
+      "path": "apps/api/tests/integration/curriculum-refunds.test.ts",
+      "layer": "business_workflow",
+      "rawWriteBaseline": 0,
+      "ownHarness": false
     },
     {
       "path": "apps/api/tests/integration/curriculum-plan-usage.test.ts",

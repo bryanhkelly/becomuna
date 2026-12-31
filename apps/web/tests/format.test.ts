@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { formatDate, formatDateTime, formatMonth } from '../src/lib/format.js';
+import { formatDate, formatDateTime } from '../src/lib/format.js';
 
 void test('civil attendance dates are not shifted by the viewer timezone', () => {
   assert.equal(
@@ -35,7 +35,6 @@ void test('missing and invalid dates are explicit; invalid site zone falls back 
     formatDateTime('2026-12-06T01:00:00Z', { timeZone: 'invalid' }),
     '2026-12-06T01:00:00.000Z',
   );
-  assert.equal(formatMonth(new Date(2026, 11, 1), 'en-US'), 'December 2026');
 });
 
 void test('invalid calendar dates and date-only values cannot silently shift days', () => {

@@ -1,6 +1,19 @@
-import { formatMonth } from './format.js';
+import {
+  addDays,
+  clockAt,
+  dateTimeInput,
+  dayLabel,
+  dayRange,
+  daysBetween,
+  isDay,
+  momentOfInput,
+  monthStart,
+  today,
+  weekStart,
+  weekdayOf,
+} from './calendar-time.js';
+import { scheduledTimes } from './calendar-span.js';
 import { recordLink, recordPath } from './record-routes.js';
-import { multiDaySpan } from './calendar-span.js';
 
 export type AccountCalendarSource =
   | 'learning'
@@ -92,13 +105,12 @@ export function accountCalendarDestination(item: {
   };
 }
 
-export function personalCalendarMonth(year: number, month: number) {
-  const start = new Date(year, month, 1);
-  const end = new Date(year, month + 1, 1);
+/** The month containing a day, in the reader's time zone. */
+export function personalCalendarMonth(day: string) {
+  const first = monthStart(day);
   return {
-    startsAt: start.toISOString(),
-    endsAt: end.toISOString(),
-    label: formatMonth(start),
+    ...dayRange(first, daysBetween(first, monthStart(first, 1))),
+    label: dayLabel(first, { month: 'long', year: 'numeric' }),
   };
 }
 
@@ -112,12 +124,12 @@ export function orderPersonalCalendar<
   );
 }
 
-/** Value for a `datetime-local` control, in the viewer's local time. */
-export function localDateTimeInput(value: string): string {
-  const date = new Date(value);
-  if (!Number.isFinite(date.getTime())) return '';
-  const pad = (part: number) => String(part).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+/**
+ * Value for a `datetime-local` control: the reader's time, or the time where
+ * the event is when its zone is given.
+ */
+export function localDateTimeInput(value: string, timeZone?: string): string {
+  return dateTimeInput(value, timeZone);
 }
 
 /**
@@ -129,11 +141,8 @@ export function appointmentSlot(
 ): { start: string; end: string } | undefined {
   if (!value || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value))
     return undefined;
-  const start = new Date(value);
-  if (
-    !Number.isFinite(start.getTime()) ||
-    localDateTimeInput(start.toISOString()) !== value
-  )
+  const start = momentOfInput(value);
+  if (!start || localDateTimeInput(start.toISOString()) !== value)
     return undefined;
   return {
     start: value,
@@ -143,16 +152,17 @@ export function appointmentSlot(
   };
 }
 
-/** Field messages for a local start and end. A new start must still be ahead. */
+/** Field messages for a start and end. A new start must still be ahead. */
 export function calendarTimeErrors(
   start: unknown,
   end: unknown,
   previousStart?: string,
+  timeZone?: string,
 ): { start?: string; end?: string } {
   const startText = typeof start === 'string' ? start : '';
   const endText = typeof end === 'string' ? end : '';
-  const from = new Date(startText).getTime();
-  const until = new Date(endText).getTime();
+  const from = momentOfInput(startText, timeZone)?.getTime() ?? NaN;
+  const until = momentOfInput(endText, timeZone)?.getTime() ?? NaN;
   const errors: { start?: string; end?: string } = {};
   if (!startText || !Number.isFinite(from))
     errors.start = 'Choose a date and start time.';
@@ -171,12 +181,13 @@ export function defaultAppointmentStart(
   date: string,
   now = new Date(),
 ): string | undefined {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return undefined;
+  if (!isDay(date)) return undefined;
+  const clock = clockAt(now);
   let minute = 9 * 60;
-  if (date === localDateKey(now)) {
-    const current = now.getHours() * 60 + now.getMinutes();
-    if (current >= minute) minute = Math.ceil((current + 1) / 60) * 60;
-  } else if (date < localDateKey(now)) {
+  if (date === clock.date) {
+    if (clock.minute >= minute)
+      minute = Math.ceil((clock.minute + 1) / 60) * 60;
+  } else if (date < clock.date) {
     return undefined;
   }
   if (minute >= 24 * 60) return undefined;
@@ -184,50 +195,40 @@ export function defaultAppointmentStart(
   return `${date}T${pad(Math.floor(minute / 60))}:${pad(minute % 60)}`;
 }
 
-/** Instant from a `datetime-local` control value, read in the viewer's local time. */
-export function localDateTimeInstant(value: unknown): string {
-  const date = new Date(typeof value === 'string' ? value : '');
-  if (!Number.isFinite(date.getTime())) {
-    throw new Error('Choose a valid date and time.');
-  }
-  return date.toISOString();
-}
-
-const pad2 = (part: number) => String(part).padStart(2, '0');
-
-/** Viewer-local calendar date key, `YYYY-MM-DD`. */
-export function localDateKey(value: Date): string {
-  return `${value.getFullYear()}-${pad2(value.getMonth() + 1)}-${pad2(value.getDate())}`;
+/**
+ * Instant from a `datetime-local` control value: the reader's time, or the
+ * time where the event is when its zone is given.
+ */
+export function localDateTimeInstant(
+  value: unknown,
+  timeZone?: string,
+): string {
+  const moment = momentOfInput(value, timeZone);
+  if (!moment) throw new Error('Choose a valid date and time.');
+  return moment.toISOString();
 }
 
 /** Month cells in calendar order, Sunday first, with leading and trailing blanks. */
-export function monthCalendarGrid(
-  year: number,
-  month: number,
-  locale?: string,
-) {
-  const weekdayFormat = new Intl.DateTimeFormat(locale, { weekday: 'short' });
-  const labelFormat = new Intl.DateTimeFormat(locale, { dateStyle: 'full' });
+export function monthCalendarGrid(day: string, locale?: string) {
+  const first = monthStart(day);
+  const days = daysBetween(first, monthStart(first, 1));
+  const now = today();
   const weekdays = Array.from({ length: 7 }, (_, index) =>
-    weekdayFormat.format(new Date(2024, 0, 7 + index)),
+    dayLabel(addDays(weekStart(first), index), { weekday: 'short' }, locale),
   );
-  const first = new Date(year, month, 1);
-  const days = new Date(year, month + 1, 0).getDate();
-  const today = localDateKey(new Date());
   const cells: ({
     date: string;
     label: string;
     shortLabel: string;
     today?: boolean;
-  } | null)[] = Array.from({ length: first.getDay() }, () => null);
-  for (let day = 1; day <= days; day += 1) {
-    const date = new Date(year, month, day);
-    const key = localDateKey(date);
+  } | null)[] = Array.from({ length: weekdayOf(first) }, () => null);
+  for (let index = 0; index < days; index += 1) {
+    const date = addDays(first, index);
     cells.push({
-      date: key,
-      label: labelFormat.format(date),
-      shortLabel: String(day),
-      ...(key === today ? { today: true } : {}),
+      date,
+      label: dayLabel(date, { dateStyle: 'full' }, locale),
+      shortLabel: String(index + 1),
+      ...(date === now ? { today: true } : {}),
     });
   }
   while (cells.length % 7 !== 0) cells.push(null);
@@ -258,7 +259,10 @@ const sourceKind = {
   family: 'session',
 } as const;
 
-/** An account calendar occurrence as a Brentwood schedule entry, in viewer-local time. */
+/**
+ * An account calendar occurrence as a Brentwood schedule entry, on the
+ * reader's day and clock. An event elsewhere also says the time there.
+ */
 export function accountCalendarEntry(item: {
   id: string;
   title: string;
@@ -269,34 +273,30 @@ export function accountCalendarEntry(item: {
   organizationName?: string | null;
   sourceId?: string | null;
   participantId?: string | null;
+  /** The event's own time zone. */
+  timezone?: string | null;
   /** Becomuna-hosted video the person may join (0171). */
   onlineMeeting?: 'event' | 'appointment' | 'study_group' | null;
 }) {
-  const start = new Date(item.startsAt);
-  const end = new Date(item.endsAt);
-  const time = new Intl.DateTimeFormat(undefined, {
-    hour: 'numeric',
-    minute: '2-digit',
-  });
-  const sameDay = localDateKey(start) === localDateKey(end);
+  const due =
+    item.source === 'due' ||
+    (item.source === 'family' && item.endsAt <= item.startsAt);
+  const { there, ...times } = scheduledTimes(
+    item.startsAt,
+    item.endsAt,
+    item.source === 'closure' ? 'all-day' : due ? 'due' : 'timed',
+    item.timezone,
+  );
+  const description = [item.organizationName, there]
+    .filter(Boolean)
+    .join(' · ');
   const destination = accountCalendarDestination(item);
   return {
     id: item.id,
-    date: localDateKey(start),
     title: item.title,
-    timeLabel:
-      item.source === 'due' || (item.source === 'family' && end <= start)
-        ? `Due ${time.format(start)}`
-        : item.source === 'closure'
-          ? 'All day'
-          : `${time.format(start)} – ${time.format(end)}`,
-    ...(item.source === 'due' ||
-    item.source === 'closure' ||
-    item.source === 'family'
-      ? {}
-      : (multiDaySpan(item.startsAt, item.endsAt) ?? {})),
+    ...times,
     sourceLabel: accountCalendarSourceLabel(item.source),
-    ...(item.organizationName ? { description: item.organizationName } : {}),
+    ...(description ? { description } : {}),
     record: {
       kind: sourceKind[item.source],
       id: item.id,
@@ -304,12 +304,6 @@ export function accountCalendarEntry(item: {
     },
     ...(destination ? { recordHref: destination.href } : {}),
     activity: sourceActivity[item.source],
-    ...(sameDay && end > start
-      ? {
-          startMinute: start.getHours() * 60 + start.getMinutes(),
-          endMinute: end.getHours() * 60 + end.getMinutes(),
-        }
-      : {}),
     ...(item.state === 'cancelled'
       ? { status: 'Cancelled' }
       : item.onlineMeeting
@@ -318,57 +312,27 @@ export function accountCalendarEntry(item: {
   };
 }
 
-/** Local date from a `YYYY-MM-DD` key; today when the key is malformed. */
-export function dateFromKey(key: string): Date {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(key);
-  return match
-    ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
-    : new Date();
-}
-
-/** The Sunday-first week containing a date: range, label and day headings. */
-export function personalCalendarWeek(date: Date, locale?: string) {
-  const start = new Date(
-    date.getFullYear(),
-    date.getMonth(),
-    date.getDate() - date.getDay(),
-  );
-  const end = new Date(
-    start.getFullYear(),
-    start.getMonth(),
-    start.getDate() + 7,
-  );
-  const labelFormat = new Intl.DateTimeFormat(locale, { dateStyle: 'full' });
-  const shortFormat = new Intl.DateTimeFormat(locale, {
-    weekday: 'short',
-    day: 'numeric',
-  });
-  const range = new Intl.DateTimeFormat(locale, {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  });
-  const today = localDateKey(new Date());
-  const days = Array.from({ length: 7 }, (_, index) => {
-    const day = new Date(
-      start.getFullYear(),
-      start.getMonth(),
-      start.getDate() + index,
-    );
-    const key = localDateKey(day);
-    return {
-      date: key,
-      label: labelFormat.format(day),
-      shortLabel: shortFormat.format(day),
-      ...(key === today ? { today: true } : {}),
-    };
-  });
-  const last = new Date(end.getFullYear(), end.getMonth(), end.getDate() - 1);
+/** The Sunday-first week containing a day: range, label and day headings. */
+export function personalCalendarWeek(day: string, locale?: string) {
+  const first = weekStart(day);
+  const now = today();
+  const short = { month: 'short', day: 'numeric', year: 'numeric' } as const;
   return {
-    startsAt: start.toISOString(),
-    endsAt: end.toISOString(),
-    label: `Week of ${range.format(start)} – ${range.format(last)}`,
-    days,
+    ...dayRange(first, 7),
+    label: `Week of ${dayLabel(first, short, locale)} – ${dayLabel(addDays(first, 6), short, locale)}`,
+    days: Array.from({ length: 7 }, (_, index) => {
+      const date = addDays(first, index);
+      return {
+        date,
+        label: dayLabel(date, { dateStyle: 'full' }, locale),
+        shortLabel: dayLabel(
+          date,
+          { weekday: 'short', day: 'numeric' },
+          locale,
+        ),
+        ...(date === now ? { today: true } : {}),
+      };
+    }),
   };
 }
 
@@ -394,16 +358,22 @@ export function appointmentRelationLabel(relation: AppointmentRelation) {
  * The instant of an edited date field. A field shows whole minutes, so one that
  * was not touched keeps the instant it came from.
  */
-export function editedInstant(value: string, original: string): string;
+export function editedInstant(
+  value: string,
+  original: string,
+  timeZone?: string,
+): string;
 export function editedInstant(
   value: string,
   original: string | null,
+  timeZone?: string,
 ): string | null;
 export function editedInstant(
   value: string,
   original: string | null,
+  timeZone?: string,
 ): string | null {
-  if (original !== null && value === localDateTimeInput(original))
+  if (original !== null && value === localDateTimeInput(original, timeZone))
     return original;
-  return value ? localDateTimeInstant(value) : null;
+  return value ? localDateTimeInstant(value, timeZone) : null;
 }

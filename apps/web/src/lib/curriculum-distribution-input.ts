@@ -1,3 +1,4 @@
+import { momentOfInput } from './calendar-time.js';
 import type { RevenueShare } from './curriculum-distribution.js';
 
 /** A supplier share entered as a percentage, in basis points (0 to 10000). */
@@ -23,9 +24,8 @@ export function optionalFutureInstant(
 ): string | null {
   const text = value.trim();
   if (!text) return null;
-  const date = new Date(text);
-  if (!Number.isFinite(date.getTime()))
-    throw new Error(`Enter a valid ${label}.`);
+  const date = momentOfInput(text);
+  if (!date) throw new Error(`Enter a valid ${label}.`);
   if (date <= now) throw new Error(`The ${label} must be in the future.`);
   return date.toISOString();
 }
