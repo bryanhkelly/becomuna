@@ -871,6 +871,28 @@ function translateKnownDatabaseError(error: unknown): ApiError {
     );
   }
 
+  if (message.includes('Ask is already answering')) {
+    return new ApiError(
+      409,
+      'ask_working',
+      'Your last question is still being answered. Wait a moment, then try again.',
+    );
+  }
+  if (message.includes('Ask needs a birth date')) {
+    return new ApiError(
+      403,
+      'birth_date_needed',
+      'Ask is for adults. Add your birth date to your account to use it.',
+    );
+  }
+  if (message.includes('Ask is for adults')) {
+    return new ApiError(
+      403,
+      'adults_only',
+      'Ask is for people aged 18 and over.',
+    );
+  }
+
   if (code === '42501' || message.includes('invalid command session')) {
     if (message.includes('invalid command session')) {
       return new ApiError(

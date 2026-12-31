@@ -12,7 +12,8 @@ type Create = (
 
 export interface TextProviderEntry {
   readonly apiKeyVariable: string;
-  readonly modelVariable: string;
+  /** Where Launch Studio and writing help read their model. Ask's is a setting. */
+  readonly modelVariable?: string;
   readonly protocol: string;
   /** The only address the provider's requests go to. */
   readonly destination: string;
@@ -62,7 +63,6 @@ export const textProviders = {
   },
   anthropic: {
     apiKeyVariable: 'ANTHROPIC_API_KEY',
-    modelVariable: 'ANTHROPIC_MODEL',
     protocol: 'messages',
     destination: 'https://api.anthropic.com',
     path: '/v1/messages',
@@ -71,7 +71,6 @@ export const textProviders = {
   },
   gemini: {
     apiKeyVariable: 'GEMINI_API_KEY',
-    modelVariable: 'GEMINI_MODEL',
     protocol: 'generate-content',
     destination: 'https://generativelanguage.googleapis.com',
     path: '/v1beta/models',
@@ -80,7 +79,6 @@ export const textProviders = {
   },
   deepseek: {
     apiKeyVariable: 'DEEPSEEK_API_KEY',
-    modelVariable: 'DEEPSEEK_MODEL',
     protocol: 'chat-completions',
     destination: 'https://api.deepseek.com',
     path: '/chat/completions',
@@ -89,7 +87,6 @@ export const textProviders = {
   },
   qwen: {
     apiKeyVariable: 'QWEN_API_KEY',
-    modelVariable: 'QWEN_MODEL',
     protocol: 'chat-completions',
     destination: 'https://dashscope-intl.aliyuncs.com',
     path: '/compatible-mode/v1/chat/completions',
@@ -101,7 +98,6 @@ export const textProviders = {
   },
   kimi: {
     apiKeyVariable: 'KIMI_API_KEY',
-    modelVariable: 'KIMI_MODEL',
     protocol: 'chat-completions',
     destination: 'https://api.moonshot.ai',
     path: '/v1/chat/completions',
@@ -114,7 +110,6 @@ export const textProviders = {
   },
   huggingface: {
     apiKeyVariable: 'HUGGINGFACE_API_KEY',
-    modelVariable: 'HUGGINGFACE_MODEL',
     protocol: 'chat-completions',
     destination: 'https://router.huggingface.co',
     path: '/v1/chat/completions',

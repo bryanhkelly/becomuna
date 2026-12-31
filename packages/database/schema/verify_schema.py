@@ -167,6 +167,8 @@ PRIVATE_EVIDENCE = {"learner_class_positions", "class_session_patterns", "class_
     "lesson_objectives", "course_delivery_plans", "course_plan_sessions", "course_plan_session_lessons",
     "lesson_planned_assignments", "lesson_planned_assessments", "course_grading_plans",
     "lesson_facilitator_guides", "lesson_staff_files", "course_version_details", "question_objectives",
+    # Forward 0313 Ask: settings, conversations and what was sent; restricted commands only.
+    "ask_settings", "ask_conversations", "ask_turns", "ask_dispatches",
     # Forward 0238 family purchase retries: restricted commands only.
     "material_purchase_retry_keys",
 }

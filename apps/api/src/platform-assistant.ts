@@ -254,6 +254,7 @@ export function loadPlatformProvider(
 ): ConnectedProvider | undefined {
   const provider = loadAiProvider(environment);
   if (!provider) return undefined;
-  const model = environment[entryOf(provider).modelVariable];
+  const { modelVariable } = entryOf(provider);
+  const model = modelVariable && environment[modelVariable];
   return model ? { provider, model } : undefined;
 }

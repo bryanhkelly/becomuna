@@ -58430,6 +58430,400 @@
       "verbs": "Import, read",
       "history": "Fixed once the course version is approved",
       "security": "No direct table access; read and written only by governed functions"
+    },
+    "ask_settings": {
+      "domain": "01 Foundation",
+      "meaning": "What platform administrators chose for Ask, one row per change; the highest version applies",
+      "introduced_by_forward": "0313-ask.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "version",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "provider",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "models",
+          "type": "jsonb",
+          "nullable": false
+        },
+        {
+          "name": "child_details",
+          "type": "boolean",
+          "nullable": false
+        },
+        {
+          "name": "changed_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "changed_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        }
+      ],
+      "unique": [
+        [
+          "version"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "ask_settings_version_check",
+          "kind": "check",
+          "expression": "version >= 1 AND (version = 1 OR changed_by IS NOT NULL)"
+        },
+        {
+          "name": "ask_settings_provider_check",
+          "kind": "check",
+          "expression": "provider ~ '^[a-z][a-z0-9_]{1,39}$'"
+        },
+        {
+          "name": "ask_settings_models_check",
+          "kind": "check",
+          "expression": "jsonb_typeof(models) = 'object' AND jsonb_typeof(models -> provider) = 'string'"
+        }
+      ],
+      "constraints": [
+        "Holds no provider key",
+        "The provider chosen always has a model"
+      ],
+      "index_candidates": [],
+      "structured_indexes": [],
+      "verbs": "Read, and add a version with the version it follows",
+      "history": "One row per change; a row never changes",
+      "security": "No direct table access; only platform administrators who hold manage_ask_settings read or add versions."
+    },
+    "ask_conversations": {
+      "domain": "01 Foundation",
+      "meaning": "A conversation a person had with Ask, kept until they delete it",
+      "introduced_by_forward": "0313-ask.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "last_asked_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        }
+      ],
+      "unique": [],
+      "structured_constraints": [
+        {
+          "name": "ask_conversations_title_check",
+          "kind": "check",
+          "expression": "char_length(title) BETWEEN 1 AND 80"
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "name": "ask_conversations_person_idx",
+          "columns": [
+            "person_id",
+            "last_asked_at"
+          ]
+        }
+      ],
+      "verbs": "Start, list, read and delete",
+      "history": "Kept until its person deletes it, with its questions",
+      "security": "No direct table access; only the person who asked reads or deletes it."
+    },
+    "ask_turns": {
+      "domain": "01 Foundation",
+      "meaning": "One question to Ask, the settings it was asked under and what came back",
+      "introduced_by_forward": "0313-ask.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "conversation_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "ask_conversations.id"
+        },
+        {
+          "name": "position",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "question",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "settings_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "ask_settings.id"
+        },
+        {
+          "name": "provider",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "model",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "child_details",
+          "type": "boolean",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "default": "'pending'"
+        },
+        {
+          "name": "failure",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "answer",
+          "type": "jsonb",
+          "nullable": true
+        },
+        {
+          "name": "settled_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "wrong_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "wrong_note",
+          "type": "text",
+          "nullable": true
+        }
+      ],
+      "unique": [
+        [
+          "conversation_id",
+          "position"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "ask_turns_position_check",
+          "kind": "check",
+          "expression": "position >= 1"
+        },
+        {
+          "name": "ask_turns_question_check",
+          "kind": "check",
+          "expression": "char_length(question) BETWEEN 1 AND 2000"
+        },
+        {
+          "name": "ask_turns_state_check",
+          "kind": "check",
+          "expression": "state IN ('pending','completed','failed','uncertain')"
+        },
+        {
+          "name": "ask_turns_settled_check",
+          "kind": "check",
+          "expression": "(state = 'pending') = (settled_at IS NULL) AND (state = 'completed') = (answer IS NOT NULL) AND (state IN ('failed','uncertain')) = (failure IS NOT NULL) AND (failure IS NULL OR failure ~ '^[a-z_]{1,60}$')"
+        },
+        {
+          "name": "ask_turns_wrong_check",
+          "kind": "check",
+          "expression": "wrong_note IS NULL OR (wrong_at IS NOT NULL AND char_length(wrong_note) BETWEEN 1 AND 1000)"
+        }
+      ],
+      "constraints": [
+        "One question of a person is answered at a time",
+        "The answer names only records that were read for it"
+      ],
+      "index_candidates": [],
+      "structured_indexes": [],
+      "verbs": "Ask, answer, and say that an answer is wrong",
+      "history": "A settled question changes only when the person says the answer is wrong",
+      "security": "No direct table access; only the person who asked reads or moves it."
+    },
+    "ask_dispatches": {
+      "domain": "01 Foundation",
+      "meaning": "One request Ask sent to a provider: which, how long, how many tokens and what went wrong",
+      "introduced_by_forward": "0313-ask.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "turn_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "ask_turns.id"
+        },
+        {
+          "name": "step",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "operation_key",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "request_digest",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "provider",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "model",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "answered_model",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "default": "'submitted'"
+        },
+        {
+          "name": "technical_failure",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "artifact_digest",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "input_tokens",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "output_tokens",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "settled_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "unique": [
+        [
+          "turn_id",
+          "step"
+        ],
+        [
+          "operation_key"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "ask_dispatches_step_check",
+          "kind": "check",
+          "expression": "step IN ('understand','answer')"
+        },
+        {
+          "name": "ask_dispatches_state_check",
+          "kind": "check",
+          "expression": "state IN ('submitted','completed','failed','uncertain')"
+        },
+        {
+          "name": "ask_dispatches_digest_check",
+          "kind": "check",
+          "expression": "request_digest ~ '^[a-f0-9]{64}$' AND (artifact_digest IS NULL OR artifact_digest ~ '^[a-f0-9]{64}$')"
+        },
+        {
+          "name": "ask_dispatches_settled_check",
+          "kind": "check",
+          "expression": "(state = 'submitted') = (settled_at IS NULL) AND (state = 'completed') = (artifact_digest IS NOT NULL) AND (state IN ('failed','uncertain')) = (technical_failure IS NOT NULL)"
+        },
+        {
+          "name": "ask_dispatches_tokens_check",
+          "kind": "check",
+          "expression": "coalesce(input_tokens, 0) >= 0 AND coalesce(output_tokens, 0) >= 0"
+        }
+      ],
+      "constraints": [
+        "What was sent is never kept, only its digest",
+        "Each step of a question is sent at most once"
+      ],
+      "index_candidates": [],
+      "structured_indexes": [],
+      "verbs": "Record before sending, then settle once",
+      "history": "Deleted with its conversation",
+      "security": "No direct table access and never returned to the person."
     }
   },
   "generated_from": "V0.4.6 f659b4231b853af470b7dc1350f56edc7792cf75",

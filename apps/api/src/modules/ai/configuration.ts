@@ -13,40 +13,36 @@ export interface ConnectedProvider {
 }
 
 /**
- * Every provider that has both its key and its model. One that has neither,
- * or whose settings cannot be used, stays off and does not stop the others.
+ * One provider with the key set for it and the model it is asked to use, or
+ * none when the key is missing or either cannot be used.
  */
-export function loadConnectedProviders(
+export function connectTextProvider(
+  name: TextProviderName,
+  model: string,
   environment: NodeJS.ProcessEnv = process.env,
   request: typeof fetch = fetch,
-): { connected: ConnectedProvider[]; misconfigured: TextProviderName[] } {
-  const connected: ConnectedProvider[] = [];
-  const misconfigured: TextProviderName[] = [];
-  for (const name of Object.keys(textProviders).filter(isTextProviderName)) {
-    const entry = textProviders[name];
-    const apiKey = environment[entry.apiKeyVariable]?.trim();
-    const model = environment[entry.modelVariable]?.trim();
-    if (!apiKey && !model) continue;
-    try {
-      if (!apiKey || !model) throw new Error('A key and a model are needed');
-      connected.push({
-        provider: entry.create({ apiKey, model }, request),
-        model,
-      });
-    } catch {
-      misconfigured.push(name);
-    }
+): ConnectedProvider | undefined {
+  const entry = textProviders[name];
+  const apiKey = environment[entry.apiKeyVariable]?.trim();
+  if (!apiKey) return undefined;
+  try {
+    return { provider: entry.create({ apiKey, model }, request), model };
+  } catch {
+    return undefined;
   }
-  return { connected, misconfigured };
 }
 
-/** The provider Ask uses: ASK_AI_PROVIDER, or Gloo when it is not set. */
-export function askProviderName(
+/** Every provider Becomuna can reach, and whether a usable key is set. */
+export function textProviderConnections(
   environment: NodeJS.ProcessEnv = process.env,
-): TextProviderName {
-  const name = environment['ASK_AI_PROVIDER']?.trim() || 'gloo';
-  if (!isTextProviderName(name)) throw new Error('AI provider is unsupported');
-  return name;
+): { provider: TextProviderName; connected: boolean }[] {
+  return Object.keys(textProviders)
+    .filter(isTextProviderName)
+    .map((provider) => ({
+      provider,
+      connected:
+        connectTextProvider(provider, 'any-model', environment) !== undefined,
+    }));
 }
 
 /** The one provider Launch Studio and writing help use. */

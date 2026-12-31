@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { z } from 'zod';
 import {
-  askProviderName,
-  loadConnectedProviders,
+  connectTextProvider,
+  textProviderConnections,
 } from '../src/modules/ai/configuration.js';
 import { defineAiJob } from '../src/modules/ai/job-registry.js';
 import {
@@ -196,41 +196,34 @@ for (const name of names) {
   });
 }
 
-void test('a provider without its settings stays off and leaves the others on', () => {
-  assert.deepEqual(loadConnectedProviders({}), {
-    connected: [],
-    misconfigured: [],
-  });
-  const { connected, misconfigured } = loadConnectedProviders({
-    GLOO_API_KEY: ' key ',
-    GLOO_MODEL: 'one',
-    ANTHROPIC_API_KEY: 'key',
-    GEMINI_API_KEY: 'key',
-    GEMINI_MODEL: '../other',
-    HUGGINGFACE_API_KEY: 'key',
-    HUGGINGFACE_MODEL: 'maker/model:host',
+void test('a provider is connected by its key alone and never shows it', () => {
+  const connected = (environment: NodeJS.ProcessEnv) =>
+    textProviderConnections(environment)
+      .filter((item) => item.connected)
+      .map(({ provider }) => provider);
+  assert.deepEqual(connected({}), []);
+  const environment = {
+    GLOO_API_KEY: ' synthetic-key ',
+    ANTHROPIC_API_KEY: 'synthetic-key',
+    GEMINI_API_KEY: 'lorem ipsum',
     KIMI_API_KEY: '',
-    KIMI_MODEL: '',
-  });
-  assert.deepEqual(
-    connected.map(({ provider, model: chosen }) => [provider.name, chosen]),
-    [
-      ['gloo', 'one'],
-      ['huggingface', 'maker/model:host'],
-    ],
+    // Left over from other uses: Ask's models and choices are not read here.
+    OPENAI_MODEL: 'one',
+    ASK_AI_PROVIDER: 'gemini',
+  };
+  assert.deepEqual(connected(environment), ['gloo', 'anthropic']);
+  assert.ok(
+    !JSON.stringify(textProviderConnections(environment)).includes('synthetic'),
   );
-  assert.deepEqual(misconfigured, ['anthropic', 'gemini']);
-});
-
-void test('Ask uses Gloo unless another provider is named', () => {
-  assert.equal(askProviderName({}), 'gloo');
-  assert.equal(askProviderName({ ASK_AI_PROVIDER: '' }), 'gloo');
-  assert.equal(askProviderName({ ASK_AI_PROVIDER: 'gemini' }), 'gemini');
-  for (const name of ['other', 'constructor'])
-    assert.throws(
-      () => askProviderName({ ASK_AI_PROVIDER: name }),
-      /unsupported/,
-    );
+  assert.equal(
+    connectTextProvider('gloo', 'maker/model:host', environment)?.model,
+    'maker/model:host',
+  );
+  assert.equal(
+    connectTextProvider('gloo', 'two words', environment),
+    undefined,
+  );
+  assert.equal(connectTextProvider('openai', 'one', environment), undefined);
 });
 
 void test('a dated release is the model that was asked for; another model is not', () => {

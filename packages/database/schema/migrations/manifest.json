@@ -3191,6 +3191,16 @@
       "appliedMessage": "applied 0312-prior-learning and recorded its artifact checksum",
       "skippedMessage": "skipped 0312-prior-learning; recorded checksum matches the forward artifact",
       "releaseFirst": true
+    },
+    {
+      "version": "0313-ask",
+      "sql": "0313-ask.sql",
+      "modelSha256": "0f12188f4ee905a735f4939943acee692caa81124aeecb589385e15943e359db",
+      "schemaSha256": "de3cc476a0038f1bc25585a13ed5587bff002c5d16cc3158bf1b1422fb00baaa",
+      "artifact": "../forward/0313-ask.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0313-ask and recorded its artifact checksum",
+      "skippedMessage": "skipped 0313-ask; recorded checksum matches the forward artifact"
     }
   ]
 }

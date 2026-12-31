@@ -92,6 +92,10 @@ import type { FileStorage } from './modules/files/storage.js';
 import { loadLaunchConversationAssistant } from './launch-conversation-assistant.js';
 import { registerWritingHelpRoutes } from './modules/ai/writing-help-routes.js';
 import type { WritingAssistant } from './modules/ai/writing-help-service.js';
+import { createAskProviders } from './ask-assistant.js';
+import { createAskSources } from './ask-sources.js';
+import { registerAskRoutes } from './modules/assistant/routes.js';
+import type { AskProviders } from './modules/assistant/service.js';
 import {
   createDocumentTextReader,
   loadWritingAssistant,
@@ -256,6 +260,8 @@ export interface AppOverrides {
   launchAssistant?: LaunchConversationAssistant | null;
   /** Writing help for staff; null turns it off. Read from the environment when omitted. */
   writingAssistant?: WritingAssistant | null;
+  /** Ask's way to its providers. Read from the environment when omitted. */
+  askProviders?: AskProviders;
   /** Connects sites' own domains; null turns it off. Read from the environment when omitted. */
   domainProvider?: DomainProvider | null;
   siteAddressDomain?: string;
@@ -821,6 +827,12 @@ export async function createApp(
   registerApplicationDocumentRoutes(app, database, fileStorage, fileScanner);
   registerRecognitionFileRoutes(app, database, fileStorage, fileScanner);
   registerMyDocumentRoutes(app, database);
+  registerAskRoutes(
+    app,
+    database,
+    overrides.askProviders ?? createAskProviders(),
+    createAskSources(database),
+  );
   registerWritingHelpRoutes(
     app,
     database,

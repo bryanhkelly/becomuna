@@ -83,6 +83,21 @@ It does not use the durable runs of 0074, because admitting one needs a provider
 - **What comes back.** Only the fields asked for, within the length the form takes. For public text and documents, figures that were not in the input are listed to check. The draft fills a form only when the person puts it there, and is saved only with that form.
 - **Limits.** One draft at a time, 40 a day for a person and 200 for an organization, at most 4,000 output tokens each. Tokens the provider reports are kept with the request; the text that was sent is not, only its digest.
 
+## Ask
+
+`ask.understand/v1` and `ask.answer/v1` (`apps/api/src/modules/assistant/ask-task.ts`) answer an adult's question about what they can already see in Becomuna. The first turns the question into up to five lookups. Becomuna then reads them, and the second writes the answer from what was read. Ask changes no record. `ask-assistant.ts` runs both jobs through the one gateway with the provider and model from Ask's settings; `ask-sources.ts` joins it to the reads. Provisional migration 0313 holds the settings, conversations and one row for each request.
+
+- **Who may ask.** Any signed-in adult, with or without an organization. A person known to be under 18 is refused. A person with no birth date on file is asked for it; it is never inferred.
+- **What is read.** Only the person's own work list, calendar, My Learning and record search, each through its existing service, as that person and in their selected workspace. A read they are refused is told to the provider only as refused.
+- **What is never sent.** Absence calls, absence notices, excuses, guardian confirmations and requests, and supervision duties. Kinds are allowed one by one, so a new kind of work or calendar entry is not sent until it is added. Record ids are not sent, nor is who is asking.
+- **Children's details.** On by default. When a platform administrator turns them off, a record is sent only if everyone it is known to be about is the person asking or a known adult; unknown age counts as a child. Records that may be about someone unnamed, and their totals, are left out, and the answer is told that something is missing. Earlier turns that used children's details or name a child are left out too, and a question with a child's name on file is stopped before dispatch.
+- **What cannot be checked.** Text that a person typed, in a question or in a title such as an appointment's, is compared only with names on file. A nickname, a first name shared with nobody on file or a description without a name can still reach the provider.
+- **What comes back.** An answer may name only records that were read, returned as typed references for links, and may give only figures that were in the input. This does not prove that a figure is attached to the right thing. An answer that fails is not shown.
+- **Requests.** Reserved, claimed before dispatch and then settled, never sent twice and never in a transaction. Provider, model, time, tokens and the technical reason are kept on the server; the person is told plainly what went wrong. The text sent is not kept, only its digest. Conversations stay until the person deletes them, and deleting one deletes all of that.
+- **Settings.** A platform administrator changes the provider, the models and the children's setting through the existing `platform_operator` role, with the expected version. Each version is kept with who made it, and the change is in `audit_events`. It applies from the next question.
+
+No live provider has been called, and the starting Gloo model name is untested.
+
 ## Extension and open activation gates
 
 Additional capabilities—embeddings, document extraction, vision, speech, transcription, media generation, evaluation and authoritative retrieval—must use distinct typed contracts and actual consumer demand. They must not be forced through text completion.

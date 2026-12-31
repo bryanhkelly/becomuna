@@ -301,6 +301,26 @@ function summaryView(row: Summary) {
   };
 }
 
+/** The signed-in person's learning, as My Learning shows it. */
+export function readMyLearning(database: Database, credential: string) {
+  return withCommandAttributionBoundary(
+    database,
+    credential,
+    true,
+    async (sql, principal) => {
+      const { summary } = requireVisibleResult(
+        (
+          await sql.query<{ summary: Summary }>(
+            'SELECT becomuna_auth.my_learning_summary($1, $2) AS summary',
+            [principal.sessionId, principal.digest],
+          )
+        ).rows,
+      );
+      return summaryView(summary);
+    },
+  );
+}
+
 export function registerMyLearningRoutes(
   server: FastifyInstance,
   database: Database,
@@ -320,22 +340,7 @@ export function registerMyLearningRoutes(
       },
     },
     (request) =>
-      withCommandAttributionBoundary(
-        database,
-        bearerCredential(request.headers.authorization),
-        true,
-        async (sql, principal) => {
-          const { summary } = requireVisibleResult(
-            (
-              await sql.query<{ summary: Summary }>(
-                'SELECT becomuna_auth.my_learning_summary($1, $2) AS summary',
-                [principal.sessionId, principal.digest],
-              )
-            ).rows,
-          );
-          return summaryView(summary);
-        },
-      ),
+      readMyLearning(database, bearerCredential(request.headers.authorization)),
   );
 
   app.put(
