@@ -21,7 +21,8 @@ Date: 2026-12-31. The product owner asked whether the plan format holds everythi
 - `curriculum-planned-work.test.ts` takes the example package from upload to a learner's grade through the generated SDK on a disposable PostgreSQL 16. The learner scores 8 of 10 on the quiz and 15 of 20 on the assignment, and the planned weights make that 77%. Refusals covered: another organization, a learner, a teacher asking for the answers, an unknown assignment, grading without permission for that learner, and a criterion scored above its points.
 - API unit tests (505), web tests (755), the full database scenario suite and `db:apply` passed, as did lint, format, type checks and the repository checks.
 - Fifteen integration suites that publish curriculum, publish or open work, or use the changed helpers passed. This container's browser is older than the one Playwright asks for, so the suites that make PDFs ran against the installed browser.
-- Not exercised: the remaining integration suites, the browser journey, `verify` and `browser-regression` in CI, primary, or any deployment.
+- In a production web build against a disposable API, a teacher added the planned assignment and found its 20 points filled in, chose the quiz, and saw the class result form start from the plan. An author read the quiz and grading in the Lessons drawer.
+- Not exercised: the remaining integration suites, the scripted browser regression, `verify` and `browser-regression` in CI, primary, or any deployment.
 
 ## Limitations
 

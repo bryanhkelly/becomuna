@@ -173,7 +173,7 @@ The person needs the registrar role for the whole organization. An administrator
 1. Make the zip file: `npx tsx scripts/check-curriculum-package.mjs <folder> <name>.zip`.
 2. In an organization-wide SHCU workspace, open Curriculum Studio, then Import curriculum plan, and choose the zip file. Becomuna checks it and lists every problem.
 3. Confirm the rights and import. The files load by themselves.
-4. Open each file, follow its links, read the questions and answers under Lessons, then approve and publish the course.
+4. Open each file, follow its links, read the questions and answers (on the course's Versions tab, choose Write lessons), then approve and publish the course.
 
 Try `example-air-quality` first, preferably outside production, because a published course cannot be deleted.
 

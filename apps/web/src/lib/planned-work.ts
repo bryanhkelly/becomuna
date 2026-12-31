@@ -61,9 +61,16 @@ export function plannedWorkText(
   },
   grading: Grading,
 ): string {
-  const category = grading?.settings.categories.find(
-    ({ key }) => key === work.gradeCategory,
-  );
+  // Work without its own category joins the one that takes its kind.
+  const kind = work.questionCount === undefined ? 'assignment' : 'assessment';
+  const category =
+    work.purpose === 'formative'
+      ? undefined
+      : grading?.settings.categories.find(({ key, kinds }) =>
+          work.gradeCategory === null
+            ? kinds.includes(kind)
+            : key === work.gradeCategory,
+        );
   const count = (amount: number, one: string, many: string) =>
     `${amount} ${amount === 1 ? one : many}`;
   return [

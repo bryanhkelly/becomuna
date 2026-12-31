@@ -75,7 +75,7 @@ export function CoursePlannedWorkPanels({
         <Panel
           key={lesson.lessonId}
           title={`Planned work: ${lesson.title}`}
-          description="Only authors read the answers. Learners never receive them."
+          description="Authors and scorers read the answers. Learners never receive them."
         >
           <Stack>
             {lesson.assessments.map((item, index) => (

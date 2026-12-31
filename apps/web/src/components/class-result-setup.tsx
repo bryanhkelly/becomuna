@@ -9,6 +9,7 @@ import { gradeCategoriesText } from '../lib/grade-categories.js';
 import {
   gradeBandsText,
   gradingSettingsFrom,
+  missingWorkText,
   parseGradeBands,
   waitingWorkFields,
 } from '../lib/grading.js';
@@ -92,6 +93,13 @@ export function ClassResultSetup({
         title="Class result"
         description="How this class works out a result for learners who are not taking it for credit. It is not an official academic grade."
       >
+        {grading && !data.defaultsLocked ? (
+          <Notice tone="info">
+            These choices start from what the class’s course plans. Saving also
+            sets its rule for missing work, which you can change below.{' '}
+            {missingWorkText(settings)}.
+          </Notice>
+        ) : null}
         {data.finalized ? (
           <>
             <RecordFacts

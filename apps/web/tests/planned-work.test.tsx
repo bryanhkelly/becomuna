@@ -279,7 +279,7 @@ void test('choosing a planned quiz carries its version and purpose', async () =>
   fireEvent.click(
     await view.findByRole('button', { name: `Choose ${quiz.title}` }),
   );
-  view.getByText('10 points · 5 questions');
+  view.getByText('10 points · Quizzes · 5 questions');
   assert.deepEqual(chosen, [
     {
       versionId: id(2),
