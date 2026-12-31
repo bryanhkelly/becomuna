@@ -1,5 +1,6 @@
 import type { QueryResult, QueryResultRow } from 'pg';
 import type { Sql } from '../../foundation/database.js';
+import { hasDatabaseFunction } from '../../foundation/installed-function.js';
 
 /**
  * Reads for {@link notificationContexts}. Each goes through a function that
@@ -296,6 +297,22 @@ export function conferences(sql: Sql, bookingIds: string[]) {
      WHERE booking.booking_id = ANY($1::uuid[])`,
     [bookingIds],
   );
+}
+
+/** Seats held for the reader or a child whose enrollment they handle. */
+export async function seatOffers(sql: Sql, reservationIds: string[]) {
+  if (!(await hasDatabaseFunction(sql, 'becomuna_auth.my_seat_offers(uuid[])')))
+    return [];
+  const { rows } = await sql.query<{
+    reservation_id: string;
+    class_title: string;
+    learner_id: string | null;
+    learner_name: string | null;
+    expires_at: Date;
+  }>('SELECT * FROM becomuna_auth.my_seat_offers($1::uuid[])', [
+    reservationIds,
+  ]);
+  return rows;
 }
 
 /** Applications of the reader or a learner they support. */

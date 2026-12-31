@@ -558,6 +558,12 @@ void test('email titles and purposes in SQL match the SDK vocabulary', () => {
       decision: 'admit',
       family: false,
     },
+    {
+      type: 'class_seat_offered',
+      reservationId: id,
+      classId: id,
+      family: false,
+    },
     ...(['accepted', 'declined'] as const).map((state) => ({
       type: 'admission_offer_responded' as const,
       applicationId: id,

@@ -4,6 +4,22 @@ import { dispatchCampaignEmails } from '../../../src/modules/communications/disp
 import { createNotificationDispatchRepository } from '../../../src/modules/communications/notification-dispatch-repository.js';
 import type { DisposableApi } from './disposable-api.js';
 
+/** A connection with the role the API sends email and reminders with. */
+export function sendingDatabase(database: DisposableApi['database']) {
+  // The API login takes this role for a sending pass.
+  database.read(
+    `GRANT becomuna_api_email TO becomuna_api_runtime WITH INHERIT FALSE, SET TRUE`,
+  );
+  const url = new URL(database.runtimeUrl);
+  return createDatabase({
+    connectionString: database.runtimeUrl,
+    databaseName: url.pathname.slice(1),
+    runtimeRole: decodeURIComponent(url.username),
+    appRole: 'becomuna_api_email',
+    poolMax: 1,
+  });
+}
+
 /**
  * Sends the waiting notification email with the role the API sends with, and
  * returns what a mail provider would have received. Email that waits for its
@@ -16,18 +32,7 @@ export async function sendNotificationEmail(
     `UPDATE notification_deliveries SET created_at=now()-interval '20 minutes'
      WHERE channel='email' AND state='queued'`,
   );
-  // The API login takes this role for a sending pass.
-  database.read(
-    `GRANT becomuna_api_email TO becomuna_api_runtime WITH INHERIT FALSE, SET TRUE`,
-  );
-  const url = new URL(database.runtimeUrl);
-  const sender = createDatabase({
-    connectionString: database.runtimeUrl,
-    databaseName: url.pathname.slice(1),
-    runtimeRole: decodeURIComponent(url.username),
-    appRole: 'becomuna_api_email',
-    poolMax: 1,
-  });
+  const sender = sendingDatabase(database);
   const sent: { to: string; subject: string; text: string }[] = [];
   try {
     await dispatchCampaignEmails(

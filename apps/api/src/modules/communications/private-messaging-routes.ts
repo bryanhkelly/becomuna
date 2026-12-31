@@ -122,6 +122,52 @@ export function registerPrivateMessagingRoutes(
         id: request.params.recordId,
       }),
   );
+  app.get(
+    '/api/v1/me/message-records/:kind/:recordId/conversations',
+    {
+      schema: {
+        ...shared,
+        operationId: 'listRecordConversations',
+        description:
+          'The conversations about one record that the signed-in person takes part in, the latest first.',
+        params: recordSchemaOf({
+          kind: messageRecordRefSchema.properties.kind,
+          recordId: uuidSchema,
+        }),
+        response: {
+          200: recordSchemaOf({
+            items: {
+              type: 'array',
+              maxItems: 100,
+              items: recordSchemaOf({
+                threadId: uuidSchema,
+                subject: text,
+                peerName: text,
+                startedAt: timestamp,
+                messageCount: { type: 'integer', minimum: 0 },
+                lastMessage: {
+                  ...recordSchemaOf({
+                    authorName: text,
+                    own: bool,
+                    body: text,
+                    sentAt: timestamp,
+                  }),
+                  nullable: true,
+                },
+              }),
+            },
+            truncated: bool,
+          }),
+          ...errors,
+        },
+      },
+    },
+    async (request) =>
+      service.recordConversations(
+        bearerCredential(request.headers.authorization),
+        { kind: request.params.kind, id: request.params.recordId },
+      ),
+  );
   app.post(
     `${organization}/private-threads`,
     {

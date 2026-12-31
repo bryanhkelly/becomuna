@@ -5,12 +5,13 @@ import {
   DiscoveryDetailPage as DiscoveryDetailView,
   type DiscoveryDetailPurchase,
 } from '@becomuna/brentwood/pages';
-import { useParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { AdmissionState } from '../components/admission-application-state.js';
 import { PurchaseState } from '../components/purchase-state.js';
 import { loadDeployment } from '../lib/learner-data.js';
 import { queryView } from '../lib/page-state.js';
 import { useSdkQuery } from '../lib/query.js';
+import { ProgramApplicationPage } from './program-application-page.js';
 
 /** Purchase is read only once the deployment itself has loaded. */
 const unloadedPurchase: DiscoveryDetailPurchase = {
@@ -28,6 +29,7 @@ const unloadedPurchase: DiscoveryDetailPurchase = {
 
 export function DiscoveryDetailPage() {
   const { deploymentId = '' } = useParams();
+  const [search] = useSearchParams();
   const { client, context, scopeKey } = useScopedSdk();
   const detail = useSdkQuery(
     `${scopeKey}:discovery:${deploymentId}`,
@@ -43,7 +45,13 @@ export function DiscoveryDetailPage() {
   useAddressName(deploymentId, data?.name);
   if (!data)
     return <DiscoveryDetailView {...view} purchase={unloadedPurchase} />;
-  const active = data.state === 'active';
+  // Without credit, applying has a page of its own; classes and prices stay here.
+  if (
+    data.takesApplications &&
+    !data.creditEligible &&
+    search.get('show') !== 'classes'
+  )
+    return <ProgramApplicationPage deployment={data} />;
   const opportunity = {
     state: data.state,
     authorization: data.authorizationState || 'Not required',
@@ -64,7 +72,7 @@ export function DiscoveryDetailPage() {
         data.creditEligible ? (
           <AdmissionState
             deploymentId={data.id}
-            submissionOpen={active}
+            submissionOpen={data.applicationsOpen}
             opportunity={data.name || 'this opportunity'}
           >
             {(admission) => (

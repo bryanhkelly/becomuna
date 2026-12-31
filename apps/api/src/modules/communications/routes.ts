@@ -45,6 +45,7 @@ const notificationSchema = {
         preview: { type: 'string' },
         day: { type: 'string', format: 'date' },
         startsAt: { type: 'string', format: 'date-time' },
+        endsAt: { type: 'string', format: 'date-time' },
         learnerId: {
           ...uuidSchema,
           description: 'The one learner whose page this opens.',

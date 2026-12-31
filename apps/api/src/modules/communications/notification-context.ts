@@ -18,6 +18,7 @@ export interface NotificationContext {
   /** The day an absence request is about. */
   day?: string;
   startsAt?: string;
+  endsAt?: string;
   /** The one learner whose page this opens. */
   learnerId?: string;
   /** The class it is read in, when the notice names none itself. */
@@ -421,6 +422,23 @@ export async function notificationContexts(
         .rows,
       (item) => item.application_id,
       (item) => known({ learnerName: item.learner_name, title: item.program }),
+    );
+  }
+
+  const seats = from('class.seat.offered');
+  if (seats.length) {
+    describe(
+      seats,
+      'reservationId',
+      await read.seatOffers(sql, idsOf(seats, 'reservationId')),
+      (item) => item.reservation_id,
+      (item) =>
+        known({
+          title: item.class_title,
+          learnerId: item.learner_id,
+          learnerName: item.learner_name,
+          endsAt: instant(item.expires_at),
+        }),
     );
   }
 

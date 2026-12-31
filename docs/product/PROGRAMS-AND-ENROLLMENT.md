@@ -28,6 +28,16 @@ A live public program page lists where the program can be joined now: each runni
 
 A learner, or a guardian with enrollment authority, may record a program requirement as met only by citing a current class outcome of that learner that meets it (the same course or competency match the automatic reconciliation applies); waiving or cancelling a requirement stays a registrar decision. Requesting information keeps an application's submission time, and cancelling its last open request returns it to review. Applicants, registrars, learners and guardians are notified of submissions, decisions, offer responses and changes, information requests and requirement changes (migration 0173).
 
+A program that takes applications is found and applied to whether or not it carries credit, as long as its organization keeps registration open; its classes may stay for invited people only. After applications close, someone already admitted still opens the program and chooses a class. The accepted offer travels with the registration, so an admitted learner is not refused. An offer with an open condition cannot be accepted, not even by joining a class.
+
+Enrollment staff and an applicant write to each other from the application, once it is submitted, and the conversation is listed there. The rules for private messages stay as they are: an applicant under 18 is reached through a guardian who may handle enrollment.
+
+An offer or an enrollment can be deferred to a later date. Deferring an offer moves its answer date; deferring an enrollment pauses it, ends its class places and offers those seats to the waitlist. Staff see who is expected back and when. Joining a class, or ending the deferral, makes the enrollment active again. The reason is for staff; the learner and their guardian see the date.
+
+A free seat is offered to the person who has waited longest, by staff or as soon as a place ends, for a number of days. They are told, and told until when. A seat nobody claims in time passes to the next person, once.
+
+Application progress counts each person once, by the application started in the chosen days that came furthest, along six steps: started, sent, admitted, accepted the offer, joined a class, took part in class. Taking part means attendance or study was recorded. It shows where people stopped and lists them for follow-up. People who joined without an application are given as a separate number. It predicts nothing.
+
 ## Lifecycle
 
 Publish curriculum/offering, deploy with authorization, open registration, reserve/claim or waitlist, enroll, transfer or withdraw with lineage.

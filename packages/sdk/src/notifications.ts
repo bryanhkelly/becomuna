@@ -221,6 +221,12 @@ export type NotificationSubject =
       family: boolean;
     }
   | {
+      type: 'class_seat_offered';
+      reservationId: string;
+      classId: string;
+      family: boolean;
+    }
+  | {
       type: 'admission_offer_responded';
       applicationId: string;
       offerId: string;
@@ -623,6 +629,12 @@ export const notificationTypes: Readonly<
     producerKey: { field: 'event', value: 'admission.decided' },
     category: 'Learning',
     messageClass: 'transactional',
+  },
+  class_seat_offered: {
+    kind: 'workflow',
+    producerKey: { field: 'event', value: 'class.seat.offered' },
+    category: 'Learning',
+    messageClass: 'action_required',
   },
   admission_offer_responded: {
     kind: 'workflow',
@@ -1065,6 +1077,18 @@ export function classifyNotification(notification: {
         }
       : undefined;
   }
+  if (kind === 'workflow' && event === 'class.seat.offered') {
+    const reservationId = text(payload['reservationId']);
+    const classId = text(payload['classId']);
+    return reservationId && classId
+      ? {
+          type: 'class_seat_offered',
+          reservationId,
+          classId,
+          family: payload['family'] === true,
+        }
+      : undefined;
+  }
   if (kind === 'workflow' && event === 'admission.offer.responded') {
     const applicationId = text(payload['applicationId']);
     const offerId = text(payload['offerId']);
@@ -1480,6 +1504,8 @@ export function notificationTitle(subject: NotificationSubject): string {
       return 'New application to review';
     case 'admission_decided':
       return 'Admission decision';
+    case 'class_seat_offered':
+      return 'A class seat is being held';
     case 'admission_offer_responded':
       return subject.state === 'accepted'
         ? 'Admission offer accepted'

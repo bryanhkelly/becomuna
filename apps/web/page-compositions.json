@@ -294,6 +294,10 @@
       "status": "canonical",
       "brentwood": "MyLearningPage"
     },
+    "program-application-page.tsx": {
+      "status": "canonical",
+      "brentwood": "ClassRegistrationPage"
+    },
     "registration-page.tsx": {
       "status": "canonical",
       "brentwood": "ClassRegistrationPage"

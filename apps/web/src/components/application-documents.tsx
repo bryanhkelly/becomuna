@@ -102,7 +102,7 @@ export function ApplicationDocuments({
       title="Documents"
       description={
         staff
-          ? 'Accept each document, or say what is wrong. The family reads your note.'
+          ? 'Accept each document, or say what is wrong. The applicant reads your note.'
           : 'Add the papers the school asks for. Only you and the school’s enrollment staff can open them.'
       }
     >
@@ -145,7 +145,7 @@ export function ApplicationDocuments({
                 command.open({
                   title: `Accept ${item.name}?`,
                   description:
-                    'The family sees that it was accepted and can no longer remove it.',
+                    'The applicant sees that it was accepted and can no longer remove it.',
                   confirmLabel: 'Accept document',
                   accepted: 'Document accepted.',
                   run: () => review(item.documentId, 'accepted', null),
@@ -196,11 +196,11 @@ export function ApplicationDocuments({
                   label: `What is wrong with ${rejecting.name}`,
                   type: 'textarea',
                   required: true,
-                  description: 'The family reads this.',
+                  description: 'The applicant reads this.',
                 },
               ]}
               submitLabel="Do not accept"
-              successLabel="The family can see your note."
+              successLabel="The applicant can see your note."
               refresh={[documents.refetch]}
               onSuccess={() => setRejecting(undefined)}
               onSubmit={(values) =>

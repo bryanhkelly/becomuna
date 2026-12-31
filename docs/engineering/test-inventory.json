@@ -837,6 +837,13 @@
       "note": "Program questions, required answers and references by email link; rolls back."
     },
     {
+      "path": "packages/database/schema/scenarios/admission_to_class.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Applications without credit, writing about an application, seats for those waiting and deferrals; rolls back."
+    },
+    {
       "path": "packages/database/schema/scenarios/program_sites_and_requests.sql",
       "layer": "database_function",
       "disposition": "keep",
@@ -1201,6 +1208,13 @@
       "rawWriteBaseline": 0,
       "ownHarness": false,
       "note": "A program's own questions, and references written from an emailed link."
+    },
+    {
+      "path": "apps/api/tests/integration/admission-to-class.test.ts",
+      "layer": "api_integration",
+      "rawWriteBaseline": 0,
+      "ownHarness": false,
+      "note": "An adult from the public page of a free program to the first class, with messages, a deferral and a waitlist."
     },
     {
       "path": "apps/api/tests/integration/ai-execution-crash-windows.test.ts",

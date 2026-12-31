@@ -285,14 +285,22 @@ export function ClassDetailPage() {
                 },
                 {
                   name: 'audience',
-                  label: 'Audience',
+                  label: 'Who can register',
+                  description:
+                    'For a program that takes applications, choose people with an accepted offer. Otherwise anyone can register without applying.',
                   required: true,
                   type: 'select',
                   initialValue: data?.registration.audience || 'open',
                   options: [
-                    { value: 'enrolled', label: 'Already enrolled' },
-                    { value: 'invited', label: 'Invited' },
-                    { value: 'open', label: 'Open' },
+                    {
+                      value: 'enrolled',
+                      label: 'People already enrolled in the program',
+                    },
+                    {
+                      value: 'invited',
+                      label: 'People with an accepted offer',
+                    },
+                    { value: 'open', label: 'Anyone' },
                   ],
                 },
               ]}

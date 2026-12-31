@@ -110,6 +110,10 @@ export function createProgramsService(database: Database) {
           throw new ApiError(404, 'not_found', 'The resource was not found.');
         }
         const classes = await repository.deploymentClasses(sql, deploymentId);
+        const admission = await repository.deploymentAdmission(
+          sql,
+          deploymentId,
+        );
         return {
           id: detail.id,
           name: detail.name,
@@ -119,6 +123,11 @@ export function createProgramsService(database: Database) {
           offeringVersionId: detail.offering_version_id,
           programId: detail.program_id,
           creditEligible: detail.credit_eligible,
+          takesApplications:
+            admission?.takes_applications ?? detail.credit_eligible,
+          applicationsOpen:
+            admission?.applications_open ??
+            (detail.credit_eligible && detail.state === 'active'),
           authorizationState: detail.authorization_state,
           startsAt: instant(detail.starts_at),
           endsAt: instant(detail.ends_at),
@@ -218,6 +227,11 @@ export function createProgramsService(database: Database) {
         const item = requireVisibleResult(
           (await repository.registrationReadback(sql, classId, personId)).rows,
         );
+        const admission = await repository.classAdmission(
+          sql,
+          classId,
+          personId,
+        );
         return {
           classId: item.class_id,
           personId: item.person_id,
@@ -228,6 +242,13 @@ export function createProgramsService(database: Database) {
           currentConsentId: item.current_consent_id,
           enrollmentPlacements: item.enrollment_placements,
           waitlistEntries: item.waitlist_entries,
+          admission: admission
+            ? {
+                deploymentId: admission.deployment_id,
+                takesApplications: admission.takes_applications,
+                acceptedOfferId: admission.accepted_offer_id,
+              }
+            : null,
         };
       });
     },
