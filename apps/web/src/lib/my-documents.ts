@@ -1,3 +1,4 @@
+import { sizeLabel } from './file-label.js';
 import type { createBecomunaClient, paths } from '@becomuna/sdk';
 import { unwrap } from './api-error.js';
 import {
@@ -40,6 +41,10 @@ const sourceLabels: Record<MyDocument['source'], string> = {
   'course-plan-file': 'Course plan file',
 };
 
+/** What kind of record it comes from, such as "Assignment". */
+export const documentSource = ({ source }: Pick<MyDocument, 'source'>) =>
+  sourceLabels[source];
+
 /** Where it comes from, such as "Assignment, Biology, for Ada Fixture". */
 export const documentOrigin = (item: MyDocument) =>
   [
@@ -67,11 +72,6 @@ const typeFamilies: Readonly<Record<string, string>> = {
   video: 'Video',
   text: 'Text',
 };
-
-const sizeLabel = (bytes: number) =>
-  bytes < 1_000_000
-    ? `${Math.max(1, Math.round(bytes / 1000))} KB`
-    : `${(bytes / 1_000_000).toFixed(1)} MB`;
 
 /** What the file is, such as "PDF, 1.2 MB, version 2". */
 export const documentFile = (item: MyDocument) =>

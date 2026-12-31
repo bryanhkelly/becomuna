@@ -131134,7 +131134,8 @@
                           "prompt",
                           "scoringKey",
                           "scoreRevision",
-                          "points"
+                          "points",
+                          "attemptResult"
                         ],
                         "properties": {
                           "responseId": {
@@ -131174,6 +131175,57 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "attemptResult": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "additionalProperties": false,
+                            "required": [
+                              "revision",
+                              "points",
+                              "maxPoints",
+                              "step",
+                              "returnReason",
+                              "scoresChanged"
+                            ],
+                            "properties": {
+                              "revision": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "description": "What finalizing the attempt again expects."
+                              },
+                              "points": {
+                                "type": "string"
+                              },
+                              "maxPoints": {
+                                "type": "string"
+                              },
+                              "step": {
+                                "type": "string",
+                                "enum": [
+                                  "review",
+                                  "returned",
+                                  "rejected",
+                                  "add",
+                                  "release",
+                                  "done"
+                                ],
+                                "description": "review: waits for a decision. returned: its scorer corrects it. add: accepted, not yet in the gradebook. release: in the gradebook, not shown to the learner."
+                              },
+                              "returnReason": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "scoresChanged": {
+                                "type": "boolean",
+                                "description": "A score was given after this result was made final."
+                              }
+                            },
+                            "description": "The newest final result of the whole attempt. Null before the first."
                           }
                         }
                       }
@@ -131652,9 +131704,11 @@
     "/api/v1/assessment-attempts/{attemptId}/results": {
       "post": {
         "operationId": "finalizeAssessmentResult",
+        "summary": "Make the scores of an attempt final",
         "tags": [
           "Learning"
         ],
+        "description": "expectedRevision is the attemptResult revision that was read with the answers, or 0 before the first result. A result that changed since is refused with 409.",
         "requestBody": {
           "required": true,
           "content": {
@@ -132319,9 +132373,11 @@
     "/api/v1/assessment-results/{resultId}/adopt": {
       "post": {
         "operationId": "adoptAssessmentResultIntoGradebook",
+        "summary": "Put an accepted result in the gradebook, once",
         "tags": [
           "Learning"
         ],
+        "description": "Asked again, by anyone, it answers with the grade that is already there. A result that is no longer the newest, or was returned since, is refused with 409.",
         "requestBody": {
           "required": true,
           "content": {
@@ -186061,6 +186117,430 @@
         }
       }
     },
+    "/api/v1/classes/{classId}/assessment-results": {
+      "get": {
+        "operationId": "listClassAssessmentResults",
+        "summary": "The newest result of each scored attempt in a class",
+        "tags": [
+          "Learning"
+        ],
+        "description": "For the people who may review and record results in the class, with what each result needs next. Their own results are left out. Results with nothing left to do are only for those who see the points.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 99
+            },
+            "in": "query",
+            "name": "limit",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "in": "query",
+            "name": "cursor",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+            },
+            "in": "path",
+            "name": "classId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+            },
+            "in": "header",
+            "name": "x-becomuna-organization",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+            },
+            "in": "header",
+            "name": "x-becomuna-operation",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+            },
+            "in": "header",
+            "name": "x-becomuna-site",
+            "required": false
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "items",
+                    "nextCursor"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "attemptId",
+                          "administrationId",
+                          "classEnrollmentId",
+                          "givenName",
+                          "familyName",
+                          "title",
+                          "purpose",
+                          "resultId",
+                          "revision",
+                          "points",
+                          "maxPoints",
+                          "finalizedAt",
+                          "step",
+                          "reviewId",
+                          "reviewReason",
+                          "gradeRevisionId",
+                          "gradeRevision"
+                        ],
+                        "properties": {
+                          "attemptId": {
+                            "type": "string",
+                            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                          },
+                          "administrationId": {
+                            "type": "string",
+                            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                          },
+                          "classEnrollmentId": {
+                            "type": "string",
+                            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                          },
+                          "givenName": {
+                            "type": "string"
+                          },
+                          "familyName": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "purpose": {
+                            "type": "string",
+                            "enum": [
+                              "formative",
+                              "assessed"
+                            ]
+                          },
+                          "resultId": {
+                            "type": "string",
+                            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                          },
+                          "revision": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "points": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "Null for someone who neither scores this assessment nor may read this learner’s grades."
+                          },
+                          "maxPoints": {
+                            "type": "string"
+                          },
+                          "finalizedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "step": {
+                            "type": "string",
+                            "enum": [
+                              "review",
+                              "returned",
+                              "rejected",
+                              "add",
+                              "release",
+                              "done"
+                            ],
+                            "description": "review: waits for a decision. returned: its scorer corrects it. add: accepted, not yet in the gradebook. release: in the gradebook, not shown to the learner."
+                          },
+                          "reviewId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                          },
+                          "reviewReason": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "gradeRevisionId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+                            "description": "What releasing the grade names."
+                          },
+                          "gradeRevision": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "description": "The newest revision of the learner’s grade for this assessment, which adding the result expects; 0 when there is none."
+                          }
+                        }
+                      }
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "correlationId"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "correlationId": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "correlationId"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "correlationId": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "correlationId"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "correlationId": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "correlationId"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "correlationId": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "correlationId"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "correlationId": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/classes/{classId}/my-assessment-results": {
       "get": {
         "operationId": "listMyAssessmentResults",
@@ -188318,7 +188798,7 @@
                           "description": "Learning time a school confirmed and still stands by. Study time that nobody confirmed is not in it."
                         }
                       },
-                      "description": "Everything there is. A list below that is shorter than its total holds the first of them."
+                      "description": "Everything there is, in every class: work missed in the last year or due in the next, sessions in the next year, and all valid awards. A list below that is shorter than its total holds the first of them."
                     },
                     "classes": {
                       "type": "array",
@@ -188346,6 +188826,7 @@
                           "nextActivity",
                           "lastActivity",
                           "lastAssignment",
+                          "lastAssessment",
                           "nextSession"
                         ],
                         "properties": {
@@ -188513,6 +188994,32 @@
                                 "description": "It still has to be handed in."
                               }
                             }
+                          },
+                          "lastAssessment": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "additionalProperties": false,
+                            "required": [
+                              "administrationId",
+                              "title",
+                              "at"
+                            ],
+                            "properties": {
+                              "administrationId": {
+                                "type": "string",
+                                "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                              },
+                              "title": {
+                                "type": "string"
+                              },
+                              "at": {
+                                "type": "string",
+                                "format": "date-time"
+                              }
+                            },
+                            "description": "The quiz they started, can still finish and worked on last. Null when there is none."
                           },
                           "nextSession": {
                             "type": [
@@ -301250,7 +301757,7 @@
         "tags": [
           "Workspaces"
         ],
-        "description": "Staff work in the selected workspace, the person’s own assignments, applications and invitations, and decisions about the children they are guardian of. An item is listed only while its record needs this person, and goes when the record is done. Dated work comes first, soonest first; then work without a date, oldest first.",
+        "description": "Staff work in the selected workspace, the person’s own assignments, quizzes, applications, seats held for them and invitations, and decisions about the children they are guardian of. Health, support, custody, reported messages, age exceptions and inquiries are only counted. An item is listed only while its record needs this person, and goes when the record is done. Dated work comes first, soonest first; then work without a date, oldest first.",
         "parameters": [
           {
             "schema": {
@@ -301285,7 +301792,25 @@
                 "attendance-gaps",
                 "learning-hours",
                 "launch-approvals",
+                "scoring",
+                "results",
+                "study-group-requests",
+                "class-check-ins",
+                "earlier-learning",
+                "seats-to-offer",
+                "deferrals",
+                "inquiries",
+                "attendance-letters",
+                "age-exceptions",
+                "message-reports",
+                "care-requests",
+                "qualifications",
+                "site-documents",
+                "disputes",
+                "supplier-payables",
                 "assignments",
+                "assessments",
+                "seat-offers",
                 "my-applications",
                 "field-trips",
                 "family-course-changes",
@@ -301454,7 +301979,25 @@
                               "attendance-gaps",
                               "learning-hours",
                               "launch-approvals",
+                              "scoring",
+                              "results",
+                              "study-group-requests",
+                              "class-check-ins",
+                              "earlier-learning",
+                              "seats-to-offer",
+                              "deferrals",
+                              "inquiries",
+                              "attendance-letters",
+                              "age-exceptions",
+                              "message-reports",
+                              "care-requests",
+                              "qualifications",
+                              "site-documents",
+                              "disputes",
+                              "supplier-payables",
                               "assignments",
+                              "assessments",
+                              "seat-offers",
                               "my-applications",
                               "field-trips",
                               "family-course-changes",
@@ -301472,6 +302015,8 @@
                               "tutor",
                               "registrar",
                               "site-leader",
+                              "student-services",
+                              "finance",
                               "platform",
                               "learner",
                               "guardian",
@@ -301682,7 +302227,25 @@
                               "attendance-gaps",
                               "learning-hours",
                               "launch-approvals",
+                              "scoring",
+                              "results",
+                              "study-group-requests",
+                              "class-check-ins",
+                              "earlier-learning",
+                              "seats-to-offer",
+                              "deferrals",
+                              "inquiries",
+                              "attendance-letters",
+                              "age-exceptions",
+                              "message-reports",
+                              "care-requests",
+                              "qualifications",
+                              "site-documents",
+                              "disputes",
+                              "supplier-payables",
                               "assignments",
+                              "assessments",
+                              "seat-offers",
                               "my-applications",
                               "field-trips",
                               "family-course-changes",

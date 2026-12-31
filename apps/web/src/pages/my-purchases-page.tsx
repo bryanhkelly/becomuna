@@ -1,5 +1,6 @@
 import { MyPurchaseReceiptPage as MyPurchaseReceiptView } from '@becomuna/brentwood/pages';
 import { useParams } from 'react-router-dom';
+import { RecordMessageLink } from '../components/messages/message-record.js';
 import { unwrap } from '../lib/api.js';
 import { purchaseReceiptDetails } from '../lib/learner-purchase.js';
 import { queryView } from '../lib/page-state.js';
@@ -28,6 +29,11 @@ export function MyPurchaseReceiptPage() {
         ? { details: purchaseReceiptDetails(invoice.data) }
         : {})}
       onRetry={() => void invoice.refetch()}
+      actions={
+        <RecordMessageLink record={{ kind: 'invoice', id: invoiceId }}>
+          Message the seller
+        </RecordMessageLink>
+      }
     />
   );
 }

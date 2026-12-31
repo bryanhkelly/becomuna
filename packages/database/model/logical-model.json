@@ -58808,7 +58808,7 @@
     "ask_settings": {
       "domain": "01 Foundation",
       "meaning": "What platform administrators chose for Ask, one row per change; the highest version applies",
-      "introduced_by_forward": "0316-ask.sql",
+      "introduced_by_forward": "0317-ask.sql",
       "columns": [
         {
           "name": "id",
@@ -58884,7 +58884,7 @@
     "ask_conversations": {
       "domain": "01 Foundation",
       "meaning": "A conversation a person had with Ask, kept until they delete it",
-      "introduced_by_forward": "0316-ask.sql",
+      "introduced_by_forward": "0317-ask.sql",
       "columns": [
         {
           "name": "id",
@@ -58942,7 +58942,7 @@
     "ask_turns": {
       "domain": "01 Foundation",
       "meaning": "One question to Ask, the settings it was asked under and what came back",
-      "introduced_by_forward": "0316-ask.sql",
+      "introduced_by_forward": "0317-ask.sql",
       "columns": [
         {
           "name": "id",
@@ -59093,7 +59093,7 @@
     "ask_dispatches": {
       "domain": "01 Foundation",
       "meaning": "One request Ask sent to a provider: which, how long, how many tokens and what went wrong",
-      "introduced_by_forward": "0316-ask.sql",
+      "introduced_by_forward": "0317-ask.sql",
       "columns": [
         {
           "name": "id",

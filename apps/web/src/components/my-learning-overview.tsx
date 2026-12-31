@@ -28,23 +28,6 @@ import { queryView } from '../lib/page-state.js';
 import { credentialLine, pathwaySummary } from '../lib/program-pathway.js';
 import { useMyProgramPathways } from '../lib/program-pathway-queries.js';
 
-/** Says how many things are late, above every section of My Learning. */
-export function OverdueNotice({ summary }: { summary: MyLearning }) {
-  const count = summary.totals.overdue;
-  const first = summary.work[0];
-  if (!count || !first) return null;
-  return (
-    <Notice tone="attention">
-      {count === 1
-        ? `${first.title} is overdue. `
-        : `${count} things are overdue. The first is ${first.title}. `}
-      <Link asChild>
-        <RouterLink to={workHref(first)}>Open {first.title}</RouterLink>
-      </Link>
-    </Notice>
-  );
-}
-
 function ToDo({ summary }: { summary: MyLearning }) {
   const { work, totals } = summary;
   return (
@@ -189,9 +172,16 @@ function Earned({ summary }: { summary: MyLearning }) {
     <PageSection
       title="Finished and earned"
       description={
-        totals.confirmedMinutes
-          ? `${learningTime(totals.confirmedMinutes)} of learning confirmed by your schools.`
-          : undefined
+        [
+          totals.confirmedMinutes
+            ? `${learningTime(totals.confirmedMinutes)} of learning confirmed by your schools.`
+            : '',
+          awards.length < totals.awards
+            ? `The latest ${awards.length} of ${totals.awards} certificates and badges.`
+            : '',
+        ]
+          .filter(Boolean)
+          .join(' ') || undefined
       }
       headingLevel="h2"
       actions={

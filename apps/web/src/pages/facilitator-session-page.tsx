@@ -1117,13 +1117,7 @@ function FacilitatorSession({
           { value: 'absent', label: 'Absent' },
           { value: 'excused', label: 'Excused' },
         ],
-        ...(Object.values(attendance).some(needsAbsenceReason)
-          ? {
-              verification: {
-                open: verification.data?.verificationOpen === true,
-              },
-            }
-          : {}),
+        verification: { open: verification.data?.verificationOpen === true },
         onAttendanceChange: (id, value) =>
           setAttendance((current) => ({ ...current, [id]: value })),
         onExplanationChange: (id, value) =>

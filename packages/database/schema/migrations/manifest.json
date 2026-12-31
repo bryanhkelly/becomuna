@@ -3226,14 +3226,25 @@
       "releaseFirst": true
     },
     {
-      "version": "0316-ask",
-      "sql": "0316-ask.sql",
-      "modelSha256": "4ab3717da7cc2a6186b627c6b6c0938411db4005a68f061643946b2529048a48",
-      "schemaSha256": "1d244502adae8d5715532b19ed92e6d7319bb90e54b9c099d1e483bbcbfcad0e",
-      "artifact": "../forward/0316-ask.sql",
+      "version": "0316-next-things",
+      "sql": "0316-next-things.sql",
+      "modelSha256": "dc9719cdc5059ec4eeeb7e4fd96e29d505b6308ecdea27006584fc0234defa94",
+      "schemaSha256": "dc13ecab4dc17b496dbaaadbd432d648737ba4db3db30f64eea87c811a78153a",
+      "artifact": "../forward/0316-next-things.sql",
       "recordChecksums": true,
-      "appliedMessage": "applied 0316-ask and recorded its artifact checksum",
-      "skippedMessage": "skipped 0316-ask; recorded checksum matches the forward artifact"
+      "releaseFirst": true,
+      "appliedMessage": "applied 0316-next-things and recorded its artifact checksum",
+      "skippedMessage": "skipped 0316-next-things; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0317-ask",
+      "sql": "0317-ask.sql",
+      "modelSha256": "1b2c5aa1632488c3d996faccdd06bb93b2157c79c2fd7d3bdb2dad5bb6640617",
+      "schemaSha256": "c8ed345d5b93955f77fe3ba0f0e989efa70d300c9550bcb4e2e3d0f7279caf70",
+      "artifact": "../forward/0317-ask.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0317-ask and recorded its artifact checksum",
+      "skippedMessage": "skipped 0317-ask; recorded checksum matches the forward artifact"
     }
   ]
 }

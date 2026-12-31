@@ -729,6 +729,19 @@ export async function createApp(
   // Read once: only a new build changes it.
   const documentFiles = documentBrowserState();
 
+  const fileStorage = overrides.fileStorage ?? loadFileStorage();
+  const fileScanner = overrides.fileScanner ?? loadFileScanner(fileStorage);
+  const fileScannerState = fileScanner?.skips
+    ? 'skipped'
+    : fileScanner
+      ? 'configured'
+      : 'not_configured';
+  if (fileScanner?.skips) {
+    app.log.warn(
+      'File scanning is switched off: uploads are accepted without a malware check.',
+    );
+  }
+
   app.get(
     '/api/v1/health/ready',
     {
@@ -761,6 +774,11 @@ export async function createApp(
         },
         { name: 'native_media', state: nativeMediaState },
         { name: 'document_files', state: documentFiles },
+        {
+          name: 'file_storage',
+          state: fileStorage ? 'configured' : 'not_configured',
+        },
+        { name: 'file_scanner', state: fileScannerState },
         // Pages and forms work without it, so it never fails readiness.
         {
           name: 'website_inquiry_secret',
@@ -801,8 +819,6 @@ export async function createApp(
   registerInstructionRoutes(app, database);
   registerLearningRoutes(app, database);
   registerStudyGroupRoutes(app, database);
-  const fileStorage = overrides.fileStorage ?? loadFileStorage();
-  const fileScanner = overrides.fileScanner ?? loadFileScanner(fileStorage);
   const signing = overrides.badgeSigning ?? (await badgeSigning(process.env));
   registerFileUploadRoutes(
     app,

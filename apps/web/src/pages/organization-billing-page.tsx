@@ -1,6 +1,7 @@
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { OrganizationInvoicePage as BrentwoodOrganizationInvoicePage } from '@becomuna/brentwood/pages';
 import { useParams } from 'react-router-dom';
+import { RecordMessageLink } from '../components/messages/message-record.js';
 import { unwrap } from '../lib/api.js';
 import { organizationSectionPath } from '../lib/organization-sections.js';
 import { queryView } from '../lib/page-state.js';
@@ -71,6 +72,11 @@ function InvoiceDetail({
       invoicesHref={organizationSectionPath(organizationId, 'finance')}
       invoice={queryView(invoice, 'Loading invoice.')}
       onRetry={() => void invoice.refetch()}
+      actions={
+        <RecordMessageLink record={{ kind: 'invoice', id: invoiceId }}>
+          Write about this invoice
+        </RecordMessageLink>
+      }
       {...(record
         ? {
             record: {

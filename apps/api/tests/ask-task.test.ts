@@ -137,6 +137,12 @@ void test('only named kinds are read; health, custody and support are not', () =
       'absence-notices',
       'excuses',
       'guardians',
+      'class-check-ins',
+      'deferrals',
+      'attendance-letters',
+      'message-reports',
+      'care-requests',
+      'qualifications',
       'guardian-requests',
     ],
   );

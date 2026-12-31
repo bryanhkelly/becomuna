@@ -18,7 +18,11 @@ export function isZeroAmount(amount: string): boolean {
 
 /** Display only. The server's decimal string stays authoritative. */
 export function formatPrice(amount: string, currency: string): string {
-  if (isZeroAmount(amount)) return 'Free';
+  return isZeroAmount(amount) ? 'Free' : formatAmount(amount, currency);
+}
+
+/** An amount of money, where nothing is 0.00 and not a free price. */
+export function formatAmount(amount: string, currency: string): string {
   const match = /^(\d+)(?:\.(\d+))?$/.exec(amount);
   if (!match) return `${currency} ${amount}`;
   const fraction = (match[2] ?? '').replace(/0+$/, '');
@@ -81,7 +85,7 @@ export function paymentStatus(invoice: LearnerInvoice): PaymentStatus {
 export function receiptFacts(invoice: LearnerInvoice) {
   return [
     { label: 'Total', value: formatPrice(invoice.total, invoice.currency) },
-    { label: 'Paid', value: formatPrice(invoice.allocated, invoice.currency) },
+    { label: 'Paid', value: formatAmount(invoice.allocated, invoice.currency) },
     {
       label: 'Balance due',
       value: isZeroAmount(invoice.outstanding)
@@ -102,7 +106,7 @@ export function purchaseReceiptDetails(
     status: paymentStatus(invoice),
     ...(invoice.issuedAt ? { issuedAt: formatDate(invoice.issuedAt) } : {}),
     total: formatPrice(invoice.total, invoice.currency),
-    paid: formatPrice(invoice.allocated, invoice.currency),
+    paid: formatAmount(invoice.allocated, invoice.currency),
     ...(isZeroAmount(invoice.outstanding)
       ? {}
       : { balanceDue: formatPrice(invoice.outstanding, invoice.currency) }),

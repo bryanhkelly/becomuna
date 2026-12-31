@@ -179,12 +179,19 @@ function open(
   return { view, reads, downloads, router };
 }
 
+/** The groups are listed beside the files, and in a sheet on a phone. */
+const groupButton = (view: ReturnType<typeof render>, name: string) => {
+  const [button] = view.getAllByRole('button', { name });
+  assert.ok(button);
+  return button;
+};
+
 void test('a person reads on, narrows by group and name, and opens the record', async () => {
   const { view, reads, router } = open({
     items: [file(1), file(2), file(3, { group: 'mine', title: 'Diploma' })],
   });
   await view.findByText('Essay 1');
-  view.getByText('Assignment, Writing');
+  view.getByText('Assignment');
   view.getByText('PDF, 2 KB');
   assert.equal(view.queryByText('Essay 2'), null);
   // Only someone working in an organization is offered its documents.
@@ -193,11 +200,11 @@ void test('a person reads on, narrows by group and name, and opens the record', 
   await view.findByText('Essay 2');
   view.getByText('Essay 1');
 
-  fireEvent.click(view.getByRole('button', { name: 'My documents' }));
+  fireEvent.click(groupButton(view, 'My documents'));
   await view.findByText('Diploma');
   assert.equal(router.state.location.search, '?group=mine');
   assert.equal(reads.at(-1)?.get('group'), 'mine');
-  fireEvent.click(view.getByRole('button', { name: 'All' }));
+  fireEvent.click(groupButton(view, 'All documents'));
   fireEvent.change(view.getByLabelText('Find a document'), {
     target: { value: 'Essay 2' },
   });
@@ -207,12 +214,9 @@ void test('a person reads on, narrows by group and name, and opens the record', 
   // What someone searches for stays out of the address.
   assert.equal(router.state.location.search, '');
 
-  fireEvent.click(view.getByRole('button', { name: /^Open the record/ }));
-  await waitFor(() =>
-    assert.equal(
-      router.state.location.pathname + router.state.location.search,
-      '/learning/classes/c1?view=assignments&assignment=a2',
-    ),
+  assert.equal(
+    view.getByRole('link', { name: 'Writing' }).getAttribute('href'),
+    '/learning/classes/c1?view=assignments&assignment=a2',
   );
 });
 
@@ -223,12 +227,13 @@ void test('an address opens its group, and a refused file says so', async () => 
   );
   await view.findByText('Essay 1');
   assert.equal(reads[0]?.get('group'), 'classes');
-  fireEvent.click(view.getByRole('button', { name: /^Open file/ }));
-  await view.findByText(/Reference ref/);
+  fireEvent.click(view.getByRole('button', { name: 'Essay 1' }));
+  fireEvent.click(view.getByRole('button', { name: 'Open file' }));
+  await view.findAllByText(/Reference ref/);
   assert.deepEqual(downloads, [
     '/api/v1/classes/c1/assignments/a1/files/f1/download',
   ]);
-  view.getByText('Essay 1');
+  view.getByRole('button', { name: 'Essay 1' });
 });
 
 void test('no documents and a failed read never look the same', async () => {
@@ -304,12 +309,12 @@ void test('someone who uploaded a document sees its versions and may add one', a
     },
     '/documents?group=organization',
   );
-  await view.findByText('PDF, 2 KB, version 2');
+  await view.findByText(/PDF, 2 KB, version 2$/);
   view.getByRole('button', { name: 'Upload a document' });
-  fireEvent.click(view.getByRole('button', { name: /^Versions/ }));
+  fireEvent.click(view.getByRole('button', { name: 'Lease' }));
   await view.findByText(/^signed lease\.pdf \(PDF, 2 KB\)\. Added/);
-  view.getByRole('button', { name: 'Open version 1' });
-  fireEvent.click(view.getByRole('button', { name: 'Add a newer version' }));
+  view.getByRole('button', { name: 'Open: Version 1' });
+  fireEvent.click(view.getByRole('button', { name: 'Add a new version' }));
   await view.findByRole('button', { name: 'Add this version' });
   // It joins this document, so nothing asks for a name or offers a new one.
   assert.equal(view.queryByText('What is this file?'), null);
@@ -322,7 +327,9 @@ void test('someone who uploaded a document sees its versions and may add one', a
     '/documents?group=organization',
   );
   await reader.view.findByText('Charter');
-  assert.equal(reader.view.queryByRole('button', { name: /^Versions/ }), null);
+  fireEvent.click(reader.view.getByRole('button', { name: 'Charter' }));
+  await reader.view.findByRole('button', { name: 'Open file' });
+  assert.equal(reader.view.queryByText('Versions'), null);
   assert.equal(
     reader.view.queryByRole('button', { name: 'Upload a document' }),
     null,
@@ -401,6 +408,7 @@ void test('only a readable document kept for the organization can be summarized'
     },
   });
   await view.findByText('Essay 1');
-  fireEvent.click(view.getByRole('button', { name: /^Summarize/ }));
+  fireEvent.click(view.getByRole('button', { name: 'Essay 1' }));
+  fireEvent.click(view.getByRole('button', { name: 'Summarize' }));
   await view.findByText(/Help from AI is not turned on here yet/);
 });

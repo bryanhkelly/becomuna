@@ -92,6 +92,17 @@ const learningClass = recordSchemaOf({
       open: { type: 'boolean', description: 'It still has to be handed in.' },
     }),
   ),
+  lastAssessment: {
+    ...nullable(
+      recordSchemaOf({
+        administrationId: uuidSchema,
+        title: text,
+        at: moment,
+      }),
+    ),
+    description:
+      'The quiz they started, can still finish and worked on last. Null when there is none.',
+  },
   nextSession: nullable(
     recordSchemaOf({ startsAt: moment, endsAt: moment, timezone: zone }),
   ),
@@ -150,7 +161,7 @@ const summarySchema = recordSchemaOf({
       confirmedMinutes: minutes,
     }),
     description:
-      'Everything there is. A list below that is shorter than its total holds the first of them.',
+      'Everything there is, in every class: work missed in the last year or due in the next, sessions in the next year, and all valid awards. A list below that is shorter than its total holds the first of them.',
   },
   classes: {
     type: 'array',
@@ -207,6 +218,12 @@ type Class = {
     title: string;
     at: string;
     open: boolean;
+  } | null;
+  /** Absent until the database has 0316. */
+  lastAssessment?: {
+    administrationId: string;
+    title: string;
+    at: string;
   } | null;
   nextSession: { startsAt: string; endsAt: string; timezone: string } | null;
 };
@@ -284,6 +301,9 @@ function summaryView(row: Summary, zones: ReadonlyMap<string, string>) {
         ...item.lastAssignment,
         at: at(item.lastAssignment.at),
       },
+      lastAssessment: item.lastAssessment
+        ? { ...item.lastAssessment, at: at(item.lastAssessment.at) }
+        : null,
       nextSession: item.nextSession && {
         ...item.nextSession,
         startsAt: at(item.nextSession.startsAt),

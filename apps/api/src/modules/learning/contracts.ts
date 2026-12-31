@@ -103,6 +103,17 @@ export const publicCredentialSchema = recordSchemaOf({
   ...awardStatement,
 });
 
+/** What the newest result of a scored attempt needs next. */
+export const assessmentResultStep = {
+  type: 'string',
+  enum: ['review', 'returned', 'rejected', 'add', 'release', 'done'],
+  description:
+    'review: waits for a decision. returned: its scorer corrects it. add: accepted, not yet in the gradebook. release: in the gradebook, not shown to the learner.',
+} as const;
+
+export type AssessmentResultStep =
+  (typeof assessmentResultStep)['enum'][number];
+
 export const learningProjections = {
   classRoleCandidates: collectionSchemaOf(
     recordSchemaOf({
@@ -344,6 +355,26 @@ export const learningProjections = {
         description: 'The current score revision; 0 when not scored.',
       },
       points: nullableText,
+      attemptResult: {
+        ...recordSchemaOf({
+          revision: {
+            type: 'integer',
+            minimum: 1,
+            description: 'What finalizing the attempt again expects.',
+          },
+          points: text,
+          maxPoints: text,
+          step: assessmentResultStep,
+          returnReason: nullableText,
+          scoresChanged: {
+            type: 'boolean',
+            description: 'A score was given after this result was made final.',
+          },
+        }),
+        nullable: true,
+        description:
+          'The newest final result of the whole attempt. Null before the first.',
+      },
     }),
   ),
   createClassAssignment: recordSchemaOf({

@@ -20,8 +20,10 @@ import { createWorkspaceService } from './modules/workspaces/service.js';
 
 /**
  * How a kind of work reads. Left out on purpose: absence calls, absence
- * notices and excuses, which can say why someone was away, and guardian
- * confirmations and requests, which say who has charge of a child.
+ * notices and excuses, which can say why someone was away; guardian
+ * confirmations and requests, which say who has charge of a child; check-ins,
+ * attendance letters, returns from leave, message reports and student services
+ * requests, which are about support or conduct; and staff qualifications.
  */
 const workKinds: Record<string, { what: string; aboutOthers?: true }> = {
   grade: { what: 'Work to grade' },
@@ -53,6 +55,18 @@ const workKinds: Record<string, { what: string; aboutOthers?: true }> = {
   'program-approvals': { what: 'Program to approve for a child' },
   'study-groups': { what: 'Study group to decide for a child' },
   'role-invitations': { what: 'Role to accept' },
+  assessments: { what: 'Quiz or test to take' },
+  'seat-offers': { what: 'Seat held until it expires' },
+  scoring: { what: 'Quiz or test to score' },
+  results: { what: 'Results to review, add or release' },
+  'study-group-requests': { what: 'Class with study groups to decide' },
+  'earlier-learning': { what: 'Earlier learning to decide' },
+  'seats-to-offer': { what: 'Class with a free seat to offer' },
+  inquiries: { what: 'People who asked about programs' },
+  'age-exceptions': { what: 'Age exceptions to decide', aboutOthers: true },
+  'site-documents': { what: 'Site document to renew' },
+  disputes: { what: 'Payment dispute to answer' },
+  'supplier-payables': { what: 'Supplier payments to approve' },
 };
 
 /** Supervision duties are left out: their titles are written by staff. */

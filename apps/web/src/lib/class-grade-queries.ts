@@ -11,6 +11,8 @@ export const classGradesKey = (scope: string, classId: string) =>
   `${scope}:current-grades:${classId}`;
 export const gradebookItemsKey = (scope: string, classId: string) =>
   `${scope}:gradebook-items:${classId}`;
+export const classResultsKey = (scope: string, classId: string) =>
+  `${scope}:class-assessment-results:${classId}`;
 export const classRubricsKey = (scope: string, classId: string) =>
   `${scope}:class-rubrics:${classId}`;
 export const itemRubricScoresKey = (

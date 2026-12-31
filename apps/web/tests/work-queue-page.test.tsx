@@ -105,8 +105,8 @@ function open(state: {
     if (state.fail)
       return Promise.resolve(
         Response.json(
-          { code: 'not_found', message: 'No.', correlationId: 'ref' },
-          { status: 404 },
+          { code: 'internal', message: 'No.', correlationId: 'ref' },
+          { status: 500 },
         ),
       );
     const kind = url.searchParams.get('kind');
@@ -162,7 +162,8 @@ void test('a learner sees dated work by urgency, page by page, and opens it', as
   await view.findByText('Essay 1');
   view.getByRole('heading', { name: 'Overdue (1)' });
   view.getByRole('heading', { name: 'Today (1)' });
-  view.getByText('Showing the first 2 of 3.');
+  view.getByText('1 due today');
+  view.getByText('Showing 2 of 3');
   assert.equal(view.queryByText('Essay 3'), null);
   assert.match(reads[0]?.get('today') ?? '', /^\d{4}-\d{2}-\d{2}$/);
   fireEvent.click(view.getByRole('button', { name: 'Show more' }));
@@ -193,9 +194,9 @@ void test('nothing waiting and a failed read never look the same', async () => {
   clearQueryCache();
   const state = { items: [assignment(1, 'today')], size: 2, fail: true };
   const { view } = open(state);
-  await view.findByText('What is waiting for you could not be loaded.');
+  await view.findByRole('button', { name: 'Retry' }, { timeout: 8000 });
   assert.equal(view.queryByText('Nothing is waiting for you'), null);
   state.fail = false;
-  fireEvent.click(view.getByRole('button', { name: 'Try again' }));
+  fireEvent.click(view.getByRole('button', { name: 'Retry' }));
   await view.findByText('Essay 1');
 });

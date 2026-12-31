@@ -39,6 +39,7 @@ import { useClassRubrics, useItemRubricScores } from '../lib/use-rubrics.js';
 import { pointsWork } from '../lib/score-grid.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
+import { AssessmentResultGovernance } from './assessment-result-governance.js';
 import { StaffLearnerRequests } from './learner-requests.js';
 import { UncategorizedNotice } from './grade-breakdown.js';
 import { RubricEditor, RubricScoring, type WorkRubric } from './rubric.js';
@@ -56,6 +57,7 @@ import {
   type OperationField,
 } from './operation-form.js';
 
+const resultsToFinish = ['add', 'release'] as const;
 const itemsPath = '/api/v1/classes/{classId}/gradebook-items';
 const resultsPath =
   '/api/v1/classes/{classId}/gradebook-items/{itemId}/results';
@@ -703,6 +705,11 @@ export function ClassGradebook({
       >
         <StaffLearnerRequests classId={classId} />
       </Panel>
+      <AssessmentResultGovernance
+        classId={classId}
+        organizationId={undefined}
+        steps={resultsToFinish}
+      />
       <Panel
         title="Current grades"
         description="Where each learner stands from the work graded so far. This is not a final grade."

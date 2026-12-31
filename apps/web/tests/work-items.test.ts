@@ -5,12 +5,17 @@ import {
   summarizeWork,
   workByUrgency,
   workKindChoices,
+  workSummary,
   workKindIds,
   workTask,
   type WorkItem,
   type WorkKind,
   type WorkUrgency,
 } from '../src/lib/work-items.js';
+import { custodyHoldsPath } from '../src/lib/child-release.js';
+import { publisherHubPath } from '../src/lib/publisher-hub.js';
+import { recordPath } from '../src/lib/record-routes.js';
+import { supportCaseloadPath } from '../src/lib/student-support.js';
 
 const item = (kind: WorkKind, fields: Partial<WorkItem> = {}): WorkItem => ({
   key: `${kind}:r1`,
@@ -75,6 +80,29 @@ void test('every kind opens its own record', () => {
     'attendance-gaps': '/attendance?date=2026-12-24',
     'learning-hours': '/learning-hours?session=r1',
     'launch-approvals': '/platform/launch-approvals',
+    assessments: '/learning/classes/c1?view=assessment&administration=r1',
+    'seat-offers': '/register/c1?personId=p1',
+    scoring: '/assessment-scoring/r1?classId=c1',
+    results: '/teaching/classes/c1?view=assessments',
+    'study-group-requests': '/teaching/classes/c1?view=study-groups',
+    'class-check-ins': '/teaching/classes/c1?view=follow-up',
+    'earlier-learning':
+      '/organizations/o1/people/p1?section=learning&enrollment=r1',
+    'seats-to-offer': '/enrollments?queue=waitlists',
+    deferrals: '/enrollments?queue=deferred',
+    inquiries: '/enrollments?queue=inquiries&people=new',
+    'attendance-letters': '/attendance',
+    'age-exceptions': '/enrollments?queue=applications',
+    'message-reports': '/messages',
+    'care-requests': '/student-services',
+    qualifications: '/organizations/o1/people/p1?section=teaching',
+    'site-documents': recordPath({
+      kind: 'site-documents',
+      organizationId: 'o1',
+      siteId: 's1',
+    }),
+    disputes: publisherHubPath('sales'),
+    'supplier-payables': publisherHubPath('sales'),
   };
   for (const kind of workKindIds) {
     const task = workTask(item(kind, { dueOn: '2026-12-24' }));
@@ -162,6 +190,39 @@ void test('an item says what it needs in plain words', () => {
   );
 });
 
+void test('private requests are counted and never described', () => {
+  for (const [state, href] of [
+    ['health', '/enrollments?queue=health'],
+    ['support', supportCaseloadPath],
+    ['custody', custodyHoldsPath],
+  ] as const) {
+    const task = workTask(
+      item('care-requests', {
+        state,
+        title: 'Harbor',
+        personId: null,
+        personName: null,
+        count: 2,
+      }),
+    );
+    assert.equal(task.href, href);
+    assert.equal(task.title, 'Private requests for student services');
+    assert.equal(task.description, 'Harbor · Waiting: 2');
+    assert.equal(task.status, undefined);
+  }
+});
+
+void test('results open where the next step is', () => {
+  const at = (state: string) => workTask(item('results', { state })).href;
+  assert.equal(at('review'), '/teaching/classes/c1?view=assessments');
+  assert.equal(at('add'), at('review'));
+  assert.equal(at('release'), at('review'));
+  assert.equal(
+    workTask(item('scoring', { state: 'returned', count: 1 })).description,
+    'Returned to correct: 1',
+  );
+});
+
 void test('headings follow the urgency and count work not shown yet', () => {
   const items = [
     item('transfers', { key: 'transfers:1', urgency: 'overdue' }),
@@ -178,22 +239,34 @@ void test('headings follow the urgency and count work not shown yet', () => {
     ],
   };
   assert.deepEqual(
-    workByUrgency(items, counts).map((section) => section.heading),
-    ['Overdue (3)', 'Today (1)', 'Upcoming (1)', 'Waiting (151)'],
+    workByUrgency(items, counts).map(({ title, total }) => [title, total]),
+    [
+      ['Overdue', 3],
+      ['Today', 1],
+      ['Upcoming', 1],
+      ['Waiting', 151],
+    ],
   );
   assert.deepEqual(
     workByUrgency(items.slice(0, 1), counts, 'transfers').map(
-      (section) => section.heading,
+      ({ title, total }) => [title, total],
     ),
-    ['Overdue (3)'],
+    [['Overdue', 3]],
   );
   assert.deepEqual(
-    workKindChoices(counts, 'excuses').map((choice) => choice.label),
+    workKindChoices(counts, 'excuses').map(({ label, count: n }) => [label, n]),
     [
-      'Applications to review (151)',
-      'Absence calls (1)',
-      'Excuse requests (0)',
-      'Records transfers (4)',
+      ['Applications to review', 151],
+      ['Absence calls', 1],
+      ['Excuse requests', 0],
+      ['Records transfers', 4],
+    ],
+  );
+  assert.deepEqual(
+    workSummary(counts, 'transfers').map(({ value, label }) => [value, label]),
+    [
+      [3, 'overdue'],
+      [1, 'upcoming'],
     ],
   );
 });

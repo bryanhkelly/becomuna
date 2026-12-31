@@ -27,6 +27,8 @@ export type RecordRef =
       assignmentId: string;
       as?: 'teaching';
     }
+  // One quiz or test, on the learner's own class page.
+  | { kind: 'assessment'; classId: string; administrationId: string }
   | { kind: 'session'; occurrenceId: string }
   | { kind: 'conference'; conferenceId: string }
   // Calendars and clash notices know a conference by when it happens.
@@ -84,6 +86,7 @@ const recordLabels: Record<RecordKind, string> = {
   'program-enrollment': 'Requirements and history',
   class: 'Class',
   assignment: 'Assignment',
+  assessment: 'Assessment',
   application: 'Application',
   session: 'Session',
   conference: 'Conference',
@@ -192,6 +195,11 @@ export function recordPath(ref: RecordRef): string {
           as: ref.as ?? 'learner',
           tab: 'assignments',
         }) + `&assignment=${segment(ref.assignmentId)}`
+      );
+    case 'assessment':
+      return (
+        classPath(ref.classId, { as: 'learner', tab: 'assessment' }) +
+        `&administration=${segment(ref.administrationId)}`
       );
     case 'conference':
       return (

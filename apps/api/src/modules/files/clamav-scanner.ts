@@ -154,13 +154,46 @@ export function createClamavScanner(
   };
 }
 
+/** The provider recorded on every file accepted while scanning was off. */
+export const skippedScanProvider = 'skipped';
+
+/** Accepts every file and records, truthfully, that it was not scanned. */
+export function createSkippingScanner(
+  clock: () => Date = () => new Date(),
+): FileScanner {
+  return {
+    skips: true,
+    scan: (object) =>
+      Promise.resolve({
+        provider: skippedScanProvider,
+        reference: `Not scanned: FILE_SCANNER_SKIP was on | ${clock().toISOString()}`,
+        sha256: object.sha256,
+        verdict: 'skipped',
+      }),
+  };
+}
+
 /**
  * An absent scanner is allowed (activation then answers 503). A partial or
  * unknown configuration is an error, never an implicit synthetic scanner.
+ * FILE_SCANNER_SKIP=1 switches scanning off on purpose; ClamAV settings may
+ * stay in place meanwhile and are still checked.
  */
 export function loadFileScanner(
   storage: FileStorage | undefined,
   environment: NodeJS.ProcessEnv = process.env,
+): FileScanner | undefined {
+  const skip = environment['FILE_SCANNER_SKIP']?.trim() || '0';
+  if (skip !== '0' && skip !== '1') {
+    throw new Error('File scanner skip setting must be 0 or 1');
+  }
+  const scanner = loadClamavScanner(storage, environment);
+  return skip === '1' ? createSkippingScanner() : scanner;
+}
+
+function loadClamavScanner(
+  storage: FileStorage | undefined,
+  environment: NodeJS.ProcessEnv,
 ): FileScanner | undefined {
   const provider = environment['FILE_SCANNER_PROVIDER']?.trim();
   const host = environment['CLAMAV_HOST']?.trim();

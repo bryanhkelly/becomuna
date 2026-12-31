@@ -5663,10 +5663,13 @@ try {
     // The request reaches the registrar's Work queue by name: overdue work
     // first, one kind at a time when chosen, and each item leads to the next.
     await visitSchoolPage(registrarPage, 'registrar', '/work', 'Work queue');
-    await registrarPage.getByText(/Add Family robotics/).waitFor();
+    const courseChange = registrarPage
+      .getByRole('main')
+      .getByText(/^Add Family robotics/);
+    await courseChange.waitFor();
     const queueHeadings = await registrarPage
       .getByRole('main')
-      .getByRole('heading', { level: 3 })
+      .getByRole('heading', { level: 2 })
       .allTextContents();
     assert.match(queueHeadings[0] ?? '', /^Overdue \(/);
     await registrarPage
@@ -5675,9 +5678,7 @@ try {
     await registrarPage.waitForURL(
       (url) => url.searchParams.get('type') === 'absence-notices',
     );
-    await registrarPage
-      .getByText(/Add Family robotics/)
-      .waitFor({ state: 'detached' });
+    await courseChange.waitFor({ state: 'detached' });
     await registrarPage
       .getByRole('button', { name: /^Acknowledge/ })
       .first()
@@ -5798,7 +5799,7 @@ try {
       fullPage: true,
     });
     await visitSchoolPage(registrarPage, 'registrar', '/work', 'Work queue');
-    await registrarPage.getByText(/Add Family robotics/).waitFor();
+    await courseChange.waitFor();
     await registrarPage.screenshot({
       path: evidence + '/work-queue-registrar-1440.png',
       fullPage: true,
@@ -6396,8 +6397,12 @@ try {
     await staffMain
       .getByRole('heading', { name: 'Work queue', exact: true })
       .waitFor();
-    await staffMain.getByText(/^Submission to grade · /).waitFor();
-    await staffMain.getByText('Browser unrecorded session').waitFor();
+    await staffMain.getByText('Submission to grade', { exact: true }).waitFor();
+    const unrecorded = staffMain.getByRole('heading', {
+      level: 3,
+      name: 'Browser unrecorded session',
+    });
+    await unrecorded.waitFor();
     await staffMain.getByText('Learners not recorded: 1 of 1').waitFor();
     for (const width of [390, 1440]) {
       await inspect(teacherPage, 'teacher work queue', width);
@@ -6419,7 +6424,7 @@ try {
     // The retired gradebook address opens the queue, now holding the release.
     await teacherPage.goto(webUrl + '/teaching/gradebook');
     await teacherPage.waitForURL((url) => url.pathname === '/work');
-    await staffMain.getByText(/^Grade to release · /).waitFor();
+    await staffMain.getByText('Grade to release', { exact: true }).waitFor();
     await staffMain.getByRole('button', { name: /^Release grade/ }).click();
     await staffMain.getByRole('button', { name: 'Release revision' }).click();
     await teacherPage
@@ -6428,7 +6433,7 @@ try {
       .click();
     await staffMain.getByText(/^The grade for .+ is released\.$/).waitFor();
     await teacherPage.goto(webUrl + '/work');
-    await staffMain.getByText('Browser unrecorded session').waitFor();
+    await unrecorded.waitFor();
     assert.equal(
       await staffMain.getByText(/^Browser reflection: /).count(),
       0,
@@ -7057,7 +7062,7 @@ try {
       .waitFor({ state: 'detached' });
     assert.equal(
       await learnerPage
-        .getByText(/^(Submission to grade|Session without attendance) · /)
+        .getByText(/^(Submission to grade|Session without attendance)$/)
         .count(),
       0,
     );
@@ -7420,7 +7425,7 @@ try {
     await registrarPage.goto(webUrl + '/work?type=tutoring');
     await assertWorkspace(registrarPage);
     await registrarPage
-      .getByRole('button', { name: 'Arrange: Mila Harbor' })
+      .getByRole('button', { name: /^Arrange ?: Mila Harbor$/ })
       .click();
     const arranging = registrarPage.getByRole('dialog', {
       name: 'Tutoring for Mila Harbor',
@@ -7483,7 +7488,7 @@ try {
     await teacherPage.goto(webUrl + '/work?type=tutoring-sessions');
     await assertWorkspace(teacherPage);
     await teacherPage
-      .getByRole('button', { name: 'Mark as held: Mila Harbor' })
+      .getByRole('button', { name: /^Mark as held ?: Mila Harbor$/ })
       .click();
     await teacherPage.waitForURL((url) =>
       url.pathname.startsWith('/calendar/appointments/'),
@@ -7505,7 +7510,7 @@ try {
     await registrarPage.goto(webUrl + '/work?type=tutoring');
     await assertWorkspace(registrarPage);
     await registrarPage
-      .getByRole('button', { name: 'Arrange: Mila Harbor' })
+      .getByRole('button', { name: /^Arrange ?: Mila Harbor$/ })
       .click();
     await arranging
       .getByRole('button', { name: /^Confirm it was held/ })

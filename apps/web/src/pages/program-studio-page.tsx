@@ -16,6 +16,7 @@ import {
 } from '@becomuna/brentwood/pages';
 import { useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { RecoveredDraftNotice } from '../components/recovered-draft-notice.js';
 import { WritingHelp } from '../components/writing-help.js';
 import {
   formErrors,
@@ -187,9 +188,12 @@ export function NewProgramStudioPage() {
   const { options, blueprints } = useProgramCatalogs(organizationId);
   const [step, setStep] = useState<'start' | 'audience'>('start');
   const setupKey = useDeviceDraftKey('program-setup');
+  const [kept, setKept] = useState(() =>
+    readDeviceDraft<ProgramStartDraft>(setupKey('new.start'), ''),
+  );
   const [start, setStart] = useState<ProgramStartDraft>(() => ({
     ...emptyStart,
-    ...readDeviceDraft<ProgramStartDraft>(setupKey('new.start'), ''),
+    ...kept,
   }));
   const blueprint = blueprints.data?.items.find(
     (item) => item.blueprintVersionId === start.blueprintId,
@@ -293,6 +297,20 @@ export function NewProgramStudioPage() {
           void blueprints.refetch().catch(() => undefined);
         }}
         step={view}
+        notice={
+          step === 'start' ? (
+            kept && startForm.dirty ? (
+              <RecoveredDraftNotice
+                onStartOver={() => {
+                  setKept(undefined);
+                  startForm.onDraftChange(emptyStart);
+                }}
+              />
+            ) : null
+          ) : audience.recovered ? (
+            <RecoveredDraftNotice onStartOver={audience.recovered.startOver} />
+          ) : null
+        }
         back={{ label: 'Back to programs', href: '/programs' }}
       />
       {step === 'start' && organizationId ? (
@@ -921,6 +939,14 @@ function ProgramStudio({ programId }: { programId: string }) {
                           ...(writable && settings ? { form: outcomes } : {}),
                           ...(locked ? { locked } : {}),
                         };
+  const recovered = {
+    audience,
+    outcomes,
+    rules,
+    calendar,
+    admission,
+    website: page,
+  }[current as string]?.recovered;
   return (
     <>
       <ProgramStudioView
@@ -947,6 +973,11 @@ function ProgramStudio({ programId }: { programId: string }) {
           void options.refetch().catch(() => undefined);
         }}
         step={view}
+        notice={
+          recovered ? (
+            <RecoveredDraftNotice onStartOver={recovered.startOver} />
+          ) : null
+        }
         back={{ label: 'Back to the program', href: programPath(programId) }}
       />
       {current === 'website' && writable && settings ? (
