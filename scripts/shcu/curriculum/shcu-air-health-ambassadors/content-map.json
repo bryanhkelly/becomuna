@@ -6,28 +6,28 @@
       "file": "content/m1-l1-reading.html",
       "origin": "original",
       "sourceIds": ["airnow-aqi-guide", "epa-smoke-guide"],
-      "rights": "Written for SHCU. Based on the listed sources; copies none of their text or images."
+      "rights": "Original work, written for SHCU classes. Owned by Becomuna. Based on the listed sources; copies none of their text or images."
     },
     {
       "assetKey": "m1-l1-worksheet",
       "file": "content/m1-l1-worksheet.html",
       "origin": "original",
       "sourceIds": [],
-      "rights": "Written for SHCU."
+      "rights": "Original work, written for SHCU classes. Owned by Becomuna."
     },
     {
       "assetKey": "m2-l1-reading",
       "file": "content/m2-l1-reading.html",
       "origin": "original",
       "sourceIds": ["airnow-aqi-guide", "airnow-fire-smoke-map"],
-      "rights": "Written for SHCU. Based on the listed sources; copies none of their text or images."
+      "rights": "Original work, written for SHCU classes. Owned by Becomuna. Based on the listed sources; copies none of their text or images."
     },
     {
       "assetKey": "m2-l1-worksheet",
       "file": "content/m2-l1-worksheet.html",
       "origin": "original",
       "sourceIds": [],
-      "rights": "Written for SHCU."
+      "rights": "Original work, written for SHCU classes. Owned by Becomuna."
     },
     {
       "assetKey": "m3-l1-reading",
@@ -38,14 +38,14 @@
         "baaqmd-wood-smoke",
         "hayward-air-complaints"
       ],
-      "rights": "Written for SHCU. Based on the listed sources; copies none of their text or images."
+      "rights": "Original work, written for SHCU classes. Owned by Becomuna. Based on the listed sources; copies none of their text or images."
     },
     {
       "assetKey": "m3-l1-worksheet",
       "file": "content/m3-l1-worksheet.html",
       "origin": "original",
       "sourceIds": [],
-      "rights": "Written for SHCU."
+      "rights": "Original work, written for SHCU classes. Owned by Becomuna."
     },
     {
       "assetKey": "m4-l1-reading",
@@ -56,42 +56,92 @@
         "epa-diy-research",
         "epa-diy-infographic"
       ],
-      "rights": "Written for SHCU. Based on the listed sources; copies none of their text or images."
+      "rights": "Original work, written for SHCU classes. Owned by Becomuna. Based on the listed sources; copies none of their text or images."
     },
     {
       "assetKey": "m4-l1-worksheet",
       "file": "content/m4-l1-worksheet.html",
       "origin": "original",
       "sourceIds": [],
-      "rights": "Written for SHCU."
+      "rights": "Original work, written for SHCU classes. Owned by Becomuna."
     },
     {
       "assetKey": "m5-l1-reading",
       "file": "content/m5-l1-reading.html",
       "origin": "original",
       "sourceIds": ["epa-sensors-smoke", "airnow-fire-smoke-map"],
-      "rights": "Written for SHCU. Based on the listed sources; copies none of their text or images."
+      "rights": "Original work, written for SHCU classes. Owned by Becomuna. Based on the listed sources; copies none of their text or images."
     },
     {
       "assetKey": "m5-l1-worksheet",
       "file": "content/m5-l1-worksheet.html",
       "origin": "original",
       "sourceIds": [],
-      "rights": "Written for SHCU."
+      "rights": "Original work, written for SHCU classes. Owned by Becomuna."
     },
     {
       "assetKey": "m6-l1-reading",
       "file": "content/m6-l1-reading.html",
       "origin": "original",
       "sourceIds": ["airnow-aqi-guide", "epa-smoke-guide"],
-      "rights": "Written for SHCU. Based on the listed sources; copies none of their text or images."
+      "rights": "Original work, written for SHCU classes. Owned by Becomuna. Based on the listed sources; copies none of their text or images."
     },
     {
       "assetKey": "m6-l1-worksheet",
       "file": "content/m6-l1-worksheet.html",
       "origin": "original",
       "sourceIds": [],
-      "rights": "Written for SHCU."
+      "rights": "Original work, written for SHCU classes. Owned by Becomuna."
+    },
+    {
+      "assetKey": "m1-l1-staff-kit",
+      "file": "content/m1-l1-staff-kit.html",
+      "origin": "original",
+      "sourceIds": ["airnow-aqi-guide", "epa-smoke-guide"],
+      "rights": "Original work, written for SHCU classes. Owned by Becomuna. Based on the listed sources; copies none of their text or images."
+    },
+    {
+      "assetKey": "m2-l1-staff-kit",
+      "file": "content/m2-l1-staff-kit.html",
+      "origin": "original",
+      "sourceIds": ["airnow-aqi-guide", "airnow-fire-smoke-map"],
+      "rights": "Original work, written for SHCU classes. Owned by Becomuna. Based on the listed sources; copies none of their text or images."
+    },
+    {
+      "assetKey": "m3-l1-staff-kit",
+      "file": "content/m3-l1-staff-kit.html",
+      "origin": "original",
+      "sourceIds": [
+        "baaqmd-complaints",
+        "baaqmd-wood-smoke",
+        "hayward-air-complaints"
+      ],
+      "rights": "Original work, written for SHCU classes. Owned by Becomuna. Based on the listed sources; copies none of their text or images."
+    },
+    {
+      "assetKey": "m4-l1-staff-kit",
+      "file": "content/m4-l1-staff-kit.html",
+      "origin": "original",
+      "sourceIds": [
+        "epa-clean-room",
+        "epa-diy-research",
+        "epa-diy-infographic"
+      ],
+      "rights": "Original work, written for SHCU classes. Owned by Becomuna. Based on the listed sources; copies none of their text or images."
+    },
+    {
+      "assetKey": "m5-l1-staff-kit",
+      "file": "content/m5-l1-staff-kit.html",
+      "origin": "original",
+      "sourceIds": ["epa-sensors-smoke", "airnow-fire-smoke-map"],
+      "rights": "Original work, written for SHCU classes. Owned by Becomuna. Based on the listed sources; copies none of their text or images."
+    },
+    {
+      "assetKey": "m6-l1-staff-kit",
+      "file": "content/m6-l1-staff-kit.html",
+      "origin": "original",
+      "sourceIds": ["airnow-aqi-guide", "epa-smoke-guide"],
+      "rights": "Original work, written for SHCU classes. Owned by Becomuna. Based on the listed sources; copies none of their text or images."
     }
   ]
 }

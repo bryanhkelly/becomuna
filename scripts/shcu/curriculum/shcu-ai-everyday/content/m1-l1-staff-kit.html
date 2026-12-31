@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Session 1 kit: sort cards and sample answers</title>
+    <style>
+      body {
+        font:
+          1.05rem/1.55 system-ui,
+          sans-serif;
+        max-width: 42rem;
+        margin: 0 auto;
+        padding: 1rem;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+      }
+      th,
+      td {
+        border: 1px solid #767676;
+        padding: 0.45rem;
+        text-align: left;
+        vertical-align: top;
+        overflow-wrap: break-word;
+      }
+      td:empty {
+        height: 2.2rem;
+      }
+      .note {
+        border-left: 4px solid #767676;
+        padding-left: 0.8rem;
+      }
+      .cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+        list-style: none;
+        margin: 1rem 0;
+        padding: 0;
+      }
+      .cards li {
+        border: 1px dashed #767676;
+        padding: 1rem;
+        min-height: 5rem;
+        font-size: 1.2rem;
+        break-inside: avoid;
+      }
+      .cards li strong {
+        display: block;
+      }
+      @media (max-width: 30rem) {
+        body {
+          font-size: 1rem;
+        }
+        th,
+        td {
+          padding: 0.3rem;
+          overflow-wrap: anywhere;
+        }
+      }
+      @media print {
+        h2.sheet {
+          break-before: page;
+        }
+        h1 + .note + h2.sheet {
+          break-before: auto;
+        }
+        .cards {
+          grid-template-columns: 1fr 1fr;
+        }
+        .cards li {
+          font-size: 1.5rem;
+          min-height: 6.5rem;
+        }
+        tr {
+          break-inside: avoid;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Session 1 kit: sort cards and sample answers</h1>
+    <p class="note">
+      <strong>For the teacher only.</strong> Print it before class. Keep the
+      pages with answers or notes, and hand out only the cards and sheets.
+    </p>
+    <h2>Finish my sentence</h2>
+    <p>Read each one aloud and stop at the dots.</p>
+    <ul>
+      <li>"Peanut butter and ..." (easy to guess)</li>
+      <li>"Once upon a ..." (easy to guess)</li>
+      <li>"The best day of my life was ..." (hard to guess)</li>
+    </ul>
+    <p>
+      Say: "A chat tool does something like this. It picks words that are likely
+      to come next."
+    </p>
+    <h2 class="sheet">Sort cards</h2>
+    <p>Print one set for each table and cut along the lines.</p>
+    <ul class="cards">
+      <li>Spam filter</li>
+      <li>Map directions with traffic</li>
+      <li>Light switch</li>
+      <li>Phone that unlocks with your face</li>
+      <li>Paper calendar</li>
+      <li>Song suggestions</li>
+      <li>Plain calculator</li>
+      <li>Chat tool</li>
+    </ul>
+    <h2 class="sheet">Sample answers, if the internet fails</h2>
+    <p>
+      These were written for this class to show how a chat tool can sound. They
+      did not come from a real tool.
+    </p>
+    <p><strong>You ask:</strong> "How do I boil an egg?"</p>
+    <p class="note">
+      Put the egg in a pot and cover it with cold water. Bring the water to a
+      boil, turn off the heat, put on the lid and wait about 10 to 12 minutes.
+      Cool the egg in cold water before you peel it.
+    </p>
+    <p>
+      <strong>You ask:</strong> "What time does the Maple Street Bean Festival
+      start on Saturday?"
+    </p>
+    <p class="note">
+      The Maple Street Bean Festival starts at 10 a.m. on Saturday with a
+      parade, followed by a cooking contest at noon. Parking is free. Have fun!
+    </p>
+    <p>
+      Ask: "Which answer sounds more sure?" They sound the same. The festival is
+      made up, so everything in the second answer is false.
+    </p>
+    <h2 class="sheet">Notes on the sort</h2>
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Card</th>
+          <th scope="col">Usual answer</th>
+          <th scope="col">Why</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Spam filter</td>
+          <td>Uses AI</td>
+          <td>It learned from many messages what spam looks like</td>
+        </tr>
+        <tr>
+          <td>Map directions with traffic</td>
+          <td>Often uses AI</td>
+          <td>It guesses how traffic will move</td>
+        </tr>
+        <tr>
+          <td>Light switch</td>
+          <td>Does not need AI</td>
+          <td>On or off</td>
+        </tr>
+        <tr>
+          <td>Face unlock</td>
+          <td>Uses AI</td>
+          <td>It compares a face with a pattern</td>
+        </tr>
+        <tr>
+          <td>Paper calendar</td>
+          <td>Does not need AI</td>
+          <td>It is paper</td>
+        </tr>
+        <tr>
+          <td>Song suggestions</td>
+          <td>Uses AI</td>
+          <td>It guesses from what people played before</td>
+        </tr>
+        <tr>
+          <td>Plain calculator</td>
+          <td>Does not need AI</td>
+          <td>It follows fixed rules</td>
+        </tr>
+        <tr>
+          <td>Chat tool</td>
+          <td>Uses AI</td>
+          <td>It builds an answer from patterns</td>
+        </tr>
+      </tbody>
+    </table>
+    <p>"Not sure" with a good reason is a fine answer.</p>
+  </body>
+</html>

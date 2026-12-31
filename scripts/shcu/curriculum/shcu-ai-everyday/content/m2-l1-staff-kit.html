@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Session 2 kit: prompt cards</title>
+    <style>
+      body {
+        font:
+          1.05rem/1.55 system-ui,
+          sans-serif;
+        max-width: 42rem;
+        margin: 0 auto;
+        padding: 1rem;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+      }
+      th,
+      td {
+        border: 1px solid #767676;
+        padding: 0.45rem;
+        text-align: left;
+        vertical-align: top;
+        overflow-wrap: break-word;
+      }
+      td:empty {
+        height: 2.2rem;
+      }
+      .note {
+        border-left: 4px solid #767676;
+        padding-left: 0.8rem;
+      }
+      .cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+        list-style: none;
+        margin: 1rem 0;
+        padding: 0;
+      }
+      .cards li {
+        border: 1px dashed #767676;
+        padding: 1rem;
+        min-height: 5rem;
+        font-size: 1.2rem;
+        break-inside: avoid;
+      }
+      .cards li strong {
+        display: block;
+      }
+      @media (max-width: 30rem) {
+        body {
+          font-size: 1rem;
+        }
+        th,
+        td {
+          padding: 0.3rem;
+          overflow-wrap: anywhere;
+        }
+      }
+      @media print {
+        h2.sheet {
+          break-before: page;
+        }
+        h1 + .note + h2.sheet {
+          break-before: auto;
+        }
+        .cards {
+          grid-template-columns: 1fr 1fr;
+        }
+        .cards li {
+          font-size: 1.5rem;
+          min-height: 6.5rem;
+        }
+        tr {
+          break-inside: avoid;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Session 2 kit: prompt cards</h1>
+    <p class="note">
+      <strong>For the teacher only.</strong> Print it before class. Keep the
+      pages with answers or notes, and hand out only the cards and sheets.
+    </p>
+    <h2>Weak and strong</h2>
+    <p>These sample answers were written for this class.</p>
+    <p><strong>Weak:</strong> "Write a letter."</p>
+    <p class="note">
+      Dear Sir or Madam, I am writing to you regarding an important matter. I
+      look forward to your reply. Sincerely, [Name]
+    </p>
+    <p>
+      <strong>Strong:</strong> "Write a short letter to a school office. Ask how
+      to change the phone number on file for my child. Keep it under 60 words.
+      Be polite. Do not add any facts I did not give you."
+    </p>
+    <p class="note">
+      Hello, I would like to change the phone number you have on file for my
+      child. Could you tell me which form to use, or whether I can do this in
+      person? Thank you for your help. [Name]
+    </p>
+    <p>
+      Ask: "What did the second one get that the first did not?" Task, details,
+      format and limits.
+    </p>
+    <h2 class="sheet">Weak prompt cards</h2>
+    <p>Print one set for each table and cut along the lines.</p>
+    <ul class="cards">
+      <li>Help me with dinner.</li>
+      <li>Write a birthday message.</li>
+      <li>Tell me about gardening.</li>
+      <li>Write to my neighbor about noise.</li>
+      <li>Make a list for my trip.</li>
+      <li>Help me get a job.</li>
+    </ul>
+    <h2 class="sheet">Privacy pass</h2>
+    <p>Read this aloud or put it on the wall. Everything in it is made up.</p>
+    <p class="note">
+      Write a letter to my landlord, Mr. Gerald Oakes, at 14 Sample Street,
+      Apartment 3. My name is Tina Example and my phone is 555-0100. My son
+      Marco has asthma, and his medical record number is 00-000. The bathroom
+      has mold. My rent is paid from account 000111. Ask him to fix it by
+      Friday.
+    </p>
+    <h2 class="sheet">Notes for you</h2>
+    <p>
+      <strong>Take out or replace:</strong> both names, the address, the phone
+      number, the son's name and health, the record number and the account
+      number.
+    </p>
+    <p>
+      <strong>One way to fix it:</strong> "Write a polite letter to a landlord.
+      There is mold in the bathroom, and a family member has a health reason to
+      need it fixed soon. Ask for a repair by Friday. Write [name] where names
+      go."
+    </p>
+    <p>
+      <strong>If a table is stuck on a weak prompt, ask:</strong> Who is it for?
+      How long? What must it say? What should it leave out?
+    </p>
+  </body>
+</html>

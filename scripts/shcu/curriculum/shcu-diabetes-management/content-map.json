@@ -6,70 +6,70 @@
       "file": "content/m1-l1-reading.html",
       "origin": "original",
       "sourceIds": ["cdc-care-schedule", "niddk-healthy-living"],
-      "rights": "Written for SHCU. Based on the listed sources; copies none of their text or images."
+      "rights": "Original work, written for SHCU classes. Owned by Becomuna. Based on the listed sources; copies none of their text or images."
     },
     {
       "assetKey": "m1-l1-worksheet",
       "file": "content/m1-l1-worksheet.html",
       "origin": "original",
       "sourceIds": [],
-      "rights": "Written for SHCU."
+      "rights": "Original work, written for SHCU classes. Owned by Becomuna."
     },
     {
       "assetKey": "m2-l1-reading",
       "file": "content/m2-l1-reading.html",
       "origin": "original",
       "sourceIds": ["cdc-care-schedule", "cdc-monitoring", "niddk-a1c"],
-      "rights": "Written for SHCU. Based on the listed sources; copies none of their text or images."
+      "rights": "Original work, written for SHCU classes. Owned by Becomuna. Based on the listed sources; copies none of their text or images."
     },
     {
       "assetKey": "m2-l1-worksheet",
       "file": "content/m2-l1-worksheet.html",
       "origin": "original",
       "sourceIds": [],
-      "rights": "Written for SHCU."
+      "rights": "Original work, written for SHCU classes. Owned by Becomuna."
     },
     {
       "assetKey": "m3-l1-reading",
       "file": "content/m3-l1-reading.html",
       "origin": "original",
       "sourceIds": ["cdc-meal-planning", "niddk-healthy-living"],
-      "rights": "Written for SHCU. Based on the listed sources; copies none of their text or images."
+      "rights": "Original work, written for SHCU classes. Owned by Becomuna. Based on the listed sources; copies none of their text or images."
     },
     {
       "assetKey": "m3-l1-worksheet",
       "file": "content/m3-l1-worksheet.html",
       "origin": "original",
       "sourceIds": [],
-      "rights": "Written for SHCU."
+      "rights": "Original work, written for SHCU classes. Owned by Becomuna."
     },
     {
       "assetKey": "m4-l1-reading",
       "file": "content/m4-l1-reading.html",
       "origin": "original",
       "sourceIds": ["niddk-healthy-living", "cdc-feet"],
-      "rights": "Written for SHCU. Based on the listed sources; copies none of their text or images."
+      "rights": "Original work, written for SHCU classes. Owned by Becomuna. Based on the listed sources; copies none of their text or images."
     },
     {
       "assetKey": "m4-l1-worksheet",
       "file": "content/m4-l1-worksheet.html",
       "origin": "original",
       "sourceIds": [],
-      "rights": "Written for SHCU."
+      "rights": "Original work, written for SHCU classes. Owned by Becomuna."
     },
     {
       "assetKey": "m5-l1-reading",
       "file": "content/m5-l1-reading.html",
       "origin": "original",
       "sourceIds": ["cdc-care-schedule", "fda-sharps", "stopwaste-sharps"],
-      "rights": "Written for SHCU. Based on the listed sources; copies none of their text or images."
+      "rights": "Original work, written for SHCU classes. Owned by Becomuna. Based on the listed sources; copies none of their text or images."
     },
     {
       "assetKey": "m5-l1-worksheet",
       "file": "content/m5-l1-worksheet.html",
       "origin": "original",
       "sourceIds": [],
-      "rights": "Written for SHCU."
+      "rights": "Original work, written for SHCU classes. Owned by Becomuna."
     },
     {
       "assetKey": "m6-l1-reading",
@@ -81,42 +81,103 @@
         "cdc-dka",
         "niddk-low"
       ],
-      "rights": "Written for SHCU. Based on the listed sources; copies none of their text or images."
+      "rights": "Original work, written for SHCU classes. Owned by Becomuna. Based on the listed sources; copies none of their text or images."
     },
     {
       "assetKey": "m6-l1-worksheet",
       "file": "content/m6-l1-worksheet.html",
       "origin": "original",
       "sourceIds": [],
-      "rights": "Written for SHCU."
+      "rights": "Original work, written for SHCU classes. Owned by Becomuna."
     },
     {
       "assetKey": "m7-l1-reading",
       "file": "content/m7-l1-reading.html",
       "origin": "original",
       "sourceIds": ["niddk-healthy-living"],
-      "rights": "Written for SHCU. Based on the listed sources; copies none of their text or images."
+      "rights": "Original work, written for SHCU classes. Owned by Becomuna. Based on the listed sources; copies none of their text or images."
     },
     {
       "assetKey": "m7-l1-worksheet",
       "file": "content/m7-l1-worksheet.html",
       "origin": "original",
       "sourceIds": [],
-      "rights": "Written for SHCU."
+      "rights": "Original work, written for SHCU classes. Owned by Becomuna."
     },
     {
       "assetKey": "m8-l1-reading",
       "file": "content/m8-l1-reading.html",
       "origin": "original",
       "sourceIds": ["cdc-care-schedule", "cdc-feet"],
-      "rights": "Written for SHCU. Based on the listed sources; copies none of their text or images."
+      "rights": "Original work, written for SHCU classes. Owned by Becomuna. Based on the listed sources; copies none of their text or images."
     },
     {
       "assetKey": "m8-l1-worksheet",
       "file": "content/m8-l1-worksheet.html",
       "origin": "original",
       "sourceIds": [],
-      "rights": "Written for SHCU."
+      "rights": "Original work, written for SHCU classes. Owned by Becomuna."
+    },
+    {
+      "assetKey": "m1-l1-staff-kit",
+      "file": "content/m1-l1-staff-kit.html",
+      "origin": "original",
+      "sourceIds": ["cdc-care-schedule", "niddk-healthy-living"],
+      "rights": "Original work, written for SHCU classes. Owned by Becomuna. Based on the listed sources; copies none of their text or images."
+    },
+    {
+      "assetKey": "m2-l1-staff-kit",
+      "file": "content/m2-l1-staff-kit.html",
+      "origin": "original",
+      "sourceIds": ["cdc-care-schedule", "cdc-monitoring", "niddk-a1c"],
+      "rights": "Original work, written for SHCU classes. Owned by Becomuna. Based on the listed sources; copies none of their text or images."
+    },
+    {
+      "assetKey": "m3-l1-staff-kit",
+      "file": "content/m3-l1-staff-kit.html",
+      "origin": "original",
+      "sourceIds": ["cdc-meal-planning", "niddk-healthy-living"],
+      "rights": "Original work, written for SHCU classes. Owned by Becomuna. Based on the listed sources; copies none of their text or images."
+    },
+    {
+      "assetKey": "m4-l1-staff-kit",
+      "file": "content/m4-l1-staff-kit.html",
+      "origin": "original",
+      "sourceIds": ["niddk-healthy-living", "cdc-feet"],
+      "rights": "Original work, written for SHCU classes. Owned by Becomuna. Based on the listed sources; copies none of their text or images."
+    },
+    {
+      "assetKey": "m5-l1-staff-kit",
+      "file": "content/m5-l1-staff-kit.html",
+      "origin": "original",
+      "sourceIds": ["cdc-care-schedule", "fda-sharps", "stopwaste-sharps"],
+      "rights": "Original work, written for SHCU classes. Owned by Becomuna. Based on the listed sources; copies none of their text or images."
+    },
+    {
+      "assetKey": "m6-l1-staff-kit",
+      "file": "content/m6-l1-staff-kit.html",
+      "origin": "original",
+      "sourceIds": [
+        "cdc-low-blood-sugar",
+        "cdc-sick-days",
+        "cdc-dka",
+        "niddk-low"
+      ],
+      "rights": "Original work, written for SHCU classes. Owned by Becomuna. Based on the listed sources; copies none of their text or images."
+    },
+    {
+      "assetKey": "m7-l1-staff-kit",
+      "file": "content/m7-l1-staff-kit.html",
+      "origin": "original",
+      "sourceIds": ["niddk-healthy-living"],
+      "rights": "Original work, written for SHCU classes. Owned by Becomuna. Based on the listed sources; copies none of their text or images."
+    },
+    {
+      "assetKey": "m8-l1-staff-kit",
+      "file": "content/m8-l1-staff-kit.html",
+      "origin": "original",
+      "sourceIds": ["cdc-care-schedule", "cdc-feet"],
+      "rights": "Original work, written for SHCU classes. Owned by Becomuna. Based on the listed sources; copies none of their text or images."
     }
   ]
 }

@@ -45,6 +45,7 @@
         "Describe what an air health ambassador does and does not do"
       ],
       "assetKeys": ["m1-l1-reading", "m1-l1-worksheet"],
+      "staffAssetKeys": ["m1-l1-staff-kit"],
       "activities": [
         {
           "key": "read",
@@ -68,7 +69,7 @@
           "instructions": "Who on your street would be affected soonest on a smoky day? How do they get their news?"
         }
       ],
-      "teacherGuide": "90 minutes.\n\nMaterials: printed handouts, a few grains of fine sand and a hair for the size demonstration, sticky notes, a large outline of a body.\n\n0-10 min. Welcome. Each person says their name, their street or area, and one smell or sight they notice in the air there.\n\n10-25 min. Read the first part together. Show the size of fine particles: many of them side by side would only span the width of a hair.\n\n25-45 min. Body map. Small groups draw the path of a particle from the nose to the lungs and the blood. Add how it can feel: cough, tight chest, tired, headache.\n\n45-65 min. Who is affected first? Give each group a person card, such as an 8-year-old with asthma, a street vendor, a grandmother with heart disease or a pregnant neighbor. Groups say why this person has more risk and one thing that would help.\n\n65-80 min. The ambassador's role. Sort tasks into \"we do\", \"we do not\" and \"we pass on to someone\". Examples: share today's air number (do), tell someone to change an inhaler (do not), report smoke from a business (pass on).\n\n80-90 min. Write one reason you came. Do the quick review together, out loud. It is not a test.\n\nAdapt: Use the body map for people who prefer to draw. Pair people who share a language.\n\nSafety: People may share health stories. Thank them, and do not give medical advice. If anyone has trouble breathing, call 911.",
+      "teacherGuide": "90 minutes.\n\nMaterials: printed handouts, a few grains of fine sand and a hair for the size demonstration, sticky notes, a large outline of a body.\n\nPrint first: the staff file \"Session 1 kit: people and task cards\". It has person cards, \"What does an ambassador do?\" cards, and answers. Learners cannot open it.\n\n0-10 min. Welcome. Each person says their name, their street or area, and one smell or sight they notice in the air there.\n\n10-25 min. Read the first part together. Show the size of fine particles: many of them side by side would only span the width of a hair.\n\n25-45 min. Body map. Small groups draw the path of a particle from the nose to the lungs and the blood. Add how it can feel: cough, tight chest, tired, headache.\n\n45-65 min. Who is affected first? Give each group a person card, such as an 8-year-old with asthma, a street vendor, a grandmother with heart disease or a pregnant neighbor. Groups say why this person has more risk and one thing that would help.\n\n65-80 min. The ambassador's role. Sort tasks into \"we do\", \"we do not\" and \"we pass on to someone\". Examples: share today's air number (do), tell someone to change an inhaler (do not), report smoke from a business (pass on).\n\n80-90 min. Write one reason you came. Do the quick review together, out loud. It is not a test.\n\nAdapt: Use the body map for people who prefer to draw. Pair people who share a language.\n\nSafety: People may share health stories. Thank them, and do not give medical advice. If anyone has trouble breathing, call 911.",
       "assessments": [
         {
           "key": "air-basics-check",
@@ -98,7 +99,9 @@
                 }
               ],
               "answer": "d",
-              "points": 1
+              "points": 1,
+              "explanation": "Fine particles are far thinner than a hair. You can breathe them deep into your lungs, and some can pass into the blood.",
+              "objectives": [1]
             },
             {
               "key": "ozone",
@@ -123,7 +126,9 @@
                 }
               ],
               "answer": "b",
-              "points": 1
+              "points": 1,
+              "explanation": "Ozone forms when pollution reacts in sunlight, so hot, sunny afternoons are usually worse.",
+              "objectives": [1]
             },
             {
               "key": "first",
@@ -149,7 +154,9 @@
                 }
               ],
               "answer": ["a", "b", "d"],
-              "points": 1
+              "points": 1,
+              "explanation": "Children's lungs are still growing, and older adults and people with asthma feel the effects sooner. Owning a car makes no difference.",
+              "objectives": [2]
             },
             {
               "key": "role",
@@ -174,14 +181,18 @@
                 }
               ],
               "answer": "a",
-              "points": 1
+              "points": 1,
+              "explanation": "Ambassadors do not give medical advice. They help people reach someone who can.",
+              "objectives": [3]
             },
             {
               "key": "cause",
               "kind": "true_false",
               "prompt": "An ambassador can say for sure what caused a person's illness.",
               "answer": false,
-              "points": 1
+              "points": 1,
+              "explanation": "Many things can make a person ill. Only a health professional can talk about the cause.",
+              "objectives": [3]
             }
           ]
         }
@@ -196,6 +207,7 @@
         "Explain the difference between a current reading and a forecast"
       ],
       "assetKeys": ["m2-l1-reading", "m2-l1-worksheet"],
+      "staffAssetKeys": ["m2-l1-staff-kit"],
       "activities": [
         {
           "key": "read",
@@ -220,7 +232,7 @@
           "link": "https://www.airnow.gov/"
         }
       ],
-      "teacherGuide": "90 minutes.\n\nMaterials: printed handouts, six color sheets, phones or a projector with airnow.gov, printed screenshots in case the internet fails.\n\n0-10 min. Welcome. Pairs compare air maps from last week.\n\n10-25 min. Read together. Put the six color sheets on the wall in order and have people place the number ranges under them.\n\n25-45 min. Live look-up. Use airnow.gov for a Hayward ZIP code, such as 94544. Find the number, the color and the forecast. Then open the Fire and Smoke Map at fire.airnow.gov.\n\n45-65 min. What would you do? Call out a number and a person, such as \"128, a soccer coach\" or \"165, a man repairing a roof\". People move to the matching color and say what they would change.\n\n65-80 min. Say it simply. Pairs write today's air in one sentence a neighbor would understand. Test it on another pair.\n\n80-90 min. Do the quick review together, out loud. It is not a test. At home, check the index at the same time on three days.\n\nAdapt: Use color names, numbers and words together, because some people do not see color differences. Print the large chart.\n\nSafety: Do not tell anyone they are safe because the color is green. People with symptoms should follow their own plan.",
+      "teacherGuide": "90 minutes.\n\nMaterials: printed handouts, six color sheets, phones or a projector with airnow.gov, printed screenshots in case the internet fails.\n\nPrint first: the staff file \"Session 2 kit: color sheets and \"What would you do?\" cards\". It has six color sheets for the wall, number cards, a sample screen for when the internet fails, and answers. Learners cannot open it.\n\n0-10 min. Welcome. Pairs compare air maps from last week.\n\n10-25 min. Read together. Put the six color sheets on the wall in order and have people place the number ranges under them.\n\n25-45 min. Live look-up. Use airnow.gov for a Hayward ZIP code, such as 94544. Find the number, the color and the forecast. Then open the Fire and Smoke Map at fire.airnow.gov.\n\n45-65 min. What would you do? Call out a number and a person, such as \"128, a soccer coach\" or \"165, a man repairing a roof\". People move to the matching color and say what they would change.\n\n65-80 min. Say it simply. Pairs write today's air in one sentence a neighbor would understand. Test it on another pair.\n\n80-90 min. Do the quick review together, out loud. It is not a test. At home, check the index at the same time on three days.\n\nAdapt: Use color names, numbers and words together, because some people do not see color differences. Print the large chart.\n\nSafety: Do not tell anyone they are safe because the color is green. People with symptoms should follow their own plan.",
       "assessments": [
         {
           "key": "index-check",
@@ -250,14 +262,18 @@
                 }
               ],
               "answer": "d",
-              "points": 1
+              "points": 1,
+              "explanation": "Orange runs from 101 to 150. It means the air is unhealthy for sensitive groups.",
+              "objectives": [2]
             },
             {
               "key": "red-start",
               "kind": "numeric",
               "prompt": "At what AQI number does the red range start?",
               "answer": 151,
-              "points": 1
+              "points": 1,
+              "explanation": "Red runs from 151 to 200.",
+              "objectives": [2]
             },
             {
               "key": "smoke",
@@ -282,7 +298,9 @@
                 }
               ],
               "answer": "a",
-              "points": 1
+              "points": 1,
+              "explanation": "The nearest monitor may be miles away, and smoke moves fast. Trust what you smell, then look again.",
+              "objectives": [2]
             },
             {
               "key": "forecast",
@@ -307,7 +325,9 @@
                 }
               ],
               "answer": "d",
-              "points": 1
+              "points": 1,
+              "explanation": "A forecast is a best guess about later. The current reading tells you about the air at this time.",
+              "objectives": [3]
             },
             {
               "key": "sensitive",
@@ -329,7 +349,9 @@
                 }
               ],
               "answer": ["b", "c"],
-              "points": 1
+              "points": 1,
+              "explanation": "For particles, sensitive groups include people with heart or lung disease, older adults, children, teenagers and pregnant people.",
+              "objectives": [2]
             }
           ]
         }
@@ -344,6 +366,7 @@
         "Report a problem to the right office with facts"
       ],
       "assetKeys": ["m3-l1-reading", "m3-l1-worksheet"],
+      "staffAssetKeys": ["m3-l1-staff-kit"],
       "activities": [
         {
           "key": "read",
@@ -375,7 +398,7 @@
           "link": "https://www.baaqmd.gov/online-services/air-pollution-complaints/"
         }
       ],
-      "teacherGuide": "90 minutes.\n\nMaterials: printed handouts, a large street map of South Hayward, colored dots, phones for looking up the complaint page. Check the Air District's phone number and web address on the day.\n\n0-10 min. Welcome. Compare three-day logs. Did the number change by the hour or by the day?\n\n10-25 min. Read together. Ask what is missing from the list.\n\n25-50 min. Group map. Use colored dots for roads and trucks, burning, businesses, and dust. Use another color for places where people gather, such as schools, parks, bus stops and churches. Look for places where the colors meet.\n\n50-70 min. See it, write it. Show a sample event and practice writing facts: what, where, when, how long. Cross out guesses and insults.\n\n70-85 min. Who handles what? Match problems with the Air District, the city, a landlord or 911.\n\n85-90 min. Do the quick review together, out loud. It is not a test.\n\nAdapt: If the weather and the air are good, do 15 minutes of the mapping outside, on sidewalks only.\n\nSafety: Nobody enters private property, confronts a business, or photographs people. If there is a fire, a gas smell or a chemical release, move away and call 911.",
+      "teacherGuide": "90 minutes.\n\nMaterials: printed handouts, a large street map of South Hayward, colored dots, phones for looking up the complaint page. Check the Air District's phone number and web address on the day.\n\nPrint first: the staff file \"Session 3 kit: map key and facts practice\". It has a key for the group map, statements to sort into facts and guesses, \"Who handles what?\" cards, and answers. Learners cannot open it.\n\n0-10 min. Welcome. Compare three-day logs. Did the number change by the hour or by the day?\n\n10-25 min. Read together. Ask what is missing from the list.\n\n25-50 min. Group map. Use colored dots for roads and trucks, burning, businesses, and dust. Use another color for places where people gather, such as schools, parks, bus stops and churches. Look for places where the colors meet.\n\n50-70 min. See it, write it. Show a sample event and practice writing facts: what, where, when, how long. Cross out guesses and insults.\n\n70-85 min. Who handles what? Match problems with the Air District, the city, a landlord or 911.\n\n85-90 min. Do the quick review together, out loud. It is not a test.\n\nAdapt: If the weather and the air are good, do 15 minutes of the mapping outside, on sidewalks only.\n\nSafety: Nobody enters private property, confronts a business, or photographs people. If there is a fire, a gas smell or a chemical release, move away and call 911.",
       "assessments": [
         {
           "key": "sources-check",
@@ -405,7 +428,9 @@
                 }
               ],
               "answer": "b",
-              "points": 1
+              "points": 1,
+              "explanation": "It says what, where and when. The other sentences are guesses or opinions.",
+              "objectives": [3]
             },
             {
               "key": "sources",
@@ -431,7 +456,9 @@
                 }
               ],
               "answer": ["b", "c", "d"],
-              "points": 1
+              "points": 1,
+              "explanation": "Burning wood, wildfires and diesel engines all make fine particles. Solar panels burn nothing.",
+              "objectives": [1]
             },
             {
               "key": "gas",
@@ -456,14 +483,18 @@
                 }
               ],
               "answer": "d",
-              "points": 1
+              "points": 1,
+              "explanation": "A gas leak can explode. Get away first, then call 911.",
+              "objectives": [3]
             },
             {
               "key": "prove",
               "kind": "true_false",
               "prompt": "Seeing smoke from a business proves it made someone sick.",
               "answer": false,
-              "points": 1
+              "points": 1,
+              "explanation": "Seeing smoke tells you what you saw. It does not show what caused an illness.",
+              "objectives": [2]
             },
             {
               "key": "winter",
@@ -488,7 +519,9 @@
                 }
               ],
               "answer": "b",
-              "points": 1
+              "points": 1,
+              "explanation": "People burn more wood in winter, and cold, still air keeps smoke near the ground.",
+              "objectives": [1]
             }
           ]
         }
@@ -503,6 +536,7 @@
         "Write a smoke-day plan for a household"
       ],
       "assetKeys": ["m4-l1-reading", "m4-l1-worksheet"],
+      "staffAssetKeys": ["m4-l1-staff-kit"],
       "activities": [
         {
           "key": "read",
@@ -541,7 +575,7 @@
           "instructions": "Pick one thing on your plan and get it ready this week, such as a spare filter or an alert on your phone."
         }
       ],
-      "teacherGuide": "90 minutes.\n\nMaterials: printed handouts, one 20-inch box fan from 2012 or later with a UL or ETL mark, one 20 by 20 inch MERV 13 filter, tape or a bungee cord, one N95 respirator to show.\n\n0-10 min. Welcome. Ask who remembers a day when the sky turned orange or smelled of smoke. What did people do?\n\n10-25 min. Read \"Make one room cleaner\" together. Sketch a small apartment and choose the best room.\n\n25-50 min. Build and show a box-fan cleaner. Point to the UL or ETL mark and the year. Match the arrow on the filter to the direction the air moves. Tape it, turn it on, and hold a tissue near the front to show the airflow. Read the safety list aloud before you turn it on.\n\n50-60 min. Show how an N95 fits: two straps, a pinch at the nose and no gaps. It does not seal over a beard, and most are not made for young children. People with breathing problems ask their care team first.\n\n60-85 min. Write the household plan. Pairs test each other with \"What if?\" cards: no air conditioner, a heat wave at the same time, a roommate who smokes, no money for a filter.\n\n85-90 min. Point out the take-home idea.\n\nAdapt: For renters, plan around one bedroom and a shared kitchen. For people who sleep outside or in a vehicle, plan where to go: a library, a mall or a public cooling or clean air center if one is open.\n\nSafety: Keep the cord out of the walkway. Do not leave the running fan alone. Do not use a damaged fan."
+      "teacherGuide": "90 minutes.\n\nMaterials: printed handouts, one 20-inch box fan from 2012 or later with a UL or ETL mark, one 20 by 20 inch MERV 13 filter, tape or a bungee cord, one N95 respirator to show.\n\nPrint first: the staff file \"Session 4 kit: safety list and \"What if?\" cards\". It has a box-fan checklist to read aloud, \"What if?\" cards, and ideas for each. Learners cannot open it.\n\n0-10 min. Welcome. Ask who remembers a day when the sky turned orange or smelled of smoke. What did people do?\n\n10-25 min. Read \"Make one room cleaner\" together. Sketch a small apartment and choose the best room.\n\n25-50 min. Build and show a box-fan cleaner. Point to the UL or ETL mark and the year. Match the arrow on the filter to the direction the air moves. Tape it, turn it on, and hold a tissue near the front to show the airflow. Read the safety list aloud before you turn it on.\n\n50-60 min. Show how an N95 fits: two straps, a pinch at the nose and no gaps. It does not seal over a beard, and most are not made for young children. People with breathing problems ask their care team first.\n\n60-85 min. Write the household plan. Pairs test each other with \"What if?\" cards: no air conditioner, a heat wave at the same time, a roommate who smokes, no money for a filter.\n\n85-90 min. Point out the take-home idea.\n\nAdapt: For renters, plan around one bedroom and a shared kitchen. For people who sleep outside or in a vehicle, plan where to go: a library, a mall or a public cooling or clean air center if one is open.\n\nSafety: Keep the cord out of the walkway. Do not leave the running fan alone. Do not use a damaged fan."
     },
     {
       "key": "m5-l1-air-sensors",
@@ -552,6 +586,7 @@
         "Name two things that can make a sensor reading wrong"
       ],
       "assetKeys": ["m5-l1-reading", "m5-l1-worksheet"],
+      "staffAssetKeys": ["m5-l1-staff-kit"],
       "activities": [
         {
           "key": "read",
@@ -576,7 +611,7 @@
           "link": "https://fire.airnow.gov/"
         }
       ],
-      "teacherGuide": "90 minutes.\n\nMaterials: printed handouts, the Fire and Smoke Map on a screen or printed, a sensor to show if SHCU can borrow one.\n\n0-10 min. Welcome. Ask two people to share a step from their smoke-day plans.\n\n10-25 min. Read together. Compare a kitchen thermometer on a sunny wall with one in the shade: the tool is not broken, but its place changes the reading.\n\n25-50 min. Read the chart. Pairs use the made-up day on the worksheet. Describe first, explain second. Expected pattern: two peaks, near morning and evening travel times. The chart does not prove the cause.\n\n50-70 min. Explore the Fire and Smoke Map. Find an official monitor and a sensor near Hayward. Do they agree? Click for the time of the reading.\n\n70-85 min. Plan a good question. Groups write one question a sensor could help answer and one that it could not.\n\n85-90 min. Do the quick review together, out loud. It is not a test.\n\nAdapt: Draw the chart on the wall as bars and let people stand along it. For learners who like numbers, compare averages.\n\nSafety: Ask before placing a sensor on any building. Do not share a location or data that identifies a home without permission.",
+      "teacherGuide": "90 minutes.\n\nMaterials: printed handouts, the Fire and Smoke Map on a screen or printed, a sensor to show if SHCU can borrow one.\n\nPrint first: the staff file \"Session 5 kit: chart answers and sensor questions\". It has the worksheet chart as wall bars, sample answers, and question cards. Learners cannot open it.\n\n0-10 min. Welcome. Ask two people to share a step from their smoke-day plans.\n\n10-25 min. Read together. Compare a kitchen thermometer on a sunny wall with one in the shade: the tool is not broken, but its place changes the reading.\n\n25-50 min. Read the chart. Pairs use the made-up day on the worksheet. Describe first, explain second. Expected pattern: two peaks, near morning and evening travel times. The chart does not prove the cause.\n\n50-70 min. Explore the Fire and Smoke Map. Find an official monitor and a sensor near Hayward. Do they agree? Click for the time of the reading.\n\n70-85 min. Plan a good question. Groups write one question a sensor could help answer and one that it could not.\n\n85-90 min. Do the quick review together, out loud. It is not a test.\n\nAdapt: Draw the chart on the wall as bars and let people stand along it. For learners who like numbers, compare averages.\n\nSafety: Ask before placing a sensor on any building. Do not share a location or data that identifies a home without permission.",
       "assessments": [
         {
           "key": "sensor-check",
@@ -606,7 +641,9 @@
                 }
               ],
               "answer": "d",
-              "points": 1
+              "points": 1,
+              "explanation": "A low-cost sensor is good at showing whether pollution is going up or down. The exact number may be off.",
+              "objectives": [1]
             },
             {
               "key": "wrong",
@@ -628,7 +665,9 @@
                 }
               ],
               "answer": ["b", "c"],
-              "points": 1
+              "points": 1,
+              "explanation": "Damp air and smoke from a grill can both raise the number. The day of the week does not change how a sensor works.",
+              "objectives": [3]
             },
             {
               "key": "place",
@@ -653,7 +692,9 @@
                 }
               ],
               "answer": "c",
-              "points": 1
+              "points": 1,
+              "explanation": "Beside a grill, the sensor mostly measures the grill, not the air on the street.",
+              "objectives": [3]
             },
             {
               "key": "observe",
@@ -678,14 +719,18 @@
                 }
               ],
               "answer": "b",
-              "points": 1
+              "points": 1,
+              "explanation": "It says only what the chart shows. The others say why, and the chart cannot prove that.",
+              "objectives": [2]
             },
             {
               "key": "low",
               "kind": "true_false",
               "prompt": "A low particle reading means there is no pollution of any kind.",
               "answer": false,
-              "points": 1
+              "points": 1,
+              "explanation": "Most small sensors measure only particles. They miss gases and most smells.",
+              "objectives": [1]
             }
           ]
         }
@@ -700,6 +745,7 @@
         "Plan one outreach activity with a place, a date and a partner"
       ],
       "assetKeys": ["m6-l1-reading", "m6-l1-worksheet"],
+      "staffAssetKeys": ["m6-l1-staff-kit"],
       "activities": [
         {
           "key": "read",
@@ -730,7 +776,7 @@
           "instructions": "Give your two-minute talk to one neighbor, friend or relative. Ask what was clear and what was not."
         }
       ],
-      "teacherGuide": "90 minutes.\n\nMaterials: printed handouts, question cards, a timer, a sign-up sheet for people who want to stay in touch, certificates of participation only if SHCU has approved them.\n\n0-10 min. Welcome. Look back at \"Why I am here\" from session 1.\n\n10-20 min. Read together. Show a poor talk (long, scary, full of short forms) and a better one.\n\n20-35 min. Build a two-minute talk with the four parts on the worksheet.\n\n35-65 min. Practice in groups of four, about seven minutes each: two minutes to talk, one hard-question card, then one \"keep\" and one \"try\". Rotate the timer.\n\n65-80 min. Plan one real activity. Keep it small: a table after church, a note in a building, or a visit to a senior lunch.\n\n80-90 min. Close. Everyone names their first step. Point out the take-home idea, and thank them.\n\nAdapt: Talks may be given in any language, or as a poster, a short skit or a voice message.\n\nSafety: Outreach is done in pairs, in public places and in daylight. Do not collect health information. Ask the site or building before you put up a sign."
+      "teacherGuide": "90 minutes.\n\nMaterials: printed handouts, question cards, a timer, a sign-up sheet for people who want to stay in touch, certificates of participation only if SHCU has approved them.\n\nPrint first: the staff file \"Session 6 kit: two talks and hard questions\". It has a poor talk and a better one to read aloud, hard-question cards, feedback slips, and honest answers. Learners cannot open it.\n\n0-10 min. Welcome. Look back at \"Why I am here\" from session 1.\n\n10-20 min. Read together. Show a poor talk (long, scary, full of short forms) and a better one.\n\n20-35 min. Build a two-minute talk with the four parts on the worksheet.\n\n35-65 min. Practice in groups of four, about seven minutes each: two minutes to talk, one hard-question card, then one \"keep\" and one \"try\". Rotate the timer.\n\n65-80 min. Plan one real activity. Keep it small: a table after church, a note in a building, or a visit to a senior lunch.\n\n80-90 min. Close. Everyone names their first step. Point out the take-home idea, and thank them.\n\nAdapt: Talks may be given in any language, or as a poster, a short skit or a voice message.\n\nSafety: Outreach is done in pairs, in public places and in daylight. Do not collect health information. Ask the site or building before you put up a sign."
     }
   ],
   "assets": [
@@ -793,12 +839,50 @@
       "key": "m6-l1-worksheet",
       "title": "My two-minute talk",
       "kind": "activity"
+    },
+    {
+      "key": "m1-l1-staff-kit",
+      "title": "Session 1 kit: people and task cards",
+      "kind": "guide"
+    },
+    {
+      "key": "m2-l1-staff-kit",
+      "title": "Session 2 kit: color sheets and \"What would you do?\" cards",
+      "kind": "guide"
+    },
+    {
+      "key": "m3-l1-staff-kit",
+      "title": "Session 3 kit: map key and facts practice",
+      "kind": "guide"
+    },
+    {
+      "key": "m4-l1-staff-kit",
+      "title": "Session 4 kit: safety list and \"What if?\" cards",
+      "kind": "guide"
+    },
+    {
+      "key": "m5-l1-staff-kit",
+      "title": "Session 5 kit: chart answers and sensor questions",
+      "kind": "guide"
+    },
+    {
+      "key": "m6-l1-staff-kit",
+      "title": "Session 6 kit: two talks and hard questions",
+      "kind": "guide"
     }
   ],
   "courses": [
     {
       "key": "air-health-ambassadors",
       "title": "Community Air Health Ambassadors",
+      "language": "en",
+      "details": {
+        "description": "Learn how air affects health, how to read today's air quality, and how to get ready for smoky days. Then practice sharing it with your neighbors in plain words. This class does not make you a health worker or an inspector.",
+        "audience": "Residents, community volunteers and people interested in neighborhood environmental health",
+        "prerequisites": "Nothing. A phone that can open a web page helps, but you do not need one.",
+        "minutes": 540,
+        "aiAssisted": true
+      },
       "moduleKeys": [
         "m1-air-and-health",
         "m2-reading-the-index",
@@ -811,6 +895,7 @@
         {
           "key": "onsite",
           "mode": "onsite",
+          "minutes": 540,
           "sessions": [
             {
               "key": "s1",
@@ -861,7 +946,13 @@
             "m5-l1-reading",
             "m5-l1-worksheet",
             "m6-l1-reading",
-            "m6-l1-worksheet"
+            "m6-l1-worksheet",
+            "m1-l1-staff-kit",
+            "m2-l1-staff-kit",
+            "m3-l1-staff-kit",
+            "m4-l1-staff-kit",
+            "m5-l1-staff-kit",
+            "m6-l1-staff-kit"
           ],
           "optionalAssetKeys": []
         }

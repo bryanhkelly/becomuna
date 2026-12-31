@@ -45,6 +45,7 @@
         "Name one thing AI does well and one thing it does badly"
       ],
       "assetKeys": ["m1-l1-reading", "m1-l1-worksheet"],
+      "staffAssetKeys": ["m1-l1-staff-kit"],
       "activities": [
         {
           "key": "read",
@@ -68,7 +69,7 @@
           "instructions": "What could AI make easier for you? What worries you about it?"
         }
       ],
-      "teacherGuide": "90 minutes.\n\nMaterials: printed handouts, sort cards, a projector if there is one, one facilitator account on any free AI chat tool, printed screenshots or copied answers in case the internet fails.\n\n0-10 min. Welcome. Ask for a show of hands: never used it, tried it, use it often. Mix these groups at the tables. Say that no one needs an account or a smartphone for this class.\n\n10-25 min. \"Finish my sentence\": read \"Peanut butter and...\" and have everyone answer. Then \"The best day of my life was...\". The first is easy to predict and the second is not. This is close to how a chat tool picks words.\n\n25-45 min. Read together. Pause after each part and ask one person to say it in their own words.\n\n45-65 min. Sort cards at tables: spam filter, map directions, light switch, phone face unlock, paper calendar, song suggestions, calculator, chat tool. Expect debate. A plain calculator follows fixed rules and does not need AI.\n\n65-80 min. Live demonstration. Ask a chat tool to explain how to boil an egg, then ask about a small made-up local event. Look at how sure it sounds both times.\n\n80-90 min. Name one hope and one worry. Post them on the wall for session 6. Do the quick review together, out loud. It is not a test.\n\nAdapt: Seat people so everyone can see the screen, and read all screen text aloud. For more experienced learners, ask them to explain and not to take over the keyboard.\n\nSafety: Use only the facilitator's account and practice content. Remind people not to share private details, even as a joke.",
+      "teacherGuide": "90 minutes.\n\nMaterials: printed handouts, sort cards, a projector if there is one, one facilitator account on any free AI chat tool, printed screenshots or copied answers in case the internet fails.\n\nPrint first: the staff file \"Session 1 kit: sort cards and sample answers\". It has sort cards, sentence starters, printed answers for when the internet fails, and notes on the sort. Learners cannot open it.\n\n0-10 min. Welcome. Ask for a show of hands: never used it, tried it, use it often. Mix these groups at the tables. Say that no one needs an account or a smartphone for this class.\n\n10-25 min. \"Finish my sentence\": read \"Peanut butter and...\" and have everyone answer. Then \"The best day of my life was...\". The first is easy to predict and the second is not. This is close to how a chat tool picks words.\n\n25-45 min. Read together. Pause after each part and ask one person to say it in their own words.\n\n45-65 min. Sort cards at tables: spam filter, map directions, light switch, phone face unlock, paper calendar, song suggestions, calculator, chat tool. Expect debate. A plain calculator follows fixed rules and does not need AI.\n\n65-80 min. Live demonstration. Ask a chat tool to explain how to boil an egg, then ask about a small made-up local event. Look at how sure it sounds both times.\n\n80-90 min. Name one hope and one worry. Post them on the wall for session 6. Do the quick review together, out loud. It is not a test.\n\nAdapt: Seat people so everyone can see the screen, and read all screen text aloud. For more experienced learners, ask them to explain and not to take over the keyboard.\n\nSafety: Use only the facilitator's account and practice content. Remind people not to share private details, even as a joke.",
       "assessments": [
         {
           "key": "ai-basics-check",
@@ -98,14 +99,18 @@
                 }
               ],
               "answer": "b",
-              "points": 1
+              "points": 1,
+              "explanation": "A chat tool learned patterns from a huge amount of text. It builds each answer from words that are likely to come next.",
+              "objectives": [1]
             },
             {
               "key": "sure",
               "kind": "true_false",
               "prompt": "If an AI tool sounds sure, the answer must be right.",
               "answer": false,
-              "points": 1
+              "points": 1,
+              "explanation": "The tool can sound just as sure when it is wrong. Sounding sure is not the same as being right.",
+              "objectives": [3]
             },
             {
               "key": "prompt",
@@ -130,7 +135,8 @@
                 }
               ],
               "answer": "c",
-              "points": 1
+              "points": 1,
+              "explanation": "A prompt is what you type or say to ask the tool for something."
             },
             {
               "key": "good",
@@ -156,7 +162,9 @@
                 }
               ],
               "answer": ["c", "d"],
-              "points": 1
+              "points": 1,
+              "explanation": "Drafting and explaining in simpler words are easy for you to check. A tool should not decide your treatment, and it does not know your neighbor.",
+              "objectives": [3]
             },
             {
               "key": "charge",
@@ -181,7 +189,8 @@
                 }
               ],
               "answer": "c",
-              "points": 1
+              "points": 1,
+              "explanation": "The tool does not take responsibility. You check the work, and you decide."
             }
           ]
         }
@@ -196,6 +205,7 @@
         "Remove private details from a prompt"
       ],
       "assetKeys": ["m2-l1-reading", "m2-l1-worksheet"],
+      "staffAssetKeys": ["m2-l1-staff-kit"],
       "activities": [
         {
           "key": "read",
@@ -226,7 +236,7 @@
           "instructions": "Pick a small everyday job. Write a request with a task, details and a format. If you have an AI tool, try it and ask for one change. If not, bring your request to class."
         }
       ],
-      "teacherGuide": "90 minutes.\n\nMaterials: printed handouts, prompt cards, shared devices if there are any, saved answers printed for people without devices.\n\n0-10 min. Welcome. Who noticed AI this week? Where?\n\n10-20 min. Weak and strong. Show \"Write a letter\". Then show the same request with task, details and format. Compare the answers.\n\n20-35 min. Read together. Label the four parts on the example prompt with colored pens.\n\n35-65 min. Prompt workshop. At each table one person types or writes and the others coach. Start with a weak prompt card, improve it, look at the answer, then ask for one change. Switch roles every 10 minutes. Tables without devices give the prompt to the facilitator to enter.\n\n65-80 min. Privacy pass. Read a prompt full of private details aloud. The class crosses out what does not belong and replaces it with general words, such as \"a family member\" or \"my city\".\n\n80-90 min. Point out the take-home idea. Each person chooses the task they will use.\n\nAdapt: Let people speak their prompt with voice typing, or write in the language they know best. Ask for the answer in large print or short sentences.\n\nSafety: Check prompts for private details before anyone presses Enter."
+      "teacherGuide": "90 minutes.\n\nMaterials: printed handouts, prompt cards, shared devices if there are any, saved answers printed for people without devices.\n\nPrint first: the staff file \"Session 2 kit: prompt cards\". It has weak prompt cards, a weak and strong example with sample answers, and a prompt for the privacy pass. Learners cannot open it.\n\n0-10 min. Welcome. Who noticed AI this week? Where?\n\n10-20 min. Weak and strong. Show \"Write a letter\". Then show the same request with task, details and format. Compare the answers.\n\n20-35 min. Read together. Label the four parts on the example prompt with colored pens.\n\n35-65 min. Prompt workshop. At each table one person types or writes and the others coach. Start with a weak prompt card, improve it, look at the answer, then ask for one change. Switch roles every 10 minutes. Tables without devices give the prompt to the facilitator to enter.\n\n65-80 min. Privacy pass. Read a prompt full of private details aloud. The class crosses out what does not belong and replaces it with general words, such as \"a family member\" or \"my city\".\n\n80-90 min. Point out the take-home idea. Each person chooses the task they will use.\n\nAdapt: Let people speak their prompt with voice typing, or write in the language they know best. Ask for the answer in large print or short sentences.\n\nSafety: Check prompts for private details before anyone presses Enter."
     },
     {
       "key": "m3-l1-everyday-tasks",
@@ -237,6 +247,7 @@
         "Edit an AI draft so that it is true and sounds like the learner"
       ],
       "assetKeys": ["m3-l1-reading", "m3-l1-worksheet"],
+      "staffAssetKeys": ["m3-l1-staff-kit"],
       "activities": [
         {
           "key": "read",
@@ -274,7 +285,7 @@
           "instructions": "Take a short draft and make it true, clear and yours. Read it aloud. If you would not say it, change it."
         }
       ],
-      "teacherGuide": "90 minutes.\n\nMaterials: printed handouts, station cards, printed AI drafts with planted mistakes, shared devices if there are any.\n\n0-10 min. Welcome. Two people share a weak and strong prompt.\n\n10-20 min. Read \"Good jobs for AI\" and the stop light together.\n\n20-55 min. Stations, about 11 minutes each: (1) Home: turn a list of foods into three dinners and a shopping list. (2) Work: turn rough notes into a job-application paragraph without adding any skill the person does not have. (3) Learning: ask for a simple explanation and three practice questions. Print a sample answer for each station.\n\n55-75 min. Edit the draft. Give out the printed draft for a church picnic. It has a wrong day, a made-up quote and a stiff tone. Pairs fix it and mark each change as \"true\", \"clear\" or \"sounds like me\".\n\n75-85 min. Stop light. Call out tasks. People hold up green, yellow or red. Ask why.\n\n85-90 min. Point out the take-home idea.\n\nAdapt: People may stay at one station the whole time. Offer the job station to people looking for work and the learning station to parents and grandparents.\n\nSafety: A resume must be true. Do not let a tool add jobs, dates or licenses. Tell people to check their employer's rules before using AI with work information."
+      "teacherGuide": "90 minutes.\n\nMaterials: printed handouts, station cards, printed AI drafts with planted mistakes, shared devices if there are any.\n\nPrint first: the staff file \"Session 3 kit: stations and drafts\". It has station cards, a sample answer for each station, the picnic draft to fix, stop-light tasks, and answers. Learners cannot open it.\n\n0-10 min. Welcome. Two people share a weak and strong prompt.\n\n10-20 min. Read \"Good jobs for AI\" and the stop light together.\n\n20-55 min. Stations, about 11 minutes each: (1) Home: turn a list of foods into three dinners and a shopping list. (2) Work: turn rough notes into a job-application paragraph without adding any skill the person does not have. (3) Learning: ask for a simple explanation and three practice questions. Print a sample answer for each station.\n\n55-75 min. Edit the draft. Give out the printed draft for a church picnic. It has a wrong day, a made-up quote and a stiff tone. Pairs fix it and mark each change as \"true\", \"clear\" or \"sounds like me\".\n\n75-85 min. Stop light. Call out tasks. People hold up green, yellow or red. Ask why.\n\n85-90 min. Point out the take-home idea.\n\nAdapt: People may stay at one station the whole time. Offer the job station to people looking for work and the learning station to parents and grandparents.\n\nSafety: A resume must be true. Do not let a tool add jobs, dates or licenses. Tell people to check their employer's rules before using AI with work information."
     },
     {
       "key": "m4-l1-checking-answers",
@@ -285,6 +296,7 @@
         "Decide when to stop and ask a person"
       ],
       "assetKeys": ["m4-l1-reading", "m4-l1-worksheet"],
+      "staffAssetKeys": ["m4-l1-staff-kit"],
       "activities": [
         {
           "key": "read",
@@ -308,7 +320,7 @@
           "instructions": "A friend sends a shocking video. What could you say that is kind and still slows things down?"
         }
       ],
-      "teacherGuide": "90 minutes.\n\nMaterials: printed handouts, three answer cards with a mix of true and false claims that you checked yourself before class, devices or printed web pages for checking.\n\n0-10 min. Welcome. Ask: \"Has a phone, a map or a person ever sounded sure and been wrong?\"\n\n10-25 min. Read together. Say \"made-up answer\" rather than any technical word.\n\n25-55 min. Fact detectives. Each table gets an answer card, picks the three claims that matter most, and checks each with a source that is not the AI. Tables report: right, wrong or could not tell.\n\n55-70 min. Pictures, voices and video. Show the five questions. Explain that strange hands or odd letters were once good clues, but newer tools make fewer of these mistakes. Where it came from matters more than how it looks.\n\n70-85 min. Who would you ask? Match each question to a person or an official source: a benefit letter, a pill, a permit, a school rule, a news story.\n\n85-90 min. Do the quick review together, out loud. It is not a test.\n\nAdapt: For people without devices, print the official page that answers each claim.\n\nSafety: Do not use real political stories about people in the room or local rumors as examples. Use harmless ones.",
+      "teacherGuide": "90 minutes.\n\nMaterials: printed handouts, three answer cards with a mix of true and false claims that you checked yourself before class, devices or printed web pages for checking.\n\nPrint first: the staff file \"Session 4 kit: fact detective cards\". It has three answer cards with true and false claims, matching cards for \"Who would you ask?\", and answers. Learners cannot open it.\n\n0-10 min. Welcome. Ask: \"Has a phone, a map or a person ever sounded sure and been wrong?\"\n\n10-25 min. Read together. Say \"made-up answer\" rather than any technical word.\n\n25-55 min. Fact detectives. Each table gets an answer card, picks the three claims that matter most, and checks each with a source that is not the AI. Tables report: right, wrong or could not tell.\n\n55-70 min. Pictures, voices and video. Show the five questions. Explain that strange hands or odd letters were once good clues, but newer tools make fewer of these mistakes. Where it came from matters more than how it looks.\n\n70-85 min. Who would you ask? Match each question to a person or an official source: a benefit letter, a pill, a permit, a school rule, a news story.\n\n85-90 min. Do the quick review together, out loud. It is not a test.\n\nAdapt: For people without devices, print the official page that answers each claim.\n\nSafety: Do not use real political stories about people in the room or local rumors as examples. Use harmless ones.",
       "assessments": [
         {
           "key": "checking-check",
@@ -338,7 +350,9 @@
                 }
               ],
               "answer": "b",
-              "points": 1
+              "points": 1,
+              "explanation": "The city's own website is a source that is not the AI. Asking the same tool again does not check anything.",
+              "objectives": [1]
             },
             {
               "key": "signs",
@@ -364,14 +378,17 @@
                 }
               ],
               "answer": ["a", "b", "c"],
-              "points": 1
+              "points": 1,
+              "explanation": "Numbers with no source, quotes you cannot find and risky money advice are all signs to stop and check. A short answer can be right or wrong.",
+              "objectives": [2]
             },
             {
               "key": "eye",
               "kind": "true_false",
               "prompt": "You can always spot an AI-made video by looking closely.",
               "answer": false,
-              "points": 1
+              "points": 1,
+              "explanation": "Newer tools make very real-looking video. Ask where it came from and whether trusted sources show it too."
             },
             {
               "key": "unsure",
@@ -396,7 +413,9 @@
                 }
               ],
               "answer": "d",
-              "points": 1
+              "points": 1,
+              "explanation": "If you cannot tell, leave it out. Sharing it can spread something false.",
+              "objectives": [1, 3]
             },
             {
               "key": "pill",
@@ -421,7 +440,9 @@
                 }
               ],
               "answer": "d",
-              "points": 1
+              "points": 1,
+              "explanation": "Medicine questions can cause real harm. A pharmacist or doctor can look at everything you take.",
+              "objectives": [3]
             }
           ]
         }
@@ -436,6 +457,7 @@
         "Set up a family safety word or a callback plan"
       ],
       "assetKeys": ["m5-l1-reading", "m5-l1-worksheet"],
+      "staffAssetKeys": ["m5-l1-staff-kit"],
       "activities": [
         {
           "key": "read",
@@ -467,7 +489,7 @@
           "link": "https://consumer.ftc.gov/articles/scammers-use-fake-emergencies-steal-your-money"
         }
       ],
-      "teacherGuide": "90 minutes.\n\nMaterials: printed handouts, message cards, a phone for a pretend call, sticky notes.\n\n0-10 min. Welcome. Say: \"Smart people get scammed. Nobody here will be laughed at.\"\n\n10-25 min. Read \"Keep it private\" together. Play \"Share or not?\" with ten examples on cards.\n\n25-45 min. Read \"Voices and messages can be faked\". Act out a pretend emergency call: a \"grandchild\" in trouble needs gift cards at once. The class calls out each trick: fear, hurry, secrecy and an odd way to pay.\n\n45-65 min. Message cards at tables. Decide: real, scam or cannot tell? For each, say what you would do. The answer to \"cannot tell\" is always to contact the person or company in a way you already know.\n\n65-80 min. Make the family plan. Choose a safety word and write two trusted numbers. Do not share the word with the class.\n\n80-90 min. If it already happened: practice the first three steps. Do the quick review together, out loud. It is not a test.\n\nAdapt: Offer the plan as a wallet card in large print. Invite people to translate the key sentence for a relative.\n\nSafety: Someone may realize during class that they are being scammed. Help them in private to stop paying and call their bank. Do not take their account details yourself.",
+      "teacherGuide": "90 minutes.\n\nMaterials: printed handouts, message cards, a phone for a pretend call, sticky notes.\n\nPrint first: the staff file \"Session 5 kit: scam and privacy cards\". It has \"Share or not?\" cards, message cards, a pretend call to act out, a wallet card, and answers. Learners cannot open it.\n\n0-10 min. Welcome. Say: \"Smart people get scammed. Nobody here will be laughed at.\"\n\n10-25 min. Read \"Keep it private\" together. Play \"Share or not?\" with ten examples on cards.\n\n25-45 min. Read \"Voices and messages can be faked\". Act out a pretend emergency call: a \"grandchild\" in trouble needs gift cards at once. The class calls out each trick: fear, hurry, secrecy and an odd way to pay.\n\n45-65 min. Message cards at tables. Decide: real, scam or cannot tell? For each, say what you would do. The answer to \"cannot tell\" is always to contact the person or company in a way you already know.\n\n65-80 min. Make the family plan. Choose a safety word and write two trusted numbers. Do not share the word with the class.\n\n80-90 min. If it already happened: practice the first three steps. Do the quick review together, out loud. It is not a test.\n\nAdapt: Offer the plan as a wallet card in large print. Invite people to translate the key sentence for a relative.\n\nSafety: Someone may realize during class that they are being scammed. Help them in private to stop paying and call their bank. Do not take their account details yourself.",
       "assessments": [
         {
           "key": "privacy-check",
@@ -498,7 +520,9 @@
                 }
               ],
               "answer": ["a", "b", "d"],
-              "points": 1
+              "points": 1,
+              "explanation": "Passwords, health records and account numbers can be used to harm you or someone else, and what you type may be stored. A cooking question is fine.",
+              "objectives": [1]
             },
             {
               "key": "voice",
@@ -523,7 +547,9 @@
                 }
               ],
               "answer": "b",
-              "points": 1
+              "points": 1,
+              "explanation": "A voice can be copied from a short clip. Call your grandson at the number you already have.",
+              "objectives": [2]
             },
             {
               "key": "signs",
@@ -545,14 +571,17 @@
                 }
               ],
               "answer": ["b", "c"],
-              "points": 1
+              "points": 1,
+              "explanation": "Hurry and an odd way to pay, such as gift cards, are signs of a scam. Being told to call an office's main number is not.",
+              "objectives": [2]
             },
             {
               "key": "spelling",
               "kind": "true_false",
               "prompt": "A message with perfect spelling cannot be a scam.",
               "answer": false,
-              "points": 1
+              "points": 1,
+              "explanation": "AI helps scammers write clean messages, so good spelling proves nothing."
             },
             {
               "key": "code",
@@ -577,7 +606,9 @@
                 }
               ],
               "answer": "b",
-              "points": 1
+              "points": 1,
+              "explanation": "The code can let someone into your account. A real bank will not call you and ask for it. Hang up and call the number on your card.",
+              "objectives": [2]
             }
           ]
         }
@@ -592,6 +623,7 @@
         "Explain the project to others in two minutes"
       ],
       "assetKeys": ["m6-l1-reading", "m6-l1-worksheet"],
+      "staffAssetKeys": ["m6-l1-staff-kit"],
       "activities": [
         {
           "key": "read",
@@ -622,7 +654,7 @@
           "instructions": "Use your project for real this week, or give it to the person you made it for. Notice what you would do differently next time."
         }
       ],
-      "teacherGuide": "90 minutes.\n\nMaterials: printed handouts, shared devices, printed sample answers, the hopes and worries from session 1, certificates of participation only if SHCU has approved them.\n\n0-10 min. Welcome. Look at the hopes and worries from session 1. What has changed?\n\n10-20 min. Read the project steps. Show one finished example, with its mistakes and fixes.\n\n20-55 min. Project time. Walk around and ask three questions: What is the job? What did you check? What did you change? People without devices plan on paper and give you prompts to enter.\n\n55-80 min. Share in groups of four, about six minutes each: two minutes to show and time for one question and one kind comment.\n\n80-90 min. Close. Each person writes one rule they will keep. Point out the take-home idea, and thank everyone.\n\nAdapt: Pairs may share a project. A project done fully on paper is complete if it shows a prompt, a check plan and an edited draft.\n\nSafety: Check for private details before anything is shown on the big screen. Projects should not give medical, legal or tax advice."
+      "teacherGuide": "90 minutes.\n\nMaterials: printed handouts, shared devices, printed sample answers, the hopes and worries from session 1, certificates of participation only if SHCU has approved them.\n\nPrint first: the staff file \"Session 6 kit: a finished example\". It has a finished sample project with its mistakes and fixes, coaching questions, and cards for sharing. Learners cannot open it.\n\n0-10 min. Welcome. Look at the hopes and worries from session 1. What has changed?\n\n10-20 min. Read the project steps. Show one finished example, with its mistakes and fixes.\n\n20-55 min. Project time. Walk around and ask three questions: What is the job? What did you check? What did you change? People without devices plan on paper and give you prompts to enter.\n\n55-80 min. Share in groups of four, about six minutes each: two minutes to show and time for one question and one kind comment.\n\n80-90 min. Close. Each person writes one rule they will keep. Point out the take-home idea, and thank everyone.\n\nAdapt: Pairs may share a project. A project done fully on paper is complete if it shows a prompt, a check plan and an edited draft.\n\nSafety: Check for private details before anything is shown on the big screen. Projects should not give medical, legal or tax advice."
     }
   ],
   "assets": [
@@ -685,12 +717,50 @@
       "key": "m6-l1-worksheet",
       "title": "Project page",
       "kind": "activity"
+    },
+    {
+      "key": "m1-l1-staff-kit",
+      "title": "Session 1 kit: sort cards and sample answers",
+      "kind": "guide"
+    },
+    {
+      "key": "m2-l1-staff-kit",
+      "title": "Session 2 kit: prompt cards",
+      "kind": "guide"
+    },
+    {
+      "key": "m3-l1-staff-kit",
+      "title": "Session 3 kit: stations and drafts",
+      "kind": "guide"
+    },
+    {
+      "key": "m4-l1-staff-kit",
+      "title": "Session 4 kit: fact detective cards",
+      "kind": "guide"
+    },
+    {
+      "key": "m5-l1-staff-kit",
+      "title": "Session 5 kit: scam and privacy cards",
+      "kind": "guide"
+    },
+    {
+      "key": "m6-l1-staff-kit",
+      "title": "Session 6 kit: a finished example",
+      "kind": "guide"
     }
   ],
   "courses": [
     {
       "key": "ai-everyday",
       "title": "AI for Everyday Life",
+      "language": "en",
+      "details": {
+        "description": "A friendly start with artificial intelligence (AI) for everyday life. Learn what AI chat tools do, how to ask them for help, how to check what they say, and how to keep your information safe from scams. You finish with one small project of your own.",
+        "audience": "Adults, working people, older adults and anyone curious about AI, whatever their comfort with technology",
+        "prerequisites": "Nothing. You do not need an account, a computer or a smartphone.",
+        "minutes": 540,
+        "aiAssisted": true
+      },
       "moduleKeys": [
         "m1-what-ai-is",
         "m2-asking-good-questions",
@@ -703,6 +773,7 @@
         {
           "key": "onsite",
           "mode": "onsite",
+          "minutes": 540,
           "sessions": [
             {
               "key": "s1",
@@ -753,7 +824,13 @@
             "m5-l1-reading",
             "m5-l1-worksheet",
             "m6-l1-reading",
-            "m6-l1-worksheet"
+            "m6-l1-worksheet",
+            "m1-l1-staff-kit",
+            "m2-l1-staff-kit",
+            "m3-l1-staff-kit",
+            "m4-l1-staff-kit",
+            "m5-l1-staff-kit",
+            "m6-l1-staff-kit"
           ],
           "optionalAssetKeys": []
         }

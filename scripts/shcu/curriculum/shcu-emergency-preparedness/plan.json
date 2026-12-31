@@ -45,6 +45,7 @@
         "Sign up, or know how to sign up, for local emergency alerts"
       ],
       "assetKeys": ["m1-l1-reading", "m1-l1-worksheet"],
+      "staffAssetKeys": ["m1-l1-staff-kit"],
       "activities": [
         {
           "key": "read",
@@ -76,7 +77,7 @@
           "link": "https://www.hayward-ca.gov/fire-department/disaster-preparedness/mass-notification-system"
         }
       ],
-      "teacherGuide": "120 minutes.\n\nMaterials: printed handouts, sturdy tables, sticky notes, phones, a wall map of the neighborhood.\n\n0-15 min. Welcome. Say what this class is: neighbors learning simple steps and then sharing them. It is not rescue training. Each person says who they would like to teach.\n\n15-30 min. Sticky notes: \"What emergency have you lived through, and what helped?\" Let people pass.\n\n30-50 min. Read together. Put the hazards in order: which is most likely, and which would change daily life the most?\n\n50-70 min. Practice Drop, Cover and Hold On. Show it seated and with a walker or wheelchair. Do it twice, the second time as a surprise.\n\n70-80 min. Break.\n\n80-100 min. Alerts. Look up AC Alert together and help people sign up on their own phones. Look up the evacuation zone for the class site. Check both web pages before class, because the tools have changed names over the years.\n\n100-115 min. Teach it back. Pairs take turns teaching Drop, Cover and Hold On in one minute.\n\n115-120 min. Do the quick review together, out loud. It is not a test.\n\nAdapt: People who cannot get down on the floor practice the seated version. Nobody has to explain why.\n\nSafety: Clear the floor first. Warn people before the surprise drill, since loud or sudden drills upset some people. Let anyone who has been through a disaster step out.",
+      "teacherGuide": "120 minutes.\n\nMaterials: printed handouts, sturdy tables, sticky notes, phones, a wall map of the neighborhood.\n\nPrint first: the staff file \"Session 1 kit: hazard cards and drill script\". It has hazard cards to put in order, a script for the drill, a check of the alert pages, and notes. Learners cannot open it.\n\n0-15 min. Welcome. Say what this class is: neighbors learning simple steps and then sharing them. It is not rescue training. Each person says who they would like to teach.\n\n15-30 min. Sticky notes: \"What emergency have you lived through, and what helped?\" Let people pass.\n\n30-50 min. Read together. Put the hazards in order: which is most likely, and which would change daily life the most?\n\n50-70 min. Practice Drop, Cover and Hold On. Show it seated and with a walker or wheelchair. Do it twice, the second time as a surprise.\n\n70-80 min. Break.\n\n80-100 min. Alerts. Look up AC Alert together and help people sign up on their own phones. Look up the evacuation zone for the class site. Check both web pages before class, because the tools have changed names over the years.\n\n100-115 min. Teach it back. Pairs take turns teaching Drop, Cover and Hold On in one minute.\n\n115-120 min. Do the quick review together, out loud. It is not a test.\n\nAdapt: People who cannot get down on the floor practice the seated version. Nobody has to explain why.\n\nSafety: Clear the floor first. Warn people before the surprise drill, since loud or sudden drills upset some people. Let anyone who has been through a disaster step out.",
       "assessments": [
         {
           "key": "hazards-check",
@@ -106,7 +107,9 @@
                 }
               ],
               "answer": "c",
-              "points": 1
+              "points": 1,
+              "explanation": "Falling and flying things hurt people most. Drop, cover and hold on protects your head and neck.",
+              "objectives": [2]
             },
             {
               "key": "bed",
@@ -131,14 +134,18 @@
                 }
               ],
               "answer": "d",
-              "points": 1
+              "points": 1,
+              "explanation": "There may be broken glass on the floor. Stay in bed, turn face down and cover your head and neck.",
+              "objectives": [2]
             },
             {
               "key": "signup",
               "kind": "true_false",
               "prompt": "You need to sign up to get text messages from AC Alert.",
               "answer": true,
-              "points": 1
+              "points": 1,
+              "explanation": "AC Alert reaches people who sign up. Wireless Emergency Alerts come to most phones without signing up.",
+              "objectives": [3]
             },
             {
               "key": "rumor",
@@ -163,7 +170,8 @@
                 }
               ],
               "answer": "c",
-              "points": 1
+              "points": 1,
+              "explanation": "Rumors move fast in an emergency. Check with an official source before you share."
             }
           ]
         }
@@ -178,6 +186,7 @@
         "Show a neighbor how to start a kit with little or no money"
       ],
       "assetKeys": ["m2-l1-reading", "m2-l1-worksheet"],
+      "staffAssetKeys": ["m2-l1-staff-kit"],
       "activities": [
         {
           "key": "read",
@@ -216,7 +225,7 @@
           "instructions": "Sit down with the people you live with for ten minutes. Agree on one contact person and two meeting places. Put the numbers on paper."
         }
       ],
-      "teacherGuide": "120 minutes.\n\nMaterials: printed handouts, a sample kit in a backpack, one-gallon water jug, store flyers, blank wallet cards.\n\n0-10 min. Welcome. Who found their safe spots at home? Who signed up for alerts?\n\n10-30 min. Read \"Make a plan\" together. Act out a problem: it is 2 p.m. on a Tuesday, phones do not work, and the family is in four places. What now?\n\n30-55 min. Write the plan and the wallet card.\n\n55-65 min. Break.\n\n65-90 min. Kit on a budget. Unpack the sample kit. Tables sort items into \"have it\", \"free\" and \"buy later\". Do the water math together: 3 people times 1 gallon times 3 days is 9 gallons.\n\n90-110 min. One size does not fit all. Give each table a household: a baby, a man who uses oxygen, a person who speaks little English, someone living in a car, a family with a dog. What would you add?\n\n110-120 min. Teach it back: explain one kit idea to a partner in one minute. Point out the take-home idea.\n\nAdapt: People with very little space can keep a \"go bag\" and share water storage with a neighbor.\n\nSafety: Do not ask anyone to share their medicines, immigration status or money worries. Do not shame anyone for not having supplies."
+      "teacherGuide": "120 minutes.\n\nMaterials: printed handouts, a sample kit in a backpack, one-gallon water jug, store flyers, blank wallet cards.\n\nPrint first: the staff file \"Session 2 kit: kit items and households\". It has cards for the kit sort, household cards, a problem to act out, wallet cards, and ideas. Learners cannot open it.\n\n0-10 min. Welcome. Who found their safe spots at home? Who signed up for alerts?\n\n10-30 min. Read \"Make a plan\" together. Act out a problem: it is 2 p.m. on a Tuesday, phones do not work, and the family is in four places. What now?\n\n30-55 min. Write the plan and the wallet card.\n\n55-65 min. Break.\n\n65-90 min. Kit on a budget. Unpack the sample kit. Tables sort items into \"have it\", \"free\" and \"buy later\". Do the water math together: 3 people times 1 gallon times 3 days is 9 gallons.\n\n90-110 min. One size does not fit all. Give each table a household: a baby, a man who uses oxygen, a person who speaks little English, someone living in a car, a family with a dog. What would you add?\n\n110-120 min. Teach it back: explain one kit idea to a partner in one minute. Point out the take-home idea.\n\nAdapt: People with very little space can keep a \"go bag\" and share water storage with a neighbor.\n\nSafety: Do not ask anyone to share their medicines, immigration status or money worries. Do not shame anyone for not having supplies."
     },
     {
       "key": "m3-l1-fire-and-utilities",
@@ -227,6 +236,7 @@
         "Find the gas, water and electric shutoffs without turning them off"
       ],
       "assetKeys": ["m3-l1-reading", "m3-l1-worksheet"],
+      "staffAssetKeys": ["m3-l1-staff-kit"],
       "activities": [
         {
           "key": "read",
@@ -258,7 +268,7 @@
           "link": "https://www.ready.gov/home-fires"
         }
       ],
-      "teacherGuide": "120 minutes.\n\nMaterials: printed handouts, plain paper, a smoke alarm to test, pictures of gas, water and electric shutoffs. Invite the Hayward Fire Department if it is able to come. Any live practice with a fire extinguisher needs a qualified instructor.\n\n0-10 min. Welcome. Who talked about their plan? What was hard?\n\n10-30 min. Read \"Get out alive\" together. Test the smoke alarm so everyone knows the sound.\n\n30-55 min. Draw the home escape plan. Mark two ways out of each room and a meeting place outside.\n\n55-65 min. Break.\n\n65-80 min. Extinguisher talk only. Say the four steps aloud with hand motions: pull, aim, squeeze, sweep. Then say the rule again: if in doubt, get out.\n\n80-105 min. Utilities. Match pictures to gas, water and electricity. Go through \"only if\" for gas. If the site agrees, walk outside to look at the shutoffs, without touching them.\n\n105-115 min. Teach it back: \"How to test a smoke alarm\" or \"When to turn off gas\" in one minute.\n\n115-120 min. Do the quick review together, out loud. It is not a test.\n\nAdapt: Renters may not reach the shutoffs. Help them write a question for the landlord. Tell people there are alarms with flashing lights or a shaking pad for those who cannot hear.\n\nSafety: Do not light anything. Do not turn any gas valve in practice.",
+      "teacherGuide": "120 minutes.\n\nMaterials: printed handouts, plain paper, a smoke alarm to test, pictures of gas, water and electric shutoffs. Invite the Hayward Fire Department if it is able to come. Any live practice with a fire extinguisher needs a qualified instructor.\n\nPrint first: the staff file \"Session 3 kit: fire and shutoff cards\". It has \"What do you do?\" cards, extinguisher steps, gas shutoff cards, a letter to a landlord, and answers. Learners cannot open it.\n\n0-10 min. Welcome. Who talked about their plan? What was hard?\n\n10-30 min. Read \"Get out alive\" together. Test the smoke alarm so everyone knows the sound.\n\n30-55 min. Draw the home escape plan. Mark two ways out of each room and a meeting place outside.\n\n55-65 min. Break.\n\n65-80 min. Extinguisher talk only. Say the four steps aloud with hand motions: pull, aim, squeeze, sweep. Then say the rule again: if in doubt, get out.\n\n80-105 min. Utilities. Match pictures to gas, water and electricity. Go through \"only if\" for gas. If the site agrees, walk outside to look at the shutoffs, without touching them.\n\n105-115 min. Teach it back: \"How to test a smoke alarm\" or \"When to turn off gas\" in one minute.\n\n115-120 min. Do the quick review together, out loud. It is not a test.\n\nAdapt: Renters may not reach the shutoffs. Help them write a question for the landlord. Tell people there are alarms with flashing lights or a shaking pad for those who cannot hear.\n\nSafety: Do not light anything. Do not turn any gas valve in practice.",
       "assessments": [
         {
           "key": "fire-check",
@@ -288,14 +298,18 @@
                 }
               ],
               "answer": "d",
-              "points": 1
+              "points": 1,
+              "explanation": "A hot door can mean fire on the other side. Keep it closed and use your other way out.",
+              "objectives": [2]
             },
             {
               "key": "back",
               "kind": "true_false",
               "prompt": "It is safe to go back inside for a phone if you are quick.",
               "answer": false,
-              "points": 1
+              "points": 1,
+              "explanation": "Smoke and fire can trap you in moments. Stay out, and tell 911 if someone is still inside.",
+              "objectives": [2]
             },
             {
               "key": "gas-when",
@@ -320,7 +334,9 @@
                 }
               ],
               "answer": "c",
-              "points": 1
+              "points": 1,
+              "explanation": "Turn off the gas only if there are signs of a leak and you can reach the valve safely. Getting it back on can take days.",
+              "objectives": [3]
             },
             {
               "key": "gas-on",
@@ -345,7 +361,8 @@
                 }
               ],
               "answer": "c",
-              "points": 1
+              "points": 1,
+              "explanation": "Turning gas back on the wrong way can start a fire. PG&E or another trained person must do it."
             }
           ]
         }
@@ -360,6 +377,7 @@
         "Make a neighbor check-in list with permission"
       ],
       "assetKeys": ["m4-l1-reading", "m4-l1-worksheet"],
+      "staffAssetKeys": ["m4-l1-staff-kit"],
       "activities": [
         {
           "key": "read",
@@ -390,7 +408,7 @@
           "instructions": "Name one thing you could do for your block that does not need strong muscles."
         }
       ],
-      "teacherGuide": "120 minutes.\n\nMaterials: printed handouts, story cards, blank neighbor check-in cards, a list of local help lines checked by the site.\n\n0-10 min. Welcome. Ask who tested an alarm or drew a plan.\n\n10-30 min. Read together. Practice \"Stop, look, listen, then decide\" on three pictures or stories.\n\n30-55 min. Story cards in small groups: an older neighbor alone with no power, a parent looking for a child, a person with a bleeding hand, a damaged building with someone calling from inside. For each: Is it safe? Who do we call? What can we do from here?\n\n55-65 min. Break.\n\n65-85 min. Calm words. In pairs, practice listening for two minutes without fixing anything. Then try the helpful sentences.\n\n85-105 min. Neighbor list. Plan how to ask permission and what not to write down.\n\n105-115 min. Teach it back: \"Three things to check before you help\".\n\n115-120 min. Do the quick review together, out loud. It is not a test.\n\nAdapt: Include helpers who cannot lift or walk far. They can call, translate, watch children or keep the list.\n\nSafety: Do not teach rescue, lifting debris or medical care. Point people who want that to the Hayward Fire Department's CERT classes and to a certified first aid or CPR class. Have a quiet space for anyone who is upset.",
+      "teacherGuide": "120 minutes.\n\nMaterials: printed handouts, story cards, blank neighbor check-in cards, a list of local help lines checked by the site.\n\nPrint first: the staff file \"Session 4 kit: story cards\". It has story cards for \"Stop, look, listen, then decide\", listening practice, check-in cards, and answers. Learners cannot open it.\n\n0-10 min. Welcome. Ask who tested an alarm or drew a plan.\n\n10-30 min. Read together. Practice \"Stop, look, listen, then decide\" on three pictures or stories.\n\n30-55 min. Story cards in small groups: an older neighbor alone with no power, a parent looking for a child, a person with a bleeding hand, a damaged building with someone calling from inside. For each: Is it safe? Who do we call? What can we do from here?\n\n55-65 min. Break.\n\n65-85 min. Calm words. In pairs, practice listening for two minutes without fixing anything. Then try the helpful sentences.\n\n85-105 min. Neighbor list. Plan how to ask permission and what not to write down.\n\n105-115 min. Teach it back: \"Three things to check before you help\".\n\n115-120 min. Do the quick review together, out loud. It is not a test.\n\nAdapt: Include helpers who cannot lift or walk far. They can call, translate, watch children or keep the list.\n\nSafety: Do not teach rescue, lifting debris or medical care. Point people who want that to the Hayward Fire Department's CERT classes and to a certified first aid or CPR class. Have a quiet space for anyone who is upset.",
       "assessments": [
         {
           "key": "helping-check",
@@ -420,7 +438,9 @@
                 }
               ],
               "answer": "a",
-              "points": 1
+              "points": 1,
+              "explanation": "If you get hurt, there is one more person who needs help.",
+              "objectives": [1]
             },
             {
               "key": "building",
@@ -445,7 +465,9 @@
                 }
               ],
               "answer": "a",
-              "points": 1
+              "points": 1,
+              "explanation": "A damaged building can fall. Stay out, and tell 911 where the voice is.",
+              "objectives": [1]
             },
             {
               "key": "tell",
@@ -471,14 +493,17 @@
                 }
               ],
               "answer": ["a", "b", "d"],
-              "points": 1
+              "points": 1,
+              "explanation": "Where you are, what happened and what dangers you can see help 911 send the right people."
             },
             {
               "key": "list",
               "kind": "true_false",
               "prompt": "You should ask a neighbor before you put them on a check-in list.",
               "answer": true,
-              "points": 1
+              "points": 1,
+              "explanation": "Some people do not want to be on a list. Ask first, and keep the list private.",
+              "objectives": [3]
             }
           ]
         }
@@ -493,6 +518,7 @@
         "Make a lesson welcoming for people who differ in language, age and ability"
       ],
       "assetKeys": ["m5-l1-reading", "m5-l1-worksheet"],
+      "staffAssetKeys": ["m5-l1-staff-kit"],
       "activities": [
         {
           "key": "read",
@@ -523,7 +549,7 @@
           "instructions": "Teach your lesson to one person at home, or to a mirror. Time it. Cut anything that does not help the one main point."
         }
       ],
-      "teacherGuide": "120 minutes.\n\nMaterials: printed handouts, topic cards, everyday props such as a flashlight, a water jug and shoes, a timer.\n\n0-10 min. Welcome. \"Think of the best teacher you ever had, in school or out. What did they do?\" List the answers. Keep the list up.\n\n10-30 min. Bad lesson, better lesson. Teach a one-minute lesson badly: read from a page, no eye contact, too many facts. Then teach the same topic well. Ask what changed.\n\n30-50 min. Read together. Mark the five steps on the sample lesson.\n\n50-60 min. Break.\n\n60-100 min. Plan in pairs. Each person picks a topic card, such as \"Shoes by the bed\", \"How to text a contact person\", \"Start a kit for free\" or \"Test your smoke alarm\". Go to each pair and ask, \"What is the one thing you want people to do?\"\n\n100-115 min. Try the first minute only, in pairs. Give one \"keep\" and one \"try\".\n\n115-120 min. Point out the take-home idea. Everyone teaches next week, for ten minutes.\n\nAdapt: People may teach in any language, sitting down, with a partner, or with pictures only.\n\nSafety: Topics must come from sessions 1 to 4. Do not plan lessons on rescue, medical care or using a fire extinguisher for real."
+      "teacherGuide": "120 minutes.\n\nMaterials: printed handouts, topic cards, everyday props such as a flashlight, a water jug and shoes, a timer.\n\nPrint first: the staff file \"Session 5 kit: two lessons and topic cards\". It has a bad lesson and a better one to act out, topic cards with one main point each, and coaching questions. Learners cannot open it.\n\n0-10 min. Welcome. \"Think of the best teacher you ever had, in school or out. What did they do?\" List the answers. Keep the list up.\n\n10-30 min. Bad lesson, better lesson. Teach a one-minute lesson badly: read from a page, no eye contact, too many facts. Then teach the same topic well. Ask what changed.\n\n30-50 min. Read together. Mark the five steps on the sample lesson.\n\n50-60 min. Break.\n\n60-100 min. Plan in pairs. Each person picks a topic card, such as \"Shoes by the bed\", \"How to text a contact person\", \"Start a kit for free\" or \"Test your smoke alarm\". Go to each pair and ask, \"What is the one thing you want people to do?\"\n\n100-115 min. Try the first minute only, in pairs. Give one \"keep\" and one \"try\".\n\n115-120 min. Point out the take-home idea. Everyone teaches next week, for ten minutes.\n\nAdapt: People may teach in any language, sitting down, with a partner, or with pictures only.\n\nSafety: Topics must come from sessions 1 to 4. Do not plan lessons on rescue, medical care or using a fire extinguisher for real."
     },
     {
       "key": "m6-l1-practice-teaching",
@@ -534,6 +560,7 @@
         "Set a date to share one lesson in the community"
       ],
       "assetKeys": ["m6-l1-reading", "m6-l1-worksheet"],
+      "staffAssetKeys": ["m6-l1-staff-kit"],
       "activities": [
         {
           "key": "read",
@@ -564,7 +591,7 @@
           "instructions": "Share your lesson with a small group of neighbors, friends or family. Write down one thing that went well."
         }
       ],
-      "teacherGuide": "120 minutes.\n\nMaterials: printed handouts, props people asked for, timers, feedback slips, a sign-up calendar, certificates of participation only if SHCU has approved them.\n\n0-10 min. Welcome. Take one slow breath together. Remind people that mistakes are why we practice.\n\n10-15 min. Read the feedback rules.\n\n15-75 min. Practice teaching in groups of four, 15 minutes each: 10 minutes to teach and 5 for feedback. Sit in and listen for wrong facts. Correct them kindly before the group moves on.\n\n75-85 min. Break.\n\n85-105 min. Plan the real thing. Each person picks a place, a date and a partner, and writes it on the shared calendar.\n\n105-120 min. Close. Each person says one thing they will do in the next two weeks. Do the take-home idea, and thank everyone.\n\nAdapt: For groups of five, use 8 minutes to teach and 4 for feedback. Someone who does not want to teach alone can teach with a partner.\n\nSafety: Before anyone teaches in public, check that they stay within the class topics and do not call themselves certified."
+      "teacherGuide": "120 minutes.\n\nMaterials: printed handouts, props people asked for, timers, feedback slips, a sign-up calendar, certificates of participation only if SHCU has approved them.\n\nPrint first: the staff file \"Session 6 kit: feedback slips and calendar\". It has feedback slips, a time card, facts to listen for, and a shared calendar. Learners cannot open it.\n\n0-10 min. Welcome. Take one slow breath together. Remind people that mistakes are why we practice.\n\n10-15 min. Read the feedback rules.\n\n15-75 min. Practice teaching in groups of four, 15 minutes each: 10 minutes to teach and 5 for feedback. Sit in and listen for wrong facts. Correct them kindly before the group moves on.\n\n75-85 min. Break.\n\n85-105 min. Plan the real thing. Each person picks a place, a date and a partner, and writes it on the shared calendar.\n\n105-120 min. Close. Each person says one thing they will do in the next two weeks. Do the take-home idea, and thank everyone.\n\nAdapt: For groups of five, use 8 minutes to teach and 4 for feedback. Someone who does not want to teach alone can teach with a partner.\n\nSafety: Before anyone teaches in public, check that they stay within the class topics and do not call themselves certified."
     }
   ],
   "assets": [
@@ -627,12 +654,50 @@
       "key": "m6-l1-worksheet",
       "title": "Teach and plan",
       "kind": "activity"
+    },
+    {
+      "key": "m1-l1-staff-kit",
+      "title": "Session 1 kit: hazard cards and drill script",
+      "kind": "guide"
+    },
+    {
+      "key": "m2-l1-staff-kit",
+      "title": "Session 2 kit: kit items and households",
+      "kind": "guide"
+    },
+    {
+      "key": "m3-l1-staff-kit",
+      "title": "Session 3 kit: fire and shutoff cards",
+      "kind": "guide"
+    },
+    {
+      "key": "m4-l1-staff-kit",
+      "title": "Session 4 kit: story cards",
+      "kind": "guide"
+    },
+    {
+      "key": "m5-l1-staff-kit",
+      "title": "Session 5 kit: two lessons and topic cards",
+      "kind": "guide"
+    },
+    {
+      "key": "m6-l1-staff-kit",
+      "title": "Session 6 kit: feedback slips and calendar",
+      "kind": "guide"
     }
   ],
   "courses": [
     {
       "key": "emergency-preparedness",
       "title": "Emergency Preparedness: Train the Trainer",
+      "language": "en",
+      "details": {
+        "description": "Get your own household ready for earthquakes, fires and power outages, then learn to teach one short lesson to your neighbors. This is community information. It is not CERT training and does not certify anyone.",
+        "audience": "Neighborhood volunteers, community leaders and residents who want to help others prepare for emergencies",
+        "prerequisites": "Nothing. Every activity has a seated way to do it.",
+        "minutes": 720,
+        "aiAssisted": true
+      },
       "moduleKeys": [
         "m1-hazards",
         "m2-plans-and-supplies",
@@ -645,6 +710,7 @@
         {
           "key": "onsite",
           "mode": "onsite",
+          "minutes": 720,
           "sessions": [
             {
               "key": "s1",
@@ -695,7 +761,13 @@
             "m5-l1-reading",
             "m5-l1-worksheet",
             "m6-l1-reading",
-            "m6-l1-worksheet"
+            "m6-l1-worksheet",
+            "m1-l1-staff-kit",
+            "m2-l1-staff-kit",
+            "m3-l1-staff-kit",
+            "m4-l1-staff-kit",
+            "m5-l1-staff-kit",
+            "m6-l1-staff-kit"
           ],
           "optionalAssetKeys": []
         }

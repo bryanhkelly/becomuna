@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Session 2 kit: the wall log</title>
+    <style>
+      body {
+        font:
+          1.05rem/1.55 system-ui,
+          sans-serif;
+        max-width: 42rem;
+        margin: 0 auto;
+        padding: 1rem;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+      }
+      th,
+      td {
+        border: 1px solid #767676;
+        padding: 0.45rem;
+        text-align: left;
+        vertical-align: top;
+        overflow-wrap: break-word;
+      }
+      td:empty {
+        height: 2.2rem;
+      }
+      .note {
+        border-left: 4px solid #767676;
+        padding-left: 0.8rem;
+      }
+      .cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+        list-style: none;
+        margin: 1rem 0;
+        padding: 0;
+      }
+      .cards li {
+        border: 1px dashed #767676;
+        padding: 1rem;
+        min-height: 5rem;
+        font-size: 1.2rem;
+        break-inside: avoid;
+      }
+      .cards li strong {
+        display: block;
+      }
+      @media (max-width: 30rem) {
+        body {
+          font-size: 1rem;
+        }
+        th,
+        td {
+          padding: 0.3rem;
+          overflow-wrap: anywhere;
+        }
+      }
+      @media print {
+        h2.sheet {
+          break-before: page;
+        }
+        h1 + .note + h2.sheet {
+          break-before: auto;
+        }
+        .cards {
+          grid-template-columns: 1fr 1fr;
+        }
+        .cards li {
+          font-size: 1.5rem;
+          min-height: 6.5rem;
+        }
+        tr {
+          break-inside: avoid;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Session 2 kit: the wall log</h1>
+    <p class="note">
+      <strong>For the teacher only.</strong> Print it before class. Keep the
+      pages with answers or notes, and hand out only the cards and sheets.
+    </p>
+    <h2 class="sheet">Rosa's log</h2>
+    <p>Print large. Rosa and her numbers are made up.</p>
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Day</th>
+          <th scope="col">Before breakfast</th>
+          <th scope="col">2 hours after dinner</th>
+          <th scope="col">Note</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Monday</td>
+          <td>118</td>
+          <td>172</td>
+          <td>Walked after dinner</td>
+        </tr>
+        <tr>
+          <td>Tuesday</td>
+          <td>121</td>
+          <td>224</td>
+          <td>Watched TV after dinner</td>
+        </tr>
+        <tr>
+          <td>Wednesday</td>
+          <td>116</td>
+          <td>168</td>
+          <td>Walked after dinner</td>
+        </tr>
+        <tr>
+          <td>Thursday</td>
+          <td>124</td>
+          <td>231</td>
+          <td>Worked late, no walk</td>
+        </tr>
+        <tr>
+          <td>Friday</td>
+          <td>119</td>
+          <td>175</td>
+          <td>Walked after dinner</td>
+        </tr>
+      </tbody>
+    </table>
+    <h2 class="sheet">The same log with arrows</h2>
+    <p>
+      For people who would rather not use numbers. The arrows compare Rosa's own
+      evenings only. They are not targets.
+    </p>
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Day</th>
+          <th scope="col">After dinner</th>
+          <th scope="col">Note</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Monday</td>
+          <td>↓ lower</td>
+          <td>Walked</td>
+        </tr>
+        <tr>
+          <td>Tuesday</td>
+          <td>↑ higher</td>
+          <td>Watched TV</td>
+        </tr>
+        <tr>
+          <td>Wednesday</td>
+          <td>↓ lower</td>
+          <td>Walked</td>
+        </tr>
+        <tr>
+          <td>Thursday</td>
+          <td>↑ higher</td>
+          <td>Worked late, no walk</td>
+        </tr>
+        <tr>
+          <td>Friday</td>
+          <td>↓ lower</td>
+          <td>Walked</td>
+        </tr>
+      </tbody>
+    </table>
+    <h2 class="sheet">Notes for you</h2>
+    <p>
+      <strong>The pattern:</strong> after dinner, the three evenings with a walk
+      are lower (172, 168, 175) than the two without (224, 231). The mornings
+      hardly change.
+    </p>
+    <p>
+      <strong>What nobody can know from this log:</strong> what Rosa ate and how
+      much, her medicines, her stress or sleep, her own target, or whether
+      walking is the reason. Five days is a short time.
+    </p>
+    <p>
+      <strong>What Rosa could ask:</strong> "I see lower numbers when I walk
+      after dinner. What do you think? What is my target? Should I check at
+      other times?"
+    </p>
+    <p>
+      <strong>If someone says "She should take more medicine":</strong> "Rosa
+      would take this log to her care team and decide with them."
+    </p>
+    <p>
+      <strong>If someone shows you their own number:</strong> do not comment on
+      it. Say, "That is a good thing to show your care team."
+    </p>
+  </body>
+</html>
