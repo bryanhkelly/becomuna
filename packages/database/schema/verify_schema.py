@@ -152,7 +152,7 @@ PRIVATE_EVIDENCE = {"class_session_patterns", "learning_requirement_sections", "
     # Forward 0296 where a learner left off: restricted commands only.
     "learner_class_positions",
     # Forward 0301 rooms of a class session: governed functions only.
-    "session_room_staff", "session_room_learners", "session_room_updates",
+    "session_room_staff", "session_room_learners", "session_room_updates", "session_staff_substitutions",
     # Forward 0238 family purchase retries: restricted commands only.
     "material_purchase_retry_keys",
 }

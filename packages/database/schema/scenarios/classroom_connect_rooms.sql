@@ -120,5 +120,23 @@ BEGIN
  PERFORM set_config('becomuna.actor_person_id',gen_random_uuid()::text,true);
  IF becomuna_auth.session_room_overview(soon) IS NOT NULL THEN RAISE EXCEPTION 'a stranger reads the rooms'; END IF;
  RESET ROLE;
+
+ -- Whoever teaches in place of a colleague is booked then, and the colleague
+ -- is free. Running a room counts as booked too, until it ends.
+ INSERT INTO class_staff_assignments(id,class_id,person_id,role,valid_from) VALUES(gen_random_uuid(),cls,teacher,'teacher',now()-interval '20 days');
+ INSERT INTO session_staff(id,session_id,person_id,role) VALUES(gen_random_uuid(),soon,teacher,'teacher'),(gen_random_uuid(),week,teacher,'teacher');
+ IF NOT EXISTS(SELECT 1 FROM becomuna_auth.calendar_person_bookings(teacher,now(),now()+interval '1 day') b WHERE b.event_id=soon)
+  OR NOT EXISTS(SELECT 1 FROM becomuna_auth.calendar_person_bookings(helper,now(),now()+interval '1 day') b WHERE b.event_id=soon) THEN
+  RAISE EXCEPTION 'a teacher or room facilitator is not booked'; END IF;
+ INSERT INTO session_staff_substitutions(id,session_id,outgoing_id,incoming_id,reason,arranged_by)
+ VALUES(gen_random_uuid(),soon,teacher,boss,'Away',boss);
+ UPDATE session_staff SET person_id=boss WHERE session_id=soon;
+ UPDATE session_room_staff SET ended_at=now(),ended_by=boss,end_reason='Away' WHERE session_id=soon;
+ IF EXISTS(SELECT 1 FROM becomuna_auth.calendar_person_bookings(teacher,now(),now()+interval '1 day') b WHERE b.event_id=soon)
+  OR EXISTS(SELECT 1 FROM becomuna_auth.calendar_person_bookings(helper,now(),now()+interval '1 day') b WHERE b.event_id=soon)
+  OR NOT EXISTS(SELECT 1 FROM becomuna_auth.calendar_person_bookings(boss,now(),now()+interval '1 day') b WHERE b.event_id=soon)
+  OR NOT EXISTS(SELECT 1 FROM becomuna_auth.calendar_person_bookings(teacher,now()+interval '6 days',now()+interval '8 days') b WHERE b.event_id=week)
+  OR EXISTS(SELECT 1 FROM becomuna_auth.calendar_person_bookings(boss,now()+interval '6 days',now()+interval '8 days') b WHERE b.event_id=week) THEN
+  RAISE EXCEPTION 'a substitution books the wrong person'; END IF;
 END $scenario$;
 ROLLBACK;

@@ -3068,8 +3068,8 @@
     {
       "version": "0301-classroom-connect-rooms",
       "sql": "0301-classroom-connect-rooms.sql",
-      "modelSha256": "141704b6b9096ab4604e21b3952e6615e9b3855bab0376be18c8cb01e2bafd25",
-      "schemaSha256": "b74361bbd41841afd5c04d06a2fc70c602423d2ad5122c954322dec4f8822deb",
+      "modelSha256": "7d57040f47c42f0dbb596f6fdac9a5a6ffe55f7a2a666684880a49a6e691b551",
+      "schemaSha256": "51aa3d8dcce9124e62bbbb37ceb8803bb0ceee3ba610e08110d5bc86b0f61666",
       "artifact": "../forward/0301-classroom-connect-rooms.sql",
       "recordChecksums": true,
       "releaseFirst": true,

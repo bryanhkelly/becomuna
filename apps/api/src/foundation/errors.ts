@@ -443,6 +443,14 @@ const sessionRoomProblems: readonly (readonly [string, string])[] = [
     'This person cannot take a room. They need a role that runs rooms or teaches, and a place in this program on that day.',
   ],
   [
+    'person cannot teach this session',
+    'This person cannot teach this session. They need a role that teaches, and a place in this program on that day.',
+  ],
+  [
+    'hand over the supervised room first',
+    'This room is supervised. Hand the room over to them first, then make them the teacher of this session.',
+  ],
+  [
     'learner places have changed',
     'The learners or rooms of this session have changed. Refresh and try again.',
   ],

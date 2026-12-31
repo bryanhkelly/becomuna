@@ -69,6 +69,26 @@ CREATE INDEX session_room_updates_author_idx ON public.session_room_updates(auth
 COMMENT ON TABLE public.session_room_updates IS
   'What staff reported from a room, and notes between the rooms. Never changed; the latest report counts.';
 
+CREATE TABLE public.session_staff_substitutions (
+  id uuid PRIMARY KEY,
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  session_id uuid NOT NULL REFERENCES public.class_sessions(id),
+  outgoing_id uuid NOT NULL REFERENCES public.persons(id),
+  incoming_id uuid NOT NULL REFERENCES public.persons(id),
+  reason text NOT NULL,
+  arranged_by uuid NOT NULL REFERENCES public.persons(id),
+  CONSTRAINT session_staff_substitutions_people_check CHECK (outgoing_id <> incoming_id),
+  CONSTRAINT session_staff_substitutions_reason_check CHECK (reason = btrim(reason) AND char_length(reason) BETWEEN 1 AND 500)
+);
+CREATE INDEX session_staff_substitutions_session_idx ON public.session_staff_substitutions(session_id, created_at);
+CREATE INDEX session_staff_substitutions_outgoing_idx ON public.session_staff_substitutions(outgoing_id);
+CREATE INDEX session_staff_substitutions_incoming_idx ON public.session_staff_substitutions(incoming_id);
+CREATE INDEX session_staff_substitutions_arranged_by_idx ON public.session_staff_substitutions(arranged_by);
+COMMENT ON TABLE public.session_staff_substitutions IS
+  'Somebody teaching one class session in place of a colleague. The staff of the class do not change.';
+ALTER TABLE public.session_staff_substitutions ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.session_staff_substitutions FROM PUBLIC, becomuna_app;
+
 ALTER TABLE public.session_room_staff ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.session_room_learners ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.session_room_updates ENABLE ROW LEVEL SECURITY;
@@ -997,6 +1017,14 @@ END $$;
 -- ---------------------------------------------------------------------------
 -- 6. Being busy: a room to run, or learners to supervise, counts as booked
 -- ---------------------------------------------------------------------------
+-- This person was replaced for this session and does not teach it.
+CREATE FUNCTION becomuna_auth.replaced_in_session(p_session uuid,p_person uuid)
+RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+  SELECT EXISTS(SELECT 1 FROM public.session_staff_substitutions x WHERE x.session_id=p_session AND x.outgoing_id=p_person)
+    AND NOT EXISTS(SELECT 1 FROM public.session_staff ss WHERE ss.session_id=p_session AND ss.person_id=p_person)
+$$;
+
 CREATE OR REPLACE FUNCTION becomuna_auth.calendar_person_bookings(
   p_person uuid,p_start timestamptz,p_end timestamptz
 ) RETURNS TABLE(event_id uuid)
@@ -1015,6 +1043,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp A
   WHERE a.person_id=p_person AND e.state='scheduled'
     AND e.starts_at<p_end AND e.ends_at>p_start
     AND a.valid_from<=e.starts_at AND (a.valid_to IS NULL OR a.valid_to>e.starts_at)
+    AND NOT becomuna_auth.replaced_in_session(s.id,p_person)
   UNION
   SELECT e.id FROM public.class_enrollments ce JOIN public.class_sessions s ON s.class_id=ce.class_id
   JOIN public.calendar_events e ON e.id=s.event_id
@@ -1036,6 +1065,12 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp A
   SELECT e.id FROM public.supervision_staff st JOIN public.supervision_blocks b ON b.id=st.block_id
   JOIN public.calendar_events e ON e.id=b.event_id
   WHERE st.person_id=p_person AND st.released_at IS NULL AND e.state='scheduled'
+    AND e.starts_at<p_end AND e.ends_at>p_start
+  UNION
+  SELECT e.id FROM public.session_staff_substitutions x JOIN public.class_sessions s ON s.id=x.session_id
+  JOIN public.session_staff ss ON ss.session_id=s.id AND ss.person_id=x.incoming_id
+  JOIN public.calendar_events e ON e.id=s.event_id
+  WHERE x.incoming_id=p_person AND e.state='scheduled'
     AND e.starts_at<p_end AND e.ends_at>p_start
 $$;
 
@@ -1335,6 +1370,205 @@ AS $function$
   END
 $function$;
 
+-- ---------------------------------------------------------------------------
+-- 8. Substitutes: teaching one session in place of a colleague
+-- ---------------------------------------------------------------------------
+-- Why this person cannot teach this session. A substitute teaches under a role
+-- of their own that delivers sessions, holds a place in the program that day,
+-- and is an adult as far as the program knows.
+CREATE FUNCTION becomuna_auth.session_substitute_blocker(p_session uuid,p_person uuid)
+RETURNS text
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT CASE
+    WHEN NOT becomuna_auth.staff_member_may(p_person,d.operation_id,d.id,c.id,ARRAY['manage_delivery'])
+      OR NOT EXISTS(SELECT 1 FROM staff_assignments a WHERE a.operation_id=d.operation_id AND a.person_id=p_person
+        AND a.valid_from<=e.starts_at AND (a.valid_to IS NULL OR a.valid_to>=e.ends_at)) THEN 'role'
+    WHEN EXISTS(SELECT 1 FROM person_operation_profiles pp WHERE pp.person_id=p_person
+      AND pp.birth_date>becomuna_auth.operation_earliest_date(pp.operation_id)-interval '18 years') THEN 'minor'
+  END
+  FROM class_sessions s JOIN calendar_events e ON e.id=s.event_id JOIN classes c ON c.id=s.class_id
+  JOIN deployments d ON d.id=c.deployment_id WHERE s.id=p_session
+$$;
+
+CREATE FUNCTION becomuna_auth.session_substitute_choices(p_session uuid)
+RETURNS TABLE(person_id uuid,person_name text,busy boolean)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  WITH target AS MATERIALIZED (
+    SELECT s.id,d.operation_id FROM class_sessions s JOIN classes c ON c.id=s.class_id
+    JOIN deployments d ON d.id=c.deployment_id WHERE s.id=p_session AND becomuna_auth.can_schedule_class(c.id)
+  ), allowed AS MATERIALIZED (
+    SELECT t.* FROM target t WHERE becomuna_auth.require_workspace_operation(t.operation_id)=t.operation_id
+  ), working AS MATERIALIZED (
+    SELECT DISTINCT t.id AS session_id,a.person_id FROM allowed t JOIN staff_assignments a ON a.operation_id=t.operation_id
+    WHERE NOT EXISTS(SELECT 1 FROM session_staff ss WHERE ss.session_id=t.id AND ss.person_id=a.person_id
+      AND ss.role IN ('teacher','instructor','facilitator'))
+  ), judged AS MATERIALIZED (
+    SELECT w.*,becomuna_auth.session_substitute_blocker(w.session_id,w.person_id) AS blocker FROM working w
+  )
+  SELECT j.person_id,concat_ws(' ',coalesce(nullif(btrim(p.preferred_name),''),p.given_name),p.family_name),
+    becomuna_auth.session_person_busy(j.session_id,j.person_id)
+  FROM judged j JOIN persons p ON p.id=j.person_id AND p.status='active'
+  WHERE j.blocker IS NULL
+  ORDER BY p.family_name,p.given_name,j.person_id LIMIT 201
+$$;
+
+-- Who teaches this session now, and for whom. Reasons stay in the record.
+CREATE FUNCTION becomuna_auth.session_teaching_staff(p_session uuid)
+RETURNS TABLE(person_id uuid,person_name text,role text,in_place_of text,arranged_at timestamptz,can_change boolean)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  WITH access AS MATERIALIZED (
+    SELECT a.can_place_staff FROM becomuna_auth.session_room_access(p_session) a WHERE a.role='lead'
+  )
+  SELECT ss.person_id,concat_ws(' ',coalesce(nullif(btrim(p.preferred_name),''),p.given_name),p.family_name),ss.role,
+    came.name,came.created_at,a.can_place_staff
+  FROM access a JOIN session_staff ss ON ss.session_id=p_session AND ss.role IN ('teacher','instructor','facilitator')
+  JOIN persons p ON p.id=ss.person_id
+  LEFT JOIN LATERAL (
+    SELECT x.created_at,concat_ws(' ',coalesce(nullif(btrim(o.preferred_name),''),o.given_name),o.family_name) AS name
+    FROM session_staff_substitutions x JOIN persons o ON o.id=x.outgoing_id
+    WHERE x.session_id=p_session AND x.incoming_id=ss.person_id
+      -- Somebody who came back teaches in nobody's place.
+      AND NOT EXISTS(SELECT 1 FROM session_staff_substitutions y WHERE y.session_id=p_session
+        AND y.outgoing_id=ss.person_id AND y.created_at<x.created_at)
+    ORDER BY x.created_at DESC,x.id LIMIT 1) came ON true
+  ORDER BY p.family_name,p.given_name,ss.person_id,ss.role
+$$;
+
+-- Moves one session to a substitute, also while it is running. The class keeps
+-- its staff, so the substitute gets this session and not the class.
+CREATE FUNCTION becomuna_auth.substitute_session_staff(
+  p_session uuid,p_digest text,p_id uuid,p_occurrence uuid,p_outgoing uuid,p_incoming uuid,p_reason text,p_accept_busy boolean
+) RETURNS uuid
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_actor uuid:=becomuna_auth.require_command_actor(p_session,p_digest); v_reason text:=nullif(btrim(p_reason),'');
+  v_scope record; v_prior session_staff_substitutions%ROWTYPE;
+BEGIN
+  SELECT s.id,s.class_id,s.state,s.delivery_mode,s.event_id,d.operation_id,d.id AS deployment_id,e.ends_at INTO v_scope
+  FROM class_sessions s JOIN calendar_events e ON e.id=s.event_id JOIN classes c ON c.id=s.class_id
+  JOIN deployments d ON d.id=c.deployment_id WHERE s.id=p_occurrence FOR UPDATE OF s;
+  IF v_scope.id IS NULL OR NOT becomuna_auth.can_schedule_class(v_scope.class_id) THEN
+    RAISE EXCEPTION 'session staff not authorized' USING ERRCODE='insufficient_privilege';
+  END IF;
+  PERFORM becomuna_auth.require_workspace_operation(v_scope.operation_id);
+  SELECT * INTO v_prior FROM session_staff_substitutions WHERE id=p_id;
+  IF v_prior.id IS NOT NULL THEN
+    IF v_prior.session_id=p_occurrence AND v_prior.outgoing_id=p_outgoing AND v_prior.incoming_id=p_incoming
+      AND v_prior.arranged_by=v_actor THEN RETURN v_prior.id; END IF;
+    RAISE EXCEPTION 'substitution replay mismatch' USING ERRCODE='unique_violation';
+  END IF;
+  IF v_scope.state NOT IN ('scheduled','in_progress') OR (v_scope.state='scheduled' AND v_scope.ends_at<=clock_timestamp()) THEN
+    RAISE EXCEPTION 'session staffing is closed' USING ERRCODE='check_violation';
+  END IF;
+  IF v_reason IS NULL OR char_length(v_reason)>500 THEN
+    RAISE EXCEPTION 'room replacement needs a reason' USING ERRCODE='check_violation';
+  END IF;
+  IF NOT EXISTS(SELECT 1 FROM session_staff ss WHERE ss.session_id=p_occurrence AND ss.person_id=p_outgoing
+      AND ss.role IN ('teacher','instructor','facilitator'))
+    OR EXISTS(SELECT 1 FROM session_staff ss WHERE ss.session_id=p_occurrence AND ss.person_id=p_incoming
+      AND ss.role IN ('teacher','instructor','facilitator')) THEN
+    RAISE EXCEPTION 'session staff have changed' USING ERRCODE='serialization_failure';
+  END IF;
+  IF becomuna_auth.session_substitute_blocker(p_occurrence,p_incoming) IS NOT NULL THEN
+    RAISE EXCEPTION 'person cannot teach this session' USING ERRCODE='check_violation';
+  END IF;
+  -- A supervised run belongs to whoever is on duty in the room, so the room is
+  -- handed over first, exactly as before.
+  IF v_scope.delivery_mode='facilitated' AND v_scope.state='in_progress' AND NOT EXISTS(
+    SELECT 1 FROM supervision_blocks b JOIN supervision_staff st ON st.block_id=b.id
+    WHERE b.event_id=v_scope.event_id AND st.person_id=p_incoming AND st.role='primary' AND st.released_at IS NULL
+      AND (SELECT de.kind FROM supervision_duty_events de WHERE de.supervision_staff_id=st.id
+        ORDER BY de.occurred_at DESC,de.id DESC LIMIT 1)='check_in') THEN
+    RAISE EXCEPTION 'hand over the supervised room first' USING ERRCODE='check_violation';
+  END IF;
+  IF becomuna_auth.session_person_busy(p_occurrence,p_incoming) AND p_accept_busy IS NOT TRUE THEN
+    RAISE EXCEPTION 'class session clash not accepted' USING ERRCODE='exclusion_violation';
+  END IF;
+  INSERT INTO session_staff_substitutions(id,session_id,outgoing_id,incoming_id,reason,arranged_by)
+  VALUES(p_id,p_occurrence,p_outgoing,p_incoming,v_reason,v_actor);
+  UPDATE session_staff SET person_id=p_incoming WHERE session_id=p_occurrence AND person_id=p_outgoing
+    AND role IN ('teacher','instructor','facilitator');
+  UPDATE session_delivery_runs SET facilitator_id=p_incoming
+  WHERE session_id=p_occurrence AND state='running' AND facilitator_id=p_outgoing;
+  PERFORM becomuna_auth.notify_session_staff(p_id,p_occurrence,p_outgoing,'replaced');
+  PERFORM becomuna_auth.notify_session_staff(p_id,p_occurrence,p_incoming,'substitute');
+  INSERT INTO audit_events(id,actor_id,auth_session_id,action,object_type,object_id,occurred_at,details)
+  VALUES(gen_random_uuid(),v_actor,p_session,'class_session.substitute_arranged','class_session',p_occurrence,clock_timestamp(),
+    jsonb_build_object('substitutionId',p_id,'outgoingId',p_outgoing,'incomingId',p_incoming,'reason',v_reason));
+  RETURN p_id;
+END $$;
+-- A substitute has no place in the class itself, so moving the session asks
+-- only the class's own staff whether they still cover the new time.
+CREATE OR REPLACE FUNCTION becomuna_auth.instruction_change_occurrence(
+ p_session uuid,p_digest text,p_occurrence uuid,p_organization uuid,p_operation uuid,
+ p_expected_start timestamptz,p_expected_end timestamptz,
+ p_start timestamptz,p_end timestamptz,p_cancel boolean
+) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE c classes%ROWTYPE; d deployments%ROWTYPE; s class_sessions%ROWTYPE;
+ e calendar_events%ROWTYPE; class_key uuid;
+BEGIN
+ PERFORM becomuna_auth.require_command_actor(p_session,p_digest);
+ SELECT class_id INTO class_key FROM class_sessions WHERE id=p_occurrence;
+ SELECT * INTO c FROM classes WHERE id=class_key FOR UPDATE;
+ SELECT * INTO s FROM class_sessions WHERE id=p_occurrence AND class_id=c.id FOR UPDATE;
+ SELECT * INTO d FROM deployments WHERE id=c.deployment_id;
+ IF s.id IS NULL OR d.operation_id IS DISTINCT FROM p_operation OR NOT EXISTS(
+  SELECT 1 FROM operations o WHERE o.id=d.operation_id AND o.operator_id=p_organization
+ ) THEN RAISE EXCEPTION 'occurrence not authorized' USING ERRCODE='insufficient_privilege'; END IF;
+ PERFORM becomuna_auth.require_operation_actor(p_session,p_digest,d.operation_id,d.id,c.id,'write_catalog');
+ SELECT * INTO e FROM calendar_events WHERE id=s.event_id FOR UPDATE;
+ IF p_cancel AND s.state='cancelled' AND e.state='cancelled' THEN RETURN s.id; END IF;
+ IF NOT p_cancel AND s.state='scheduled' AND e.state='scheduled'
+   AND e.starts_at=p_start AND e.ends_at=p_end THEN RETURN s.id; END IF;
+ IF s.state<>'scheduled' OR e.state<>'scheduled' OR s.actual_start IS NOT NULL
+  OR EXISTS(SELECT 1 FROM session_delivery_runs dr WHERE dr.session_id=s.id)
+  OR EXISTS(SELECT 1 FROM supervision_blocks b WHERE b.event_id=e.id)
+  OR e.template_period_id IS NOT NULL THEN
+  RAISE EXCEPTION 'occurrence cannot be changed' USING ERRCODE='check_violation';
+ END IF;
+ IF e.starts_at IS DISTINCT FROM p_expected_start OR e.ends_at IS DISTINCT FROM p_expected_end THEN
+  RAISE EXCEPTION 'schedule changed' USING ERRCODE='serialization_failure';
+ END IF;
+ PERFORM sp.id FROM spaces sp WHERE EXISTS(
+  SELECT 1 FROM resource_reservations rr WHERE rr.event_id=e.id AND rr.space_id=sp.id
+   AND rr.state IN ('held','confirmed')
+ ) ORDER BY sp.id FOR UPDATE;
+ IF p_cancel THEN
+  UPDATE resource_reservations SET state='cancelled' WHERE event_id=e.id AND state IN ('held','confirmed');
+  UPDATE calendar_events SET state='cancelled' WHERE id=e.id;
+  UPDATE class_sessions SET state='cancelled' WHERE id=s.id;
+  DELETE FROM session_staff WHERE session_id=s.id;
+  DELETE FROM session_participants WHERE session_id=s.id;
+  RETURN s.id;
+ END IF;
+ IF p_start IS NULL OR p_end IS NULL OR p_start>=p_end OR p_start<now()
+  OR p_start<c.starts_at OR p_end>c.ends_at OR p_start<d.starts_at OR p_end>d.ends_at THEN
+  RAISE EXCEPTION 'invalid occurrence interval' USING ERRCODE='check_violation';
+ END IF;
+ IF EXISTS(
+  SELECT 1 FROM class_sessions cs JOIN calendar_events ce ON ce.id=cs.event_id
+  WHERE cs.class_id=c.id AND cs.id<>s.id AND cs.state IN ('scheduled','in_progress')
+   AND ce.state='scheduled' AND ce.starts_at<p_end AND ce.ends_at>p_start
+ ) THEN RAISE EXCEPTION 'class schedule conflict' USING ERRCODE='unique_violation'; END IF;
+ IF EXISTS(
+  SELECT 1 FROM resource_reservations own JOIN resource_reservations other
+   ON other.space_id=own.space_id AND other.event_id<>e.id
+  WHERE own.event_id=e.id AND own.state IN ('held','confirmed')
+   AND other.state IN ('held','confirmed') AND other.starts_at<p_end AND other.ends_at>p_start
+ ) THEN RAISE EXCEPTION 'room schedule conflict' USING ERRCODE='unique_violation'; END IF;
+ IF EXISTS(
+  SELECT 1 FROM session_staff ss WHERE ss.session_id=s.id AND NOT EXISTS(
+   SELECT 1 FROM class_staff_assignments a WHERE a.class_id=c.id
+    AND a.person_id=ss.person_id AND a.role=ss.role
+    AND a.valid_from<=p_start AND (a.valid_to IS NULL OR a.valid_to>=p_end)
+  ) AND NOT EXISTS(SELECT 1 FROM session_staff_substitutions x
+   WHERE x.session_id=s.id AND x.incoming_id=ss.person_id)
+ ) THEN RAISE EXCEPTION 'staff assignment unavailable for new interval' USING ERRCODE='check_violation'; END IF;
+ UPDATE resource_reservations SET starts_at=p_start,ends_at=p_end
+ WHERE event_id=e.id AND state IN ('held','confirmed');
+ UPDATE calendar_events SET starts_at=p_start,ends_at=p_end WHERE id=e.id;
+ RETURN s.id;
+END $$;
+
 REVOKE ALL ON FUNCTION becomuna_auth.session_rooms(uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION becomuna_auth.session_learner_room(uuid, uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION becomuna_auth.session_expected_learners(uuid) FROM PUBLIC;
@@ -1354,6 +1588,11 @@ REVOKE ALL ON FUNCTION becomuna_auth.end_session_room_staff(uuid, text, uuid, uu
 REVOKE ALL ON FUNCTION becomuna_auth.place_session_learners(uuid, text, uuid, uuid, uuid[]) FROM PUBLIC;
 REVOKE ALL ON FUNCTION becomuna_auth.post_session_room_update(uuid, text, uuid, uuid, uuid, text, text, boolean, text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION becomuna_auth.touch_session_room(uuid, text, uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.replaced_in_session(uuid, uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.session_substitute_blocker(uuid, uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.session_substitute_choices(uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.session_teaching_staff(uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.substitute_session_staff(uuid, text, uuid, uuid, uuid, uuid, text, boolean) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION becomuna_auth.session_room_overview(uuid) TO becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.session_room_staff_choices(uuid) TO becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.place_session_room_staff(uuid, text, uuid, uuid, uuid, uuid, uuid, text, boolean, boolean) TO becomuna_app;
@@ -1361,3 +1600,6 @@ GRANT EXECUTE ON FUNCTION becomuna_auth.end_session_room_staff(uuid, text, uuid,
 GRANT EXECUTE ON FUNCTION becomuna_auth.place_session_learners(uuid, text, uuid, uuid, uuid[]) TO becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.post_session_room_update(uuid, text, uuid, uuid, uuid, text, text, boolean, text) TO becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.touch_session_room(uuid, text, uuid) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.session_substitute_choices(uuid) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.session_teaching_staff(uuid) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.substitute_session_staff(uuid, text, uuid, uuid, uuid, uuid, text, boolean) TO becomuna_app;

@@ -33,6 +33,7 @@ import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { useVisibleRefresh } from '../lib/use-visible-refresh.js';
 import { ClassroomPollResults } from './classroom-poll-results.js';
 import { MutationNotice } from './mutation-notice.js';
+import { SessionTeachingStaff } from './session-teaching-staff.js';
 
 const markLabels: readonly (readonly [MarkState, string])[] = [
   ['present', 'Present'],
@@ -88,8 +89,8 @@ export function SessionRoomsPanel({
   }, [inContact, occurrenceId]);
   useVisibleRefresh(inContact, contact, 30_000);
 
-  if (!data || (data.rooms.length === 0 && waiting.marks.length === 0))
-    return null;
+  if (!data) return null;
+  const hasRooms = data.rooms.length > 0;
   const unsent = waiting.marks.filter((mark) => !mark.problem).length;
   const online = data.learners.filter(
     (learner) => learner.placed && !learner.spaceId,
@@ -120,13 +121,20 @@ export function SessionRoomsPanel({
           </Button>
         </Notice>
       ) : null}
-      {data.role === 'lead' && unplaced.length > 0 ? (
+      {data.role === 'lead' && hasRooms && unplaced.length > 0 ? (
         <Notice tone="info">
           {unplaced.length === 1
             ? '1 learner has no room yet. '
             : `${unplaced.length} learners have no room yet. `}
           Choose their rooms under &quot;Where learners sit&quot;.
         </Notice>
+      ) : null}
+      {data.role === 'lead' ? (
+        <SessionTeachingStaff
+          occurrenceId={occurrenceId}
+          open={live}
+          onChanged={rooms.refetch}
+        />
       ) : null}
       {data.rooms.map((room) => (
         <RoomPanel
@@ -139,7 +147,7 @@ export function SessionRoomsPanel({
           refetch={rooms.refetch}
         />
       ))}
-      {data.role === 'lead' && live && data.learners.length > 0 ? (
+      {data.role === 'lead' && live && hasRooms && data.learners.length > 0 ? (
         <LearnerPlaces
           occurrenceId={occurrenceId}
           session={data}
@@ -147,12 +155,21 @@ export function SessionRoomsPanel({
           refetch={rooms.refetch}
         />
       ) : null}
-      <RoomAnswers session={data} />
-      <RoomMessages
-        occurrenceId={occurrenceId}
-        session={data}
-        refetch={rooms.refetch}
-      />
+      {hasRooms ? (
+        <>
+          <RoomAnswers session={data} />
+          <RoomMessages
+            occurrenceId={occurrenceId}
+            session={data}
+            refetch={rooms.refetch}
+          />
+        </>
+      ) : data.role === 'lead' && !data.teaches ? (
+        <Notice tone="info">
+          No room is reserved for this session. Reserve one on the class page to
+          put somebody in charge of it.
+        </Notice>
+      ) : null}
     </Stack>
   );
 }

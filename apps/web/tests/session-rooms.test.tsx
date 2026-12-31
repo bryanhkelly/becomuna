@@ -234,6 +234,66 @@ void test('a refused mark says so and is not sent again by itself', async () => 
   assert.equal(view.queryByText(/waiting to be sent/), null);
 });
 
+void test('whoever schedules the class puts a substitute in place and is asked about a booking', async () => {
+  const sent: Record<string, unknown>[] = [];
+  const { view } = open(async (request) => {
+    const { pathname } = new URL(request.url);
+    if (pathname.endsWith('/rooms'))
+      return Response.json({
+        ...rooms(),
+        role: 'lead',
+        canPlaceStaff: true,
+        rooms: [],
+        learners: [],
+      });
+    if (pathname.endsWith('/teaching-staff'))
+      return Response.json({
+        items: [
+          {
+            personId: id(3),
+            name: 'Tess Rivers',
+            role: 'teacher',
+            inPlaceOf: null,
+            arrangedAt: null,
+            canReplace: true,
+          },
+        ],
+      });
+    if (pathname.endsWith('/substitute-choices'))
+      return Response.json({
+        items: [{ personId: id(4), name: 'Remy Rivers', busy: true }],
+        complete: true,
+      });
+    if (pathname.endsWith('/substitutions')) {
+      const body = (await request.json()) as Record<string, unknown>;
+      sent.push(body);
+      return Response.json({ substitutionId: body['substitutionId'] });
+    }
+    return undefined;
+  });
+  fireEvent.click(
+    await view.findByRole('button', {
+      name: 'Find a substitute for Tess Rivers',
+    }),
+  );
+  await view.findByText('Remy Rivers (booked at this time)');
+  fireEvent.change(view.getByLabelText(/^Who teaches in place of/), {
+    target: { value: id(4) },
+  });
+  fireEvent.change(view.getByLabelText(/^Reason/), {
+    target: { value: 'Away' },
+  });
+  const save = view.getByRole('button', {
+    name: 'Put the substitute in place',
+  });
+  assert.ok(save.hasAttribute('disabled'));
+  fireEvent.click(view.getByLabelText(/is booked for something else then/));
+  fireEvent.click(save);
+  await waitFor(() => assert.ok(view.getByText('The substitute is in place.')));
+  assert.equal(sent[0]?.['incomingId'], id(4));
+  assert.equal(sent[0]?.['acceptBusy'], true);
+});
+
 void test('changing a mark that may have arrived follows it instead of replacing it', () => {
   const first = {
     participantId: 'p',
