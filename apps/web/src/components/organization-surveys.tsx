@@ -1,3 +1,4 @@
+import { momentOfInput } from '../lib/calendar-time.js';
 import { Panel, RecordList, RecordRow, Stack } from '@becomuna/brentwood';
 import { useRef, useState } from 'react';
 import { unwrap } from '../lib/api.js';
@@ -636,9 +637,8 @@ function SurveyResponses({
               (item) => item.value === formText(values['mode']),
             );
             if (!mode) throw new Error('Choose how answers are kept.');
-            const starts = new Date(formText(values['startsAt']));
-            if (!Number.isFinite(starts.getTime()))
-              throw new Error('Enter when it starts.');
+            const starts = momentOfInput(values['startsAt']);
+            if (!starts) throw new Error('Enter when it starts.');
             const endsAt = formText(values['endsAt'])
               ? futureInstant(values['endsAt'])
               : null;

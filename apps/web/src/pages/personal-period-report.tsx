@@ -1,4 +1,5 @@
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { monthStart, today } from '../lib/calendar-time.js';
 import { formatDateTime, viewerTimeZone } from '../lib/format.js';
 import { PersonalPeriodSummaryPage as PersonalPeriodSummaryView } from '@becomuna/brentwood/pages';
 import { iterateCollection, type paths } from '@becomuna/sdk';
@@ -20,13 +21,10 @@ type CalendarItem =
 
 export function PersonalPeriodReport() {
   const { client, session, scopeKey } = useScopedSdk();
-  const [month, setMonth] = useState(() => {
-    const now = new Date();
-    return { year: now.getFullYear(), month: now.getMonth() };
-  });
+  const [month, setMonth] = useState(() => monthStart(today()));
   const [compare, setCompare] = useState(false);
-  const range = personalCalendarMonth(month.year, month.month);
-  const previous = personalCalendarMonth(month.year, month.month - 1);
+  const range = personalCalendarMonth(month);
+  const previous = personalCalendarMonth(monthStart(month, -1));
   const timezone = viewerTimeZone();
   const query = useSdkQuery(
     `${scopeKey}:report:personal-calendar:${range.startsAt}:${compare}`,
@@ -92,10 +90,7 @@ export function PersonalPeriodReport() {
   };
 
   function moveMonth(amount: number) {
-    setMonth((value) => {
-      const next = new Date(value.year, value.month + amount, 1);
-      return { year: next.getFullYear(), month: next.getMonth() };
-    });
+    setMonth((value) => monthStart(value, amount));
   }
 
   return (

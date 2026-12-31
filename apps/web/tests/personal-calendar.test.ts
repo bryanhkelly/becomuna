@@ -12,7 +12,7 @@ import {
 } from '../src/lib/personal-calendar.js';
 
 void test('calendar month rolls across the year in local time', () => {
-  const range = personalCalendarMonth(2026, 11);
+  const range = personalCalendarMonth('2026-12-15');
   assert.equal(range.startsAt, new Date(2026, 11, 1).toISOString());
   assert.equal(range.endsAt, new Date(2027, 0, 1).toISOString());
 });

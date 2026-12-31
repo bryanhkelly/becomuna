@@ -18,6 +18,7 @@ import { RecordFileButton } from './record-file-button.js';
 import { OperationForm, formText } from './operation-form.js';
 import { RequestScope } from './request-scope.js';
 import { RecordAction, RecordList } from './school-operations.js';
+import { localDateTimeInstant } from '../lib/personal-calendar.js';
 
 const changeKinds: Record<string, string> = {
   add: 'Add',
@@ -333,9 +334,9 @@ export function CredentialReleasePanel({
                     issuanceId,
                     recipientId,
                     purpose: purpose as 'learner' | 'guardian',
-                    expiresAt: new Date(
+                    expiresAt: localDateTimeInstant(
                       formText(values['expiresAt']),
-                    ).toISOString(),
+                    ),
                     idempotencyKey: String(values.idempotencyKey),
                   },
                 }),

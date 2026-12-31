@@ -1,3 +1,6 @@
+import { clockAt, sameClock, timeZoneLabel } from './calendar-time.js';
+import { formatDateTime, formatTime } from './format.js';
+
 /**
  * The span of an event that runs past the day it starts: the last day it covers
  * and a time label naming both dates. Undefined for an event within one day.
@@ -8,24 +11,68 @@ export function multiDaySpan(
   endsAt: string,
   timeZone?: string,
 ): { endDate: string; timeLabel: string } | undefined {
-  const start = new Date(startsAt);
-  const end = new Date(endsAt);
-  if (!(end > start)) return undefined;
+  const end = Date.parse(endsAt);
+  if (!(end > Date.parse(startsAt))) return undefined;
+  const endDate = clockAt(new Date(end - 1), timeZone).date;
+  if (endDate <= clockAt(startsAt, timeZone).date) return undefined;
   const zone = timeZone ? { timeZone } : {};
-  const day = new Intl.DateTimeFormat('en-CA', {
-    ...zone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  });
-  const endDate = day.format(new Date(end.getTime() - 1));
-  if (endDate <= day.format(start)) return undefined;
-  const at = new Intl.DateTimeFormat(undefined, {
-    ...zone,
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
-  return { endDate, timeLabel: `${at.format(start)} – ${at.format(end)}` };
+  return {
+    endDate,
+    timeLabel: `${formatDateTime(startsAt, zone)} – ${formatDateTime(endsAt, zone)}`,
+  };
+}
+
+/**
+ * The time where an event is, when its clock is not the reader's: "10:00 AM –
+ * 11:00 AM Denver time". Undefined when both clocks agree.
+ */
+export function timeThere(
+  startsAt: string,
+  endsAt: string,
+  timeZone: string | null | undefined,
+): string | undefined {
+  if (!timeZone || sameClock(startsAt, timeZone)) return undefined;
+  const there = clockAt(startsAt, timeZone).date;
+  const label =
+    there === clockAt(startsAt).date
+      ? formatTime(startsAt, { timeZone })
+      : formatDateTime(startsAt, { timeZone });
+  return `${label}${endsAt > startsAt ? ` – ${formatTime(endsAt, { timeZone })}` : ''} ${timeZoneLabel(timeZone)}`;
+}
+
+/** Where a calendar shows an occurrence: the reader's day, clock and grid place. */
+export function scheduledTimes(
+  startsAt: string,
+  endsAt: string,
+  kind: 'timed' | 'due' | 'all-day',
+  timeZone?: string | null,
+): {
+  date: string;
+  timeLabel: string;
+  endDate?: string;
+  startMinute?: number;
+  endMinute?: number;
+  there?: string;
+} {
+  const start = clockAt(startsAt);
+  if (kind === 'all-day') return { date: start.date, timeLabel: 'All day' };
+  const there = timeThere(startsAt, endsAt, timeZone);
+  const elsewhere = there ? { there } : {};
+  if (kind === 'due')
+    return {
+      date: start.date,
+      timeLabel: `Due ${formatTime(startsAt)}`,
+      ...elsewhere,
+    };
+  const end = clockAt(endsAt);
+  return {
+    date: start.date,
+    timeLabel: `${formatTime(startsAt)} – ${formatTime(endsAt)}`,
+    ...(multiDaySpan(startsAt, endsAt) ?? {}),
+    // Occurrences within one day take their place on the hour grid.
+    ...(start.date === end.date && end.minute > start.minute
+      ? { startMinute: start.minute, endMinute: end.minute }
+      : {}),
+    ...elsewhere,
+  };
 }

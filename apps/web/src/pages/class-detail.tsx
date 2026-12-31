@@ -1,3 +1,4 @@
+import { timeZoneLabel, workspaceTimeZone } from '../lib/calendar-time.js';
 import { usePersonPageOrganization } from '../lib/person-names.js';
 import { useAddressName } from '../lib/use-address-name.js';
 import { ClassAgePolicy } from '../components/class-age-policy.js';
@@ -34,6 +35,7 @@ import { useRecordRecentDestination } from '../lib/recent-destinations.js';
 import { historyTab } from '../components/record-history.js';
 import { RelatedRecords } from '../components/related-records.js';
 import { requestErrorMessage } from '../lib/api-error.js';
+import { localDateTimeInstant } from '../lib/personal-calendar.js';
 
 export function ClassDetailPage() {
   const { classId = '' } = useParams();
@@ -42,6 +44,8 @@ export function ClassDetailPage() {
   const staffPersonId = search.get('staffPersonId') ?? '';
   const { context, configured, client: api } = useApiContext();
   const { session, scopeKey } = useSession();
+  // A session is planned on the clock of the place it happens in.
+  const placeZone = workspaceTimeZone(session?.workspace);
   const personPageOrganization = usePersonPageOrganization();
   const canManageOrganization =
     session?.workspace.capabilities.includes('manage_organization') ?? false;
@@ -166,6 +170,7 @@ export function ClassDetailPage() {
     'class_session',
     {
       relatedId: classId,
+      timeZone: placeZone,
       onRecord: (record) => {
         if (record) chosenSessions.current.set(record.id, record);
       },
@@ -342,6 +347,7 @@ export function ClassDetailPage() {
                   label: 'Starts at',
                   required: true,
                   type: 'datetime-local',
+                  description: `In ${timeZoneLabel(placeZone)}.`,
                 },
                 {
                   name: 'endsAt',
@@ -437,10 +443,11 @@ export function ClassDetailPage() {
                       eventId: ids.eventId,
                       calendarId: String(values['calendarId']),
                       title: String(values['title']),
-                      startsAt: new Date(
-                        String(values['startsAt']),
-                      ).toISOString(),
-                      endsAt: new Date(String(values['endsAt'])).toISOString(),
+                      startsAt: localDateTimeInstant(
+                        values['startsAt'],
+                        placeZone,
+                      ),
+                      endsAt: localDateTimeInstant(values['endsAt'], placeZone),
                     },
                   }),
                 );
@@ -546,6 +553,7 @@ export function ClassDetailPage() {
                   label: 'New start',
                   required: true,
                   type: 'datetime-local',
+                  description: `In ${timeZoneLabel(placeZone)}.`,
                 },
                 {
                   name: 'endsAt',
@@ -568,12 +576,14 @@ export function ClassDetailPage() {
                       headers: apiHeaders(context),
                       body: {
                         ...expectedTimes(values),
-                        startsAt: new Date(
-                          String(values['startsAt']),
-                        ).toISOString(),
-                        endsAt: new Date(
-                          String(values['endsAt']),
-                        ).toISOString(),
+                        startsAt: localDateTimeInstant(
+                          values['startsAt'],
+                          placeZone,
+                        ),
+                        endsAt: localDateTimeInstant(
+                          values['endsAt'],
+                          placeZone,
+                        ),
                       },
                     },
                   ),
@@ -798,8 +808,7 @@ export function ClassDetailPage() {
                     })),
                   },
                   schedule: {
-                    description:
-                      "Planned and actual Class-session records. Times are displayed in this browser's local timezone.",
+                    description: `Planned and actual sessions of this class. Times are in ${timeZoneLabel(placeZone)}.`,
                     caption:
                       data.schedule?.complete === false
                         ? 'Only the first 1,000 sessions of the Class are shown.'
@@ -819,10 +828,10 @@ export function ClassDetailPage() {
                         : {}),
                       status: { label: row.state, tone: 'neutral' as const },
                       planned: row.startsAt
-                        ? `${formatDateTime(row.startsAt)} to ${row.endsAt ? formatDateTime(row.endsAt) : 'unspecified'}`
+                        ? `${formatDateTime(row.startsAt, { timeZone: placeZone })} to ${row.endsAt ? formatDateTime(row.endsAt, { timeZone: placeZone }) : 'unspecified'}`
                         : 'Not scheduled',
                       actual: row.actualStart
-                        ? `${formatDateTime(row.actualStart)}${row.actualEnd ? ` to ${formatDateTime(row.actualEnd)}` : ''}`
+                        ? `${formatDateTime(row.actualStart, { timeZone: placeZone })}${row.actualEnd ? ` to ${formatDateTime(row.actualEnd, { timeZone: placeZone })}` : ''}`
                         : 'Not started',
                       occurrence: row.id,
                     })),

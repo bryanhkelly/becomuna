@@ -1,4 +1,5 @@
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { monthStart, today } from '../lib/calendar-time.js';
 import { formatDate, formatDateTime, viewerTimeZone } from '../lib/format.js';
 import { type QueryViewState } from '@becomuna/brentwood';
 import {
@@ -320,13 +321,10 @@ function useClassroomEvidence(
 
 export function FacilitatorPeriodReport() {
   const { client, headers, scopeKey, session } = useScopedSdk();
-  const [month, setMonth] = useState(() => {
-    const now = new Date();
-    return { year: now.getFullYear(), month: now.getMonth() };
-  });
+  const [month, setMonth] = useState(() => monthStart(today()));
   const [compare, setCompare] = useState(false);
-  const range = personalCalendarMonth(month.year, month.month);
-  const priorRange = personalCalendarMonth(month.year, month.month - 1);
+  const range = personalCalendarMonth(month);
+  const priorRange = personalCalendarMonth(monthStart(month, -1));
   const timezone = viewerTimeZone();
   const query = useSdkQuery(
     `${scopeKey}:report:facilitation-period`,
@@ -389,10 +387,7 @@ export function FacilitatorPeriodReport() {
   };
 
   function moveMonth(amount: number) {
-    setMonth((value) => {
-      const next = new Date(value.year, value.month + amount, 1);
-      return { year: next.getFullYear(), month: next.getMonth() };
-    });
+    setMonth((value) => monthStart(value, amount));
   }
 
   return (

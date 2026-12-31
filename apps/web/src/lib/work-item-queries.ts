@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { unwrap } from './api.js';
+import { dayOf } from './calendar-time.js';
 import { localDaysRange } from './home-tasks.js';
 import { isPersonalContext } from './personal-context.js';
 import { scopedResourceKey, useSdkQuery } from './query.js';
-import { localDateKey } from './school-operations.js';
 import { useScopedSdk } from './use-scoped-sdk.js';
 import { workItemsResource } from './work-items-resource.js';
 import type { WorkItem, WorkKind, WorkPage } from './work-items.js';
@@ -32,7 +32,7 @@ export function useWorkItems(kind?: WorkKind, enabled = true) {
   const [pages, setPages] = useState(1);
   const now = new Date();
   const range = localDaysRange(now, 0, 0);
-  const today = localDateKey(now);
+  const today = dayOf(now);
   const query = useSdkQuery<WorkList>(
     scopedResourceKey(scopeKey, workItemsResource, [
       today,

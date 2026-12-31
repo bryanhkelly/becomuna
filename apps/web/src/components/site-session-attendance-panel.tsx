@@ -1,3 +1,4 @@
+import { today, workspaceTimeZone } from '../lib/calendar-time.js';
 import { usePersonPageOrganization } from '../lib/person-names.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
@@ -35,11 +36,6 @@ import { deskNote } from '../lib/school-office.js';
 type RosterRow =
   paths['/api/v1/operations/{operationId}/sites/{siteId}/session-attendance']['get']['responses'][200]['content']['application/json']['items'][number];
 
-function today() {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-}
-
 export function SiteSessionAttendancePage({
   operationId,
   siteId,
@@ -50,7 +46,9 @@ export function SiteSessionAttendancePage({
   const { scopeKey, session } = useSession();
   const [searchParams] = useSearchParams();
   const learnerId = searchParams.get('learnerId');
-  const [date, setDate] = useState(today);
+  const [date, setDate] = useState(() =>
+    today(workspaceTimeZone(session?.workspace)),
+  );
   return (
     <PageFrame id="main-content" width="wide" tabIndex={-1}>
       <PageHeader

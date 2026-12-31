@@ -28,6 +28,7 @@ import {
   parseGradeBands,
 } from '../lib/grading.js';
 import { siteIsPartOfProgram } from '../lib/workspace-reach.js';
+import { localDateTimeInstant } from '../lib/personal-calendar.js';
 
 type Period =
   paths['/api/v1/grading-periods']['get']['responses'][200]['content']['application/json']['items'][number];
@@ -429,10 +430,10 @@ function ClassGradingPolicies({
                   operationId,
                   name: formText(values['name']),
                   bands,
-                  validFrom: new Date(
+                  validFrom: localDateTimeInstant(
                     formText(values['validFrom']),
-                  ).toISOString(),
-                  validTo: new Date(formText(values['validTo'])).toISOString(),
+                  ),
+                  validTo: localDateTimeInstant(formText(values['validTo'])),
                   ...(values['rules'] === 'own'
                     ? { settings: gradingSettingsFrom(values) }
                     : {}),
@@ -653,7 +654,7 @@ export function ReportCardAdministration({
     );
   const rows = periods.data?.items ?? [];
   const optionalInstant = (value: unknown) =>
-    formText(value) ? new Date(formText(value)).toISOString() : null;
+    formText(value) ? localDateTimeInstant(formText(value)) : null;
   return (
     <div className="page-stack">
       <Panel title="Report card grading calendar">

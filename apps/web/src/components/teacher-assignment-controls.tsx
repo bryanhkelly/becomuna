@@ -29,7 +29,10 @@ import { SubmissionComments } from './submission-comments.js';
 import { useState } from 'react';
 import { useBrentwoodConfirmation } from '../lib/use-brentwood-confirmation.js';
 import { requestId, unwrap } from '../lib/api.js';
-import { localDateTimeInput } from '../lib/personal-calendar.js';
+import {
+  localDateTimeInput,
+  localDateTimeInstant,
+} from '../lib/personal-calendar.js';
 import { formatDateTime } from '../lib/format.js';
 import { useKeepDeviceDraft } from '../lib/device-draft.js';
 import { useDeviceDraftKey } from '../lib/device-draft-key.js';
@@ -112,7 +115,7 @@ export function AssignmentAuthoringPanel({
             body: {
               title,
               instructions,
-              dueAt: dueAt ? new Date(dueAt).toISOString() : null,
+              dueAt: dueAt ? localDateTimeInstant(dueAt) : null,
               idempotencyKey: requestId(),
             },
           }),
@@ -132,7 +135,7 @@ export function AssignmentAuthoringPanel({
               expectedRevision: draft.revision,
               title,
               instructions,
-              dueAt: dueAt ? new Date(dueAt).toISOString() : null,
+              dueAt: dueAt ? localDateTimeInstant(dueAt) : null,
             },
           }),
         );

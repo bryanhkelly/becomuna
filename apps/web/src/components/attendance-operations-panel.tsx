@@ -1,3 +1,4 @@
+import { isDay, today, workspaceTimeZone } from '../lib/calendar-time.js';
 import { requestStatus } from '../lib/request-status.js';
 import { RequestSummary } from './request-summary.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
@@ -50,14 +51,6 @@ type Entry = Batch['entries'][number];
 type Excuse =
   paths['/api/v1/attendance-excuses']['get']['responses'][200]['content']['application/json']['items'][number];
 
-function localDate() {
-  const today = new Date();
-  const year = today.getFullYear();
-  const month = String(today.getMonth() + 1).padStart(2, '0');
-  const day = String(today.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
-
 export function AttendanceOperationsPanel({
   operationId,
   onChange,
@@ -67,13 +60,13 @@ export function AttendanceOperationsPanel({
 }) {
   const { session, scopeKey } = useSession();
   const [params] = useSearchParams();
+  // Attendance belongs to the institution's day, wherever the reader is.
+  const schoolDay = today(workspaceTimeZone(session?.workspace));
   // A Work queue item names the day, notice or excuse request it is about.
   const linkedDate = params.get('date') ?? '';
   const namedDay =
-    /^\d{4}-\d{2}-\d{2}$/.test(linkedDate) && linkedDate <= localDate()
-      ? linkedDate
-      : '';
-  const [date, setDate] = useState(() => namedDay || localDate());
+    isDay(linkedDate) && linkedDate <= schoolDay ? linkedDate : '';
+  const [date, setDate] = useState(() => namedDay || schoolDay);
   const noticeId = params.get('notice');
   const excuseId = params.get('excuse');
   const canWrite =
@@ -126,7 +119,7 @@ export function AttendanceOperationsPanel({
             type="date"
             value={date}
             required
-            max={localDate()}
+            max={schoolDay}
             onChange={(event) => setDate(event.target.value)}
           />
         </Field>

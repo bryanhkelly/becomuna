@@ -368,7 +368,7 @@ export function StaffClassWorkspacePage() {
             : {}),
           schedule: {
             description:
-              "Times are displayed in the browser's local timezone. Actual times are distinct from the planned schedule.",
+              'Times are in your own time zone. Actual times are distinct from the planned schedule.',
             loading:
               schedule.loading && !schedule.data
                 ? 'Loading Class schedule.'

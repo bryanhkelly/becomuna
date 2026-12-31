@@ -29,6 +29,7 @@ import { queryView } from '../lib/page-state.js';
 import { useSdkQuery } from '../lib/query';
 import { recordPath } from '../lib/record-routes.js';
 import { useUrlText } from '../lib/url-state.js';
+import { localDateTimeInstant } from '../lib/personal-calendar.js';
 
 const deliveryOptions = [
   { value: 'onsite', label: 'On-site' },
@@ -209,9 +210,9 @@ export function ClassesPage() {
               Number(draft.capacity) > 0 ? Number(draft.capacity) : null,
             sessionCount: Number(draft.sessionCount),
             startsAt: draft.startsAt
-              ? new Date(draft.startsAt).toISOString()
+              ? localDateTimeInstant(draft.startsAt)
               : null,
-            endsAt: draft.endsAt ? new Date(draft.endsAt).toISOString() : null,
+            endsAt: draft.endsAt ? localDateTimeInstant(draft.endsAt) : null,
             idempotencyKey,
           },
         }),

@@ -1,3 +1,4 @@
+import { momentOfInput } from './calendar-time.js';
 import type { ReportBody } from './safeguarding-submission.js';
 
 export const safeAnswers = [
@@ -55,8 +56,8 @@ export function learnerAnswersProblem(
   if (!safeAnswers.some((item) => item.value === answers.safe))
     return 'Tell us if you are safe right now.';
   if (answers.when) {
-    const time = Date.parse(answers.when);
-    if (!Number.isFinite(time) || time > now + 300_000)
+    const time = momentOfInput(answers.when);
+    if (!time || time.getTime() > now + 300_000)
       return 'Pick a time that has already happened, or leave it empty.';
   }
   return undefined;
@@ -84,9 +85,7 @@ export function learnerReport(answers: LearnerAnswers, now: number) {
         ]),
   ].join('\n\n');
   return {
-    observedAt: new Date(
-      answers.when ? Date.parse(answers.when) : now,
-    ).toISOString(),
+    observedAt: (momentOfInput(answers.when) ?? new Date(now)).toISOString(),
     category:
       aboutAnswers.find((item) => item.value === answers.about)?.value ??
       ('other' as const),

@@ -1,3 +1,4 @@
+import { timeZoneLabel } from '../lib/calendar-time.js';
 import { useAddressName } from '../lib/use-address-name.js';
 import {
   ActionDialog,
@@ -557,32 +558,44 @@ export function OrganizationEventPage() {
             </Panel>
             <Panel
               title="Reschedule"
-              description="Times are in your local time. A reserved room moves with the event when it is free."
+              description={`Times are in ${timeZoneLabel(event.timezone)}, the event's own. A reserved room moves with the event when it is free.`}
             >
               <OperationForm
                 draftKey={`${eventId}:times:${event.startsAt}:${event.endsAt}`}
                 fields={[
                   {
                     name: 'start',
-                    label: 'Start (local time)',
+                    label: 'Start',
                     type: 'datetime-local',
                     required: true,
-                    initialValue: localDateTimeInput(event.startsAt),
+                    initialValue: localDateTimeInput(
+                      event.startsAt,
+                      event.timezone,
+                    ),
                     validate: (value) =>
                       calendarTimeErrors(
                         value,
                         '9999-12-31T23:59',
-                        localDateTimeInput(event.startsAt),
+                        localDateTimeInput(event.startsAt, event.timezone),
+                        event.timezone,
                       ).start,
                   },
                   {
                     name: 'end',
-                    label: 'End (local time)',
+                    label: 'End',
                     type: 'datetime-local',
                     required: true,
-                    initialValue: localDateTimeInput(event.endsAt),
+                    initialValue: localDateTimeInput(
+                      event.endsAt,
+                      event.timezone,
+                    ),
                     validate: (value, values) =>
-                      calendarTimeErrors(values['start'], value).end,
+                      calendarTimeErrors(
+                        values['start'],
+                        value,
+                        undefined,
+                        event.timezone,
+                      ).end,
                   },
                 ]}
                 submitLabel="Reschedule"
@@ -597,8 +610,14 @@ export function OrganizationEventPage() {
                         body: {
                           expectedStart: event.startsAt,
                           expectedEnd: event.endsAt,
-                          startsAt: localDateTimeInstant(values.start),
-                          endsAt: localDateTimeInstant(values.end),
+                          startsAt: localDateTimeInstant(
+                            values.start,
+                            event.timezone,
+                          ),
+                          endsAt: localDateTimeInstant(
+                            values.end,
+                            event.timezone,
+                          ),
                           spaceId: event.spaceId ?? null,
                         },
                       },
@@ -610,7 +629,7 @@ export function OrganizationEventPage() {
             {series.data && series.data.scheduledFollowing > 1 ? (
               <Panel
                 title="This and following"
-                description={`Applies to this event and the ${series.data.scheduledFollowing - 1} later scheduled events in the series. Each keeps its place in the pattern at the new local time.`}
+                description={`Applies to this event and the ${series.data.scheduledFollowing - 1} later scheduled events in the series. Each keeps its place in the pattern at the new time, in ${timeZoneLabel(event.timezone)}.`}
               >
                 <OperationForm
                   draftKey={`${eventId}:series:${event.revision}:${event.startsAt}`}
@@ -629,25 +648,37 @@ export function OrganizationEventPage() {
                     },
                     {
                       name: 'start',
-                      label: 'Start (local time)',
+                      label: 'Start',
                       type: 'datetime-local',
                       required: true,
-                      initialValue: localDateTimeInput(event.startsAt),
+                      initialValue: localDateTimeInput(
+                        event.startsAt,
+                        event.timezone,
+                      ),
                       validate: (value) =>
                         calendarTimeErrors(
                           value,
                           '9999-12-31T23:59',
-                          localDateTimeInput(event.startsAt),
+                          localDateTimeInput(event.startsAt, event.timezone),
+                          event.timezone,
                         ).start,
                     },
                     {
                       name: 'end',
-                      label: 'End (local time)',
+                      label: 'End',
                       type: 'datetime-local',
                       required: true,
-                      initialValue: localDateTimeInput(event.endsAt),
+                      initialValue: localDateTimeInput(
+                        event.endsAt,
+                        event.timezone,
+                      ),
                       validate: (value, values) =>
-                        calendarTimeErrors(values['start'], value).end,
+                        calendarTimeErrors(
+                          values['start'],
+                          value,
+                          undefined,
+                          event.timezone,
+                        ).end,
                     },
                   ]}
                   submitLabel="Change this and following"
@@ -663,8 +694,14 @@ export function OrganizationEventPage() {
                           body: {
                             title: formText(values['title']),
                             description: description || null,
-                            startsAt: localDateTimeInstant(values['start']),
-                            endsAt: localDateTimeInstant(values['end']),
+                            startsAt: localDateTimeInstant(
+                              values['start'],
+                              event.timezone,
+                            ),
+                            endsAt: localDateTimeInstant(
+                              values['end'],
+                              event.timezone,
+                            ),
                           },
                         },
                       ),

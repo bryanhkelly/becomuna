@@ -11,6 +11,7 @@ import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { OperationForm, formText } from './operation-form.js';
 import { OperationReceipt } from './operation-receipt.js';
 import { personField } from './record-selectors.js';
+import { localDateTimeInstant } from '../lib/personal-calendar.js';
 
 /** The Class Administration staffing slot owns one governed assignment command. */
 export function ClassStaffAssignment({
@@ -137,11 +138,9 @@ export function ClassStaffAssignment({
                   | 'tutor'
                   | 'assistant'
                   | 'grader',
-                validFrom: new Date(
-                  formText(values['validFrom']),
-                ).toISOString(),
+                validFrom: localDateTimeInstant(formText(values['validFrom'])),
                 validTo: formText(values['validTo'])
-                  ? new Date(formText(values['validTo'])).toISOString()
+                  ? localDateTimeInstant(formText(values['validTo']))
                   : null,
               },
             }),

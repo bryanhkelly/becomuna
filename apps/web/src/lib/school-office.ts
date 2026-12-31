@@ -1,5 +1,6 @@
 import type { StatusTone } from '@becomuna/brentwood';
 import type { paths } from '@becomuna/sdk';
+import { clockAt, momentAt } from './calendar-time.js';
 import { formatTime } from './format.js';
 
 type Json<T extends { content: { 'application/json': unknown } }> =
@@ -94,21 +95,8 @@ export function likelyTask(
 
 /** The wall clock at the school, as `YYYY-MM-DD` and `HH:MM`. */
 export function schoolClock(at: Date, timeZone: string) {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone,
-    hourCycle: 'h23',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).formatToParts(at);
-  const part = (type: Intl.DateTimeFormatPartTypes) =>
-    parts.find((item) => item.type === type)?.value ?? '';
-  return {
-    date: `${part('year')}-${part('month')}-${part('day')}`,
-    time: `${part('hour')}:${part('minute')}`,
-  };
+  const { date, time } = clockAt(at, timeZone);
+  return { date, time };
 }
 
 /** The instant a clock at the school showed this time, wherever the browser is. */
@@ -117,15 +105,7 @@ export function schoolInstant(
   time: string,
   timeZone: string,
 ): string | null {
-  const wanted = Date.parse(`${date}T${time}:00Z`);
-  if (!Number.isFinite(wanted)) return null;
-  let at = wanted;
-  // The second pass settles a day on which the clocks change.
-  for (let pass = 0; pass < 2; pass += 1) {
-    const shown = schoolClock(new Date(at), timeZone);
-    at += wanted - Date.parse(`${shown.date}T${shown.time}:00Z`);
-  }
-  return new Date(at).toISOString();
+  return momentAt(date, time, timeZone)?.toISOString() ?? null;
 }
 
 /** What the front desk recorded about a student during one class. */

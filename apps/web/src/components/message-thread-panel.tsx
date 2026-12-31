@@ -1,3 +1,4 @@
+import { formatDateTime } from '../lib/format.js';
 import { Button, StatusBadge, Notice, Panel } from '@becomuna/brentwood';
 import { useState } from 'react';
 import { formText, OperationForm } from './operation-form.js';
@@ -77,10 +78,6 @@ export function MessageThreadPanel({
       setPendingRead(undefined);
     }
   }
-  const formatter = new Intl.DateTimeFormat(undefined, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  });
 
   return (
     <Panel title={title} description={description}>
@@ -141,7 +138,7 @@ export function MessageThreadPanel({
         <Panel
           key={message.id}
           title={message.isOwn ? 'You' : message.authorName}
-          description={`${formatter.format(new Date(message.sentAt))}${message.hidden ? ' · Hidden by moderation' : ''}`}
+          description={`${formatDateTime(message.sentAt)}${message.hidden ? ' · Hidden by moderation' : ''}`}
         >
           {message.replyToId ? (
             <p>
