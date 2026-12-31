@@ -2912,6 +2912,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0285-curriculum-planned-work and recorded its artifact checksum",
       "skippedMessage": "skipped 0285-curriculum-planned-work; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0286-read-lookup-indexes",
+      "sql": "0286-read-lookup-indexes.sql",
+      "modelSha256": "89cb14f23449e7561eff2e7c2def796ccd583189a056fccfc86216cb6c6c328d",
+      "schemaSha256": "764dd68b3d14b510cb48300abcaf64c701c3c48654225db4a12cc755bcef4e01",
+      "artifact": "../forward/0286-read-lookup-indexes.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0286-read-lookup-indexes and recorded its artifact checksum",
+      "skippedMessage": "skipped 0286-read-lookup-indexes; recorded checksum matches the forward artifact"
     }
   ]
 }
