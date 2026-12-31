@@ -7,6 +7,7 @@ import {
   Panel,
   RecordFacts,
   Stack,
+  StatusBadge,
   Textarea,
   type DirectoryColumn,
 } from '@becomuna/brentwood';
@@ -15,6 +16,7 @@ import { useState } from 'react';
 import { unwrap } from '../lib/api.js';
 import { formatDateTime } from '../lib/format.js';
 import { useSdkQuery } from '../lib/query.js';
+import { requestStatus } from '../lib/request-status.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { useCommandConfirmation } from './command-confirmation.js';
 import { PersonSelector, ScopeSelector } from './record-selectors.js';
@@ -27,23 +29,33 @@ type AgeException =
   paths[typeof listPath]['get']['responses'][200]['content']['application/json']['items'][number];
 type Decision = 'approve' | 'decline' | 'revoke';
 
-const stateLabels: Record<AgeException['state'], string> = {
-  requested: 'Waiting for a decision',
-  approved: 'Approved',
-  declined: 'Declined',
-  revoked: 'Revoked',
-};
-
 const columns: DirectoryColumn<AgeException>[] = [
   { id: 'learner', title: 'Learner', render: (item) => item.personName },
   { id: 'class', title: 'Class', render: (item) => item.classTitle },
   { id: 'program', title: 'Program', render: (item) => item.programTitle },
   { id: 'reason', title: 'Reason', render: (item) => item.reason },
-  { id: 'state', title: 'Status', render: (item) => stateLabels[item.state] },
+  {
+    id: 'state',
+    title: 'Status',
+    render: (item) => {
+      const status = requestStatus(item.state);
+      return <StatusBadge tone={status.tone}>{status.label}</StatusBadge>;
+    },
+  },
   {
     id: 'requested',
     title: 'Requested',
     render: (item) => formatDateTime(item.requestedAt),
+  },
+  {
+    id: 'decided',
+    title: 'Decided',
+    render: (item) =>
+      item.decidedAt
+        ? [formatDateTime(item.decidedAt), item.decisionNote]
+            .filter(Boolean)
+            .join('. ')
+        : 'Not decided',
   },
 ];
 
@@ -65,11 +77,11 @@ const decisionCopy: Record<
     accepted: 'Exception declined.',
   },
   revoke: {
-    label: 'Revoke',
-    title: 'Revoke the age exception',
+    label: 'Withdraw approval',
+    title: 'Withdraw the approval',
     description:
       'New enrollments will be refused. An enrollment already made is not ended.',
-    accepted: 'Exception revoked.',
+    accepted: 'Approval withdrawn.',
   },
 };
 
@@ -134,6 +146,7 @@ function AgeExceptions({
 
   const decide = (item: AgeException, decision: Decision) => {
     const copy = decisionCopy[decision];
+    let note = '';
     command.open({
       title: copy.title,
       description: copy.description,
@@ -148,20 +161,32 @@ function AgeExceptions({
             body: {
               expectedRevision: item.revision,
               decision,
-              note: null,
+              note: note.trim() || null,
               idempotencyKey,
             },
           }),
         ),
       refresh: [refresh],
       children: (
-        <RecordFacts
-          items={[
-            { label: 'Learner', value: item.personName },
-            { label: 'Class', value: item.classTitle },
-            { label: 'Reason', value: item.reason },
-          ]}
-        />
+        <Stack>
+          <RecordFacts
+            items={[
+              { label: 'Learner', value: item.personName },
+              { label: 'Class', value: item.classTitle },
+              { label: 'Asked', value: formatDateTime(item.requestedAt) },
+              { label: 'Why', value: item.reason },
+            ]}
+          />
+          <Field label="Reason for your decision (optional)">
+            <Textarea
+              rows={2}
+              maxLength={1000}
+              onChange={(event) => {
+                note = event.target.value;
+              }}
+            />
+          </Field>
+        </Stack>
       ),
     });
   };
@@ -200,7 +225,7 @@ function AgeExceptions({
             },
             {
               id: 'revoke',
-              label: 'Revoke',
+              label: 'Withdraw approval',
               destructive: true,
               allowed: (item) => item.mayDecide && item.state === 'approved',
               onClick: (item) => decide(item, 'revoke'),

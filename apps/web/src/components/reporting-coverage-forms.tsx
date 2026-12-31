@@ -134,7 +134,7 @@ export function ReportingCoverageDecision({
             required: true,
             options: [
               { value: 'approved', label: 'Approve coverage' },
-              { value: 'rejected', label: 'Reject' },
+              { value: 'rejected', label: 'Decline' },
             ],
           },
         ]}

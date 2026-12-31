@@ -1,7 +1,7 @@
-import { formatDateTime } from '../lib/format.js';
+import { codeLabel, formatDateTime } from '../lib/format.js';
 import { useAddressName } from '../lib/use-address-name.js';
 import { useSession } from '../lib/session.js';
-import { Button, Panel } from '@becomuna/brentwood';
+import { Button } from '@becomuna/brentwood';
 import {
   DeploymentRecordPage as DeploymentRecordView,
   type DeploymentRecordPageProps,
@@ -10,9 +10,11 @@ import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { apiHeaders, unwrap } from '../lib/api';
 import { useApiContext } from '../lib/api-context';
-import { useOrganizationStructure } from '../lib/use-organization-structure.js';
 import { useSdkQuery } from '../lib/query';
 import { recordPath } from '../lib/record-routes.js';
+import { requestStatus } from '../lib/request-status.js';
+import { historyTab } from '../components/record-history.js';
+import { RelatedRecords } from '../components/related-records.js';
 import { AdmissionRequirementsSettings } from '../components/admission-requirements.js';
 import {
   AdmissionLevels,
@@ -26,9 +28,6 @@ export function DeploymentDetailPage() {
   const { scopeKey, session } = useSession();
   const may = (capability: string) =>
     session?.workspace.capabilities.includes(capability) === true;
-  const structure = useOrganizationStructure(
-    session?.workspace.organizationId || undefined,
-  ).data;
   const [search] = useSearchParams();
   // `?view=requirements` opens the program requirements from related records.
   const [tab, setTab] = useState(search.get('view') ?? 'overview');
@@ -56,32 +55,17 @@ export function DeploymentDetailPage() {
           kind: 'ready',
           record: {
             name: record.name || 'Site program',
-            subtitle: deploymentId,
-            status: { label: record.state || 'Unknown', tone: 'neutral' },
+            subtitle: 'Site program',
+            status: {
+              label: codeLabel(record.state || 'unknown'),
+              tone: 'neutral',
+            },
             facts: [
-              ...(structure?.multipleOperations === false
-                ? []
-                : [
-                    {
-                      label: 'Operation',
-                      value: <code>{record.operationId || '-'}</code>,
-                    },
-                  ]),
-              {
-                label: 'Program',
-                value: <code>{record.programId || '-'}</code>,
-              },
-              {
-                label: 'Offering',
-                value: <code>{record.offeringId || '-'}</code>,
-              },
-              {
-                label: 'Offering version',
-                value: <code>{record.offeringVersionId || '-'}</code>,
-              },
               {
                 label: 'Authorization',
-                value: record.authorizationState || 'Not present',
+                value: record.authorizationState
+                  ? requestStatus(record.authorizationState).label
+                  : 'Not recorded',
               },
               {
                 label: 'Participation',
@@ -101,8 +85,8 @@ export function DeploymentDetailPage() {
               rows: record.classes.map((row) => ({
                 id: row.id,
                 name: row.title,
-                status: { label: row.state, tone: 'neutral' },
-                delivery: row.deliveryMode,
+                status: { label: codeLabel(row.state), tone: 'neutral' },
+                delivery: codeLabel(row.deliveryMode),
                 capacity:
                   row.capacity == null ? 'Unbounded' : String(row.capacity),
                 sessions: String(row.sessionCount),
@@ -179,6 +163,7 @@ export function DeploymentDetailPage() {
               },
             ]
           : []),
+        ...(record ? [historyTab('deployment', deploymentId, tab)] : []),
       ]}
       actions={
         configured ? (
@@ -203,9 +188,7 @@ export function DeploymentDetailPage() {
       }
       rail={
         configured ? (
-          <Panel title="Owned destinations">
-            <Link to={classesHref}>Manage classes</Link>
-          </Panel>
+          <RelatedRecords kind="deployment" recordId={deploymentId} />
         ) : undefined
       }
     />

@@ -30,6 +30,8 @@ import { useSession } from '../lib/session.js';
 import { useSdkQuery } from '../lib/query';
 import { useRecentDestinationScope } from '../lib/recent-destination-scope.js';
 import { useRecordRecentDestination } from '../lib/recent-destinations.js';
+import { historyTab } from '../components/record-history.js';
+import { RelatedRecords } from '../components/related-records.js';
 import { requestErrorMessage } from '../lib/api-error.js';
 import { recordPath } from '../lib/record-routes.js';
 
@@ -253,8 +255,9 @@ export function ClassDetailPage() {
           ) : null}
         </>
       }
-      additionalTabs={
-        canManageCompletion
+      rail={<RelatedRecords kind="class" recordId={classId} />}
+      additionalTabs={[
+        ...(canManageCompletion
           ? [
               {
                 id: 'completion',
@@ -269,8 +272,9 @@ export function ClassDetailPage() {
                   ) : null,
               },
             ]
-          : []
-      }
+          : []),
+        ...(data ? [historyTab('class', classId, selectedTab)] : []),
+      ]}
       management={{
         registrationWindow: {
           form: (
@@ -757,28 +761,12 @@ export function ClassDetailPage() {
                       value: data.curriculum?.courseTitle || 'Not adopted',
                     },
                     {
-                      label: 'Course version',
-                      value: (
-                        <code>{data.curriculum?.courseVersionId || '-'}</code>
-                      ),
-                    },
-                    {
-                      label: 'Adoption',
-                      value: (
-                        <code>
-                          {data.curriculum?.classAdoptionId ||
-                            data.curriculum?.adoptionId ||
-                            '-'}
-                        </code>
-                      ),
-                    },
-                    {
                       label: 'State',
                       value: data.curriculum?.withdrawn
-                        ? 'Withdrawn; existing pin preserved'
+                        ? 'Withdrawn. This class keeps its version.'
                         : data.curriculum?.pinned
-                          ? 'Pinned'
-                          : 'Not pinned',
+                          ? 'Kept at the version it chose'
+                          : 'Not chosen yet',
                     },
                   ],
                   roster: {

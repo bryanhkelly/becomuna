@@ -57,7 +57,7 @@ export function classConnections(
   }
   if (surface === 'record' && programs) {
     items.push({
-      href: '/enrollments',
+      href: `/enrollments?classId=${encodeURIComponent(classId)}`,
       label: 'Admissions and capacity',
     });
   }

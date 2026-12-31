@@ -118,11 +118,11 @@ function DraftRelease({
         <Button
           type="button"
           variant="outline"
-          aria-label={`Reject ${course.title}`}
+          aria-label={`Decline ${course.title}`}
           disabled={pending}
           onClick={() => onReview(course, 'rejected')}
         >
-          Reject
+          Decline
         </Button>
       ) : null}
     </Stack>

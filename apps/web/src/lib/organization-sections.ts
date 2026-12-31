@@ -7,6 +7,7 @@ export const organizationSections = [
   'communications',
   'finance',
   'settings',
+  'history',
 ] as const;
 export type OrganizationSection = (typeof organizationSections)[number];
 
@@ -57,13 +58,14 @@ export function organizationAccess(
   const can = (capability: string) =>
     current && Boolean(workspace?.capabilities.includes(capability));
   const manage = can('manage_organization');
+  const manageWide = manage && !workspace?.siteScoped;
   const invoices = can('read_finance');
   const fundingDecisions = can('write_finance');
   const funding = manage || fundingDecisions;
   return {
     current,
     manage,
-    manageWide: manage && !workspace?.siteScoped,
+    manageWide,
     invoices,
     fundingDecisions,
     funding,
@@ -73,7 +75,7 @@ export function organizationAccess(
         ? manage
         : section === 'finance'
           ? invoices || funding
-          : true,
+          : section !== 'history' || manageWide,
     ),
   };
 }

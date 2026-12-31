@@ -1,6 +1,7 @@
 import {
   Avatar,
   Button,
+  DisclosureSection,
   Drawer,
   Inline,
   Notice,
@@ -9,7 +10,9 @@ import {
   StatusBadge,
   Typography,
 } from '@becomuna/brentwood';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { RecordHistory } from './record-history.js';
 import { unwrap } from '../lib/api.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import type { RegistrarApplication } from '../lib/admission-queries.js';
@@ -17,7 +20,7 @@ import { admissionStatus } from '../lib/admission-workflow.js';
 import { formatDateTime } from '../lib/format.js';
 import { usePersonHref } from '../lib/person-names.js';
 import { recordPath } from '../lib/record-routes.js';
-import { readableCode } from '../lib/person-record.js';
+import { requestStatus } from '../lib/request-status.js';
 import { AdmissionDecisionForm } from './admission-decision-form.js';
 import { AdmissionOfferConditions } from './admission-offer-conditions.js';
 import { ApplicationChecklist } from './application-checklist.js';
@@ -44,6 +47,7 @@ export function AdmissionReviewDrawer({
 }) {
   const name = `${application.givenName} ${application.familyName}`;
   const personHref = usePersonHref()(application.personId);
+  const [history, setHistory] = useState(false);
   const status = admissionStatus(application.state);
   const offer = application.offerId
     ? admissionStatus(application.offerState)
@@ -76,7 +80,7 @@ export function AdmissionReviewDrawer({
             {
               label: 'Decision',
               value: application.decision
-                ? readableCode(application.decision)
+                ? requestStatus(application.decision).label
                 : 'Not decided',
             },
             {
@@ -142,6 +146,17 @@ export function AdmissionReviewDrawer({
           staff
           refresh={refresh}
         />
+        <DisclosureSection
+          title="History"
+          collapsedSummary="What happened, who did it and when"
+          open={history}
+          onOpenChange={setHistory}
+        >
+          <RecordHistory
+            kind="application"
+            recordId={application.applicationId}
+          />
+        </DisclosureSection>
         {application.offerId && offer ? (
           <Stack>
             <RecordFacts

@@ -3,6 +3,13 @@ import { useSearchParams } from 'react-router-dom';
 import { unwrap } from '../lib/api.js';
 import { enrollmentQueuePath } from '../lib/enrollment-queues.js';
 import { formatDateTime } from '../lib/format.js';
+import {
+  courseChangeNextStep,
+  decisionLabels,
+  requestStatus,
+  transferStatus,
+} from '../lib/request-status.js';
+import { RequestSummary } from './request-summary.js';
 import { useSdkQuery } from '../lib/query.js';
 import { healthSummary } from '../lib/school-operations.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
@@ -70,12 +77,13 @@ export function CourseChangeReviewPanel({
           <Stack key={item.id}>
             <p>
               {item.givenName} {item.familyName}:{' '}
-              {changeKinds[item.kind] ?? item.kind} {item.classTitle} (
-              {item.state})
-              {item.state === 'open' && item.guardianState === 'pending'
-                ? '. Waiting for guardian approval.'
-                : ''}
+              {changeKinds[item.kind] ?? item.kind} {item.classTitle}
             </p>
+            <RequestSummary
+              status={requestStatus(item.state)}
+              askedAt={item.createdAt}
+              next={courseChangeNextStep(item)}
+            />
             {item.state === 'open' &&
             ['approved', 'not_required'].includes(item.guardianState) ? (
               <OperationForm
@@ -87,8 +95,8 @@ export function CourseChangeReviewPanel({
                     required: true,
                     type: 'select' as const,
                     options: [
-                      { value: 'approved', label: 'Approve' },
-                      { value: 'declined', label: 'Decline' },
+                      { value: 'approved', label: decisionLabels.approve },
+                      { value: 'declined', label: decisionLabels.decline },
                     ],
                   },
                   ...(item.kind === 'add'
@@ -180,9 +188,13 @@ export function RecordsTransferPanel({
           <Stack key={item.id}>
             <p>
               {item.givenName} {item.familyName} to {item.destinationName}
-              {item.destinationEmail ? `, ${item.destinationEmail}` : ''} (
-              {item.state})
+              {item.destinationEmail ? `, ${item.destinationEmail}` : ''}
             </p>
+            <RequestSummary
+              status={transferStatus(item.state)}
+              askedAt={item.createdAt}
+              next={transferStatus(item.state).next}
+            />
             {!['open', 'handoff'].includes(item.state) ? null : item.transcripts
                 .length ? (
               <OperationForm
@@ -429,9 +441,13 @@ export function HealthReviewPanel({ operationId }: { operationId: string }) {
         {(item) => (
           <Stack key={item.id}>
             <p>
-              {item.givenName} {item.familyName}: {healthSummary(item.details)}{' '}
-              ({item.state})
+              {item.givenName} {item.familyName}: {healthSummary(item.details)}
             </p>
+            <RequestSummary
+              status={requestStatus(item.state)}
+              askedAt={item.createdAt}
+              reason={item.decisionNote}
+            />
             {item.state === 'pending' ? (
               <OperationForm
                 compact
@@ -443,7 +459,7 @@ export function HealthReviewPanel({ operationId }: { operationId: string }) {
                     type: 'select',
                     options: [
                       { value: 'accepted', label: 'Add to the health profile' },
-                      { value: 'returned', label: 'Return to the family' },
+                      { value: 'returned', label: decisionLabels.changes },
                     ],
                   },
                   { name: 'note', label: 'Note to the family' },

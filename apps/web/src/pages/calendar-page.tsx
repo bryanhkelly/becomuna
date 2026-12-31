@@ -16,6 +16,7 @@ import {
   type CalendarView,
 } from '@becomuna/brentwood/pages';
 import {
+  hasWorkspaceExperience,
   iterateCollection,
   loadPersonalCalendar,
   type PersonalCalendarEvent,
@@ -50,6 +51,7 @@ import {
   calendarEntryKey,
   calendarEntryPath,
   calendarEventDestination,
+  calendarRelatedLinks,
   findCalendarEntry,
   workspaceCalendarEntry,
 } from '../lib/calendar-navigation.js';
@@ -1146,6 +1148,12 @@ export function CalendarPage() {
     if (record.kind === 'workspace') {
       return {
         ...(record.destination ? { primaryLink: record.destination } : {}),
+        relatedLinks: calendarRelatedLinks(record.event, {
+          administers: hasWorkspaceExperience(
+            session?.workspace,
+            'administrative',
+          ),
+        }),
         ...meetingDetail(record.event),
       };
     }

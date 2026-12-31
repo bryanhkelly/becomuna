@@ -30,6 +30,6 @@ void test('class pages connect to the existing learner, teaching and record rout
   });
   assert.deepEqual(
     registrar.map((item) => item.href),
-    ['/enrollments'],
+    ['/enrollments?classId=class-1'],
   );
 });

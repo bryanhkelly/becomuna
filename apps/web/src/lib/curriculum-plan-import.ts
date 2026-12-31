@@ -110,7 +110,7 @@ export function releaseStatus({ state, release }: ImportedCourse) {
     case 'approved':
       return { label: 'Approved', tone: 'success' } as const;
     case 'rejected':
-      return { label: 'Rejected', tone: 'attention' } as const;
+      return { label: 'Declined', tone: 'danger' } as const;
     case 'outdated':
       return { label: 'Changed since review', tone: 'attention' } as const;
     case 'none':

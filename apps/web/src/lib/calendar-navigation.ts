@@ -1,6 +1,6 @@
 import { decodeUuidPathParam, type PersonalCalendarEvent } from '@becomuna/sdk';
 import { multiDaySpan } from './calendar-span.js';
-import { recordLink } from './record-routes.js';
+import { recordLink, type RecordLink } from './record-routes.js';
 
 /**
  * Calendar entry ids are `source:id`, with `@date` added when one record
@@ -55,7 +55,10 @@ export function calendarEventDestination(
   event: PersonalCalendarEvent,
 ): { href: string; label: string } | undefined {
   if (event.source === 'facilitation') {
-    return { href: '/sessions/' + event.id, label: 'Open session' };
+    return recordLink(
+      { kind: 'session', occurrenceId: event.id },
+      'Open session',
+    );
   }
   if (event.source === 'conference') {
     return recordLink(
@@ -78,11 +81,53 @@ export function calendarEventDestination(
       : { href: '/learning/assignments', label: 'Open assignments' };
   }
   if (event.classId) {
-    return { href: '/classes/' + event.classId, label: 'Open Class' };
+    return recordLink({ kind: 'class', classId: event.classId }, 'Open class');
   }
   return event.source === 'learning'
     ? { href: '/learning', label: 'Open My Learning' }
     : { href: '/', label: 'Open teaching workspace' };
+}
+
+/**
+ * The rest of a class session's work, so nobody leaves the calendar for the
+ * menu: its materials, assignments, messages, attendance and people. Moving a
+ * session belongs to those who run the class's administration page.
+ */
+export function calendarRelatedLinks(
+  event: PersonalCalendarEvent,
+  { administers = false }: { administers?: boolean } = {},
+): RecordLink[] {
+  const { classId, source } = event;
+  if (!classId) return [];
+  const as =
+    source === 'learning'
+      ? 'learner'
+      : source === 'teaching' || source === 'facilitation'
+        ? 'teaching'
+        : undefined;
+  if (!as) return [];
+  const tab = (name: string, label: string) =>
+    recordLink({ kind: 'class', classId, view: { as, tab: name } }, label);
+  const messages = {
+    href: `/messages?classId=${encodeURIComponent(classId)}`,
+    label: 'Class messages',
+  };
+  return as === 'learner'
+    ? [
+        tab('curriculum', 'Class materials'),
+        tab('assignments', 'Assignments'),
+        messages,
+        { href: '/learning/attendance', label: 'My attendance' },
+      ]
+    : [
+        tab('roster', 'Learners'),
+        tab('curriculum', 'Class materials'),
+        tab('assignments', 'Assignments'),
+        messages,
+        ...(administers
+          ? [recordLink({ kind: 'class', classId }, 'Move or cancel a session')]
+          : []),
+      ];
 }
 
 const workspaceActivity = {

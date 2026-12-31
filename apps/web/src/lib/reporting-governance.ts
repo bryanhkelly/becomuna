@@ -51,7 +51,7 @@ export const reviewStateLabels: Record<string, string> = {
   awaiting_review: 'Awaiting review',
   coverage_required: 'Coverage evidence required',
   approved_internal_only: 'Approved for internal use',
-  rejected: 'Rejected',
+  rejected: 'Declined',
   revoked: 'Revoked',
   superseded: 'Superseded',
   stale: 'Stale',

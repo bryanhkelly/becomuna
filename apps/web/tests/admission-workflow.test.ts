@@ -152,7 +152,7 @@ void test('future instants reject past and invalid input', () => {
 
 void test('labels share the product status vocabulary', () => {
   assert.deepEqual(admissionStatus('under_review'), {
-    label: 'Under review',
+    label: 'Being reviewed',
     tone: 'info',
   });
   assert.deepEqual(admissionStatus(null), {

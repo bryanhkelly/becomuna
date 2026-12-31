@@ -282,12 +282,12 @@ export function LaunchProposalReview({
                       fields={[
                         {
                           name: 'note',
-                          label: 'Reason for rejection',
+                          label: 'Reason',
                           type: 'textarea',
                         },
                       ]}
-                      submitLabel="Reject proposal"
-                      successLabel="Proposal rejected."
+                      submitLabel="Decline proposal"
+                      successLabel="Proposal declined."
                       onSubmit={async (values) => {
                         const note = formText(values['note']).trim();
                         return unwrap(

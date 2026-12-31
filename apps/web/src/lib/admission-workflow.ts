@@ -1,4 +1,5 @@
-import { readableCode, type StatusTone } from './person-record.js';
+import { readableCode } from './person-record.js';
+import { requestStatus, type RequestStatus } from './request-status.js';
 
 /** Admission application, review item and offer rules as the canonical SQL
  * enforces them. The web offers only what the server would accept; the
@@ -20,31 +21,25 @@ export function awaitingReview<T extends { state: string; decision?: unknown }>(
 const openApplicationStates = ['draft', 'submitted', 'under_review'];
 const reviewableStates = ['submitted', 'under_review', 'decided'];
 
-const tones: Record<string, StatusTone> = {
-  draft: 'attention',
-  submitted: 'info',
-  under_review: 'info',
-  decided: 'success',
-  withdrawn: 'neutral',
-  pending: 'attention',
-  accepted: 'success',
-  declined: 'neutral',
-  expired: 'neutral',
-  revoked: 'neutral',
-  open: 'attention',
-  satisfied: 'success',
-  waived: 'neutral',
-  cancelled: 'neutral',
-  recorded: 'info',
+/** Offers, conditions and information requests, which the applicant answers. */
+const answered: Record<string, RequestStatus> = {
+  pending: { label: 'Waiting for a reply', tone: 'attention' },
+  accepted: { label: 'Accepted', tone: 'success' },
+  declined: { label: 'Declined', tone: 'neutral' },
+  revoked: { label: 'Withdrawn', tone: 'neutral' },
+  open: { label: 'Open', tone: 'attention' },
+  satisfied: { label: 'Met', tone: 'success' },
+  waived: { label: 'Not needed', tone: 'neutral' },
+  recorded: { label: 'Recorded', tone: 'info' },
 };
 
-/** One status vocabulary for applications, offers, conditions and requests. */
-export function admissionStatus(state: string | null | undefined): {
-  label: string;
-  tone: StatusTone;
-} {
+/** Applications use the shared request words; what the applicant answers, such
+ * as an offer, has its own. */
+export function admissionStatus(
+  state: string | null | undefined,
+): RequestStatus {
   if (!state) return { label: 'Not recorded', tone: 'neutral' };
-  return { label: readableCode(state), tone: tones[state] ?? 'info' };
+  return answered[state] ?? requestStatus(state);
 }
 
 /** Staff review commands available for an application state. */
@@ -214,6 +209,6 @@ export function applicantNextStep(application: {
   if (decision === 'defer')
     return 'The school deferred its decision. It will contact you about next steps.';
   if (decision === 'deny')
-    return 'The school did not admit this application. Contact admissions with any questions.';
+    return 'The school declined this application. Contact admissions with any questions.';
   return 'Your school will notify you when a decision is available.';
 }

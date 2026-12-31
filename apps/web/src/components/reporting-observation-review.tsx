@@ -126,7 +126,7 @@ export function ReportingObservationReview({
                     'You cannot decide a review you prepared. Approval is for internal use only.',
                   options: [
                     { value: 'approved', label: 'Approve for internal use' },
-                    { value: 'rejected', label: 'Reject' },
+                    { value: 'rejected', label: 'Decline' },
                   ],
                 },
               ]}

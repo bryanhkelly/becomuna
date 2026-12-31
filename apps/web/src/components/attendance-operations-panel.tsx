@@ -1,3 +1,5 @@
+import { requestStatus } from '../lib/request-status.js';
+import { RequestSummary } from './request-summary.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
   Button,
@@ -561,8 +563,10 @@ function ExcuseQueue({
                   <LearnerName id={item.learnerId} name={item.learnerName} />
                 </p>
                 <p>Request: {item.requestReason}</p>
-                <StatusBadge>{item.decision}</StatusBadge>
-                {item.reviewReason ? <p>Review: {item.reviewReason}</p> : null}
+                <RequestSummary
+                  status={requestStatus(item.decision)}
+                  reason={item.reviewReason}
+                />
                 {item.reviewable ? (
                   <OperationForm
                     compact
@@ -574,7 +578,7 @@ function ExcuseQueue({
                         required: true,
                         options: [
                           { value: 'approved', label: 'Approve and excuse' },
-                          { value: 'denied', label: 'Deny' },
+                          { value: 'denied', label: 'Decline' },
                         ],
                       },
                       {

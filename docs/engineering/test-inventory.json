@@ -434,6 +434,13 @@
       "note": "A person's list holds only files whose own download they may use, for each source, and pages completely; rolls back."
     },
     {
+      "path": "packages/database/schema/scenarios/related_records.sql",
+      "layer": "database_integrity",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Related records and history open only by the record's own rule, and never return reasons, notes or values; rolls back."
+    },
+    {
       "path": "packages/database/schema/scenarios/my_work_items.sql",
       "layer": "database_integrity",
       "disposition": "keep",

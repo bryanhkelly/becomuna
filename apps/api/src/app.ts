@@ -58,6 +58,7 @@ import { registerPrivateMessagingRoutes } from './modules/communications/private
 import { registerCommunicationsRoutes } from './modules/communications/routes.js';
 import { registerConferenceRoutes } from './modules/conferences/routes.js';
 import { registerMinorAccountRoutes } from './modules/people/minor-account-routes.js';
+import { registerRecordConnectionRoutes } from './modules/people/record-connections.js';
 import { registerPeopleRoutes } from './modules/people/routes.js';
 import { registerCrmRoutes } from './modules/crm/routes.js';
 import { registerIdentityRoutes } from './modules/identity/routes.js';
@@ -792,6 +793,7 @@ export async function createApp(
   registerLearnerRequestRoutes(app, database);
   registerApplicationDocumentRoutes(app, database, fileStorage, fileScanner);
   registerMyDocumentRoutes(app, database);
+  registerRecordConnectionRoutes(app, database);
   registerConferenceRoutes(app, database);
   registerPeopleRoutes(app, database);
   registerMinorAccountRoutes(app, database);

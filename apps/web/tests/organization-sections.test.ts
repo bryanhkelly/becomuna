@@ -40,6 +40,7 @@ void test('sections open only for those who may use them', () => {
   assert.equal(member.sections.includes('communications'), false);
   assert.equal(member.sections.includes('finance'), false);
   assert.equal(member.sections.includes('partners'), true);
+  assert.equal(member.sections.includes('history'), false);
 
   const finance = organizationAccess(workspace(['read_finance']), own);
   assert.equal(finance.sections.includes('finance'), true);
@@ -48,6 +49,7 @@ void test('sections open only for those who may use them', () => {
   const manager = organizationAccess(workspace(['manage_organization']), own);
   assert.equal(manager.sections.includes('communications'), true);
   assert.equal(manager.sections.includes('finance'), true);
+  assert.equal(manager.sections.includes('history'), true);
   assert.equal(manager.invoices, false);
   assert.equal(manager.fundingDecisions, false);
 });
@@ -69,6 +71,7 @@ void test('a leader of one site does not change organization settings', () => {
   );
   assert.equal(access.manage, true);
   assert.equal(access.manageWide, false);
+  assert.equal(access.sections.includes('history'), false);
 });
 
 void test('only the organization that was asked accepts a relationship', () => {
