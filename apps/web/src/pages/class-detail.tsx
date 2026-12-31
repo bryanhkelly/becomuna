@@ -770,8 +770,13 @@ export function ClassDetailPage() {
                   },
                   facts: [
                     {
-                      label: 'Window state',
-                      value: data.registration.windowState || 'Not configured',
+                      label: 'Registration',
+                      value:
+                        data.registration.windowState === 'open'
+                          ? 'Open'
+                          : data.registration.windowState === 'scheduled'
+                            ? 'Opens later'
+                            : 'Not open',
                     },
                     ...(registrationDates?.opensAt &&
                     opensLater(registrationDates)

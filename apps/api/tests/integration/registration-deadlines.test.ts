@@ -255,6 +255,31 @@ void test(
       assert.equal((await publicOffering())?.applicationsOpen, false);
       as(ana);
       refused('too late to send', await send(anaApplication), /are closed/);
+      // The school asks Ben something; he can still answer and send it again.
+      as(registrar);
+      const benPath = { params: { path: { applicationId: benApplication } } };
+      ok(
+        'review',
+        await client.POST(
+          '/api/v1/applications/{applicationId}/reviews',
+          benPath,
+        ),
+      );
+      ok(
+        'question',
+        await client.POST(
+          '/api/v1/applications/{applicationId}/information-requests',
+          {
+            ...benPath,
+            body: {
+              message: 'Which mornings can you come?',
+              idempotencyKey: 'ben-question',
+            },
+          },
+        ),
+      );
+      as(ben);
+      ok('ben answers after closing', await send(benApplication));
       as(registrar);
       ok('staff send it', await send(anaApplication));
       const offered = ok(

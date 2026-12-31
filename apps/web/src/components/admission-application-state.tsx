@@ -14,7 +14,11 @@ import { commandState } from '../lib/page-state.js';
 import { useAdmissionHistory } from '../lib/admission-queries.js';
 import { canSubmitInitialApplication } from '../lib/admission-state.js';
 import { formatDateTime } from '../lib/format.js';
-import { openDatesText, type OpenDates } from '../lib/registration-dates.js';
+import {
+  openDatesText,
+  opensLater,
+  type OpenDates,
+} from '../lib/registration-dates.js';
 import { isPersonalContext } from '../lib/personal-context.js';
 import { useSession } from '../lib/session.js';
 import { useEnrollmentApplicants } from '../lib/use-enrollment-applicants.js';
@@ -190,10 +194,14 @@ function ApplicationState({
     onSubmit: () => void submit(),
     workspace: (
       <Stack>
-        {datesText ? (
+        {/* Nobody who already sent theirs needs to hear that it closed. */}
+        {datesText &&
+        (submissionOpen || !applications.some((item) => item.submittedAt)) ? (
           <Notice tone={submissionOpen ? 'info' : 'attention'}>
             {datesText}
-            {submissionOpen ? '' : ' Applications already sent go on.'}
+            {submissionOpen || opensLater(dates)
+              ? ''
+              : ' Contact the school if you still want to apply.'}
           </Notice>
         ) : null}
         <ProgramApproval approval={approval} />
@@ -204,6 +212,7 @@ function ApplicationState({
             applicantName={applicantName}
             opportunity={opportunity}
             submissionOpen={submissionOpen}
+            closedExplained={Boolean(datesText)}
           />
         )}
       </Stack>

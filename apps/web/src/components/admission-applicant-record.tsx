@@ -44,17 +44,20 @@ export function AdmissionApplicantRecord({
 }) {
   const { client, headers } = useScopedSdk();
   const { applicationId } = application;
+  const own = applicantName === 'you';
+  // One the school sent back with a question can be answered after closing.
+  const canSend = submissionOpen || Boolean(application.submittedAt);
   const [history, setHistory] = useState(false);
   const status = admissionStatus(application.state);
   const actions = applicantActions(application.state);
   return (
     <Panel
-      title={`${applicantName} · ${opportunity}`}
+      title={own ? opportunity : `${applicantName} · ${opportunity}`}
       description="An application is not an admission offer or a Class enrollment."
     >
       <Stack>
         <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
-        <Notice tone="info">{applicantNextStep(application)}</Notice>
+        <Notice tone="info">{applicantNextStep(application, canSend)}</Notice>
         <RecordFacts
           items={[
             {
@@ -94,7 +97,7 @@ export function AdmissionApplicantRecord({
               <ConfirmedCommand
                 label="Submit application"
                 variant="default"
-                disabled={!submissionOpen}
+                disabled={!canSend}
                 spec={{
                   title: 'Submit application?',
                   description:
@@ -120,7 +123,7 @@ export function AdmissionApplicantRecord({
                 label="Withdraw application"
                 spec={{
                   title: 'Withdraw application?',
-                  description: `Withdraw ${applicantName}’s application to ${opportunity}? The school stops reviewing it, and you may need to contact admissions to apply again.`,
+                  description: `Withdraw ${own ? 'your' : `${applicantName}’s`} application to ${opportunity}? The school stops reviewing it, and you may need to contact admissions to apply again.`,
                   confirmLabel: 'Withdraw application',
                   pendingLabel: 'Withdrawing application…',
                   destructive: true,
@@ -137,12 +140,6 @@ export function AdmissionApplicantRecord({
               />
             ) : null}
           </ActionFooter>
-        ) : null}
-        {!submissionOpen && actions.submitDraft ? (
-          <Notice tone="info">
-            Applications are not open now, so this one cannot be sent. Contact
-            the school if you still want to apply.
-          </Notice>
         ) : null}
         <AdmissionReviewItems
           applicationId={applicationId}

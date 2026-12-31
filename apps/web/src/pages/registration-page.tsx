@@ -33,8 +33,12 @@ import {
 } from '../lib/registration-state.js';
 import { useSession } from '../lib/session.js';
 import { useEnrollmentApplicants } from '../lib/use-enrollment-applicants.js';
-import { formatDateTime } from '../lib/format.js';
-import { openDatesText, opensLater } from '../lib/registration-dates.js';
+import { codeLabel, formatDateTime } from '../lib/format.js';
+import {
+  deadlineText,
+  openDatesText,
+  opensLater,
+} from '../lib/registration-dates.js';
 
 type CreditMode = 'credit' | 'noncredit' | 'audit';
 type Readback =
@@ -543,7 +547,7 @@ function RegistrationJourney({ classId }: { classId: string }) {
                       ? 'expired hold'
                       : reservation.state}
                     {reservation.state === 'held'
-                      ? ` (expires ${formatDateTime(reservation.expiresAt)})`
+                      ? ` (expires ${registration.data?.dates ? deadlineText(reservation.expiresAt, registration.data.dates.timeZone) : formatDateTime(reservation.expiresAt)})`
                       : ''}
                   </p>
                   {reservation.state === 'held' ? (
@@ -705,14 +709,21 @@ function RegistrationJourney({ classId }: { classId: string }) {
                         ? { label: 'Registration open', tone: 'info' }
                         : { label: 'Registration not open', tone: 'neutral' },
                   availability: [
-                    { label: 'Class state', value: summary.state },
+                    { label: 'Class state', value: codeLabel(summary.state) },
                     {
                       label: 'Registration',
                       value: registrationOpen ? 'Open' : 'Not open',
                     },
                     {
                       label: 'Audience',
-                      value: summary.audience || 'Not configured',
+                      value:
+                        summary.audience === 'open'
+                          ? 'Anyone'
+                          : summary.audience === 'invited'
+                            ? 'People with an accepted offer'
+                            : summary.audience === 'enrolled'
+                              ? 'People already enrolled in the program'
+                              : 'Not set',
                     },
                     {
                       label: 'Remaining',

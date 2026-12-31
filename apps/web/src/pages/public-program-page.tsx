@@ -170,7 +170,11 @@ export function PublicProgramPage() {
                         ? [
                             {
                               label: 'Starts',
-                              value: formatDate(offering.startsAt),
+                              value: formatDate(offering.startsAt, {
+                                ...(offering.timeZone
+                                  ? { timeZone: offering.timeZone }
+                                  : {}),
+                              }),
                             },
                           ]
                         : []),

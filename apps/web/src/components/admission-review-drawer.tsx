@@ -114,17 +114,17 @@ export function AdmissionReviewDrawer({
             </Link>
           </Button>
         </Inline>
-        <RecordConversations
-          record={{ kind: 'application', id: application.applicationId }}
-          title="Messages about this application"
-          description="Conversations here stay with this application. Other staff do not see yours. Someone under 18 is written to through a guardian."
-          subject={`Your application to ${application.deploymentName}`}
-          unavailable={
-            application.state === 'draft'
-              ? `You can write to ${name} here once the application is submitted.`
-              : `Nobody can be written to about this application here. ${name} may have no account yet, or the decision was made more than 90 days ago. Use the contact details on the application.`
-          }
-        />
+        {application.state === 'draft' ? (
+          <p>{`You can write to ${name} here once the application is submitted.`}</p>
+        ) : (
+          <RecordConversations
+            record={{ kind: 'application', id: application.applicationId }}
+            title="Messages about this application"
+            description="Conversations here stay with this application. Other staff do not see yours. Someone under 18 is written to through a guardian."
+            subject={`Your application to ${application.deploymentName}`}
+            unavailable={`Nobody can be written to about this application here. ${name} may have no account yet, or the decision was made more than 90 days ago. Use the contact details on the application.`}
+          />
+        )}
         <Notice tone="info">
           Accepting an offer does not enroll the person in a class. They choose
           one, or you enroll them below.

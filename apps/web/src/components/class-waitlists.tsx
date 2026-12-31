@@ -48,14 +48,20 @@ const columns: DirectoryColumn<WaitingPerson>[] = [
     title: 'Status',
     render: (item) =>
       item.state === 'offered' ? (
-        <StatusBadge tone="info">
-          {`Seat held until ${formatDateTime(item.seatHeldUntil)}`}
-        </StatusBadge>
+        <StatusBadge tone="info">Seat held</StatusBadge>
       ) : (
         <StatusBadge tone="neutral">
           {item.waitsForEarlier ? 'Needs an earlier class first' : 'Waiting'}
         </StatusBadge>
       ),
+  },
+  {
+    id: 'held',
+    title: 'Held until',
+    render: (item) =>
+      item.state === 'offered'
+        ? formatDateTime(item.seatHeldUntil)
+        : 'Not held',
   },
   {
     id: 'seats',

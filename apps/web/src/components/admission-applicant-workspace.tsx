@@ -1,5 +1,7 @@
 import { Inline, Notice, Panel, QueryState, Stack } from '@becomuna/brentwood';
 import { unwrap } from '../lib/api.js';
+import { useMyEnrollmentDeferrals } from '../lib/admission-follow-up.js';
+import { formatDate } from '../lib/format.js';
 import { useAdmissionHistory } from '../lib/admission-queries.js';
 import { canSubmitInitialApplication } from '../lib/admission-state.js';
 import { applicationKey } from '../lib/admission-workflow.js';
@@ -20,17 +22,26 @@ export function AdmissionApplicantWorkspace({
   applicantName,
   opportunity,
   submissionOpen,
+  closedExplained,
 }: {
   deploymentId: string;
   personId: string;
   applicantName: string;
   opportunity: string;
   submissionOpen: boolean;
+  /** The page already says when applications open or closed. */
+  closedExplained: boolean;
 }) {
   const { client, headers } = useScopedSdk();
   // The page shows this workspace only for an applicant it has authorized.
   const history = useAdmissionHistory(deploymentId, personId, true);
   const applications = history.data?.items ?? [];
+  const deferral = useMyEnrollmentDeferrals().data?.items.find(
+    (item) =>
+      item.enrollmentId &&
+      item.deploymentId === deploymentId &&
+      item.personId === personId,
+  );
   const canStart = canSubmitInitialApplication({
     submissionOpen,
     authorized: true,
@@ -75,12 +86,16 @@ export function AdmissionApplicantWorkspace({
               refresh={history.refetch}
             />
           ))}
-          {applications.some((item) => item.offerState === 'accepted') ? (
+          {deferral ? (
+            <Notice tone="info">
+              {`The place in ${opportunity} is put off until ${formatDate(deferral.returnOn)}. Contact the school to start earlier.`}
+            </Notice>
+          ) : applications.some((item) => item.offerState === 'accepted') ? (
             <Notice tone="success">
               Offer accepted. Choose a Class below to register.
             </Notice>
           ) : null}
-          {applications.length === 0 ? (
+          {applications.length === 0 && (submissionOpen || !closedExplained) ? (
             <Panel
               title="Start an application"
               description="Fill in the details, add documents, then submit. You can stop and return at any time. A submitted application is not an admission offer or a Class enrollment."
