@@ -1163,6 +1163,10 @@ export function createInstructionService(database: Database) {
             after,
           );
           const page = pageOf(rows.rows, limit, (row) => row.participant_id);
+          const reasons = await repository.sessionAbsenceReasons(
+            sql,
+            page.items.map((row) => row.revision_id),
+          );
           return {
             items: page.items.map((row) => ({
               participantId: row.participant_id,
@@ -1178,6 +1182,7 @@ export function createInstructionService(database: Database) {
               sessionState: row.session_state,
               revisionId: row.revision_id,
               attendanceState: row.attendance_state,
+              reason: reasons.get(row.revision_id ?? '') ?? null,
               runId: row.run_id,
               verificationClosesAt:
                 row.verification_closes_at?.toISOString() ?? null,
@@ -1224,12 +1229,17 @@ export function createInstructionService(database: Database) {
               : principal.representedPersonId,
           );
           const page = pageOf(rows.rows, limit, (row) => row.revision_id);
+          const reasons = await repository.sessionAbsenceReasons(
+            sql,
+            page.items.map((row) => row.revision_id),
+          );
           return {
             items: page.items.map((row) => ({
               revisionId: row.revision_id,
               participantId: row.participant_id,
               learnerId: row.learner_id,
               state: row.state,
+              reason: reasons.get(row.revision_id) ?? null,
               recordedBy: row.recorded_by,
               observedAt: row.observed_at.toISOString(),
               isCurrent: row.is_current,

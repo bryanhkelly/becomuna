@@ -25,6 +25,36 @@ const admissionFields = {
   offerExpiresAt: nullable(string),
 } as const;
 
+/** When and where a class meets, on the clock of the place. A street address
+ * is only there for people who joined the class. */
+const classMeetingsFields = {
+  timeZone: string,
+  startsAt: nullable(string),
+  endsAt: nullable(string),
+  nextStartsAt: nullable(string),
+  sessions: integer,
+  times: {
+    type: 'array',
+    description: 'The weekly times it meets, at most seven.',
+    items: record({
+      weekday: { type: 'integer', minimum: 1, maximum: 7 },
+      startTime: string,
+      endTime: string,
+      sessions: integer,
+    }),
+  },
+  timesComplete: boolean,
+  places: {
+    type: 'array',
+    items: record({
+      name: string,
+      town: nullable(string),
+      address: nullable(string),
+    }),
+  },
+} as const;
+export const classMeetingsSchema = record(classMeetingsFields);
+
 export const programResponses = {
   listPrograms: page(
     record({
@@ -90,6 +120,8 @@ export const programResponses = {
         deliveryMode: string,
         capacity: nullable(integer),
         sessionCount: integer,
+        /** Null on a database without the first-program migration. */
+        meetings: nullable(classMeetingsSchema),
       }),
     },
   }),
@@ -114,6 +146,17 @@ export const programResponses = {
         opensAt: nullable(string),
         closesAt: nullable(string),
         timeZone: string,
+      }),
+    ),
+    /** Null on a database without the first-program migration. */
+    meetings: nullable(
+      record({
+        ...classMeetingsFields,
+        finishBy: {
+          ...nullable(string),
+          description:
+            'Until when its learners can study, hand in work and take open quizzes: some days after the class ends. Null for a class without an end.',
+        },
       }),
     ),
   }),

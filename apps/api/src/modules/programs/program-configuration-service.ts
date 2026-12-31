@@ -606,6 +606,21 @@ function credentialPayload(options: Options, item: ProgramCredentialInput) {
  * outcomes while it is a draft. Authority is program authoring in the
  * organization (manage_organization or write_catalog), organization-wide.
  */
+/** The classes of one public offering, and whether these are all of them. */
+function publicClasses(
+  rows: Awaited<ReturnType<typeof repository.publicProgramClasses>>,
+) {
+  return {
+    classes: rows.map((row) => ({
+      classId: row.class_id,
+      title: row.title,
+      deliveryMode: row.delivery_mode,
+      meetings: row.meetings,
+    })),
+    classesComplete: rows.length === (rows[0]?.total ?? 0),
+  };
+}
+
 export function createProgramConfigurationService(database: Database) {
   return {
     options(credential: string, organizationId: string) {
@@ -1277,10 +1292,18 @@ export function createProgramConfigurationService(database: Database) {
       );
     },
     async publicPage(programId: string) {
-      const page = await database.run(
+      const { page, classes } = await database.run(
         { readOnly: true },
-        async (sql) =>
-          (await repository.publicProgramPage(sql, programId)).rows[0]?.page,
+        async (sql) => {
+          const page = (await repository.publicProgramPage(sql, programId))
+            .rows[0]?.page;
+          return {
+            page,
+            classes: page
+              ? await repository.publicProgramClasses(sql, programId)
+              : [],
+          };
+        },
       );
       if (!page)
         throw new ApiError(404, 'not_found', 'The resource was not found.');
@@ -1303,6 +1326,11 @@ export function createProgramConfigurationService(database: Database) {
           applicationsOpenAt: instant(offering.applicationsOpenAt ?? null),
           applicationsCloseAt: instant(offering.applicationsCloseAt ?? null),
           timeZone: offering.timeZone ?? null,
+          ...publicClasses(
+            classes.filter(
+              (row) => row.deployment_id === offering.deploymentId,
+            ),
+          ),
         })),
         settings: projectSettings({
           ...settings,

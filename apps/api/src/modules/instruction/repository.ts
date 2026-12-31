@@ -1,3 +1,4 @@
+import { hasDatabaseFunction } from '../../foundation/installed-function.js';
 import type { QueryResultRow } from 'pg';
 import type { Sql } from '../../foundation/database.js';
 
@@ -1310,6 +1311,29 @@ export function sessionAttendanceHistory(
      FROM becomuna_auth.session_attendance_history($1,$2,$3,$4)`,
     [occurrenceId, limit, after, subjectId],
   );
+}
+
+/** Why learners were away, as recorded, for whoever may read or correct that
+ * attendance; learners and families do not get it. Empty on a database without
+ * the first-program migration. */
+export async function sessionAbsenceReasons(
+  sql: Sql,
+  revisionIds: readonly (string | null)[],
+): Promise<ReadonlyMap<string, string>> {
+  const named = revisionIds.filter((id) => id !== null);
+  if (
+    !named.length ||
+    !(await hasDatabaseFunction(
+      sql,
+      'becomuna_auth.session_absence_reasons(uuid[])',
+    ))
+  )
+    return new Map();
+  const { rows } = await sql.query<{ revision_id: string; reason: string }>(
+    'SELECT * FROM becomuna_auth.session_absence_reasons($1::uuid[])',
+    [named],
+  );
+  return new Map(rows.map((row) => [row.revision_id, row.reason]));
 }
 
 export interface SiteSessionAttendanceRow extends QueryResultRow {

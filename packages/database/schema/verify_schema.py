@@ -174,6 +174,8 @@ PRIVATE_EVIDENCE = {"learner_class_positions", "class_session_patterns", "class_
 # policy, so no role reads it except through a function that bypasses the rule.
 FORCED_PRIVATE = {"communication_thread_records"}
 EXPECTED_TRIGGERS = {
+    # Forward 0313 issues an award to who earned it before it was published.
+    ("credential_versions", "award_publication_issues_earned"),
     # Forward 0306: people hear about a recognition, and one may finish a program.
     ("requirement_recognitions", "requirement_recognitions_notify"),
     ("requirement_recognitions", "requirement_recognition_issues_awards"),

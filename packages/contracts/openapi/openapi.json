@@ -42470,6 +42470,7 @@
                           "issuedAt",
                           "expiresAt",
                           "revokedAt",
+                          "timeZone",
                           "verificationCode"
                         ],
                         "properties": {
@@ -42497,6 +42498,12 @@
                               "null"
                             ],
                             "format": "date-time"
+                          },
+                          "timeZone": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           },
                           "verificationCode": {
                             "type": "string"
@@ -62658,6 +62665,7 @@
                           "sessionState",
                           "revisionId",
                           "attendanceState",
+                          "reason",
                           "runId",
                           "verificationClosesAt",
                           "canRecord",
@@ -62716,6 +62724,13 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "reason": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "Why the learner was away, for staff who may read or correct this attendance. Null for learners and families."
                           },
                           "runId": {
                             "type": [
@@ -63060,6 +63075,7 @@
                           "recordedBy",
                           "observedAt",
                           "isCurrent",
+                          "reason",
                           "supersedesId"
                         ],
                         "properties": {
@@ -63088,6 +63104,13 @@
                           },
                           "isCurrent": {
                             "type": "boolean"
+                          },
+                          "reason": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "Why the learner was away, for staff who may read or correct this attendance. Null for learners and families."
                           },
                           "supersedesId": {
                             "type": [
@@ -111814,6 +111837,7 @@
                           "kind",
                           "issuedAt",
                           "revokedAt",
+                          "timeZone",
                           "supersedesId",
                           "replaced"
                         ],
@@ -111856,6 +111880,13 @@
                               "null"
                             ],
                             "format": "date-time"
+                          },
+                          "timeZone": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "The time zone the dates of the award are read in: that of the school that gave it. Null while the database does not record it."
                           },
                           "supersedesId": {
                             "type": [
@@ -115043,6 +115074,7 @@
                           "kind",
                           "issuedAt",
                           "revokedAt",
+                          "timeZone",
                           "supersedesId",
                           "replaced"
                         ],
@@ -115085,6 +115117,13 @@
                               "null"
                             ],
                             "format": "date-time"
+                          },
+                          "timeZone": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "The time zone the dates of the award are read in: that of the school that gave it. Null while the database does not record it."
                           },
                           "supersedesId": {
                             "type": [
@@ -116569,6 +116608,7 @@
                           "verifiedMinutes",
                           "issuedAt",
                           "expiresAt",
+                          "timeZone",
                           "revokedAt",
                           "supersedesId",
                           "status",
@@ -116677,6 +116717,13 @@
                               "null"
                             ],
                             "format": "date-time"
+                          },
+                          "timeZone": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "The time zone the dates of the award are read in: that of the school that gave it. Null while the database does not record it."
                           },
                           "revokedAt": {
                             "type": [
@@ -117264,6 +117311,7 @@
                     "recipientName",
                     "issuedAt",
                     "expiresAt",
+                    "timeZone",
                     "status",
                     "summary",
                     "criteria",
@@ -117317,6 +117365,13 @@
                         "null"
                       ],
                       "format": "date-time"
+                    },
+                    "timeZone": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "The time zone the dates of the award are read in: that of the school that gave it. Null while the database does not record it."
                     },
                     "status": {
                       "type": "string",
@@ -180663,7 +180718,7 @@
         "tags": [
           "Learning"
         ],
-        "description": "The caller's own results, newest first, at most 100, with each question, the answer that was scored, its points and its explanation. A graded assessment appears when its grade is released. A practice one appears when its result is final and, if it asks for a review, accepted. Answer keys and scoring criteria are never included. Someone without results here gets an empty list.",
+        "description": "The caller's own results, newest first, at most 100, with each question, the answer that was scored, its points and its explanation. A graded assessment appears when its grade is released. A practice one whose questions all have an answer key appears as soon as it is submitted; any other when its result is final and, if it asks for a review, accepted. Answer keys and scoring criteria are never included. Someone without results here gets an empty list.",
         "parameters": [
           {
             "schema": {
@@ -183275,7 +183330,8 @@
                           "kind",
                           "issuerName",
                           "issuedAt",
-                          "expiresAt"
+                          "expiresAt",
+                          "timeZone"
                         ],
                         "properties": {
                           "issuanceId": {
@@ -183307,6 +183363,13 @@
                               "null"
                             ],
                             "format": "date-time"
+                          },
+                          "timeZone": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "The time zone the dates of the award are read in: that of the school that gave it. Null while the database does not record it."
                           }
                         }
                       }
@@ -360500,7 +360563,8 @@
                           "state",
                           "deliveryMode",
                           "capacity",
-                          "sessionCount"
+                          "sessionCount",
+                          "meetings"
                         ],
                         "properties": {
                           "id": {
@@ -360524,6 +360588,111 @@
                           },
                           "sessionCount": {
                             "type": "integer"
+                          },
+                          "meetings": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "additionalProperties": false,
+                            "required": [
+                              "timeZone",
+                              "startsAt",
+                              "endsAt",
+                              "nextStartsAt",
+                              "sessions",
+                              "times",
+                              "timesComplete",
+                              "places"
+                            ],
+                            "properties": {
+                              "timeZone": {
+                                "type": "string"
+                              },
+                              "startsAt": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "endsAt": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "nextStartsAt": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "sessions": {
+                                "type": "integer"
+                              },
+                              "times": {
+                                "type": "array",
+                                "description": "The weekly times it meets, at most seven.",
+                                "items": {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "required": [
+                                    "weekday",
+                                    "startTime",
+                                    "endTime",
+                                    "sessions"
+                                  ],
+                                  "properties": {
+                                    "weekday": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 7
+                                    },
+                                    "startTime": {
+                                      "type": "string"
+                                    },
+                                    "endTime": {
+                                      "type": "string"
+                                    },
+                                    "sessions": {
+                                      "type": "integer"
+                                    }
+                                  }
+                                }
+                              },
+                              "timesComplete": {
+                                "type": "boolean"
+                              },
+                              "places": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "required": [
+                                    "name",
+                                    "town",
+                                    "address"
+                                  ],
+                                  "properties": {
+                                    "name": {
+                                      "type": "string"
+                                    },
+                                    "town": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "address": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    }
+                                  }
+                                }
+                              }
+                            }
                           }
                         }
                       }
@@ -360692,7 +360861,8 @@
                     "sessionCount",
                     "creditEligible",
                     "entitlementRequired",
-                    "dates"
+                    "dates",
+                    "meetings"
                   ],
                   "properties": {
                     "classId": {
@@ -360780,6 +360950,119 @@
                         },
                         "timeZone": {
                           "type": "string"
+                        }
+                      }
+                    },
+                    "meetings": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "additionalProperties": false,
+                      "required": [
+                        "timeZone",
+                        "startsAt",
+                        "endsAt",
+                        "nextStartsAt",
+                        "sessions",
+                        "times",
+                        "timesComplete",
+                        "places",
+                        "finishBy"
+                      ],
+                      "properties": {
+                        "timeZone": {
+                          "type": "string"
+                        },
+                        "startsAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "endsAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "nextStartsAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "sessions": {
+                          "type": "integer"
+                        },
+                        "times": {
+                          "type": "array",
+                          "description": "The weekly times it meets, at most seven.",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "weekday",
+                              "startTime",
+                              "endTime",
+                              "sessions"
+                            ],
+                            "properties": {
+                              "weekday": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 7
+                              },
+                              "startTime": {
+                                "type": "string"
+                              },
+                              "endTime": {
+                                "type": "string"
+                              },
+                              "sessions": {
+                                "type": "integer"
+                              }
+                            }
+                          }
+                        },
+                        "timesComplete": {
+                          "type": "boolean"
+                        },
+                        "places": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "name",
+                              "town",
+                              "address"
+                            ],
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              },
+                              "town": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "address": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            }
+                          }
+                        },
+                        "finishBy": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "Until when its learners can study, hand in work and take open quizzes: some days after the class ends. Null for a class without an end."
                         }
                       }
                     }
@@ -402062,7 +402345,9 @@
                           "applicationsOpen",
                           "applicationsOpenAt",
                           "applicationsCloseAt",
-                          "timeZone"
+                          "timeZone",
+                          "classes",
+                          "classesComplete"
                         ],
                         "properties": {
                           "deploymentId": {
@@ -402134,6 +402419,137 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "classes": {
+                            "type": "array",
+                            "description": "The first classes people can join here, with when and where they meet; at most ten.",
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "classId",
+                                "title",
+                                "deliveryMode",
+                                "meetings"
+                              ],
+                              "properties": {
+                                "classId": {
+                                  "type": "string",
+                                  "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                                },
+                                "title": {
+                                  "type": "string"
+                                },
+                                "deliveryMode": {
+                                  "type": "string"
+                                },
+                                "meetings": {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "required": [
+                                    "timeZone",
+                                    "startsAt",
+                                    "endsAt",
+                                    "nextStartsAt",
+                                    "sessions",
+                                    "times",
+                                    "timesComplete",
+                                    "places"
+                                  ],
+                                  "properties": {
+                                    "timeZone": {
+                                      "type": "string"
+                                    },
+                                    "startsAt": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "endsAt": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "nextStartsAt": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "sessions": {
+                                      "type": "integer"
+                                    },
+                                    "times": {
+                                      "type": "array",
+                                      "description": "The weekly times it meets, at most seven.",
+                                      "items": {
+                                        "type": "object",
+                                        "additionalProperties": false,
+                                        "required": [
+                                          "weekday",
+                                          "startTime",
+                                          "endTime",
+                                          "sessions"
+                                        ],
+                                        "properties": {
+                                          "weekday": {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "maximum": 7
+                                          },
+                                          "startTime": {
+                                            "type": "string"
+                                          },
+                                          "endTime": {
+                                            "type": "string"
+                                          },
+                                          "sessions": {
+                                            "type": "integer"
+                                          }
+                                        }
+                                      }
+                                    },
+                                    "timesComplete": {
+                                      "type": "boolean"
+                                    },
+                                    "places": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "additionalProperties": false,
+                                        "required": [
+                                          "name",
+                                          "town",
+                                          "address"
+                                        ],
+                                        "properties": {
+                                          "name": {
+                                            "type": "string"
+                                          },
+                                          "town": {
+                                            "type": [
+                                              "string",
+                                              "null"
+                                            ]
+                                          },
+                                          "address": {
+                                            "type": [
+                                              "string",
+                                              "null"
+                                            ]
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "classesComplete": {
+                            "type": "boolean"
                           }
                         }
                       }

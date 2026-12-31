@@ -1,3 +1,7 @@
+import {
+  awardTimeZoneByCode,
+  awardTimeZones,
+} from '../../foundation/award-time-zones.js';
 import { verifiedChild } from '../../foundation/child-records.js';
 import type { Database, Sql } from '../../foundation/database.js';
 import {
@@ -356,6 +360,10 @@ export function createLearningService(database: Database) {
             after,
           );
           const page = pageOf(result.rows, limit, (row) => row.issuance_id);
+          const zones = await awardTimeZones(
+            sql,
+            page.items.map((row) => row.issuance_id),
+          );
           return {
             items: page.items.map((row) => ({
               id: row.issuance_id,
@@ -366,6 +374,7 @@ export function createLearningService(database: Database) {
               kind: row.kind,
               issuedAt: instant(row.issued_at),
               revokedAt: instant(row.revoked_at),
+              timeZone: zones.get(row.issuance_id) ?? null,
               supersedesId: row.supersedes_id,
               replaced: row.replaced,
             })),
@@ -701,6 +710,10 @@ export function createLearningService(database: Database) {
             after,
           );
           const page = pageOf(result.rows, limit, (row) => row.issuance_id);
+          const zones = await awardTimeZones(
+            sql,
+            page.items.map((row) => row.issuance_id),
+          );
           return {
             items: page.items.map((row) => ({
               id: row.issuance_id,
@@ -711,6 +724,7 @@ export function createLearningService(database: Database) {
               kind: row.kind,
               issuedAt: instant(row.issued_at),
               revokedAt: instant(row.revoked_at),
+              timeZone: zones.get(row.issuance_id) ?? null,
               supersedesId: row.supersedes_id,
               replaced: row.replaced,
             })),
@@ -952,6 +966,10 @@ export function createLearningService(database: Database) {
           )
             result = await read(principal.workspace.organizationId);
           const page = pageOf(result.rows, limit, (row) => row.id);
+          const zones = await awardTimeZones(
+            sql,
+            page.items.map((row) => row.id),
+          );
           return {
             items: page.items.map((row) => ({
               id: row.id,
@@ -960,6 +978,7 @@ export function createLearningService(database: Database) {
               issuerId: row.issuer_id,
               issuedAt: instant(row.issued_at),
               expiresAt: instant(row.expires_at),
+              timeZone: zones.get(row.id) ?? null,
               revokedAt: instant(row.revoked_at),
               supersedesId: row.supersedes_id,
               status: row.status,
@@ -988,11 +1007,16 @@ export function createLearningService(database: Database) {
      * issued codes all get the same answer. */
     async publicCredential(code: string) {
       const row = /^[\w-]{1,100}$/.test(code)
-        ? await database.run(
-            { readOnly: true },
-            async (sql) =>
-              (await repository.publicCredential(sql, code)).rows[0],
-          )
+        ? await database.run({ readOnly: true }, async (sql) => {
+            const found = (await repository.publicCredential(sql, code))
+              .rows[0];
+            return (
+              found && {
+                ...found,
+                time_zone: await awardTimeZoneByCode(sql, code),
+              }
+            );
+          })
         : undefined;
       if (!row)
         throw new ApiError(404, 'not_found', 'The resource was not found.');
@@ -1005,6 +1029,7 @@ export function createLearningService(database: Database) {
         recipientName: row.recipient_name,
         issuedAt: row.issued_at.toISOString(),
         expiresAt: instant(row.expires_at),
+        timeZone: row.time_zone,
         status: row.status,
         ...awardStatement(row),
       };
