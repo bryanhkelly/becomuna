@@ -20,6 +20,14 @@ export function sendingDatabase(database: DisposableApi['database']) {
   });
 }
 
+/** An invitation goes again only some time after the last email. */
+export function ageProgramInvitationEmail(database: DisposableApi['database']) {
+  database.read(
+    `UPDATE calendar_guest_deliveries SET created_at=created_at-interval '1 hour'
+     WHERE program_invitation_id IS NOT NULL`,
+  );
+}
+
 /**
  * Sends the waiting notification email with the role the API sends with, and
  * returns what a mail provider would have received. Email that waits for its

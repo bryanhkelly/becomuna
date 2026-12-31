@@ -13,6 +13,7 @@ import {
   pageInput,
   parseInstant,
 } from '../../foundation/http.js';
+import type { RegistrationPolicy } from '../../foundation/registration-policy.js';
 import * as repository from './repository.js';
 import { idFor } from './command-id.js';
 
@@ -989,6 +990,7 @@ export function createProgramsService(database: Database) {
         startsAt: string;
         endsAt: string;
         siteIds?: string[];
+        registrationPolicy?: RegistrationPolicy;
         idempotencyKey: string;
       },
     ) {
@@ -1023,6 +1025,13 @@ export function createProgramsService(database: Database) {
               operationId: body.operationId,
               deploymentId: String(deployed['deployment_id']),
               siteIds: body.siteIds,
+            });
+          if (body.registrationPolicy)
+            await repository.chooseRegistrationPolicy(sql, {
+              sessionId: principal.sessionId,
+              digest: principal.digest,
+              deploymentId: String(deployed['deployment_id']),
+              policy: body.registrationPolicy,
             });
           return {
             deploymentId: deployed['deployment_id'],
@@ -1650,6 +1659,7 @@ export function createProgramsService(database: Database) {
         creditMode: string;
         admissionOfferId?: string | null;
         repeatAuthorizationId?: string | null;
+        placementReason?: string;
         idempotencyKey: string;
       },
     ) {
@@ -1679,6 +1689,7 @@ export function createProgramsService(database: Database) {
               creditMode: body.creditMode,
               offerId: body.admissionOfferId ?? null,
               repeatId: body.repeatAuthorizationId ?? null,
+              placementReason: body.placementReason ?? null,
             }),
           );
           return {

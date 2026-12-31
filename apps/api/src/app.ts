@@ -117,6 +117,7 @@ import { registerPathwayRoutes } from './modules/programs/pathway-routes.js';
 import { registerRecognitionRoutes } from './modules/programs/recognition-routes.js';
 import { registerProgramSupportRoutes } from './modules/programs/program-support-routes.js';
 import { registerApplicationReferenceRoutes } from './modules/programs/application-reference-routes.js';
+import { registerRegistrationPolicyRoutes } from './modules/programs/registration-policy-routes.js';
 import { registerAdmissionFollowUpRoutes } from './modules/programs/admission-follow-up-routes.js';
 import { registerAdmissionRecordRoutes } from './modules/programs/admission-record-routes.js';
 import { registerProgramsRoutes } from './modules/programs/routes.js';
@@ -808,6 +809,7 @@ export async function createApp(
   registerOrganizationLogoRoutes(app, database, fileStorage, fileScanner);
   registerAdmissionRecordRoutes(app, database);
   registerAdmissionFollowUpRoutes(app, database);
+  registerRegistrationPolicyRoutes(app, database);
   registerPathwayRoutes(app, database);
   registerRecognitionRoutes(app, database);
   registerProgramSupportRoutes(app, database);
@@ -970,7 +972,7 @@ export async function createApp(
 /** Path segments that are themselves a secret: whoever has the link may
  * read a calendar feed, answer an invitation or unsubscribe someone. */
 const secretPath =
-  /^(\/api\/v1\/public\/(?:calendar-feeds|campaign-unsubscribes|notification-unsubscribes|event-invitations|event-invitation-email-stops|application-references)\/)[^/?#]+/;
+  /^(\/api\/v1\/public\/(?:calendar-feeds|campaign-unsubscribes|notification-unsubscribes|event-invitations|event-invitation-email-stops|application-references|program-invitations)\/)[^/?#]+/;
 const secretQuery = /^(?:token|code|state|key|signature|secret)$/i;
 /** What someone typed to find a person or record is not kept in the log. */
 const searchPath = /^\/api\/v1\/me\/record-search$/;

@@ -1082,6 +1082,13 @@
       "note": "Recognized learning in the pathway and behind a certificate, plans, pauses and what is kept on return, and who may read it; rolls back."
     },
     {
+      "path": "packages/database/schema/scenarios/registration_policies.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "One rule for every way into a program, invitations by name and email, staff placements with a reason, and that only known functions enroll anyone; rolls back."
+    },
+    {
       "path": "packages/database/schema/scenarios/institution_time_zones.sql",
       "layer": "database_function",
       "disposition": "keep",
@@ -1374,6 +1381,13 @@
       "path": "apps/api/tests/integration/communications-journeys.test.ts",
       "layer": "business_workflow",
       "rawWriteBaseline": 13,
+      "ownHarness": false,
+      "note": ""
+    },
+    {
+      "path": "apps/api/tests/integration/registration-policies.test.ts",
+      "layer": "api_integration",
+      "rawWriteBaseline": 0,
       "ownHarness": false,
       "note": ""
     },

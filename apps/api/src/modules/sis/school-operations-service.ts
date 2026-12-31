@@ -493,6 +493,9 @@ export function createSchoolOperationsService(database: Database) {
                 ),
                 creditMode: body.creditMode ?? 'credit',
                 offerId: request.admission_offer_id,
+                reason:
+                  body.reason?.trim().slice(0, 500) ||
+                  'Staff approved a request to join this class.',
               });
             } else {
               // Only the placement the request names: never one staff supply.
