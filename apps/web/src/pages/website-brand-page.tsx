@@ -19,6 +19,7 @@ import { choicePicker } from '../components/record-choice.js';
 import { WebsiteContent } from '../components/website-content.js';
 import { WebsiteDraftRendering } from '../components/website-draft-rendering.js';
 import { WebsiteQuestionForm } from '../components/website-question-form.js';
+import { WritingHelp } from '../components/writing-help.js';
 import { WebsiteFileForm } from '../components/website-file-form.js';
 import { saveWebsiteRevision } from '../lib/save-website-revision.js';
 import { beyondStudio } from '../lib/website-file.js';
@@ -79,6 +80,16 @@ function textList(value: string): string[] {
     .map((item) => item.trim())
     .filter(Boolean);
 }
+
+/** The words of a website a draft can be asked for. The leader's welcome is
+ * theirs to write, so it is not one of them. */
+const websiteWords = [
+  { name: 'heroHeadline', label: 'Homepage headline' },
+  { name: 'welcomeMessage', label: 'Welcome message' },
+  { name: 'about', label: 'About' },
+  { name: 'vision', label: 'Our vision' },
+  { name: 'communityStory', label: 'Community story' },
+] as const;
 
 /** State that starts over whenever `key` changes, as a keyed child remounts. */
 function useKeyedState<T>(key: string, initial: T) {
@@ -381,6 +392,28 @@ function WebsiteBrand({ scope }: { scope: SiteScope }) {
         workspace={workspace}
         {...(returnToLaunchHref ? { returnToLaunchHref } : {})}
       />
+      {workspace.studio ? (
+        <WritingHelp
+          organizationId={scope.organizationId}
+          target={{
+            kind: 'website',
+            subjectId: scope.siteId,
+            operationId: scope.operationId,
+          }}
+          title="Help me write the website"
+          notePlaceholder="A small church-based learning site for adults, friendly and plain"
+          parts={websiteWords.map(({ name, label }) => ({
+            name,
+            label,
+            text: studio.authoring.draft[name] ?? '',
+            use: (text) =>
+              studio.authoring.onDraftChange({
+                ...studio.authoring.draft,
+                [name]: text,
+              }),
+          }))}
+        />
+      ) : null}
       {activeWebsiteId ? (
         <WebsiteQuestionForm
           key={activeWebsiteId}
