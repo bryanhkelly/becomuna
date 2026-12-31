@@ -99,6 +99,7 @@ export function twoCoursePlan(): CurriculumPlan {
         title: 'Example: Smoke-day planning',
         moduleKeys: course!.moduleKeys,
         lessonKeys: [second!.key],
+        grading: course!.grading,
         deliveryPlans: [
           {
             key: 'self-paced',
@@ -155,6 +156,10 @@ export function curriculumStore() {
       const digest = createHash('sha256').update(bytes).digest('hex');
       stored.set(digest, { bytes, contentType });
       return digest;
+    },
+    /** The same, for the shared document builder. */
+    serve(bytes: Uint8Array, contentType: string) {
+      this.hold(Buffer.from(bytes), contentType);
     },
     /** The bytes behind a download address the API gave out. */
     open: (url: string) => at(url)?.bytes,

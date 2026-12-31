@@ -1433,6 +1433,13 @@
       "note": ""
     },
     {
+      "path": "apps/api/tests/integration/curriculum-planned-work.test.ts",
+      "layer": "business_workflow",
+      "rawWriteBaseline": 0,
+      "ownHarness": false,
+      "note": "The example package's quiz, assignment, rubric and grading rules from import to a learner's grade."
+    },
+    {
       "path": "apps/api/tests/integration/curriculum-plan-usage.test.ts",
       "layer": "business_workflow",
       "rawWriteBaseline": 0,
@@ -1456,7 +1463,7 @@
     {
       "path": "apps/api/tests/integration/launch-approval.test.ts",
       "layer": "business_workflow",
-      "rawWriteBaseline": 1,
+      "rawWriteBaseline": 0,
       "ownHarness": false,
       "note": ""
     },
@@ -1491,7 +1498,7 @@
     {
       "path": "apps/api/tests/integration/organization-curriculum.test.ts",
       "layer": "business_workflow",
-      "rawWriteBaseline": 1,
+      "rawWriteBaseline": 0,
       "ownHarness": false,
       "note": ""
     },

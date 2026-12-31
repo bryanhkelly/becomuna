@@ -31,10 +31,12 @@ export type ItemReceipt = {
 };
 
 export type FormReceipt = {
-  assessmentId: string;
+  assessmentId?: string;
   versionId: string;
   title: string;
   state: 'draft' | 'published';
+  /** What the course plans it for; a teacher can choose otherwise. */
+  purpose?: AdministrationReceipt['purpose'];
 };
 
 export type AdministrationReceipt = {

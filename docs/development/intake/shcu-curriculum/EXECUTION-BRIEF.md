@@ -18,22 +18,60 @@ The checker turns the folder into one zip file, and a person uploads that. Becom
 
 The schema is strict: an unknown field is refused. The authority is `apps/api/src/modules/programs/curriculum-plan.ts`.
 
-| Record   | Fields                                                                                                                  |
-| -------- | ----------------------------------------------------------------------------------------------------------------------- |
-| Plan     | `schemaVersion`, `packageKey`, `revision`, `title`, `modules`, `lessons`, `assets`, `courses`                           |
-| Module   | `key`, `title`, `lessonKeys` (at least one)                                                                             |
-| Lesson   | `key`, `title`, `objectives` (1 to 50), `assetKeys`, `activities` (1 to 200), optional `teacherGuide`                   |
-| Activity | `key`, `title`, `kind`, `assetKeys` (each must also be in the lesson's `assetKeys`), optional `instructions` and `link` |
-| Asset    | `key`, `title`, `kind`                                                                                                  |
-| Course   | `key`, `title`, `moduleKeys`, `deliveryPlans`, optional `lessonKeys` (a subset) and `assetKeys`                         |
-| Delivery | `key`, `mode`, `sessions`, `requiredAssetKeys`, `optionalAssetKeys` (an asset cannot be in both)                        |
-| Session  | `key`, `title`, `minutes` (1 to 1440), `lessonKeys`                                                                     |
+| Record   | Fields                                                                                                                                 |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Plan     | `schemaVersion`, `packageKey`, `revision`, `title`, `modules`, `lessons`, `assets`, `courses`                                          |
+| Module   | `key`, `title`, `lessonKeys` (at least one)                                                                                            |
+| Lesson   | `key`, `title`, `objectives` (1 to 50), `assetKeys`, `activities` (1 to 200), optional `teacherGuide`, `assignments` and `assessments` |
+| Activity | `key`, `title`, `kind`, `assetKeys` (each must also be in the lesson's `assetKeys`), optional `instructions` and `link`                |
+| Asset    | `key`, `title`, `kind`                                                                                                                 |
+| Course   | `key`, `title`, `moduleKeys`, `deliveryPlans`, optional `lessonKeys` (a subset), `assetKeys` and `grading`                             |
+| Delivery | `key`, `mode`, `sessions`, `requiredAssetKeys`, `optionalAssetKeys` (an asset cannot be in both)                                       |
+| Session  | `key`, `title`, `minutes` (1 to 1440), `lessonKeys`                                                                                    |
 
 - `revision` is `1` for a new package. To change a published course, add 1 each time and keep the same `packageKey`.
 - `link` is one full `https://` address of at most 2,000 characters.
 - Keys use letters, digits, `.`, `_` and `-`, start with a letter or digit, and are at most 128 characters. Titles are at most 300 characters.
 - `instructions` is what the learner reads with the activity. `teacherGuide` is for staff only; learners never receive it. Each is plain text of at most 20,000 characters.
 - `mode` is `onsite`, `online_live`, `self_paced`, `blended` or `facilitated`. A `self_paced` plan has no sessions.
+
+### Assignments, quizzes and grading
+
+All of these are optional. `example-air-quality` uses each of them once. The authority is `apps/api/src/modules/programs/curriculum-plan-work.ts`.
+
+| Record             | Fields                                                                                                                            |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| Assignment         | `key`, `title`, `instructions` (at most 12,000 characters), `points`, optional `gradeCategory` and `rubric`                       |
+| Rubric criterion   | `title`, `points`, optional `description`; 1 to 20 criteria whose points add up to the assignment's `points`                      |
+| Assessment         | `key`, `title`, `purpose`, `questions` (1 to 99), optional `gradeCategory`                                                        |
+| Question           | `key`, `kind`, `prompt`, `points`, `answer`, optional `instructions` (learners read them) and `criteria` (only scorers read them) |
+| Course `grading`   | `method`, optional `categories`, `missing`, `missingPercent`, `missingGraceDays`, `ungraded`, `undated` and `bands`               |
+| Grading category   | `key` (lowercase letters, digits, hyphens), `name`, optional `weight`, `dropLowest` and `kinds`                                   |
+| Grade (in `bands`) | `label` (at most 20 characters, no colon), `minPercent`; one must start at 0                                                      |
+
+| Question `kind`           | `answer`                                             | Scored by |
+| ------------------------- | ---------------------------------------------------- | --------- |
+| `single_choice`           | The `key` of one of its `choices` (`key`, `text`)    | Becomuna  |
+| `multiple_choice`         | A list of every right choice's `key`; all must match | Becomuna  |
+| `true_false`              | `true` or `false`                                    | Becomuna  |
+| `numeric`                 | A number                                             | Becomuna  |
+| `short_text`, `long_text` | A sample answer for the person who scores            | A person  |
+
+- `purpose` is `assessed` when the result counts in the grade, or `formative` for practice.
+- `method` is `total_points`, or `weighted_categories` with weights that add up to 100. Only the second uses `weight`.
+- Work joins a category in one of two ways: its own `gradeCategory`, or a category that lists its kind in `kinds` (`assignment`, `assessment`, `offline_work`, `participation`, `presentation`, `other`). The checker warns about work that a weighted course would leave out.
+- `missing` says how work that was never handed in counts: `block` (no final grade until a teacher decides), `zero`, `percent` (with `missingPercent`) or `exclude`. It is missing `missingGraceDays` after its due date. `ungraded` and `undated` are `block` or `exclude`. A plan that leaves these out gets `block` and 0 days.
+- Every lesson with a `gradeCategory` needs that category in every course that teaches the lesson.
+
+What happens to them:
+
+| In the plan | When the course is published                  | In a class                                                                                                     |
+| ----------- | --------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Assignment  | Stays with the course                         | A teacher adds it as a draft, sets its due date and publishes it. The rubric and category follow by themselves |
+| Assessment  | Becomes a published quiz in the question bank | A teacher chooses it, sets the dates and opens it                                                              |
+| `grading`   | Stays with the course                         | Fills in the grading form. The person who sets the class's grading rules checks and saves them                 |
+
+Set the class's grading rules before publishing its work: a planned category can only be applied once the class has it.
 
 ### Which file goes in which activity
 
@@ -64,8 +102,10 @@ A file is at most 100 MiB. An upload batch is at most 20 files and 200 MiB; Beco
 5. **A YouTube address is not a video asset.** A video asset needs an MP4 or WebM file that SHCU may redistribute.
 6. **Make every video optional** unless its file and rights are already in hand. A missing required file blocks the course.
 7. **All delivery plans must be ready before a course can be published.** Start with one `onsite` plan and add others only if they will be used.
-8. **Files are always visible to learners.** Put session timing, answer keys and facilitator notes in `teacherGuide`.
-9. **Dates, rooms, prices, instructors and capacity do not belong in a plan.** They are set on the class.
+8. **Files are always visible to learners.** Put session timing and facilitator notes in `teacherGuide`, and answers in a question's `answer` and `criteria`. Learners receive none of these.
+9. **Write a quiz as questions, not as a file.** An asset of kind `assessment` is only a handout: nobody can answer it in Becomuna and it gives no score.
+10. **A quiz question cannot be edited after publication.** Correct it in the next `revision`. Only a quiz that changed is replaced, and classes keep the one they were given.
+11. **Dates, rooms, prices, instructors and capacity do not belong in a plan.** They are set on the class. So are due dates and quiz opening times.
 
 ## Catalog
 
@@ -97,6 +137,7 @@ Write separate lessons for each grade band; share a lesson only when it truly su
 - Aim for a sixth-grade reading level for adults and the lower grade of the band for youth. Define technical words.
 - HTML files need a language, a title, real headings and text for any image. Do not add scripts.
 - A `teacherGuide` for each lesson: timing that adds up to the session length, materials, steps, and how to adapt it.
+- For a course that gives a grade or completion: one short quiz or one assignment per lesson at most. Ask only what the lesson teaches, and check every answer against the reading.
 - Mark anything you could not confirm as an open question in your report. Do not invent local facts, statistics, partners or credentials.
 
 ### Subject limits
@@ -120,7 +161,7 @@ Start from `sources.json`. The entries came from web search; `pageRead` says whe
 
 ## Acceptance
 
-- The checker passes and lists no required file as missing.
+- The checker passes, lists no required file as missing, and warns about no ungraded work.
 - Session minutes and lesson counts match the course description, and every lesson appears in a session of each plan that has sessions.
 - Every asset has an origin and a rights statement, and every third-party file has confirmed terms.
 - The agent's report lists open questions and proposed facts.
@@ -132,7 +173,7 @@ The person needs the registrar role for the whole organization. An administrator
 1. Make the zip file: `npx tsx scripts/check-curriculum-package.mjs <folder> <name>.zip`.
 2. In an organization-wide SHCU workspace, open Curriculum Studio, then Import curriculum plan, and choose the zip file. Becomuna checks it and lists every problem.
 3. Confirm the rights and import. The files load by themselves.
-4. Open each file, follow its links, then approve and publish the course.
+4. Open each file, follow its links, read the questions and answers under Lessons, then approve and publish the course.
 
 Try `example-air-quality` first, preferably outside production, because a published course cannot be deleted.
 

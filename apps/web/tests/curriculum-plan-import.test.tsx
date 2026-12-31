@@ -114,6 +114,8 @@ const plan: CurriculumPlanImport = {
     unitCount: 1,
     lessonCount: example.lessons.length,
     activityCount: activities.length,
+    assignmentCount: 1,
+    assessmentCount: 1,
     release: {
       contentDigest: 'b'.repeat(64),
       ready: false,

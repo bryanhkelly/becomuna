@@ -16,7 +16,11 @@ import {
   localDateTimeInput,
   localDateTimeInstant,
 } from '../lib/personal-calendar.js';
-import { useSdkQuery } from '../lib/query.js';
+import {
+  classPlannedWorkKey,
+  useClassPlannedWork,
+} from '../lib/planned-work.js';
+import { invalidateSdkQuery, useSdkQuery } from '../lib/query.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { gradeCategoryFields } from './grade-category-fields.js';
 import { MissingWorkSettings } from './missing-work-settings.js';
@@ -49,13 +53,21 @@ export function ClassResultSetup({
     await Promise.all([
       refreshClassGradebook(scopeKey, classId),
       refreshGradePreviews(scopeKey, classId),
+      invalidateSdkQuery(classPlannedWorkKey(scopeKey, classId)),
     ]);
   };
+  const planned = useClassPlannedWork(classId);
   const data = setup.data;
   if (setup.error instanceof Error)
     return <Notice tone="danger">{setup.error.message}</Notice>;
-  if (!data) return <p>Loading the class result.</p>;
-  const settings = data.settings ?? data.defaultSettings;
+  if (!data || planned.loading) return <p>Loading the class result.</p>;
+  // A class that has no result yet starts from what its course plans.
+  const grading = data.checkpointId ? null : planned.data?.grading;
+  const bands = data.bands.length ? data.bands : (grading?.bands ?? []);
+  const settings =
+    data.settings ??
+    (data.defaultsLocked ? undefined : grading?.settings) ??
+    data.defaultSettings;
   const missingWork = (
     <MissingWorkSettings
       classId={classId}
@@ -125,8 +137,8 @@ export function ClassResultSetup({
                   'One per line, such as "Pass: 70". Include one that starts at 0.',
                 type: 'textarea',
                 required: true,
-                initialValue: data.bands.length
-                  ? gradeBandsText(data.bands)
+                initialValue: bands.length
+                  ? gradeBandsText(bands)
                   : 'Pass: 70\nNot yet: 0',
               },
               {
