@@ -124,6 +124,17 @@
     "status": "merged"
   },
   {
+    "operationId": "listMyAssessmentResults",
+    "fields": [
+      "200.items[].questions[].prompt",
+      "200.items[].questions[].response"
+    ],
+    "disposition": "intentional",
+    "owner": "WS-04",
+    "rationale": "The learner's own released result: pinned prompt and scored response, without the scoring key.",
+    "status": "merged"
+  },
+  {
     "operationId": "saveAssessmentResponse",
     "fields": ["body.response"],
     "disposition": "intentional",

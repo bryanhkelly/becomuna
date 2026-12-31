@@ -231,6 +231,7 @@ export function registerLessonContentRoutes(
       );
       if (!rows.length)
         throw new ApiError(404, 'not_found', 'The resource was not found.');
+      const { optionalLessonIds, ...course } = about;
       const forStaff = new Map(staffContent.map((row) => [row.lesson_id, row]));
       const lessons = new Map<
         string,
@@ -258,7 +259,7 @@ export function registerLessonContentRoutes(
           lessonId: row.lesson_id,
           unitTitle: row.unit_title,
           title: row.lesson_title,
-          required: !about.optionalLessonIds.includes(row.lesson_id),
+          required: !optionalLessonIds.includes(row.lesson_id),
           objectives: row.objectives ?? [],
           teacherGuide: row.teacher_guide,
           facilitatorGuide:
@@ -277,7 +278,6 @@ export function registerLessonContentRoutes(
             link: row.link ?? null,
           });
       }
-      const { optionalLessonIds, ...course } = about;
       return {
         editable: rows[0]?.editable === true,
         course,
