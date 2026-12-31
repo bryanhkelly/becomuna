@@ -83,7 +83,7 @@ PROTECTED = {
     "session_activity_responses",
     "verified_learning_time",
 }
-PRIVATE_EVIDENCE = {"class_session_patterns", "learning_requirement_sections", "learning_requirement_placements", "learning_requirement_prerequisites", "credential_version_pathways",
+PRIVATE_EVIDENCE = {"learner_class_positions", "class_session_patterns", "learning_requirement_sections", "learning_requirement_placements", "learning_requirement_prerequisites", "credential_version_pathways",
     # Forward 0292 announcements and message templates: governed functions only.
     "organization_announcements", "message_templates",
     # Forward 0275 what a conversation is about: governed functions only.
@@ -701,7 +701,7 @@ WHERE extname = 'btree_gist';
     enabled = {name for name, (rls, _force) in tables.items() if rls in {"t", "true"}}
     if enabled != PROTECTED | PRIVATE_EVIDENCE:
         raise SystemExit(f"unexpected row-level security coverage: {sorted(enabled)}")
-    private_names = ", ".join("'" + name + "'" for name in sorted(PRIVATE_EVIDENCE | {"product_activity_events", "native_access_credentials", "native_access_invitations", "native_login_attempts", "account_signups", "guardian_declarations", "application_details", "application_documents", "enrollment_exits", "declared_birth_dates", "guardian_requests", "program_approvals", "saved_views", "record_favorites", "learner_class_positions"}))
+    private_names = ", ".join("'" + name + "'" for name in sorted(PRIVATE_EVIDENCE | {"product_activity_events", "native_access_credentials", "native_access_invitations", "native_login_attempts", "account_signups", "guardian_declarations", "application_details", "application_documents", "enrollment_exits", "declared_birth_dates", "guardian_requests", "program_approvals", "saved_views", "record_favorites"}))
     exposed = run(
         "SELECT relname FROM pg_class WHERE relnamespace='public'::regnamespace "
         f"AND relname IN ({private_names}) AND "
