@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Session 6 kit: feedback slips and calendar</title>
+    <style>
+      body {
+        font:
+          1.05rem/1.55 system-ui,
+          sans-serif;
+        max-width: 42rem;
+        margin: 0 auto;
+        padding: 1rem;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+      }
+      th,
+      td {
+        border: 1px solid #767676;
+        padding: 0.45rem;
+        text-align: left;
+        vertical-align: top;
+        overflow-wrap: break-word;
+      }
+      td:empty {
+        height: 2.2rem;
+      }
+      .note {
+        border-left: 4px solid #767676;
+        padding-left: 0.8rem;
+      }
+      .cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+        list-style: none;
+        margin: 1rem 0;
+        padding: 0;
+      }
+      .cards li {
+        border: 1px dashed #767676;
+        padding: 1rem;
+        min-height: 5rem;
+        font-size: 1.2rem;
+        break-inside: avoid;
+      }
+      .cards li strong {
+        display: block;
+      }
+      @media (max-width: 30rem) {
+        body {
+          font-size: 1rem;
+        }
+        th,
+        td {
+          padding: 0.3rem;
+          overflow-wrap: anywhere;
+        }
+      }
+      @media print {
+        h2.sheet {
+          break-before: page;
+        }
+        h1 + .note + h2.sheet {
+          break-before: auto;
+        }
+        .cards {
+          grid-template-columns: 1fr 1fr;
+        }
+        .cards li {
+          font-size: 1.5rem;
+          min-height: 6.5rem;
+        }
+        tr {
+          break-inside: avoid;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Session 6 kit: feedback slips and calendar</h1>
+    <p class="note">
+      <strong>For the teacher only.</strong> Print it before class. Keep the
+      pages with answers or notes, and hand out only the cards and sheets.
+    </p>
+    <h2 class="sheet">Feedback slips</h2>
+    <p>Print enough for three for each person.</p>
+    <ul class="cards">
+      <li><strong>Keep</strong> ______________________________</li>
+      <li><strong>Try</strong> ______________________________</li>
+      <li><strong>Keep</strong> ______________________________</li>
+      <li><strong>Try</strong> ______________________________</li>
+    </ul>
+    <h2 class="sheet">Time cards</h2>
+    <p>Hold these up from the back.</p>
+    <ul class="cards">
+      <li>5 minutes left</li>
+      <li>1 minute left</li>
+      <li>Thank you!</li>
+    </ul>
+    <h2 class="sheet">Our calendar</h2>
+    <p>Put this on the wall. First names only.</p>
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Date</th>
+          <th scope="col">Topic</th>
+          <th scope="col">Place</th>
+          <th scope="col">Partners</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+        </tr>
+        <tr>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+        </tr>
+        <tr>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+        </tr>
+        <tr>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+        </tr>
+        <tr>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+        </tr>
+        <tr>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+        </tr>
+      </tbody>
+    </table>
+    <h2 class="sheet">Facts to listen for</h2>
+    <p>Correct these kindly before the group moves on.</p>
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">If you hear</th>
+          <th scope="col">The right fact</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>"Stand in a doorway"</td>
+          <td>Drop, cover and hold on</td>
+        </tr>
+        <tr>
+          <td>"Turn off the gas after any earthquake"</td>
+          <td>
+            Only if there are signs of a leak and the valve is safe to reach
+          </td>
+        </tr>
+        <tr>
+          <td>"Turn the gas back on yourself"</td>
+          <td>PG&amp;E or another trained person does it</td>
+        </tr>
+        <tr>
+          <td>"A gallon of water for the family"</td>
+          <td>One gallon for each person for each day</td>
+        </tr>
+        <tr>
+          <td>"Go in and get them out"</td>
+          <td>Never enter a damaged building. Call 911</td>
+        </tr>
+        <tr>
+          <td>"Everyone gets AC Alert automatically"</td>
+          <td>You need to sign up</td>
+        </tr>
+        <tr>
+          <td>"We are certified"</td>
+          <td>"I am a neighbor who took a community class"</td>
+        </tr>
+      </tbody>
+    </table>
+    <p>
+      <strong>A kind way to correct:</strong> "Thank you. One small change, so
+      people stay safe: ..."
+    </p>
+    <p>
+      <strong>Before someone teaches in public,</strong> ask: Is the topic from
+      this class? Did you check the facts again? Did you ask the host?
+    </p>
+  </body>
+</html>

@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Session 2 kit: look around and test cards</title>
+    <style>
+      body {
+        font:
+          1.05rem/1.55 system-ui,
+          sans-serif;
+        max-width: 42rem;
+        margin: 0 auto;
+        padding: 1rem;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+      }
+      th,
+      td {
+        border: 1px solid #767676;
+        padding: 0.45rem;
+        text-align: left;
+        vertical-align: top;
+        overflow-wrap: break-word;
+      }
+      td:empty {
+        height: 2.2rem;
+      }
+      .note {
+        border-left: 4px solid #767676;
+        padding-left: 0.8rem;
+      }
+      .cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+        list-style: none;
+        margin: 1rem 0;
+        padding: 0;
+      }
+      .cards li {
+        border: 1px dashed #767676;
+        padding: 1rem;
+        min-height: 5rem;
+        font-size: 1.2rem;
+        break-inside: avoid;
+      }
+      .cards li strong {
+        display: block;
+      }
+      @media (max-width: 30rem) {
+        body {
+          font-size: 1rem;
+        }
+        th,
+        td {
+          padding: 0.3rem;
+          overflow-wrap: anywhere;
+        }
+      }
+      @media print {
+        h2.sheet {
+          break-before: page;
+        }
+        h1 + .note + h2.sheet {
+          break-before: auto;
+        }
+        .cards {
+          grid-template-columns: 1fr 1fr;
+        }
+        .cards li {
+          font-size: 1.5rem;
+          min-height: 6.5rem;
+        }
+        tr {
+          break-inside: avoid;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Session 2 kit: look around and test cards</h1>
+    <p class="note">
+      <strong>For the teacher only.</strong> Print it before class. Keep the
+      pages with answers or notes, and hand out only the cards and sheets.
+    </p>
+    <h2 class="sheet">What do people use now?</h2>
+    <p>One for each group.</p>
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Who or what</th>
+          <th scope="col">What they do well</th>
+          <th scope="col">What is missing</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Another shop</td>
+          <td></td>
+          <td></td>
+        </tr>
+        <tr>
+          <td>A friend or cousin</td>
+          <td></td>
+          <td></td>
+        </tr>
+        <tr>
+          <td>Do it yourself</td>
+          <td></td>
+          <td></td>
+        </tr>
+        <tr>
+          <td>Do nothing</td>
+          <td></td>
+          <td></td>
+        </tr>
+      </tbody>
+    </table>
+    <h2 class="sheet">Is this a good small test? Cards</h2>
+    <ul class="cards">
+      <li>Take orders for five cakes before buying supplies</li>
+      <li>Sign a one-year lease</li>
+      <li>Clean three homes at a fair price and ask what they would change</li>
+      <li>Print 1,000 flyers</li>
+      <li>Share a market table for one day</li>
+      <li>Ask your mother if she likes it</li>
+    </ul>
+    <h2 class="sheet">A sample start-up list</h2>
+    <p>For house cleaning. The prices are made up.</p>
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Item</th>
+          <th scope="col">Cost</th>
+          <th scope="col">First ten customers?</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Cleaning supplies</td>
+          <td>$30</td>
+          <td>Yes</td>
+        </tr>
+        <tr>
+          <td>Vacuum</td>
+          <td>$90</td>
+          <td>Yes; borrow or buy used</td>
+        </tr>
+        <tr>
+          <td>Business cards</td>
+          <td>$20</td>
+          <td>Wait</td>
+        </tr>
+        <tr>
+          <td>Uniform</td>
+          <td>$50</td>
+          <td>Wait</td>
+        </tr>
+        <tr>
+          <td>Logo on the car</td>
+          <td>$150</td>
+          <td>Wait</td>
+        </tr>
+      </tbody>
+    </table>
+    <h2 class="sheet">Notes for you</h2>
+    <p>
+      <strong>Good small tests:</strong> five cake orders, three cleanings, one
+      day at a market. Each costs little, has an end, and ends with someone
+      paying or saying no. <strong>Not yet:</strong> the lease and the flyers
+      cost a lot before anything is learned.
+      <strong>Not a real test:</strong> family may be too kind.
+    </p>
+    <p>
+      <strong>The sample list:</strong> everything costs $340. Only the first
+      two are needed now, for $120 or less.
+    </p>
+    <p>
+      <strong
+        >Before anyone tests food, hair, child care or repairs with the
+        public,</strong
+      >
+      they check the rules in session 3. Food made at home needs county approval
+      first, even for five cakes.
+    </p>
+  </body>
+</html>

@@ -1,6 +1,6 @@
 # SHCU curriculum packages
 
-Status: the five SHCU classes are written and wait for SHCU's review. The youth programs are proposed, not dispatched. A test of whether an agent can write curriculum for South Hayward Community University (SHCU) that Becomuna can import.
+Status: the five SHCU classes are written and wait for SHCU's review. They use staff files, course details and answer explanations, which need the curriculum-to-classroom release; see [the log](../../log/2026-12/2026-12-31-shcu-packages-staff-kits.md). The youth programs are proposed, not dispatched. A test of whether an agent can write curriculum for South Hayward Community University (SHCU) that Becomuna can import.
 
 ## Prompt for the agent
 

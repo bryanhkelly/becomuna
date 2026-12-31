@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Session 5 kit: the shoebox</title>
+    <style>
+      body {
+        font:
+          1.05rem/1.55 system-ui,
+          sans-serif;
+        max-width: 42rem;
+        margin: 0 auto;
+        padding: 1rem;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+      }
+      th,
+      td {
+        border: 1px solid #767676;
+        padding: 0.45rem;
+        text-align: left;
+        vertical-align: top;
+        overflow-wrap: break-word;
+      }
+      td:empty {
+        height: 2.2rem;
+      }
+      .note {
+        border-left: 4px solid #767676;
+        padding-left: 0.8rem;
+      }
+      .cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+        list-style: none;
+        margin: 1rem 0;
+        padding: 0;
+      }
+      .cards li {
+        border: 1px dashed #767676;
+        padding: 1rem;
+        min-height: 5rem;
+        font-size: 1.2rem;
+        break-inside: avoid;
+      }
+      .cards li strong {
+        display: block;
+      }
+      @media (max-width: 30rem) {
+        body {
+          font-size: 1rem;
+        }
+        th,
+        td {
+          padding: 0.3rem;
+          overflow-wrap: anywhere;
+        }
+      }
+      @media print {
+        h2.sheet {
+          break-before: page;
+        }
+        h1 + .note + h2.sheet {
+          break-before: auto;
+        }
+        .cards {
+          grid-template-columns: 1fr 1fr;
+        }
+        .cards li {
+          font-size: 1.5rem;
+          min-height: 6.5rem;
+        }
+        tr {
+          break-inside: avoid;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Session 5 kit: the shoebox</h1>
+    <p class="note">
+      <strong>For the teacher only.</strong> Print it before class. Keep the
+      pages with answers or notes, and hand out only the cards and sheets.
+    </p>
+    <h2 class="sheet">Receipts for the shoebox</h2>
+    <p>
+      One set for each table. Cut apart, fold some, and mix them up. Ana and her
+      numbers are made up.
+    </p>
+    <ul class="cards">
+      <li><strong>May 2</strong> Sold 2 cakes: $72</li>
+      <li><strong>May 3</strong> Flour, sugar, eggs: $27</li>
+      <li><strong>May 3</strong> Cake boxes: $12</li>
+      <li><strong>May 5</strong> Market table: $40</li>
+      <li><strong>May 5</strong> Sold 4 cakes: $144</li>
+      <li><strong>May 7</strong> Milk, bread, chicken for home: $38</li>
+      <li><strong>May 8</strong> Gas for deliveries: $15</li>
+      <li><strong>May 9</strong> Hand mixer: $30</li>
+      <li><strong>May 10</strong> (ink has faded) ... $9</li>
+      <li><strong>May 11</strong> Sold 1 cake, cash: $36</li>
+      <li><strong>May 12</strong> Business phone: $25</li>
+      <li><strong>May 14</strong> Sold 3 cakes: $108</li>
+    </ul>
+    <h2 class="sheet">Record page</h2>
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Date</th>
+          <th scope="col">What</th>
+          <th scope="col">Group</th>
+          <th scope="col">Money in</th>
+          <th scope="col">Money out</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+        </tr>
+        <tr>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+        </tr>
+        <tr>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+        </tr>
+        <tr>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+        </tr>
+        <tr>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+        </tr>
+        <tr>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+        </tr>
+        <tr>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+        </tr>
+        <tr>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+        </tr>
+        <tr>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+        </tr>
+        <tr>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+        </tr>
+        <tr>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+        </tr>
+        <tr>
+          <td><strong>Total</strong></td>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+        </tr>
+      </tbody>
+    </table>
+    <h2 class="sheet">Answers for you</h2>
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Group</th>
+          <th scope="col">Receipts</th>
+          <th scope="col">Amount</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Money in</td>
+          <td>$72, $144, $36 and $108</td>
+          <td>$360</td>
+        </tr>
+        <tr>
+          <td>Supplies</td>
+          <td>$27 and $12</td>
+          <td>$39</td>
+        </tr>
+        <tr>
+          <td>Fees</td>
+          <td>$40</td>
+          <td>$40</td>
+        </tr>
+        <tr>
+          <td>Travel</td>
+          <td>$15</td>
+          <td>$15</td>
+        </tr>
+        <tr>
+          <td>Tools</td>
+          <td>$30</td>
+          <td>$30</td>
+        </tr>
+        <tr>
+          <td>Phone</td>
+          <td>$25</td>
+          <td>$25</td>
+        </tr>
+      </tbody>
+    </table>
+    <p>
+      <strong>Money out:</strong> $149. <strong>Left:</strong> $360 minus $149
+      is $211.
+    </p>
+    <p>
+      <strong>The groceries ($38) do not belong.</strong> They are for home.
+      This is why business money stays apart.
+    </p>
+    <p>
+      <strong>The faded receipt ($9):</strong> look at the bank record, or ask
+      what was bought that day. If Ana can show it was candles for a cake, it is
+      a supply. Money out becomes $158, with $202 left. If she cannot tell, she
+      asks a tax professional before counting it. Next time she takes a photo
+      the same day.
+    </p>
+    <p><strong>The cash sale ($36) counts</strong> as money in.</p>
+    <p><strong>Worksheet practice:</strong> $60 in, $24 out, $36 left.</p>
+  </body>
+</html>

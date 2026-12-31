@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Session 2 kit: color sheets and "What would you do?" cards</title>
+    <style>
+      body {
+        font:
+          1.05rem/1.55 system-ui,
+          sans-serif;
+        max-width: 42rem;
+        margin: 0 auto;
+        padding: 1rem;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+      }
+      th,
+      td {
+        border: 1px solid #767676;
+        padding: 0.45rem;
+        text-align: left;
+        vertical-align: top;
+        overflow-wrap: break-word;
+      }
+      td:empty {
+        height: 2.2rem;
+      }
+      .note {
+        border-left: 4px solid #767676;
+        padding-left: 0.8rem;
+      }
+      .cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+        list-style: none;
+        margin: 1rem 0;
+        padding: 0;
+      }
+      .cards li {
+        border: 1px dashed #767676;
+        padding: 1rem;
+        min-height: 5rem;
+        font-size: 1.2rem;
+        break-inside: avoid;
+      }
+      .cards li strong {
+        display: block;
+      }
+      @media (max-width: 30rem) {
+        body {
+          font-size: 1rem;
+        }
+        th,
+        td {
+          padding: 0.3rem;
+          overflow-wrap: anywhere;
+        }
+      }
+      @media print {
+        h2.sheet {
+          break-before: page;
+        }
+        h1 + .note + h2.sheet {
+          break-before: auto;
+        }
+        .cards {
+          grid-template-columns: 1fr 1fr;
+        }
+        .cards li {
+          font-size: 1.5rem;
+          min-height: 6.5rem;
+        }
+        tr {
+          break-inside: avoid;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Session 2 kit: color sheets and "What would you do?" cards</h1>
+    <p class="note">
+      <strong>For the teacher only.</strong> Print it before class. Keep the
+      pages with answers or notes, and hand out only the cards and sheets.
+    </p>
+    <h2 class="sheet">Color sheets</h2>
+    <p>
+      Copy each word in large letters onto a full sheet of colored paper. Always
+      show the <strong>name</strong> of the color, because some people do not
+      see color differences.
+    </p>
+    <ul class="cards">
+      <li><strong>GREEN</strong> Good</li>
+      <li><strong>YELLOW</strong> Moderate</li>
+      <li><strong>ORANGE</strong> Unhealthy for sensitive groups</li>
+      <li><strong>RED</strong> Unhealthy</li>
+      <li><strong>PURPLE</strong> Very unhealthy</li>
+      <li><strong>MAROON</strong> Hazardous</li>
+    </ul>
+    <h2 class="sheet">Range cards</h2>
+    <p>People place these under the colors.</p>
+    <ul class="cards">
+      <li>0 to 50</li>
+      <li>51 to 100</li>
+      <li>101 to 150</li>
+      <li>151 to 200</li>
+      <li>201 to 300</li>
+      <li>301 and higher</li>
+    </ul>
+    <h2 class="sheet">What would you do? Cards</h2>
+    <ul class="cards">
+      <li><strong>45</strong> A parent with a baby</li>
+      <li><strong>72</strong> A person with bad asthma, going for a run</li>
+      <li><strong>128</strong> A soccer coach</li>
+      <li><strong>165</strong> A man repairing a roof</li>
+      <li><strong>190</strong> A teacher with recess in ten minutes</li>
+      <li><strong>240</strong> A grandfather who walks each morning</li>
+      <li><strong>320</strong> Anyone at all</li>
+    </ul>
+    <h2 class="sheet">If the internet fails</h2>
+    <p>This is a made-up reading, for practice only.</p>
+    <p class="note">
+      ZIP code 94544. Now: 112, orange. Main pollutant: fine particles. Updated
+      2 p.m. Forecast for tomorrow: 80, yellow.
+    </p>
+    <p>
+      Ask: What is the air now? What may it be tomorrow? Which one is a guess?
+    </p>
+    <h2 class="sheet">Answers for you</h2>
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Number</th>
+          <th scope="col">Color</th>
+          <th scope="col">One good answer</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>45</td>
+          <td>Green</td>
+          <td>Enjoy being outside. Look again if you see or smell smoke</td>
+        </tr>
+        <tr>
+          <td>72</td>
+          <td>Yellow</td>
+          <td>
+            Very sensitive people may take it easier. Follow your own plan
+          </td>
+        </tr>
+        <tr>
+          <td>128</td>
+          <td>Orange</td>
+          <td>
+            Shorter or easier practice; players with asthma may sit out and
+            follow their plan
+          </td>
+        </tr>
+        <tr>
+          <td>165</td>
+          <td>Red</td>
+          <td>
+            Cut back on hard work outside; move it to a cleaner time if you can
+          </td>
+        </tr>
+        <tr>
+          <td>190</td>
+          <td>Red</td>
+          <td>Hold recess indoors, or keep it short and easy</td>
+        </tr>
+        <tr>
+          <td>240</td>
+          <td>Purple</td>
+          <td>Walk indoors today</td>
+        </tr>
+        <tr>
+          <td>320</td>
+          <td>Maroon</td>
+          <td>Everyone stays away from activity outside</td>
+        </tr>
+      </tbody>
+    </table>
+    <p>
+      <strong>The made-up reading:</strong> now is 112, orange. Tomorrow's 80,
+      yellow, is the forecast, which is a guess.
+    </p>
+  </body>
+</html>

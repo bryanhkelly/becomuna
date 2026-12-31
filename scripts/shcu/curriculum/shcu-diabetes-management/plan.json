@@ -55,6 +55,7 @@
         "Choose one everyday question to bring to a care team"
       ],
       "assetKeys": ["m1-l1-reading", "m1-l1-worksheet"],
+      "staffAssetKeys": ["m1-l1-staff-kit"],
       "activities": [
         {
           "key": "read",
@@ -86,7 +87,7 @@
           "link": "https://www.cdc.gov/diabetes/treatment/your-diabetes-care-schedule.html"
         }
       ],
-      "teacherGuide": "90 minutes.\n\nMaterials: printed readings and worksheets, large paper, markers, sticky notes, one key and one paper \"door\" for the demonstration.\n\n0-10 min. Welcome. Share the ground rules: speak only for yourself, what is said here stays here, and nobody has to share a diagnosis, a number or a medicine. Explain that you teach general education and do not give medical advice.\n\n10-20 min. Sticky notes: each person writes one thing they want from the class. Group the notes on the wall and keep them for session 8.\n\n20-40 min. Read the first two parts together. Use the key and the door to show how insulin lets sugar into cells. Then remove the key (type 1) and jam the lock (type 2). Ask a volunteer to explain it back in their own words.\n\n40-55 min. True or not? Read these aloud and have people move to one side of the room: \"Eating sugar is the only cause of diabetes\" (not true), \"People can have type 2 and not know it\" (true), \"Needing insulin means you failed\" (not true). Talk about blame and why it does not help.\n\n55-75 min. Worksheet: a day in the life. People work alone or with a partner. Caregivers fill it in for the help they give.\n\n75-85 min. Each person picks one question for a care team. Invite, but do not require, sharing.\n\n85-90 min. Do the quick review together, out loud. It is not a test. Say what comes next week. People may bring their own meter's instruction booklet if they have one, but no one will be tested in class.\n\nAdapt: Read aloud so no one has to say they find reading hard. Use the pictures you draw, not only words.\n\nSafety: You are not a clinician. If someone asks \"Should I change my medicine?\", answer: \"That is a question for your care team. Let us write it down.\" Keep juice in the room. If someone is shaky but awake and able to swallow, it may be low blood sugar: help them follow their own plan and take fast sugar. Call 911 if they are confused, faint, cannot swallow or do not get better.",
+      "teacherGuide": "90 minutes.\n\nMaterials: printed readings and worksheets, large paper, markers, sticky notes, one key and one paper \"door\" for the demonstration.\n\nPrint first: the staff file \"Session 1 kit: signs and statements\". It has wall signs, the key-and-door demonstration, the \"True or not?\" statements with answers, and words for medical questions. Learners cannot open it.\n\n0-10 min. Welcome. Share the ground rules: speak only for yourself, what is said here stays here, and nobody has to share a diagnosis, a number or a medicine. Explain that you teach general education and do not give medical advice.\n\n10-20 min. Sticky notes: each person writes one thing they want from the class. Group the notes on the wall and keep them for session 8.\n\n20-40 min. Read the first two parts together. Use the key and the door to show how insulin lets sugar into cells. Then remove the key (type 1) and jam the lock (type 2). Ask a volunteer to explain it back in their own words.\n\n40-55 min. True or not? Read these aloud and have people move to one side of the room: \"Eating sugar is the only cause of diabetes\" (not true), \"People can have type 2 and not know it\" (true), \"Needing insulin means you failed\" (not true). Talk about blame and why it does not help.\n\n55-75 min. Worksheet: a day in the life. People work alone or with a partner. Caregivers fill it in for the help they give.\n\n75-85 min. Each person picks one question for a care team. Invite, but do not require, sharing.\n\n85-90 min. Do the quick review together, out loud. It is not a test. Say what comes next week. People may bring their own meter's instruction booklet if they have one, but no one will be tested in class.\n\nAdapt: Read aloud so no one has to say they find reading hard. Use the pictures you draw, not only words.\n\nSafety: You are not a clinician. If someone asks \"Should I change my medicine?\", answer: \"That is a question for your care team. Let us write it down.\" Keep juice in the room. If someone is shaky but awake and able to swallow, it may be low blood sugar: help them follow their own plan and take fast sugar. Call 911 if they are confused, faint, cannot swallow or do not get better.",
       "assessments": [
         {
           "key": "basics-check",
@@ -116,7 +117,9 @@
                 }
               ],
               "answer": "a",
-              "points": 1
+              "points": 1,
+              "explanation": "Insulin works like a key. It lets sugar leave the blood and go into the cells, which use it for energy.",
+              "objectives": [1]
             },
             {
               "key": "type-one",
@@ -141,14 +144,17 @@
                 }
               ],
               "answer": "c",
-              "points": 1
+              "points": 1,
+              "explanation": "In type 1, the body makes little or no insulin, so people need to take it every day. Sweets do not cause it.",
+              "objectives": [2]
             },
             {
               "key": "blame",
               "kind": "true_false",
               "prompt": "Needing medicine for diabetes means a person has failed.",
               "answer": false,
-              "points": 1
+              "points": 1,
+              "explanation": "Diabetes has many causes, and many people need medicine. It is a tool, not a punishment."
             },
             {
               "key": "body-parts",
@@ -174,7 +180,9 @@
                 }
               ],
               "answer": ["a", "b", "d"],
-              "points": 1
+              "points": 1,
+              "explanation": "Over time, too much sugar in the blood can hurt the heart, eyes, kidneys, nerves and feet.",
+              "objectives": [1]
             },
             {
               "key": "helping",
@@ -199,7 +207,8 @@
                 }
               ],
               "answer": "d",
-              "points": 1
+              "points": 1,
+              "explanation": "People need different kinds of help. Asking first shows respect."
             }
           ]
         }
@@ -214,6 +223,7 @@
         "List what to ask a care team about checking at home"
       ],
       "assetKeys": ["m2-l1-reading", "m2-l1-worksheet"],
+      "staffAssetKeys": ["m2-l1-staff-kit"],
       "activities": [
         {
           "key": "read",
@@ -237,7 +247,7 @@
           "instructions": "Name one thing that gets in the way of checking, and one person who could help with it. You do not need to say whether you check."
         }
       ],
-      "teacherGuide": "90 minutes.\n\nMaterials: printed readings and worksheets, pencils, a wall copy of the made-up log.\n\n0-10 min. Welcome back. Pairs share one thing they told someone about last week. Repeat the ground rule: no one shares their own numbers in class.\n\n10-30 min. Read together. Use a photo and a film: one check is a photo of a moment, the A1C is more like a long film of about three months.\n\n30-55 min. Pattern practice with the made-up log for \"Rosa\". Pairs find one pattern and one thing they cannot know from the numbers. Expected pattern: the number after dinner is higher on the days with no walk. Remind people that Rosa would take this to her care team, not change her medicine.\n\n55-70 min. Worksheet part 2: questions about checking at home. Point out that not everyone with diabetes needs to check at home, and that some use a sensor worn on the skin.\n\n70-85 min. Group talk: what makes checking hard? Cost, pain, privacy at work, feeling judged. Collect ideas and people to ask, such as a pharmacist, a clinic or the health plan.\n\n85-90 min. Do the quick review together, out loud. It is not a test. Next week is food: ask people to notice what is on one dinner plate.\n\nAdapt: Offer a large-print log. For people who dislike numbers, use \"higher\" and \"lower\" arrows.\n\nSafety: Do not test anyone's blood in class and never share lancets or meters. Do not comment on a real person's numbers, even if asked.",
+      "teacherGuide": "90 minutes.\n\nMaterials: printed readings and worksheets, pencils, a wall copy of the made-up log.\n\nPrint first: the staff file \"Session 2 kit: the wall log\". It has a large copy of the made-up log, arrows for people who dislike numbers, and what to listen for. Learners cannot open it.\n\n0-10 min. Welcome back. Pairs share one thing they told someone about last week. Repeat the ground rule: no one shares their own numbers in class.\n\n10-30 min. Read together. Use a photo and a film: one check is a photo of a moment, the A1C is more like a long film of about three months.\n\n30-55 min. Pattern practice with the made-up log for \"Rosa\". Pairs find one pattern and one thing they cannot know from the numbers. Expected pattern: the number after dinner is higher on the days with no walk. Remind people that Rosa would take this to her care team, not change her medicine.\n\n55-70 min. Worksheet part 2: questions about checking at home. Point out that not everyone with diabetes needs to check at home, and that some use a sensor worn on the skin.\n\n70-85 min. Group talk: what makes checking hard? Cost, pain, privacy at work, feeling judged. Collect ideas and people to ask, such as a pharmacist, a clinic or the health plan.\n\n85-90 min. Do the quick review together, out loud. It is not a test. Next week is food: ask people to notice what is on one dinner plate.\n\nAdapt: Offer a large-print log. For people who dislike numbers, use \"higher\" and \"lower\" arrows.\n\nSafety: Do not test anyone's blood in class and never share lancets or meters. Do not comment on a real person's numbers, even if asked.",
       "assessments": [
         {
           "key": "checking-check",
@@ -267,14 +277,18 @@
                 }
               ],
               "answer": "a",
-              "points": 1
+              "points": 1,
+              "explanation": "The A1C looks back over about three months. A check with a meter or sensor shows one moment.",
+              "objectives": [1]
             },
             {
               "key": "everyone",
               "kind": "true_false",
               "prompt": "Everyone with diabetes must check blood sugar at home every day.",
               "answer": false,
-              "points": 1
+              "points": 1,
+              "explanation": "Not everyone needs to check at home. Your care team can tell you whether you should, and when.",
+              "objectives": [3]
             },
             {
               "key": "move",
@@ -300,7 +314,8 @@
                 }
               ],
               "answer": ["b", "c", "d"],
-              "points": 1
+              "points": 1,
+              "explanation": "Activity, stress and illness can all raise or lower blood sugar. So can food, medicines and poor sleep."
             },
             {
               "key": "pattern",
@@ -325,7 +340,9 @@
                 }
               ],
               "answer": "a",
-              "points": 1
+              "points": 1,
+              "explanation": "A pattern is useful information for your care team. Do not change a medicine on your own.",
+              "objectives": [2]
             },
             {
               "key": "sharing",
@@ -350,7 +367,8 @@
                 }
               ],
               "answer": "a",
-              "points": 1
+              "points": 1,
+              "explanation": "A lancet can carry blood from one person to another, even in a family. Never share one."
             }
           ]
         }
@@ -365,6 +383,7 @@
         "Read the serving size and total carbohydrate on a food label"
       ],
       "assetKeys": ["m3-l1-reading", "m3-l1-worksheet"],
+      "staffAssetKeys": ["m3-l1-staff-kit"],
       "activities": [
         {
           "key": "read",
@@ -403,7 +422,7 @@
           "instructions": "Make one meal this week with the plate method. Change one thing, not everything. Tell the class next week how it tasted, if you want to."
         }
       ],
-      "teacherGuide": "90 minutes.\n\nMaterials: 9-inch paper plates, markers, food pictures from store flyers, glue sticks, five clean empty food packages with labels, printed handouts.\n\n0-10 min. Welcome. \"What was on one dinner plate this week?\" No comments on anyone's choices. Say clearly: there are no bad foods or bad cultures in this class.\n\n10-25 min. Read \"The plate method\" together. Measure a 9-inch plate next to a larger dinner plate.\n\n25-45 min. Sort: small groups sort food pictures into vegetables, protein and carbohydrate. Expect good arguments about beans, corn, potatoes and plantain. Beans have both protein and carbohydrate, and the CDC lists them in both groups. Count them in one part of the plate.\n\n45-65 min. Build a plate: each person draws or glues a meal they really eat, then changes one thing. Offer examples: rice and adobo with greens, tacos with cabbage and beans, injera with lentils and salad, fried chicken with collards and a small potato.\n\n65-80 min. Label hunt: in pairs, find serving size and total carbohydrate on a package. Ask, \"What if you eat two servings?\" (Double the number.)\n\n80-90 min. Point out the take-home idea. Close with one swap each person might try.\n\nAdapt: Keep food pictures broad and local. For low vision, use plastic food models or real packages.\n\nSafety: Do not serve food without asking the site about allergies. Do not set carbohydrate amounts for anyone. People with kidney disease or other conditions may have a different food plan, so send those questions to the care team or a dietitian."
+      "teacherGuide": "90 minutes.\n\nMaterials: 9-inch paper plates, markers, food pictures from store flyers, glue sticks, five clean empty food packages with labels, printed handouts.\n\nPrint first: the staff file \"Session 3 kit: food cards and a practice label\". It has word cards for the food sort, a made-up food label, sample plates, and answers. Learners cannot open it.\n\n0-10 min. Welcome. \"What was on one dinner plate this week?\" No comments on anyone's choices. Say clearly: there are no bad foods or bad cultures in this class.\n\n10-25 min. Read \"The plate method\" together. Measure a 9-inch plate next to a larger dinner plate.\n\n25-45 min. Sort: small groups sort food pictures into vegetables, protein and carbohydrate. Expect good arguments about beans, corn, potatoes and plantain. Beans have both protein and carbohydrate, and the CDC lists them in both groups. Count them in one part of the plate.\n\n45-65 min. Build a plate: each person draws or glues a meal they really eat, then changes one thing. Offer examples: rice and adobo with greens, tacos with cabbage and beans, injera with lentils and salad, fried chicken with collards and a small potato.\n\n65-80 min. Label hunt: in pairs, find serving size and total carbohydrate on a package. Ask, \"What if you eat two servings?\" (Double the number.)\n\n80-90 min. Point out the take-home idea. Close with one swap each person might try.\n\nAdapt: Keep food pictures broad and local. For low vision, use plastic food models or real packages.\n\nSafety: Do not serve food without asking the site about allergies. Do not set carbohydrate amounts for anyone. People with kidney disease or other conditions may have a different food plan, so send those questions to the care team or a dietitian."
     },
     {
       "key": "m4-l1-being-active",
@@ -414,6 +433,7 @@
         "List what to check before, during and after activity"
       ],
       "assetKeys": ["m4-l1-reading", "m4-l1-worksheet"],
+      "staffAssetKeys": ["m4-l1-staff-kit"],
       "activities": [
         {
           "key": "read",
@@ -444,7 +464,7 @@
           "instructions": "Follow your plan for one week. If a day does not work, use your backup. Small counts."
         }
       ],
-      "teacherGuide": "90 minutes.\n\nMaterials: sturdy chairs without wheels, clear floor space, water, printed handouts, a map of the area near the site.\n\n0-10 min. Welcome. Share one plate from last week. Ask who already moves during the day at work, at home or caring for others; all of it counts.\n\n10-25 min. Read together. Try the talk test while marching in place for one minute: at a moderate level you can talk but not sing.\n\n25-45 min. Chair and standing movement: 5 minutes to warm up, 10 minutes of seated marching, arm circles, sit-to-stand and heel raises, 5 minutes to slow down. Everyone may sit out or do less. Say, \"Stop if you have chest pain, feel dizzy or feel short of breath.\"\n\n45-60 min. Getting past what stops us: list barriers such as time, safety, pain, weather and smoke. Match each with an idea from the group.\n\n60-80 min. Write the one-week plan. Check that each plan has a day, a time and a backup.\n\n80-90 min. Pairs read plans to each other and agree on a check-in. Point out the take-home idea.\n\nAdapt: Every movement has a seated version. Offer the movement part as watching only.\n\nSafety: Before the session, ask people to follow their care team's advice about activity. Keep a phone and the site's emergency plan at hand. Have a source of fast sugar in the room, such as juice. If someone feels shaky or confused, stop and use the site's plan. Call 911 for chest pain, trouble breathing or fainting."
+      "teacherGuide": "90 minutes.\n\nMaterials: sturdy chairs without wheels, clear floor space, water, printed handouts, a map of the area near the site.\n\nPrint first: the staff file \"Session 4 kit: movement script\". It has a script for the chair and standing movement, signs to stop, barrier cards with ideas, and a sample week. Learners cannot open it.\n\n0-10 min. Welcome. Share one plate from last week. Ask who already moves during the day at work, at home or caring for others; all of it counts.\n\n10-25 min. Read together. Try the talk test while marching in place for one minute: at a moderate level you can talk but not sing.\n\n25-45 min. Chair and standing movement: 5 minutes to warm up, 10 minutes of seated marching, arm circles, sit-to-stand and heel raises, 5 minutes to slow down. Everyone may sit out or do less. Say, \"Stop if you have chest pain, feel dizzy or feel short of breath.\"\n\n45-60 min. Getting past what stops us: list barriers such as time, safety, pain, weather and smoke. Match each with an idea from the group.\n\n60-80 min. Write the one-week plan. Check that each plan has a day, a time and a backup.\n\n80-90 min. Pairs read plans to each other and agree on a check-in. Point out the take-home idea.\n\nAdapt: Every movement has a seated version. Offer the movement part as watching only.\n\nSafety: Before the session, ask people to follow their care team's advice about activity. Keep a phone and the site's emergency plan at hand. Have a source of fast sugar in the room, such as juice. If someone feels shaky or confused, stop and use the site's plan. Call 911 for chest pain, trouble breathing or fainting."
     },
     {
       "key": "m5-l1-medicines-and-care-team",
@@ -455,6 +475,7 @@
         "Describe safe storage and disposal of medicines and sharps"
       ],
       "assetKeys": ["m5-l1-reading", "m5-l1-worksheet"],
+      "staffAssetKeys": ["m5-l1-staff-kit"],
       "activities": [
         {
           "key": "read",
@@ -486,7 +507,7 @@
           "link": "https://www.cdc.gov/diabetes/education-support-programs/index.html"
         }
       ],
-      "teacherGuide": "90 minutes.\n\nMaterials: printed handouts, blank wallet cards, a clean empty sharps container or a picture of one, phones or paper for looking up local disposal.\n\n0-10 min. Welcome. Pairs share how the activity plan went. Praise adjusting a plan, not only finishing it.\n\n10-30 min. Read together. Draw a circle for the person with diabetes and place the care team around it: doctor or nurse practitioner, pharmacist, diabetes educator, dietitian, eye doctor, foot doctor, dentist, family. Ask, \"Who is missing from yours?\"\n\n30-50 min. Medicine list with the made-up example for \"Mr. Lee\". Then each person starts a private list at home or in class. Do not collect it.\n\n50-70 min. Role play in threes: patient, clinician and watcher. The patient asks three questions and uses teach-back: \"Let me say it back to be sure I have it.\" Switch roles.\n\n70-80 min. Storage and sharps. Show the container. Local disposal rules differ, so have pairs find who to ask: a pharmacy or the city or county waste program.\n\n80-90 min. Questions for the care team go on a card. Do the quick review together, out loud. It is not a test.\n\nAdapt: Tell people they can ask for a free interpreter at medical visits. Practice the sentence, \"I would like an interpreter, please.\"\n\nSafety: Do not name a dose, suggest a brand or tell anyone to stop a medicine. If someone says they have run out of insulin or cannot pay for it, treat it as urgent: help them call their clinic or pharmacist the same day.",
+      "teacherGuide": "90 minutes.\n\nMaterials: printed handouts, blank wallet cards, a clean empty sharps container or a picture of one, phones or paper for looking up local disposal.\n\nPrint first: the staff file \"Session 5 kit: role-play and wallet cards\". It has role cards for a visit, blank wallet cards, helpful sentences, and notes on Mr. Lee's list. Learners cannot open it.\n\n0-10 min. Welcome. Pairs share how the activity plan went. Praise adjusting a plan, not only finishing it.\n\n10-30 min. Read together. Draw a circle for the person with diabetes and place the care team around it: doctor or nurse practitioner, pharmacist, diabetes educator, dietitian, eye doctor, foot doctor, dentist, family. Ask, \"Who is missing from yours?\"\n\n30-50 min. Medicine list with the made-up example for \"Mr. Lee\". Then each person starts a private list at home or in class. Do not collect it.\n\n50-70 min. Role play in threes: patient, clinician and watcher. The patient asks three questions and uses teach-back: \"Let me say it back to be sure I have it.\" Switch roles.\n\n70-80 min. Storage and sharps. Show the container. Local disposal rules differ, so have pairs find who to ask: a pharmacy or the city or county waste program.\n\n80-90 min. Questions for the care team go on a card. Do the quick review together, out loud. It is not a test.\n\nAdapt: Tell people they can ask for a free interpreter at medical visits. Practice the sentence, \"I would like an interpreter, please.\"\n\nSafety: Do not name a dose, suggest a brand or tell anyone to stop a medicine. If someone says they have run out of insulin or cannot pay for it, treat it as urgent. Help them call their clinic or pharmacist now. If they cannot get insulin today, they should go to urgent care or an emergency room. Call 911 if they are vomiting, confused, have trouble breathing, or have breath that smells like fruit.",
       "assessments": [
         {
           "key": "team-check",
@@ -516,7 +537,9 @@
                 }
               ],
               "answer": "d",
-              "points": 1
+              "points": 1,
+              "explanation": "Vitamins, herbs and teas can matter too. Your care team needs the whole list.",
+              "objectives": [1]
             },
             {
               "key": "cost",
@@ -541,7 +564,9 @@
                 }
               ],
               "answer": "d",
-              "points": 1
+              "points": 1,
+              "explanation": "Skipping or sharing medicine can be dangerous. Tell your care team or pharmacist, because there may be other choices.",
+              "objectives": [2]
             },
             {
               "key": "teach-back",
@@ -566,7 +591,9 @@
                 }
               ],
               "answer": "a",
-              "points": 1
+              "points": 1,
+              "explanation": "Saying the plan in your own words shows whether you and the care team understood each other.",
+              "objectives": [2]
             },
             {
               "key": "insulin",
@@ -588,14 +615,18 @@
                 }
               ],
               "answer": ["a", "b"],
-              "points": 1
+              "points": 1,
+              "explanation": "Heat and freezing can both damage insulin. Follow the storage directions on your own product.",
+              "objectives": [3]
             },
             {
               "key": "sharps",
               "kind": "true_false",
               "prompt": "A used needle can go loose in the recycling bin.",
               "answer": false,
-              "points": 1
+              "points": 1,
+              "explanation": "A loose needle can hurt someone. In California, needles may not go in the trash or the recycling. Use a sharps container and a drop-off place.",
+              "objectives": [3]
             }
           ]
         }
@@ -610,6 +641,7 @@
         "Start a sick-day plan to finish with a care team"
       ],
       "assetKeys": ["m6-l1-reading", "m6-l1-worksheet"],
+      "staffAssetKeys": ["m6-l1-staff-kit"],
       "activities": [
         {
           "key": "read",
@@ -640,7 +672,7 @@
           "instructions": "Who sees you most days? What is one sentence you could say to them about lows?"
         }
       ],
-      "teacherGuide": "90 minutes.\n\nMaterials: printed handouts, sign cards, step cards, an empty juice box and a pack of glucose tablets to show, large paper.\n\n0-10 min. Welcome. Explain that today covers emergencies, and that anyone may step out.\n\n10-30 min. Read \"Low blood sugar\" and \"High blood sugar\" together. Sort the sign cards into low, high and both. Tiredness and headache can be either, so checking matters when it is possible.\n\n30-50 min. Put the steps in order. Small groups arrange the cards: notice signs, check if you can, take fast sugar, wait 15 minutes, check again, repeat if still low, then eat a snack or meal. Then practice the call to 911 for a person who cannot swallow or will not wake up.\n\n50-70 min. Sick-day plan. Fill in what each person can, and circle what the care team must fill in.\n\n70-85 min. Talk: who near you should know the signs? Practice one sentence for a coworker, an usher or a neighbor.\n\n85-90 min. Do the quick review together, out loud. It is not a test.\n\nAdapt: Use actions as well as words for the signs, such as shaking hands or wiping sweat.\n\nSafety: This session needs review by a nurse, a diabetes educator or another clinician before it is taught. Teach only the steps on the page. A person's own plan always comes first. Never give food or drink to someone who cannot swallow or is not awake.",
+      "teacherGuide": "90 minutes.\n\nMaterials: printed handouts, sign cards, step cards, an empty juice box and a pack of glucose tablets to show, large paper.\n\nPrint first: the staff file \"Session 6 kit: signs and steps\". It has sign cards, step cards, a practice 911 call, and answers. A clinician must check this kit with the session. Learners cannot open it.\n\n0-10 min. Welcome. Explain that today covers emergencies, and that anyone may step out.\n\n10-30 min. Read \"Low blood sugar\" and \"High blood sugar\" together. Sort the sign cards into low, high and both. Tiredness and headache can be either, so checking matters when it is possible.\n\n30-50 min. Put the steps in order. Small groups arrange the cards: notice signs, check if you can, take fast sugar, wait 15 minutes, check again, repeat if still low, then eat a snack or meal. Then practice the call to 911 for a person who cannot swallow or will not wake up.\n\n50-70 min. Sick-day plan. Fill in what each person can, and circle what the care team must fill in.\n\n70-85 min. Talk: who near you should know the signs? Practice one sentence for a coworker, an usher or a neighbor.\n\n85-90 min. Do the quick review together, out loud. It is not a test.\n\nAdapt: Use actions as well as words for the signs, such as shaking hands or wiping sweat.\n\nSafety: This session needs review by a nurse, a diabetes educator or another clinician before it is taught. Teach only the steps on the page. A person's own plan always comes first. Never give food or drink to someone who cannot swallow or is not awake.",
       "assessments": [
         {
           "key": "highs-lows-check",
@@ -671,14 +703,18 @@
                 }
               ],
               "answer": ["a", "b", "d"],
-              "points": 1
+              "points": 1,
+              "explanation": "Shaking, sweating and confusion are common signs of a low. They can come on fast.",
+              "objectives": [1]
             },
             {
               "key": "wait",
               "kind": "numeric",
               "prompt": "In the 15-15 rule, how many minutes do you wait before you check again?",
               "answer": 15,
-              "points": 1
+              "points": 1,
+              "explanation": "Fast sugar needs about 15 minutes to work. Then check again.",
+              "objectives": [2]
             },
             {
               "key": "passed-out",
@@ -703,7 +739,9 @@
                 }
               ],
               "answer": "a",
-              "points": 1
+              "points": 1,
+              "explanation": "A person who is not awake can choke. Call 911 and put nothing in their mouth.",
+              "objectives": [2]
             },
             {
               "key": "fruity",
@@ -728,14 +766,18 @@
                 }
               ],
               "answer": "a",
-              "points": 1
+              "points": 1,
+              "explanation": "Breath that smells like fruit, together with vomiting, can be a sign of a dangerous problem called DKA. Get emergency care.",
+              "objectives": [1]
             },
             {
               "key": "sick-day",
               "kind": "true_false",
               "prompt": "Being sick can raise blood sugar even when you eat little.",
               "answer": true,
-              "points": 1
+              "points": 1,
+              "explanation": "Being sick can raise blood sugar even if you eat little. That is why a sick-day plan from your care team helps.",
+              "objectives": [3]
             }
           ]
         }
@@ -750,6 +792,7 @@
         "Write a clear request for the help the learner wants"
       ],
       "assetKeys": ["m7-l1-reading", "m7-l1-worksheet"],
+      "staffAssetKeys": ["m7-l1-staff-kit"],
       "activities": [
         {
           "key": "read",
@@ -787,7 +830,7 @@
           "instructions": "Say your request to one person this week, when you are both calm. Notice how it went."
         }
       ],
-      "teacherGuide": "90 minutes.\n\nMaterials: printed handouts, soft timer, list of local support the site has checked, tissues.\n\n0-10 min. Welcome. Share one person who was told about the signs of a low.\n\n10-25 min. Read \"When it all feels like too much\" together. Normalize it: many people feel this way at some time.\n\n25-35 min. Try slow breathing together for three minutes: in for a count of four, out for a count of six. Anyone may sit quietly instead.\n\n35-60 min. Help or nagging? In pairs, turn each sentence into a helpful one. \"Should you be eating that?\" \"You forgot again.\" \"Let me do it.\" Then switch: what could the person with diabetes say to ask for what they want?\n\n60-80 min. Write a request with the pattern \"When..., I feel..., Could you...\". Practice it aloud with a partner.\n\n80-90 min. Share the support list. Point out the take-home idea, and remind people that next week is the last session.\n\nAdapt: Caregivers write a request for their own support too. Allow writing in any language.\n\nSafety: Before class, learn how the site handles a person in crisis. If someone talks about harming themselves, stay with them, get the site lead, and call or text 988. Call 911 if there is danger now. This group is not therapy."
+      "teacherGuide": "90 minutes.\n\nMaterials: printed handouts, soft timer, list of local support the site has checked, tissues.\n\nPrint first: the staff file \"Session 7 kit: help or nagging?\". It has sentence cards with sample rewrites, a script for slow breathing, and a support list to fill in before class. Learners cannot open it.\n\n0-10 min. Welcome. Share one person who was told about the signs of a low.\n\n10-25 min. Read \"When it all feels like too much\" together. Normalize it: many people feel this way at some time.\n\n25-35 min. Try slow breathing together for three minutes: in for a count of four, out for a count of six. Anyone may sit quietly instead.\n\n35-60 min. Help or nagging? In pairs, turn each sentence into a helpful one. \"Should you be eating that?\" \"You forgot again.\" \"Let me do it.\" Then switch: what could the person with diabetes say to ask for what they want?\n\n60-80 min. Write a request with the pattern \"When..., I feel..., Could you...\". Practice it aloud with a partner.\n\n80-90 min. Share the support list. Point out the take-home idea, and remind people that next week is the last session.\n\nAdapt: Caregivers write a request for their own support too. Allow writing in any language.\n\nSafety: Before class, learn how the site handles a person in crisis. If someone talks about harming themselves, stay with them, get the site lead, and call or text 988. Call 911 if there is danger now. This group is not therapy."
     },
     {
       "key": "m8-l1-preventing-problems-and-plan",
@@ -798,6 +841,7 @@
         "Write a personal plan with one goal, first steps and a support person"
       ],
       "assetKeys": ["m8-l1-reading", "m8-l1-worksheet"],
+      "staffAssetKeys": ["m8-l1-staff-kit"],
       "activities": [
         {
           "key": "read",
@@ -836,7 +880,7 @@
           "instructions": "Put your plan where you will see it. Do the first step this week, and tell your support person."
         }
       ],
-      "teacherGuide": "90 minutes.\n\nMaterials: printed handouts, small hand mirrors, sticky notes from session 1, their \"A day in the life\" pages, certificates of participation only if SHCU has approved them.\n\n0-10 min. Welcome to the last session. Return to the sticky notes from session 1. What did we cover, and what is still open?\n\n10-30 min. Read together. Practice the foot check over socks and shoes, naming each step. No one takes off shoes in class.\n\n30-45 min. Match game: match each check with what it looks for (eye exam, foot check, kidney tests, cholesterol, dentist, A1C).\n\n45-70 min. Write the plan. Show one weak goal, \"Eat better\", and turn it into \"Fill half my dinner plate with vegetables on Monday, Wednesday and Friday\".\n\n70-85 min. Gallery: people who want to may read one goal aloud. The group answers with one encouraging sentence.\n\n85-90 min. Point out the take-home idea. Share where to go next: their care team, DSMES, and other SHCU classes. Thank everyone.\n\nAdapt: People may record the plan as a voice note to themselves or draw it.\n\nSafety: Do not look at or give advice on a person's sores. Any open sore, or a foot that is red, hot or swollen, means calling a clinician that day."
+      "teacherGuide": "90 minutes.\n\nMaterials: printed handouts, small hand mirrors, sticky notes from session 1, their \"A day in the life\" pages, certificates of participation only if SHCU has approved them.\n\nPrint first: the staff file \"Session 8 kit: match game and goals\". It has cards that match each check with what it looks for, foot check steps, weak goals to fix, and answers. Learners cannot open it.\n\n0-10 min. Welcome to the last session. Return to the sticky notes from session 1. What did we cover, and what is still open?\n\n10-30 min. Read together. Practice the foot check over socks and shoes, naming each step. No one takes off shoes in class.\n\n30-45 min. Match game: match each check with what it looks for (eye exam, foot check, kidney tests, cholesterol, dentist, A1C).\n\n45-70 min. Write the plan. Show one weak goal, \"Eat better\", and turn it into \"Fill half my dinner plate with vegetables on Monday, Wednesday and Friday\".\n\n70-85 min. Gallery: people who want to may read one goal aloud. The group answers with one encouraging sentence.\n\n85-90 min. Point out the take-home idea. Share where to go next: their care team, DSMES, and other SHCU classes. Thank everyone.\n\nAdapt: People may record the plan as a voice note to themselves or draw it.\n\nSafety: Do not look at or give advice on a person's sores. Any open sore, or a foot that is red, hot or swollen, means calling a clinician that day."
     }
   ],
   "assets": [
@@ -919,12 +963,60 @@
       "key": "m8-l1-worksheet",
       "title": "My plan for the next three months",
       "kind": "activity"
+    },
+    {
+      "key": "m1-l1-staff-kit",
+      "title": "Session 1 kit: signs and statements",
+      "kind": "guide"
+    },
+    {
+      "key": "m2-l1-staff-kit",
+      "title": "Session 2 kit: the wall log",
+      "kind": "guide"
+    },
+    {
+      "key": "m3-l1-staff-kit",
+      "title": "Session 3 kit: food cards and a practice label",
+      "kind": "guide"
+    },
+    {
+      "key": "m4-l1-staff-kit",
+      "title": "Session 4 kit: movement script",
+      "kind": "guide"
+    },
+    {
+      "key": "m5-l1-staff-kit",
+      "title": "Session 5 kit: role-play and wallet cards",
+      "kind": "guide"
+    },
+    {
+      "key": "m6-l1-staff-kit",
+      "title": "Session 6 kit: signs and steps",
+      "kind": "guide"
+    },
+    {
+      "key": "m7-l1-staff-kit",
+      "title": "Session 7 kit: help or nagging?",
+      "kind": "guide"
+    },
+    {
+      "key": "m8-l1-staff-kit",
+      "title": "Session 8 kit: match game and goals",
+      "kind": "guide"
     }
   ],
   "courses": [
     {
       "key": "diabetes-management",
       "title": "Diabetes Management",
+      "language": "en",
+      "details": {
+        "description": "Practical information for living with diabetes: blood sugar, food, activity, medicines, highs and lows, stress, and regular checks. You finish with a small plan of your own. This class is general education and does not replace medical care.",
+        "audience": "Adults living with diabetes, and the family members and caregivers who support them",
+        "prerequisites": "Nothing. You never have to share a diagnosis, a number or a medicine.",
+        "minutes": 720,
+        "aiAssisted": true
+      },
       "moduleKeys": [
         "m1-understanding-diabetes",
         "m2-checking-blood-sugar",
@@ -939,6 +1031,7 @@
         {
           "key": "onsite",
           "mode": "onsite",
+          "minutes": 720,
           "sessions": [
             {
               "key": "s1",
@@ -1005,7 +1098,15 @@
             "m7-l1-reading",
             "m7-l1-worksheet",
             "m8-l1-reading",
-            "m8-l1-worksheet"
+            "m8-l1-worksheet",
+            "m1-l1-staff-kit",
+            "m2-l1-staff-kit",
+            "m3-l1-staff-kit",
+            "m4-l1-staff-kit",
+            "m5-l1-staff-kit",
+            "m6-l1-staff-kit",
+            "m7-l1-staff-kit",
+            "m8-l1-staff-kit"
           ],
           "optionalAssetKeys": []
         }

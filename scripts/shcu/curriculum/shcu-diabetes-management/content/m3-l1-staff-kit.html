@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Session 3 kit: food cards and a practice label</title>
+    <style>
+      body {
+        font:
+          1.05rem/1.55 system-ui,
+          sans-serif;
+        max-width: 42rem;
+        margin: 0 auto;
+        padding: 1rem;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+      }
+      th,
+      td {
+        border: 1px solid #767676;
+        padding: 0.45rem;
+        text-align: left;
+        vertical-align: top;
+        overflow-wrap: break-word;
+      }
+      td:empty {
+        height: 2.2rem;
+      }
+      .note {
+        border-left: 4px solid #767676;
+        padding-left: 0.8rem;
+      }
+      .cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+        list-style: none;
+        margin: 1rem 0;
+        padding: 0;
+      }
+      .cards li {
+        border: 1px dashed #767676;
+        padding: 1rem;
+        min-height: 5rem;
+        font-size: 1.2rem;
+        break-inside: avoid;
+      }
+      .cards li strong {
+        display: block;
+      }
+      @media (max-width: 30rem) {
+        body {
+          font-size: 1rem;
+        }
+        th,
+        td {
+          padding: 0.3rem;
+          overflow-wrap: anywhere;
+        }
+      }
+      @media print {
+        h2.sheet {
+          break-before: page;
+        }
+        h1 + .note + h2.sheet {
+          break-before: auto;
+        }
+        .cards {
+          grid-template-columns: 1fr 1fr;
+        }
+        .cards li {
+          font-size: 1.5rem;
+          min-height: 6.5rem;
+        }
+        tr {
+          break-inside: avoid;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Session 3 kit: food cards and a practice label</h1>
+    <p class="note">
+      <strong>For the teacher only.</strong> Print it before class. Keep the
+      pages with answers or notes, and hand out only the cards and sheets.
+    </p>
+    <h2 class="sheet">Food cards</h2>
+    <p>
+      Use these with pictures from store flyers, or alone. Print one set for
+      each table.
+    </p>
+    <ul class="cards">
+      <li>Collard greens</li>
+      <li>Cabbage</li>
+      <li>Nopales</li>
+      <li>Okra</li>
+      <li>Broccoli</li>
+      <li>Green beans</li>
+      <li>Chicken</li>
+      <li>Fish</li>
+      <li>Eggs</li>
+      <li>Tofu</li>
+      <li>Rice</li>
+      <li>Tortillas</li>
+      <li>Potatoes</li>
+      <li>Corn</li>
+      <li>Plantain</li>
+      <li>Mango</li>
+      <li>Pasta</li>
+      <li>Black beans</li>
+    </ul>
+    <h2 class="sheet">A practice label</h2>
+    <p>Made up. Use it if you have no packages.</p>
+    <table>
+      <tbody>
+        <tr>
+          <th scope="row">Rice and vegetable mix</th>
+          <td></td>
+        </tr>
+        <tr>
+          <th scope="row"><strong>Serving size</strong></th>
+          <td>1 cup</td>
+        </tr>
+        <tr>
+          <th scope="row">Servings in the package</th>
+          <td>2</td>
+        </tr>
+        <tr>
+          <th scope="row"><strong>Total carbohydrate</strong></th>
+          <td>30 g</td>
+        </tr>
+        <tr>
+          <th scope="row">Fiber</th>
+          <td>3 g</td>
+        </tr>
+      </tbody>
+    </table>
+    <p>Ask: What is one serving? What if you eat the whole package?</p>
+    <h2 class="sheet">Answers for you</h2>
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Group</th>
+          <th scope="col">Foods</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Vegetables that are not starchy</td>
+          <td>Collard greens, cabbage, nopales, okra, broccoli, green beans</td>
+        </tr>
+        <tr>
+          <td>Protein</td>
+          <td>Chicken, fish, eggs, tofu</td>
+        </tr>
+        <tr>
+          <td>Carb foods</td>
+          <td>Rice, tortillas, potatoes, corn, plantain, mango, pasta</td>
+        </tr>
+        <tr>
+          <td>Both protein and carb</td>
+          <td>Black beans. Count them in one part of the plate</td>
+        </tr>
+      </tbody>
+    </table>
+    <p>
+      <strong>The label:</strong> one serving is 1 cup, with 30 grams. The whole
+      package is two servings, so 60 grams. The fiber is already part of the
+      total. <strong>Do not say whether that is too much for anyone.</strong>
+    </p>
+    <p><strong>Plates to offer as examples</strong></p>
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Half vegetables</th>
+          <th scope="col">One quarter protein</th>
+          <th scope="col">One quarter carb</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Greens</td>
+          <td>Chicken adobo</td>
+          <td>Rice</td>
+        </tr>
+        <tr>
+          <td>Cabbage and salsa</td>
+          <td>Grilled fish</td>
+          <td>Two small tortillas</td>
+        </tr>
+        <tr>
+          <td>Collards</td>
+          <td>Baked or fried chicken</td>
+          <td>A small potato</td>
+        </tr>
+        <tr>
+          <td>Salad</td>
+          <td>Lentils</td>
+          <td>Injera</td>
+        </tr>
+      </tbody>
+    </table>
+    <p>
+      Lentils, like beans, have protein and carbs. People may put them in either
+      part.
+    </p>
+    <p>
+      <strong>If someone calls a food "bad":</strong> "In this class we look at
+      how much and what goes with it."
+    </p>
+  </body>
+</html>

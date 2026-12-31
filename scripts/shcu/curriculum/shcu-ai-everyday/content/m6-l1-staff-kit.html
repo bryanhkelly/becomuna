@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Session 6 kit: a finished example</title>
+    <style>
+      body {
+        font:
+          1.05rem/1.55 system-ui,
+          sans-serif;
+        max-width: 42rem;
+        margin: 0 auto;
+        padding: 1rem;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+      }
+      th,
+      td {
+        border: 1px solid #767676;
+        padding: 0.45rem;
+        text-align: left;
+        vertical-align: top;
+        overflow-wrap: break-word;
+      }
+      td:empty {
+        height: 2.2rem;
+      }
+      .note {
+        border-left: 4px solid #767676;
+        padding-left: 0.8rem;
+      }
+      .cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+        list-style: none;
+        margin: 1rem 0;
+        padding: 0;
+      }
+      .cards li {
+        border: 1px dashed #767676;
+        padding: 1rem;
+        min-height: 5rem;
+        font-size: 1.2rem;
+        break-inside: avoid;
+      }
+      .cards li strong {
+        display: block;
+      }
+      @media (max-width: 30rem) {
+        body {
+          font-size: 1rem;
+        }
+        th,
+        td {
+          padding: 0.3rem;
+          overflow-wrap: anywhere;
+        }
+      }
+      @media print {
+        h2.sheet {
+          break-before: page;
+        }
+        h1 + .note + h2.sheet {
+          break-before: auto;
+        }
+        .cards {
+          grid-template-columns: 1fr 1fr;
+        }
+        .cards li {
+          font-size: 1.5rem;
+          min-height: 6.5rem;
+        }
+        tr {
+          break-inside: avoid;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Session 6 kit: a finished example</h1>
+    <p class="note">
+      <strong>For the teacher only.</strong> Print it before class. Keep the
+      pages with answers or notes, and hand out only the cards and sheets.
+    </p>
+    <h2>A finished example to show</h2>
+    <p>Written for this class. Everyone in it is made up.</p>
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Step</th>
+          <th scope="col">What Rosa did</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Goal</td>
+          <td>
+            A flyer for a block party, for neighbors who do not know each other
+          </td>
+        </tr>
+        <tr>
+          <td>Prompt</td>
+          <td>
+            "Write a flyer for a block party. Saturday, 2 to 5 p.m. Bring a
+            chair. Fewer than 50 words. Friendly. Do not add facts."
+          </td>
+        </tr>
+        <tr>
+          <td>First answer</td>
+          <td>
+            "Join us for our 10th annual block party! Free food for all!
+            Saturday, 2 to 5 p.m. Bring a chair."
+          </td>
+        </tr>
+        <tr>
+          <td>What was wrong</td>
+          <td>
+            It is the first party, not the 10th. Nobody promised free food
+          </td>
+        </tr>
+        <tr>
+          <td>What Rosa asked for</td>
+          <td>
+            "Take out '10th annual' and 'free food'. Say it is our first one."
+          </td>
+        </tr>
+        <tr>
+          <td>What Rosa checked</td>
+          <td>
+            The date with the building manager, and whether the city needs a
+            permit to close the street
+          </td>
+        </tr>
+        <tr>
+          <td>What Rosa changed</td>
+          <td>Added "Kids welcome" and the name of the street</td>
+        </tr>
+        <tr>
+          <td>Did AI help?</td>
+          <td>Yes, for the first draft. Rosa found the mistakes</td>
+        </tr>
+      </tbody>
+    </table>
+    <h2 class="sheet">Coaching questions</h2>
+    <p>Carry this page as you walk around.</p>
+    <ol>
+      <li>What is the job, and who is it for?</li>
+      <li>What did you check, and where?</li>
+      <li>What did you change?</li>
+    </ol>
+    <p>
+      <strong>If someone is stuck:</strong> offer a one-page flyer or a week of
+      dinners. <strong>If someone has finished:</strong> ask them to find one
+      thing in the draft that they cannot prove.
+    </p>
+    <p>
+      <strong>Send back kindly</strong> any project that gives medical, legal or
+      tax advice. Suggest a list of questions for a professional.
+    </p>
+    <h2 class="sheet">Sharing cards</h2>
+    <p>One set for each group of four.</p>
+    <ul class="cards">
+      <li>
+        <strong>Show it</strong> You have two minutes. What was the job? What
+        did you change?
+      </li>
+      <li><strong>Ask one question</strong> "How did you check ...?"</li>
+      <li><strong>Say one kind thing</strong> "I liked how you ..."</li>
+      <li><strong>Watch the time</strong> Six minutes for each person</li>
+    </ul>
+    <h2 class="sheet">My rule cards</h2>
+    <p>One for each person, to take home.</p>
+    <ul class="cards">
+      <li>
+        <strong>My rule for using AI</strong> ______________________________
+      </li>
+      <li>
+        <strong>My rule for using AI</strong> ______________________________
+      </li>
+    </ul>
+  </body>
+</html>
