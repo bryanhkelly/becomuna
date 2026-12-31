@@ -28,6 +28,8 @@ export function stepLabel(
   switch (step.status) {
     case 'completed':
       return 'Completed';
+    case 'recognized':
+      return 'Recognized';
     case 'waived':
       return 'Waived';
     case 'in_progress':
@@ -47,7 +49,8 @@ export function stepTone(
   step: Pick<PathwayStep, 'status' | 'registrationOpen' | 'late'>,
 ): StatusTone {
   if (step.late) return 'attention';
-  if (step.status === 'completed') return 'success';
+  if (step.status === 'completed' || step.status === 'recognized')
+    return 'success';
   if (step.status === 'waived') return 'info';
   if (step.status === 'in_progress' || step.status === 'registered')
     return 'info';
@@ -59,6 +62,12 @@ export function stepDetail(step: PathwayStep): string {
   if (step.status === 'not_needed') return '';
   const parts: string[] = [];
   if (step.completedOn) parts.push(`Completed ${formatDate(step.completedOn)}`);
+  if (step.status === 'recognized') {
+    if (step.recognizedFrom) parts.push(`Learned at ${step.recognizedFrom}`);
+    if (step.recognizedOn)
+      parts.push(`Recognized ${formatDate(step.recognizedOn)}`);
+    return parts.join(' · ');
+  }
   if (step.waitingFor.length) parts.push(`After ${step.waitingFor.join(', ')}`);
   if (step.classStartsOn && step.status !== 'in_progress')
     parts.push(`Class starts ${formatDate(step.classStartsOn)}`);
@@ -73,7 +82,15 @@ export function stepDetail(step: PathwayStep): string {
     parts.push('No class is open for registration yet');
   if (step.dueOn && !step.completedOn && step.status !== 'waived')
     parts.push(`Due ${formatDate(step.dueOn)}`);
+  if (step.plannedOn) parts.push(`Planned for ${formatDate(step.plannedOn)}`);
   return parts.join(' · ');
+}
+
+/** What a learner still has to start, in the order of the program. */
+export function openSteps(steps: readonly PathwayStep[]): PathwayStep[] {
+  return steps.filter(
+    (step) => step.status === 'available' || step.status === 'waiting',
+  );
 }
 
 export interface PathwayGroup {
@@ -116,7 +133,7 @@ export function pathwaySummary(
 ): string {
   if (!pathway.needed) return 'This program has no requirements yet.';
   if (pathway.complete) return 'Program finished.';
-  return `${pathway.met} of ${pathway.needed} requirements completed`;
+  return `${pathway.met} of ${pathway.needed} requirements met`;
 }
 
 const credentialKinds: Record<Pathway['credentials'][number]['kind'], string> =
@@ -141,6 +158,8 @@ export function credentialLine(
 export const progressLabels: Record<ProgressStatus, string> = {
   on_track: 'On track',
   late: 'Past due',
+  behind_plan: 'Behind their plan',
+  paused: 'Paused',
   stalled: 'Stalled',
   not_started: 'Not started',
   completed: 'Finished',
@@ -151,6 +170,8 @@ export const progressLabels: Record<ProgressStatus, string> = {
 export const progressTones: Record<ProgressStatus, StatusTone> = {
   on_track: 'info',
   late: 'attention',
+  behind_plan: 'attention',
+  paused: 'neutral',
   stalled: 'attention',
   not_started: 'neutral',
   completed: 'success',
@@ -161,9 +182,11 @@ export const progressTones: Record<ProgressStatus, StatusTone> = {
 /** Those who may need help first. */
 export const progressOrder: readonly ProgressStatus[] = [
   'late',
+  'behind_plan',
   'stalled',
   'not_started',
   'on_track',
+  'paused',
   'completed',
   'left',
   'no_requirements',
@@ -174,13 +197,17 @@ export function progressDetail(
 ): string {
   return [
     item.needed
-      ? `${item.met} of ${item.needed} requirements completed`
+      ? `${item.met} of ${item.needed} requirements met`
       : 'No requirements given yet',
     item.lateTitle
       ? `Past due: ${item.lateTitle}`
       : item.currentTitle
         ? `Now: ${item.currentTitle}`
         : null,
+    item.returnsOn ? `Expected back ${formatDate(item.returnsOn)}` : null,
+    item.plannedTitle && item.plannedOn
+      ? `Planned: ${item.plannedTitle}, ${formatDate(item.plannedOn)}`
+      : null,
     item.lastCompletedOn
       ? `Last finished one ${formatDate(item.lastCompletedOn)}`
       : item.enrolledOn

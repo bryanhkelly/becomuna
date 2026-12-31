@@ -260,3 +260,32 @@ void test('a notice about a learner names them, and stays general without a name
     /^4 Pottery sessions moved\. The first is now /,
   );
 });
+
+void test('earlier learning is told to the learner, their family and staff', () => {
+  const decided = (state: string, family: boolean) =>
+    present(
+      'workflow',
+      {
+        event: 'requirement.changed',
+        assignmentId: 'a',
+        enrollmentId: 'e',
+        requirementId: 'r',
+        state,
+        family,
+      },
+      family ? { learnerName: 'Tobi' } : undefined,
+    );
+  assert.deepEqual(decided('recognized', false), {
+    title: 'Earlier learning recognized',
+    body: 'Learning you did elsewhere now counts toward a requirement.',
+  });
+  assert.match(decided('not_recognized', true).body ?? '', /of Tobi/);
+  assert.equal(
+    present('workflow', {
+      event: 'requirement.recognition.requested',
+      recognitionId: 'g',
+      operationId: 'o',
+    }).title,
+    'Earlier learning to look at',
+  );
+});

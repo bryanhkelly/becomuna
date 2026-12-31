@@ -15,6 +15,7 @@ import { GuardianConfirmations } from './guardian-confirmations.js';
 import { ProspectFollowUp } from './prospect-follow-up.js';
 import { ProgramReachPanel } from './program-reach.js';
 import { ProgramAgeExceptions } from './program-age-exceptions.js';
+import { RecognitionRequests } from './recognition-requests.js';
 import { RegistrarAdmissionQueue } from './registrar-admission-queue.js';
 import {
   CourseChangeReviewPanel,
@@ -63,6 +64,7 @@ export function EnrollmentQueues() {
     ),
     waitlists: <ClassWaitlists operationId={operationId} />,
     deferred: <DeferredEnrollments operationId={operationId} />,
+    recognition: <RecognitionRequests operationId={operationId} />,
     progress: <ApplicationProgressPanel operationId={operationId} />,
     guardians: <GuardianConfirmations />,
     'course-changes': (

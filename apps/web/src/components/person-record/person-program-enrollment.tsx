@@ -198,6 +198,7 @@ export function PersonProgramEnrollment({
         <EnrollmentRequirementsPanel
           enrollmentId={enrollmentId}
           offeringVersionId={deployment.data?.offeringVersionId}
+          current={manages && ['pending', 'active'].includes(enrollment.state)}
           {...(manages
             ? {
                 actions: ({ step, refresh }) => (

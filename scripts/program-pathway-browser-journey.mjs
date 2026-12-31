@@ -129,7 +129,7 @@ export async function runProgramPathwayJourney({
     .click();
   await office.getByText('Learners have this').first().waitFor();
   await visit(leader, `/deployments/${deploymentId}?view=learner-progress`);
-  await office.getByText(/^2 of 4 requirements completed/).waitFor();
+  await office.getByText(/^2 of 4 requirements met/).waitFor();
   await office.getByText('On track', { exact: true }).waitFor();
   await capture(leader, 'site-leader', 'program-pathway-progress');
   await office.getByRole('link', { name: 'Ada Learner' }).click();
@@ -158,7 +158,7 @@ export async function runProgramPathwayJourney({
     name: 'Community Leadership Certificate requirements',
     exact: true,
   });
-  await own.getByText('2 of 4 requirements completed').waitFor();
+  await own.getByText('2 of 4 requirements met').waitFor();
   await own
     .getByText('Open for registration', { exact: true })
     .first()
