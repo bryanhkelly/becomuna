@@ -23,6 +23,12 @@
   force = true
 
 [[redirects]]
+  from = "/sitemap.xml"
+  to = "https://becomuna.onrender.com/public/sitemap.xml"
+  status = 200
+  force = true
+
+[[redirects]]
   from = "/*"
   to = "/index.html"
   status = 200

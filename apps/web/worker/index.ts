@@ -1,8 +1,11 @@
+import { programOfPath, programPage } from './program-page.js';
+
 /** Serves the web app, and the pages of published websites.
  *
  * Website pages are drawn by the API but opened at the address the visitor
  * knows, the web app's or the school's own. Only their exact paths are
- * forwarded, with no cookie or credential. Everything else is a file of the
+ * forwarded, with no cookie or credential. A program's public page is a file of
+ * the web app with the program described in it for search engines. Everything else is a file of the
  * web app, served as before. */
 interface Environment {
   API_ORIGIN: string;
@@ -22,6 +25,12 @@ export function forwardedRequest(
 ): Request | undefined {
   const url = new URL(request.url);
   const read = request.method === 'GET' || request.method === 'HEAD';
+  if (read && url.pathname === '/sitemap.xml')
+    return new Request(new URL('/public/sitemap.xml', apiOrigin), {
+      method: request.method,
+      headers: { Accept: 'application/xml' },
+      redirect: 'manual',
+    });
   const page = read && pagePath.test(url.pathname);
   const media = read && mediaPath.test(url.pathname);
   const inquiry = request.method === 'POST' && inquiryPath.test(url.pathname);
@@ -57,10 +66,29 @@ function unavailable(status: number): Response {
   );
 }
 
+async function ownFile(request: Request, env: Environment): Promise<Response> {
+  const url = new URL(request.url);
+  if (request.method !== 'GET') return env.ASSETS.fetch(request);
+  if (url.pathname === '/robots.txt') {
+    const file = await env.ASSETS.fetch(new Request(request.url));
+    if (!file.ok) return file;
+    return new Response(
+      `${(await file.text()).trimEnd()}\n\nSitemap: ${url.origin}/sitemap.xml\n`,
+      { headers: { 'Content-Type': 'text/plain; charset=utf-8' } },
+    );
+  }
+  const programId = programOfPath(url.pathname);
+  return programId
+    ? programPage(request, programId, env.API_ORIGIN, (file) =>
+        env.ASSETS.fetch(file),
+      )
+    : env.ASSETS.fetch(request);
+}
+
 export default {
   async fetch(request: Request, env: Environment): Promise<Response> {
     const forwarded = forwardedRequest(request, env.API_ORIGIN);
-    if (!forwarded) return env.ASSETS.fetch(request);
+    if (!forwarded) return ownFile(request, env);
     try {
       if (forwarded.method !== 'POST') return await fetch(forwarded);
       if (Number(request.headers.get('content-length') ?? 0) > maxFormBytes)
