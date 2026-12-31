@@ -243,7 +243,7 @@ The rule: a teacher, instructor or facilitator **on the staff of that session** 
 - It covers that session's attendance only, not a school's official daily attendance, which stays with the office.
 - An assistant, tutor or grader does not record it.
 - Corrections keep the earlier entry. The deadline is 96 hours after the session ends. After it, only a registrar, administrator or site leader corrects it.
-- Room presence, supervision and pickup rules do not change. A `facilitated` class still needs its approved facilitator checked in. No entry needs a reason (reported on 2026-12-31 as the owner's correction; today's version still asks for one).
+- Room presence, supervision and pickup rules do not change. A `facilitated` class still needs its approved facilitator checked in. No entry needs a reason. Today's version still asks for one until it is combined with Classroom Connect.
 - Completion stays with a teacher, registrar or administrator.
 
 ## 9. What a teacher can change
@@ -381,4 +381,6 @@ Given on December 31, 2026, with the approval of this design.
 
 1. **Becomuna owns the five SHCU courses the agents wrote**, with a free license to SHCU.
 2. **A facilitator or teacher corrects attendance for four days** (96 hours) after the session ends. A Friday class can be corrected until the same time on Tuesday. After that the office corrects it.
-3. **A learner is promised a reply within two working days**, which a site can change.
+3. **Attendance entries need no reason**, facilitated sessions included.
+4. **A room facilitator may run the sessions and classes they are assigned to.**
+5. **A learner is promised a reply within two working days**, which a site can change.

@@ -16,13 +16,13 @@ Migration `0292-session-staff-attendance` (a provisional number, release first) 
 
 ## Where the rules come from
 
-| Rule                                                         | Source                                                                                                                                                                                                                                |
-| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The session's staff record it with no grant for each learner | Section 8 of the design, approved by the product owner on 2026-12-31: "approved, start with the attendance fix". Earlier the owner wrote "yes, room facilitators take attendance"                                                     |
-| Four days to correct                                         | The product owner on 2026-12-31: "should be 4 days. what about something happening on friday". It is counted as 96 hours from the end, so a Friday class closes at the same time on Tuesday                                           |
-| The office corrects afterwards                               | Section 8 of the approved design                                                                                                                                                                                                      |
-| Nobody records their own                                     | Not stated by the owner. Added here as a safeguard                                                                                                                                                                                    |
-| A reason for each entry                                      | An existing rule, kept by the design. The integration coordinator reports that the owner has since said no entry needs a reason, facilitated sessions included. The coordinator removes it when combining this with Classroom Connect |
+| Rule                                                         | Source                                                                                                                                                                                      |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The session's staff record it with no grant for each learner | Section 8 of the design, approved by the product owner on 2026-12-31: "approved, start with the attendance fix". Earlier the owner wrote "yes, room facilitators take attendance"           |
+| Four days to correct                                         | The product owner on 2026-12-31: "should be 4 days. what about something happening on friday". It is counted as 96 hours from the end, so a Friday class closes at the same time on Tuesday |
+| The office corrects afterwards                               | Section 8 of the approved design                                                                                                                                                            |
+| Nobody records their own                                     | Not stated by the owner. Added here as a safeguard                                                                                                                                          |
+| A reason for each entry                                      | An existing rule, kept by this version. The product owner on 2026-12-31: "no reason needed". The coordinator removes it when combining this with Classroom Connect                          |
 
 ## What the wider role allows
 
@@ -31,6 +31,8 @@ Migration `0292-session-staff-attendance` (a provisional number, release first) 
 - open, run and finish the session, plan and release its activities, rehearse it, and use its conversation;
 - record and read its attendance, and join its online meeting;
 - manage the class's study groups and see their meetings on the calendar.
+
+The product owner approved this on 2026-12-31: "facilitator permission is fine".
 
 It does not let them schedule or cancel sessions, reserve rooms or assign staff, which need `write_catalog`, or lead class discussions and messages, which need a teacher or instructor.
 
