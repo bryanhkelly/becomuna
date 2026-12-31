@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ApiRequestError } from './api-error.js';
 import {
   initialOperationValues,
-  operationDraftChanged,
+  operationDraftEdited,
   validateOperationValues,
   type OperationField,
 } from './operation-draft.js';
@@ -14,6 +14,11 @@ interface FormMutation {
   accepted: boolean;
   error: unknown;
   reset: () => void;
+}
+
+function opened(key: string, fields: readonly OperationField[]) {
+  const values = initialOperationValues(fields);
+  return { key, values, baseline: values, errors: {} };
 }
 
 /**
@@ -31,17 +36,23 @@ export function usePageForm<TName extends string>(
   const [state, setState] = useState<{
     key: string;
     values: Record<string, unknown>;
+    baseline: Record<string, unknown>;
     errors: Record<string, string>;
-  }>(() => ({ key, values: initialOperationValues(fields), errors: {} }));
+  }>(() => opened(key, fields));
   let current = state;
   if (state.key !== key) {
-    current = { key, values: initialOperationValues(fields), errors: {} };
+    current = opened(key, fields);
+    setState(current);
+  } else if (mutation.accepted && state.baseline !== state.values) {
+    // The values on screen were accepted; later edits count from them.
+    current = { ...state, baseline: state.values };
     setState(current);
   }
   const [owner] = useState(() => Symbol('page-form'));
   // Accepted input is no longer at risk; failed or unsent edits still are.
   const dirty =
-    !mutation.accepted && operationDraftChanged(fields, current.values);
+    !mutation.accepted &&
+    operationDraftEdited(fields, current.values, current.baseline);
   useUnsavedChangesRegistration(owner, dirty);
   const serverFields =
     mutation.error instanceof ApiRequestError

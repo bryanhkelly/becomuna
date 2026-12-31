@@ -15,7 +15,6 @@ import { OperationFieldControl } from './operation-field-control.js';
 import { OperationReceipt } from './operation-receipt.js';
 import { useUnsavedChangesRegistration } from '../lib/unsaved-changes.js';
 import {
-  operationDraftChanged,
   useOperationDraft,
   type OperationField,
   type OperationValues,
@@ -77,7 +76,7 @@ function OperationFormInstance<TName extends string, TResult>({
   const { pending, accepted, result, error, refreshError } = mutation;
   const [owner] = useState(() => Symbol('operation-form'));
   // Accepted input is no longer at risk; failed or unsent edits still are.
-  const dirty = !accepted && operationDraftChanged(fields, draft.values);
+  const dirty = !accepted && draft.edited;
   useUnsavedChangesRegistration(owner, dirty);
   const serverFields =
     error instanceof ApiRequestError ? error.body?.details?.fields : undefined;
@@ -89,7 +88,13 @@ function OperationFormInstance<TName extends string, TResult>({
     await mutation.execute(
       (idempotencyKey) =>
         onSubmit({ ...draft.values, idempotencyKey } as OperationValues<TName>),
-      { onAccepted: onSuccess, ...(refresh ? { refresh } : {}) },
+      {
+        onAccepted: (accepted) => {
+          draft.saved();
+          return onSuccess?.(accepted);
+        },
+        ...(refresh ? { refresh } : {}),
+      },
     );
   }
 
