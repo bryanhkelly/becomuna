@@ -21,7 +21,7 @@ import {
 import { organizationSectionPath } from '../lib/organization-sections.js';
 import { unwrap } from '../lib/api.js';
 import { queryView } from '../lib/page-state.js';
-import { relatedGroups, useRelatedRecords } from '../lib/record-connections.js';
+import { useRelatedList } from '../components/related-records.js';
 import { useUrlChoice } from '../lib/url-state.js';
 import { RecordHistory } from '../components/record-history.js';
 import { useSdkQuery } from '../lib/query.js';
@@ -62,17 +62,11 @@ const sections = [
   'website',
   'routes',
   'people',
+  'related',
+  'history',
   'close',
 ] as const;
 type Section = (typeof sections)[number];
-
-/** Where the full list of a site's related records is. */
-const relatedLists: Partial<Record<string, { label: string; href: string }>> = {
-  program: { label: 'Open programs', href: '/programs' },
-  curriculum: { label: 'Open curriculum', href: '/curriculum' },
-  class: { label: 'Open classes', href: '/classes' },
-  deployment: { label: 'Open programs', href: '/programs' },
-};
 
 const deliveryLabel = {
   in_person: 'In person',
@@ -134,12 +128,9 @@ export function SiteSettingsPage() {
   // These existing commands still require organization-level authority.
   // A delegated site leader can use site-scoped Launch Studio and branding.
   const canManageOrganization = canManageSite && !workspace.siteScoped;
-  const related = useRelatedRecords('site', canManageSite ? siteId : '');
-  const [history, setHistory] = useUrlChoice<'' | 'open'>(
-    'history',
-    ['', 'open'],
-    '',
-  );
+  const related = useRelatedList('site', canManageSite ? siteId : '');
+  // The history was a drawer over the overview once; its address still opens it.
+  const [history] = useUrlChoice<'' | 'open'>('history', ['', 'open'], '');
   const [retiring, setRetiring] = useUrlChoice<'' | 'retire'>(
     'rooms',
     ['', 'retire'],
@@ -453,29 +444,6 @@ export function SiteSettingsPage() {
             ...(status ? { summary: status.programs.summary } : {}),
             action: { label: 'Open programs', href: '/programs' },
           },
-          ...(session
-            ? relatedGroups('site', related.data?.items ?? [], session)
-            : []
-          ).flatMap(({ kind, label, links, more }) =>
-            links[0]
-              ? [
-                  {
-                    id: `related-${kind}`,
-                    title: `${label} here`,
-                    description:
-                      links.map((link) => link.label).join(', ') +
-                      (more ? ` and ${String(more)} more` : ''),
-                    action:
-                      links.length === 1 || !relatedLists[kind]
-                        ? {
-                            label: `Open ${links[0].label}`,
-                            href: links[0].href,
-                          }
-                        : relatedLists[kind],
-                  },
-                ]
-              : [],
-          ),
           ...(canManageOrganization && roomsInUse
             ? [
                 {
@@ -490,16 +458,6 @@ export function SiteSettingsPage() {
                 },
               ]
             : []),
-          {
-            id: 'history',
-            title: 'Site history',
-            description:
-              'Launch approvals, website, documents and changes: what happened, who did it and when.',
-            action: {
-              label: 'See the history',
-              href: `${sitePath}/settings?history=open`,
-            },
-          },
           {
             id: 'answers',
             title: 'Launch answers and readiness',
@@ -524,7 +482,7 @@ export function SiteSettingsPage() {
     <>
       <SiteSettingsView
         frameId="main-content"
-        section={section}
+        section={history === 'open' ? 'history' : section}
         sectionHref={(next) =>
           `${sitePath}/settings${next === 'overview' ? '' : `/${next}`}`
         }
@@ -605,6 +563,10 @@ export function SiteSettingsPage() {
           : {})}
         {...(compliance ? { compliance } : {})}
         {...(canManageSite && operationId ? { approval } : {})}
+        {...(canManageSite && related ? { related } : {})}
+        {...(canManageSite
+          ? { history: <RecordHistory kind="site" recordId={siteId} /> }
+          : {})}
         launchStudioHref={`${sitePath}/launch`}
         {...(setupItems ? { setupItems } : {})}
         peopleHref={organizationPeopleHref(organizationId)}
@@ -613,16 +575,6 @@ export function SiteSettingsPage() {
           organizationId: organizationId,
         })}
       />
-      <Drawer
-        open={canManageSite && history === 'open'}
-        title="Site history"
-        {...(data ? { description: data.name } : {})}
-        onClose={() => setHistory('')}
-      >
-        {canManageSite && history === 'open' ? (
-          <RecordHistory kind="site" recordId={siteId} />
-        ) : null}
-      </Drawer>
       <Drawer
         open={canManageOrganization && !closed && retiring === 'retire'}
         title="Retire a room"
