@@ -248,6 +248,17 @@ function publishedDatabase(contract: unknown, submitted: unknown[][] = []) {
             },
           ]
         : [];
+    if (text.includes('to_regprocedure')) return [{ available: true }];
+    if (text.includes('public_program_steps'))
+      return [
+        {
+          deployment_id: id(20),
+          policy: 'open',
+          step: 'register',
+          opens_at: null,
+          closes_at: null,
+        },
+      ];
     if (text.includes('public_website_time_zone'))
       return [{ time_zone: 'UTC' }];
     if (text.includes('public_website_offerings'))

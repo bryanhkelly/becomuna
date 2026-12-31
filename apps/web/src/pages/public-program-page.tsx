@@ -45,6 +45,16 @@ function price(amount: string | null, currency: string | null) {
   }
 }
 
+/** What someone does first here, in the words of the button. */
+function joinLabel(offering: {
+  takesApplications: boolean;
+  nextStep: string | null;
+}) {
+  if (offering.nextStep === 'ask_for_place') return 'Ask for a place';
+  if (offering.nextStep === 'join_waitlist') return 'Join the waitlist';
+  return offering.takesApplications ? 'Apply' : 'Join';
+}
+
 /** The page an organization put live for one program, readable by anyone. */
 export function PublicProgramPage() {
   const { programId: programParam = '' } = useParams();
@@ -145,6 +155,9 @@ export function PublicProgramPage() {
       ]
     : [];
 
+  const invited =
+    Boolean(program?.offerings.length) &&
+    program?.offerings.every((item) => item.nextStep === 'needs_invitation');
   // Open as a whole, and somewhere it can be joined today.
   const open =
     program?.registrationOpen === true &&
@@ -170,7 +183,11 @@ export function PublicProgramPage() {
             />
             <section className="page-stack">
               <Notice tone={open ? 'success' : 'info'}>
-                {open ? 'Registration is open.' : 'Registration is not open.'}
+                {open
+                  ? 'Registration is open.'
+                  : invited
+                    ? 'People join this program by invitation. If you were invited, open the link in your invitation email.'
+                    : 'Registration is not open.'}
               </Notice>
               {program.offerings.map((offering) => (
                 <section key={offering.deploymentId}>
@@ -222,11 +239,13 @@ export function PublicProgramPage() {
                       <Link
                         to={`/discover/${offering.deploymentId}`}
                         state={signInRequest}
-                        aria-label={`${offering.takesApplications ? 'Apply' : 'Join'} at ${offering.organizationName}`}
+                        aria-label={`${joinLabel(offering)} at ${offering.organizationName}`}
                       >
-                        {offering.takesApplications ? 'Apply' : 'Join'}
+                        {joinLabel(offering)}
                       </Link>
                     </Button>
+                  ) : offering.nextStep === 'needs_invitation' && !invited ? (
+                    <p>By invitation.</p>
                   ) : null}
                 </section>
               ))}

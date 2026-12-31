@@ -572,6 +572,63 @@ const curriculumSaleRefusals: readonly (readonly [string, string])[] = [
 
 const programRefusals: readonly (readonly [string, string])[] = [
   [
+    'this program admits people first',
+    'This program admits people first. Apply, and choose a class once you accept an offer.',
+  ],
+  [
+    'this program approves people first',
+    'Someone at the school approves each person first. Ask for a place, and choose a class once you are approved.',
+  ],
+  [
+    'this program is by invitation',
+    'This program is by invitation. Use the link in your invitation, or contact the school.',
+  ],
+  [
+    'this program needs no application',
+    'This program needs no application. Choose a class to join it.',
+  ],
+  [
+    'a reason is needed to place this person',
+    'This person has not been let in under the rule of this program. Invite or admit them, or open the program and place them under How people join, with your reason.',
+  ],
+  ['placement reason is not valid', 'Write a reason of up to 500 characters.'],
+  [
+    'this program does not use invitations',
+    'Choose “Invitation only” for this program first, then invite people.',
+  ],
+  [
+    'inviting needs a running program',
+    'This program has ended, so nobody can be invited to it.',
+  ],
+  [
+    'invitations are not valid',
+    'Add between 1 and 200 people, and a note of up to 1,000 characters.',
+  ],
+  [
+    'invitation limit reached',
+    'You invited 500 people in the last day. Invite the others tomorrow.',
+  ],
+  [
+    'choose the last day of the invitation',
+    'Choose a last day from today up to 180 days ahead.',
+  ],
+  [
+    'this invitation was just sent',
+    'This invitation was just sent, or was already sent ten times. Wait a minute, or share its link yourself.',
+  ],
+  [
+    'this invitation is for another email address',
+    'This invitation was sent to another email address. Sign in with the account that uses that address, or ask the school to invite the address you use.',
+  ],
+  [
+    'this invitation is closed',
+    'This invitation can no longer be used. It was answered, taken back or ran out. Ask the school for a new one.',
+  ],
+  [
+    'this person already joined',
+    'This person already joined the program. End their enrollment instead.',
+  ],
+  [
     'repeat authorization required',
     'This person was in this class before. The school has to allow them to take it again.',
   ],

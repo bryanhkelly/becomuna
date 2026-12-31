@@ -13,6 +13,10 @@ import {
 import type { SiteMediaSigner } from './contracts.js';
 import type { LaunchConversationAssistant } from './conversation-service.js';
 import type { DomainProvider } from './domain-provider.js';
+import {
+  entrySteps,
+  registrationPolicies,
+} from '../../foundation/registration-policy.js';
 import { createLaunchService } from './service.js';
 import { registerLaunchWorkspaceRoutes } from './workspace-routes.js';
 import { registerSiteLaunchApprovalRoutes } from './approval-routes.js';
@@ -1431,7 +1435,7 @@ export function registerLaunchRoutes(
         tags,
         summary: 'Offerings a published website may present',
         description:
-          'Public offering contract for website rendering. Lists deployments of the website operation that have an open, open-audience registration window, with current prices. The action path is a Becomuna application route where a signed-in person buys or registers; listing is not availability, eligibility or enrollment.',
+          'Public offering contract for website rendering. Lists deployments of the website operation that anyone can register or apply for today, with current prices. A program by invitation is not listed. The action path is a Becomuna application route where a signed-in person buys or registers; listing is not availability, eligibility or enrollment.',
         security: [],
         params: record({
           hostname: { type: 'string', minLength: 4, maxLength: 253 },
@@ -1476,6 +1480,20 @@ export function registerLaunchRoutes(
                       '^/discover/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
                   },
                 }),
+                entry: {
+                  ...record({
+                    policy: {
+                      type: ['string', 'null'],
+                      enum: [...registrationPolicies, null],
+                    },
+                    step: { type: 'string', enum: entrySteps },
+                    label: { type: 'string' },
+                    opensAt: { type: ['string', 'null'], format: 'date-time' },
+                    closesAt: { type: ['string', 'null'], format: 'date-time' },
+                  }),
+                  description:
+                    'How a visitor gets in under the registration policy, decided here. Show the label on a link to the action path. action.kind stays purchase or register for renderers that know no other step.',
+                },
               }),
             },
           }),

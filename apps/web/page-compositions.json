@@ -242,6 +242,10 @@
       "status": "canonical",
       "brentwood": "ProfessionalServicesPage"
     },
+    "program-invitation-page.tsx": {
+      "status": "canonical",
+      "brentwood": "ClassRegistrationPage"
+    },
     "program-record-page.tsx": {
       "status": "canonical",
       "brentwood": "ProgramProfilePage"

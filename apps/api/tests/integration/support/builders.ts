@@ -1264,7 +1264,14 @@ export async function enrollTeenager(
  */
 export async function publishAdultProgram(
   api: Pick<DisposableApi, 'client'>,
-  input: { organizationId: string; siteId: string; title: string; key: string },
+  input: {
+    organizationId: string;
+    siteId: string;
+    title: string;
+    key: string;
+    /** How Program Studio lets people in; by application unless named. */
+    admission?: 'direct' | 'application' | 'approval' | 'invitation';
+  },
 ) {
   const { organizationId, key } = input;
   const headers = contextHeaders(organizationId);
@@ -1335,7 +1342,7 @@ export async function publishAdultProgram(
       siteId: input.siteId,
     },
     admission: {
-      admission: 'application',
+      admission: input.admission ?? 'application',
       commitment: 'full_program',
       capacity: null,
       waitlist: false,

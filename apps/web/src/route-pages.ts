@@ -45,6 +45,16 @@ export const EventInvitationPage = lazy(() =>
     default: module.EventInvitationPage,
   })),
 );
+export const ProgramInvitationPage = lazy(() =>
+  import('./pages/program-invitation-page.js').then((module) => ({
+    default: module.ProgramInvitationPage,
+  })),
+);
+export const PublicProgramInvitationPage = lazy(() =>
+  import('./pages/program-invitation-page.js').then((module) => ({
+    default: module.PublicProgramInvitationPage,
+  })),
+);
 export const PublicEventPage = lazy(() =>
   import('./pages/public-event-page.js').then((module) => ({
     default: module.PublicEventPage,

@@ -1,5 +1,5 @@
 import { installedSiteKind } from '../../../../../packages/website-renderer/site-renderer.mjs';
-import type { Database } from '../../foundation/database.js';
+import type { Database, Sql } from '../../foundation/database.js';
 import {
   requireResourceInWorkspace,
   withAttributedPrincipal,
@@ -24,6 +24,11 @@ import {
   pageOf,
   pageInput,
 } from '../../foundation/http.js';
+import {
+  publicEntry,
+  publicProgramSteps,
+  type PublicStep,
+} from '../../foundation/registration-policy.js';
 import type {
   LaunchScope,
   LaunchTarget,
@@ -81,7 +86,11 @@ function publicWebsiteContent(content: Record<string, unknown>) {
 }
 
 /** One public offering contract item (listPublicWebsiteOfferings). */
-function publicOffering(row: repository.PublicOfferingRow) {
+function publicOffering(
+  row: repository.PublicOfferingRow,
+  steps: ReadonlyMap<string, PublicStep>,
+) {
+  const kind = row.prices.length ? 'purchase' : 'register';
   return {
     deploymentId: row.deployment_id,
     title: row.title,
@@ -96,10 +105,22 @@ function publicOffering(row: repository.PublicOfferingRow) {
       validTo: instant(price.validTo),
     })),
     action: {
-      kind: row.prices.length ? 'purchase' : 'register',
+      kind,
       path: `/discover/${row.deployment_id}`,
     },
+    entry: publicEntry(steps.get(row.deployment_id), kind),
   };
+}
+
+async function publicOfferings(
+  sql: Sql,
+  rows: readonly repository.PublicOfferingRow[],
+) {
+  const steps = await publicProgramSteps(
+    sql,
+    rows.map((row) => row.deployment_id),
+  );
+  return rows.map((row) => publicOffering(row, steps));
 }
 
 /** Preview must show the Programs page a visitor will see even when the
@@ -255,12 +276,12 @@ export function createLaunchService(
 
   function offeringsInput(
     timeZone: string,
-    rows: repository.PublicOfferingRow[],
+    items: Awaited<ReturnType<typeof publicOfferings>>,
   ) {
     return {
       appOrigin: previewAppOrigin,
       timeZone,
-      response: { items: rows.map(publicOffering) },
+      response: { items },
     };
   }
   function deliverMedia(items: SiteMediaObject[], expiresAt?: Date) {
@@ -298,7 +319,10 @@ export function createLaunchService(
         );
         const offerings = offeringsInput(
           await repository.previewWebsiteTimeZone(sql, digest),
-          (await repository.previewWebsiteOfferings(sql, digest, 48)).rows,
+          await publicOfferings(
+            sql,
+            (await repository.previewWebsiteOfferings(sql, digest, 48)).rows,
+          ),
         );
         return { row, offerings };
       },
@@ -317,9 +341,11 @@ export function createLaunchService(
               appOrigin: publicAppOrigin,
               timeZone: await repository.publicWebsiteTimeZone(sql, hostname),
               response: {
-                items: (
-                  await repository.publicWebsiteOfferings(sql, hostname, 48)
-                ).rows.map(publicOffering),
+                items: await publicOfferings(
+                  sql,
+                  (await repository.publicWebsiteOfferings(sql, hostname, 48))
+                    .rows,
+                ),
               },
             }
           : undefined;
@@ -1699,7 +1725,10 @@ export function createLaunchService(
           }
           const offerings = offeringsInput(
             await repository.siteWebsiteTimeZone(sql, scope),
-            (await repository.siteWebsiteOfferings(sql, scope, 48)).rows,
+            await publicOfferings(
+              sql,
+              (await repository.siteWebsiteOfferings(sql, scope, 48)).rows,
+            ),
           );
           const projected = projectRenderedWebsite(
             {
@@ -1912,7 +1941,7 @@ export function createLaunchService(
           48,
         );
         return {
-          items: result.rows.map(publicOffering),
+          items: await publicOfferings(sql, result.rows),
           timeZone: await repository.publicWebsiteTimeZone(sql, hostname),
         };
       });

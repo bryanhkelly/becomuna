@@ -161,6 +161,8 @@ PRIVATE_EVIDENCE = {"learner_class_positions", "class_session_patterns", "class_
     "writing_help_requests",
     # Forward 0306 rooms of a class session: governed functions only.
     "session_room_staff", "session_room_learners", "session_room_updates", "session_staff_substitutions",
+    # Forward 0314 how people get into a program: restricted commands only.
+    "registration_policies", "program_invitations",
     # Forward 0312 learning done elsewhere and a learner's plan: restricted commands only.
     "requirement_recognitions", "requirement_recognition_files", "enrollment_plan_steps",
     # Forwards 0309 to 0311 the records and staff files of a course: governed functions only.
@@ -176,6 +178,8 @@ FORCED_PRIVATE = {"communication_thread_records"}
 EXPECTED_TRIGGERS = {
     # Forward 0313 issues an award to who earned it before it was published.
     ("credential_versions", "award_publication_issues_earned"),
+    # Forward 0314: buying a place follows the registration rule of the program.
+    ("purchase_order_lines", "purchase_order_lines_registration_policy"),
     # Forward 0306: people hear about a recognition, and one may finish a program.
     ("requirement_recognitions", "requirement_recognitions_notify"),
     ("requirement_recognitions", "requirement_recognition_issues_awards"),

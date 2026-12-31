@@ -581,6 +581,17 @@ export function deployOffering(
   );
 }
 
+/** The first registration policy of a program that was just offered. */
+export function chooseRegistrationPolicy(
+  sql: Sql,
+  input: Command & { deploymentId: string; policy: string },
+) {
+  return sql.query(
+    'SELECT becomuna_auth.set_registration_policy($1,$2,$3,0,$4,NULL)',
+    [input.sessionId, input.digest, input.deploymentId, input.policy],
+  );
+}
+
 export function placeClass(
   sql: Sql,
   input: Command & {
@@ -1071,7 +1082,7 @@ export function revokeEnrollmentConsent(
   );
 }
 
-export function enrollClass(
+export async function enrollClass(
   sql: Sql,
   input: Command & {
     personId: string;
@@ -1081,8 +1092,18 @@ export function enrollClass(
     creditMode: string;
     offerId: string | null;
     repeatId: string | null;
+    /** Why staff place someone past the program's registration policy. */
+    placementReason?: string | null;
   },
 ) {
+  // The reason has nowhere to go on a database without registration policies,
+  // which has no rule to place anyone past.
+  const placing =
+    input.placementReason != null &&
+    (await hasDatabaseFunction(
+      sql,
+      'becomuna_auth.place_in_class(uuid,text,uuid,uuid,uuid,uuid,text,uuid,uuid,text)',
+    ));
   return sql.query<{
     enrollment_id: string;
     class_enrollment_id: string;
@@ -1093,7 +1114,11 @@ export function enrollClass(
     previous_id: string | null;
   }>(
     `SELECT enrollment_id, class_enrollment_id, class_id, person_id, state, credit_mode, previous_id
-     FROM becomuna_auth.enroll_class($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+     FROM becomuna_auth.${
+       placing
+         ? 'place_in_class($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)'
+         : 'enroll_class($1,$2,$3,$4,$5,$6,$7,$8,$9)'
+     }`,
     [
       input.sessionId,
       input.digest,
@@ -1104,6 +1129,7 @@ export function enrollClass(
       input.creditMode,
       input.offerId,
       input.repeatId,
+      ...(placing ? [input.placementReason] : []),
     ],
   );
 }

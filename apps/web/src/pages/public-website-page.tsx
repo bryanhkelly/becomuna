@@ -341,9 +341,7 @@ function PublicOfferings({
                 </small>
                 {destination ? (
                   <Button asChild size="sm">
-                    <Link to={destination}>
-                      {offering.action.kind === 'purchase' ? 'Buy' : 'Register'}
-                    </Link>
+                    <Link to={destination}>{offering.entry.label}</Link>
                   </Button>
                 ) : null}
               </li>

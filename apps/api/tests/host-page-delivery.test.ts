@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   createHostPageDelivery,
+  type PageAbilities,
   type HostRenderInput,
   type HostPageSource,
 } from '../src/modules/launch/host-page-delivery.js';
@@ -52,7 +53,7 @@ const event = {
   ends_at: new Date('2027-01-01T11:00:00Z'),
   timezone: 'UTC',
 };
-function setup() {
+function setup(abilities?: PageAbilities) {
   const requests: HostRenderInput[] = [];
   let reads = 0;
   let issued = 0;
@@ -92,6 +93,7 @@ function setup() {
         title: 'Available offering',
       },
     ],
+    ...(abilities ? { pageAbilities: () => abilities } : {}),
     render: (input) => {
       requests.push(input);
       return { html: '<!DOCTYPE html>' };
@@ -178,6 +180,19 @@ void test('host schedule, search and offering details use current delivery data 
   assert.equal(requests[2]?.website.pages.at(-1)?.footerNavigation, false);
   assert.equal(definition.website.pages.length, 5);
   assert.deepEqual(definition.website.items, []);
+});
+
+void test('a page gets what its parts need when the renderer reads them', async () => {
+  const { delivery, requests, issued } = setup({
+    search: true,
+    inquiry: true,
+    schedule: true,
+  });
+  await delivery.publicPage(hostname, 'inquire', origin, 'community');
+  assert.equal(issued(), 1);
+  assert.equal(requests[0]?.searchQuery, 'community');
+  assert.equal(requests[0]?.hostBindings?.schedules?.[0]?.pageId, 'inquire');
+  assert.equal(requests[0]?.hostBindings?.inquiries?.[0]?.pageId, 'inquire');
 });
 
 void test('host search enforces the renderer query boundary before rendering', async () => {

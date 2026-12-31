@@ -5,6 +5,10 @@ import {
 } from '../../foundation/context.js';
 import { ApiError } from '../../foundation/errors.js';
 import { instant } from '../../foundation/http.js';
+import {
+  publicProgramSteps,
+  type PublicStep,
+} from '../../foundation/registration-policy.js';
 import * as repository from './repository.js';
 import { idFor } from './command-id.js';
 
@@ -92,7 +96,8 @@ export type ProgramRegistrationWindowInput = {
 };
 
 export type ProgramAdmissionInput = {
-  admission: 'direct' | 'application' | 'invitation' | 'sponsored_cohort';
+  admission:
+    'direct' | 'application' | 'approval' | 'invitation' | 'sponsored_cohort';
   commitment: 'full_program' | 'drop_in';
   capacity: number | null;
   waitlist: boolean;
@@ -244,6 +249,25 @@ type PublicOffering = {
   applicationsCloseAt?: string | null;
   timeZone?: string;
 };
+
+/** What the registration policy of an offering says about it. Without one, or
+ * without the migration, the facts of its dates stand as they are. */
+function byPolicy(offering: PublicOffering, step: PublicStep | undefined) {
+  const facts = {
+    registrationPolicy: step?.policy ?? null,
+    nextStep: step?.step ?? null,
+  };
+  if (!step?.policy) return facts;
+  const applies = step.policy === 'admission' || step.policy === 'approval';
+  return {
+    ...facts,
+    takesApplications: applies,
+    applicationsOpen: applies && (offering.applicationsOpen ?? false),
+    // People are let in first, so an open class is not an open door.
+    registrationOpen:
+      step.policy === 'open' && (offering.registrationOpen ?? true),
+  };
+}
 
 function projectRelease(release: StoredRelease) {
   return {
@@ -1292,16 +1316,21 @@ export function createProgramConfigurationService(database: Database) {
       );
     },
     async publicPage(programId: string) {
-      const { page, classes } = await database.run(
+      const { page, classes, steps } = await database.run(
         { readOnly: true },
         async (sql) => {
           const page = (await repository.publicProgramPage(sql, programId))
             .rows[0]?.page;
+          const offered = (page?.['offerings'] ?? []) as PublicOffering[];
           return {
             page,
             classes: page
               ? await repository.publicProgramClasses(sql, programId)
               : [],
+            steps: await publicProgramSteps(
+              sql,
+              offered.map((offering) => offering.deploymentId),
+            ),
           };
         },
       );
@@ -1331,6 +1360,7 @@ export function createProgramConfigurationService(database: Database) {
               (row) => row.deployment_id === offering.deploymentId,
             ),
           ),
+          ...byPolicy(offering, steps.get(offering.deploymentId)),
         })),
         settings: projectSettings({
           ...settings,

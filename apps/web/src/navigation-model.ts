@@ -948,6 +948,7 @@ export const shellOwnedRoutes: readonly string[] = [
   '/purchases/:outcome',
   '/finance/payout-return',
   '/surveys/:invitationId',
+  '/program-invitations/:token',
   '/register/:classId',
   '/alerts/:alertId',
   '/student',

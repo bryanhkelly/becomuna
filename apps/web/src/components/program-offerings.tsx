@@ -1,6 +1,10 @@
 import { Drawer } from '@becomuna/brentwood';
 import { unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
+import {
+  policyChoices,
+  type RegistrationPolicy,
+} from '../lib/program-access.js';
 import { recordPath } from '../lib/record-routes.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { formText, OperationForm } from './operation-form.js';
@@ -138,6 +142,17 @@ export function OfferProgramDrawer({
                   ? 'The end must follow the start.'
                   : undefined,
             },
+            {
+              name: 'registrationPolicy',
+              label: 'Who can register',
+              description:
+                'You can change it later on the program under How people join.',
+              type: 'select',
+              options: [
+                { value: '', label: 'Keep the choice made in Program Studio' },
+                ...policyChoices.map(({ value, label }) => ({ value, label })),
+              ],
+            },
             ...choices.map((site) => ({
               name: `site:${site.id}`,
               label: `Runs at ${site.name}`,
@@ -156,7 +171,14 @@ export function OfferProgramDrawer({
               label: 'Open it to create classes',
             },
           ]}
+          after={({ values }) => {
+            const chosen = policyChoices.find(
+              (item) => item.value === values['registrationPolicy'],
+            );
+            return chosen ? <p>{chosen.meaning}</p> : null;
+          }}
           onSubmit={async (values) => {
+            const policy = formText(values['registrationPolicy']);
             const siteIds = choices
               .filter((site) => values[`site:${site.id}`] === true)
               .map((site) => site.id);
@@ -170,6 +192,9 @@ export function OfferProgramDrawer({
                   startsAt: localDateTimeInstant(formText(values['startsAt'])),
                   endsAt: localDateTimeInstant(formText(values['endsAt'])),
                   ...(siteIds.length ? { siteIds } : {}),
+                  ...(policy
+                    ? { registrationPolicy: policy as RegistrationPolicy }
+                    : {}),
                   idempotencyKey: formText(values['idempotencyKey']),
                 },
               }),

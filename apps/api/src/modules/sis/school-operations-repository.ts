@@ -1,5 +1,6 @@
 import type { QueryResultRow } from 'pg';
 import type { Sql } from '../../foundation/database.js';
+import { hasDatabaseFunction } from '../../foundation/installed-function.js';
 
 export interface FieldTripRow extends QueryResultRow {
   trip_id: string;
@@ -445,7 +446,9 @@ export function decideCourseChange(
   );
 }
 
-export function enrollClass(
+/** Places a learner in the class of a request staff approved. The reason lets
+ * them in where the program has a registration policy. */
+export async function enrollClass(
   sql: Sql,
   input: {
     sessionId: string;
@@ -456,11 +459,20 @@ export function enrollClass(
     classEnrollmentId: string;
     creditMode: string;
     offerId: string | null;
+    reason: string;
   },
 ) {
+  const placing = await hasDatabaseFunction(
+    sql,
+    'becomuna_auth.place_in_class(uuid,text,uuid,uuid,uuid,uuid,text,uuid,uuid,text)',
+  );
   return sql.query<{ class_enrollment_id: string }>(
     `SELECT class_enrollment_id
-     FROM becomuna_auth.enroll_class($1,$2,$3,$4,$5,$6,$7,$8,NULL)`,
+     FROM becomuna_auth.${
+       placing
+         ? 'place_in_class($1,$2,$3,$4,$5,$6,$7,$8,NULL,$9)'
+         : 'enroll_class($1,$2,$3,$4,$5,$6,$7,$8,NULL)'
+     }`,
     [
       input.sessionId,
       input.digest,
@@ -470,6 +482,7 @@ export function enrollClass(
       input.classEnrollmentId,
       input.creditMode,
       input.offerId,
+      ...(placing ? [input.reason] : []),
     ],
   );
 }
