@@ -1,10 +1,91 @@
--- What is waiting for the signed-in person, in one read. Adds functions only.
+-- What is waiting for the signed-in person, in one read. Adds functions, and
+-- corrects three attendance reads the list relies on or sits beside.
 --
 -- Every row is worked out from its source record when it is read, by the rule
 -- of the read or command that handles that record. Nothing is stored, so an
 -- item goes as soon as its source changes, and an ended role, assignment or
 -- guardianship takes its items with it. Titles hold names, programs and work;
 -- never a reason, a health record or a custody detail.
+
+-- These three check the selected workspace with a function that raises. In a
+-- plain WHERE the planner may run it on other organizations' programs before it
+-- finds the record, and refuse a teacher their own session. The record is found
+-- first now; who may read it, and what is refused, does not change.
+CREATE OR REPLACE FUNCTION becomuna_auth.session_attendance_verification_context(p_occurrence uuid)
+RETURNS TABLE(requires_verification boolean, run_id uuid, closes_at timestamptz, verification_open boolean)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  WITH named AS MATERIALIZED (
+    SELECT cs.id,cs.delivery_mode,cs.state,c.id AS class_id,d.id AS deployment_id,d.operation_id
+    FROM class_sessions cs JOIN classes c ON c.id=cs.class_id JOIN deployments d ON d.id=c.deployment_id
+    WHERE cs.id=p_occurrence
+  )
+  SELECT n.delivery_mode='facilitated',r.id,r.closes_at,
+    n.state IN ('in_progress','completed') AND
+    (n.delivery_mode<>'facilitated' OR (r.id IS NOT NULL AND now()>=r.started_at AND now()<r.closes_at))
+  FROM named n
+  LEFT JOIN LATERAL (
+    SELECT run.id,run.started_at,
+      least(coalesce(run.ended_at,run.started_at+interval '8 hours'),run.started_at+interval '8 hours')+interval '48 hours' closes_at
+    FROM session_delivery_runs run
+    WHERE run.session_id=n.id AND run.delivery_mode='facilitated'
+      AND run.facilitator_id=becomuna_auth.actor() AND run.state IN ('running','ended') AND run.started_at IS NOT NULL
+    ORDER BY run.started_at DESC,run.id LIMIT 1
+  ) r ON true
+  WHERE becomuna_auth.require_workspace_operation(n.operation_id)=n.operation_id
+    AND EXISTS(SELECT 1 FROM session_staff ss WHERE ss.session_id=n.id AND ss.person_id=becomuna_auth.actor()
+      AND ss.role IN ('teacher','instructor','facilitator'))
+    AND (becomuna_auth.has_role_permission(n.operation_id,n.deployment_id,n.class_id,'manage_delivery')
+      OR EXISTS(SELECT 1 FROM session_participants sp JOIN class_enrollments ce ON ce.id=sp.class_enrollment_id
+        WHERE sp.session_id=n.id AND becomuna_auth.effective_grant(ce.person_id,n.operation_id,n.deployment_id,n.class_id,'write_attendance')))
+$$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.session_attendance_history(
+  p_occurrence uuid,p_limit integer DEFAULT 50,p_after uuid DEFAULT NULL,p_subject uuid DEFAULT NULL
+) RETURNS TABLE(revision_id uuid, participant_id uuid, learner_id uuid, state text, recorded_by uuid,
+  observed_at timestamptz, is_current boolean, supersedes_id uuid)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  WITH named AS MATERIALIZED (
+    SELECT sp.id AS participant_id,sp.session_id,ce.person_id,ce.operation_id,ce.deployment_id,ce.class_id
+    FROM session_participants sp JOIN class_enrollments ce ON ce.id=sp.class_enrollment_id
+    WHERE sp.session_id=p_occurrence AND (p_subject IS NULL OR ce.person_id=p_subject)
+  )
+  SELECT a.id,n.participant_id,n.person_id,a.state,a.recorded_by,a.observed_at,a.is_current,a.supersedes_id
+  FROM named n JOIN session_attendance a ON a.participant_id=n.participant_id
+  WHERE becomuna_auth.require_workspace_operation(n.operation_id)=n.operation_id
+    AND (
+      n.person_id=becomuna_auth.actor()
+      OR (
+        EXISTS (SELECT 1 FROM session_staff ss WHERE ss.session_id=n.session_id
+          AND ss.person_id=becomuna_auth.actor() AND ss.role IN ('teacher','instructor','facilitator'))
+        AND (becomuna_auth.has_role_permission(n.operation_id,n.deployment_id,n.class_id,'manage_delivery')
+          OR becomuna_auth.effective_grant(n.person_id,n.operation_id,n.deployment_id,n.class_id,'write_attendance'))
+      )
+      OR becomuna_auth.effective_grant(n.person_id,n.operation_id,n.deployment_id,n.class_id,'read_attendance')
+      OR EXISTS (SELECT 1 FROM guardian_authorities ga
+        WHERE ga.guardian_id=becomuna_auth.actor() AND ga.dependent_id=n.person_id AND ga.revoked_at IS NULL
+          AND ga.valid_from<=now() AND (ga.valid_to IS NULL OR ga.valid_to>now())
+          AND ga.scope @> '{"attendance":true}'::jsonb)
+    )
+    AND (p_after IS NULL OR a.id>p_after)
+  ORDER BY a.id
+  LIMIT greatest(1,least(coalesce(p_limit,50),100))
+$$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.daily_attendance_receipt(p_session uuid,p_digest text,p_attendance uuid)
+RETURNS TABLE(attendance_id uuid,state text,is_current boolean)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_actor uuid:=becomuna_auth.require_command_actor(p_session,p_digest);
+BEGIN
+  RETURN QUERY
+  WITH named AS MATERIALIZED (
+    SELECT a.id,a.state,a.is_current,d.operation_id,d.id AS deployment_id
+    FROM daily_attendance a JOIN enrollments e ON e.id=a.enrollment_id JOIN deployments d ON d.id=e.deployment_id
+    WHERE a.id=p_attendance AND a.recorded_by=v_actor
+  )
+  SELECT n.id,n.state,n.is_current FROM named n
+  WHERE becomuna_auth.require_workspace_operation(n.operation_id)=n.operation_id
+    AND becomuna_auth.has_role_permission(n.operation_id,n.deployment_id,NULL,'write_attendance');
+END $$;
 
 -- Work of a staff role, a tutor or an approver in the selected workspace.
 CREATE FUNCTION becomuna_auth.staff_work_rows(

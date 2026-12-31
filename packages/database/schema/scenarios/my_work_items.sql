@@ -167,6 +167,20 @@ BEGIN
   PERFORM pg_temp.expect('whose permission',r.item->>'personName','Person 3 Working');
 END $who$;
 
+-- The same answers whichever way the planner joins: a hash join reads the
+-- programs of every organization.
+SET LOCAL enable_nestloop=off;
+SET LOCAL enable_indexscan=off;
+SET LOCAL enable_bitmapscan=off;
+DO $plans$
+BEGIN
+  PERFORM pg_temp.expect('teacher, other plan',pg_temp.seen(2),'session-attendance/overdue grade/waiting');
+  PERFORM pg_temp.expect('session attendance, other plan',(SELECT count(*) FROM becomuna_auth.session_attendance_history(pg_temp.k(183)))::text,'0');
+END $plans$;
+SET LOCAL enable_nestloop=on;
+SET LOCAL enable_indexscan=on;
+SET LOCAL enable_bitmapscan=on;
+
 DO $refused$
 DECLARE command text; expected text;
 BEGIN

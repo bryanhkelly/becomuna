@@ -236,7 +236,9 @@ void test(
       as({ credential: null });
       assert.equal((await waitingWork()).status, 401);
       as(admin1);
-      assert.equal(await tutoringWork(), 1);
+      // A leader who is not a registrar can arrange it, but it is the registrar's
+      // work, as scenarios/family_tutoring.sql proves.
+      assert.equal(await tutoringWork(), 0);
       const waiting = await toArrange();
       assert.equal(waiting.response.status, 200, JSON.stringify(waiting.error));
       assert.equal(waiting.data?.items[0]?.entitlementId, entitlementId);
@@ -294,9 +296,6 @@ void test(
       );
       assert.equal(cancelled.response.status, 200);
       assert.equal((await plan('third-session', 4)).response.status, 200);
-      // Both times are planned, so nothing is left to arrange.
-      as(admin1);
-      assert.equal(await tutoringWork(), 0);
 
       // It is on the calendars of the tutor, the child and the guardian.
       for (const person of [tutor, learner, guardian]) {

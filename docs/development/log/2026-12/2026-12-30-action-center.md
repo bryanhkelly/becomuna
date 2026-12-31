@@ -1,6 +1,6 @@
 # One Work queue for staff, learners and families
 
-Date: 2026-12-30. Base revision `08a424568`. Adds migration `0273-my-work-items`, which adds functions only. Not applied to primary, and not yet merged.
+Date: 2026-12-30. Base revision `08a424568`. Adds migration `0273-my-work-items`, which adds functions and corrects three attendance reads. Not applied to primary, and not yet merged.
 
 ## Meaningful changes
 
@@ -17,6 +17,8 @@ Date: 2026-12-30. Base revision `08a424568`. Adds migration `0273-my-work-items`
 - Attendance counts only the learners the person may record, and only sessions that were started.
 - An excuse request shows the program instead of the written reason, which can hold health details.
 - A field trip that has left, or an offer that has run out, is no longer listed.
+
+- **A refusal that depended on the plan.** Three attendance reads checked the selected workspace with a function that raises, inside a plain `WHERE`. With some data PostgreSQL ran it on other organizations' programs first and refused teachers their own sessions. A speed test on a large school found it. The reads now find the record first, and the scenario runs with other join plans too.
 
 ## Verification
 
