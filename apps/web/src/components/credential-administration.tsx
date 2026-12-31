@@ -70,6 +70,9 @@ function statementLine(row: CredentialVersion) {
         ? 'Issued automatically once enough time is verified'
         : 'Issued automatically when a completion is recorded'
       : null,
+    row.state === 'draft'
+      ? 'Once published, learners who already completed what it asks for receive it'
+      : null,
   ]
     .filter(Boolean)
     .join(' · ');

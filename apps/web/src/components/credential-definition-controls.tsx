@@ -282,7 +282,7 @@ export function CredentialTransitionForms({
           renderResult={() => (
             <p>
               {state === 'published'
-                ? 'Credential version published. Learners who already completed what it asks for receive it now.'
+                ? 'Credential version published.'
                 : 'Credential version retired. Issued awards retain their history.'}
             </p>
           )}
