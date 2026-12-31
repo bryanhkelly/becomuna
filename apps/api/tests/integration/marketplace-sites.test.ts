@@ -1,17 +1,22 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { randomUUID } from 'node:crypto';
 import test from 'node:test';
-import { accountMailbox } from './support/builders.js';
+import {
+  acceptListing,
+  accountMailbox,
+  approveLaunch,
+  createAccount,
+  foundSite,
+  giveOrganizationRole,
+  platformOperator,
+  proposeListing,
+  revokeRoles,
+} from './support/builders.js';
 import {
   disposableRun,
   startDisposableApi,
   type DisposableApi,
 } from './support/disposable-api.js';
-
-const seed = fileURLToPath(
-  new URL('../../../../scripts/marketplace-browser-seed.sql', import.meta.url),
-);
 
 void test(
   'A site leader browses and orders in the Marketplace, sells only for a one-site organization, and picks records by name',
@@ -27,79 +32,94 @@ void test(
       });
       const { client, credentials, database } = api;
 
-      /** A new person signs up and creates a site in a new organization. */
-      const signUp = async (email: string, siteName: string) => {
-        const sent = await client.POST('/api/v1/site-signups', {
-          body: {
-            email,
-            givenName: 'Ada',
-            familyName: 'Lovelace',
-            siteName,
-            timezone: 'America/New_York',
-            siteKind: 'physical',
-          },
-        });
-        assert.equal(sent.response.status, 202);
-        const challengeId = sent.data?.challengeId ?? '';
-        const created = await client.POST(
-          '/api/v1/site-signups/{challengeId}/completion',
-          {
-            params: { path: { challengeId } },
-            body: {
-              email,
-              code: await mailbox.codeFor(challengeId),
-              accessCode: 'Curriculum-Reads-2026!',
-            },
-          },
+      const sites: Awaited<ReturnType<typeof foundSite>>[] = [];
+      for (const name of ['Harbor', 'Supplier', 'Seller'])
+        sites.push(
+          await foundSite(api, mailbox, {
+            email: `${name.toLowerCase()}@example.test`,
+            siteName: `${name} Site`,
+          }),
         );
-        assert.equal(created.response.status, 201);
-        assert.ok(created.data);
-        return created.data;
-      };
-      const harbor = await signUp('harbor@example.test', 'Harbor Site');
-      const supplier = await signUp('supplier@example.test', 'Supplier Site');
-      const seller = await signUp('seller@example.test', 'Seller Site');
-      const organizationId = harbor.site.organizationId;
+      const [harbor, supplier, seller] = sites as [
+        (typeof sites)[0],
+        (typeof sites)[0],
+        (typeof sites)[0],
+      ];
+      const operator = await platformOperator(api);
+      for (const site of sites) await approveLaunch(api, site, operator);
+      await giveOrganizationRole(api, {
+        organizationId: supplier.organizationId,
+        roleCode: 'registrar',
+        administrator: supplier,
+        person: supplier,
+      });
+      const { organizationId } = harbor;
       const headers = { 'X-Becomuna-Organization': organizationId };
       const path = { organizationId };
-      // The foundation organizations are not part of this marketplace.
-      const signedUp = [harbor, supplier, seller]
-        .map((created) => `'${created.site.organizationId}'`)
-        .join(',');
-      const leader = database.read(
-        `SELECT DISTINCT ra.person_id FROM role_assignments ra
-         WHERE becomuna_auth.organization_of_ref(ra.scope_id)='${organizationId}'`,
+
+      // Harbor may buy one course, and is asked to offer another.
+      const geometry = await proposeListing(api, {
+        supplier,
+        distributor: seller,
+        title: 'Northstar geometry',
+        key: 'geometry',
+      });
+      const algebra = await proposeListing(api, {
+        supplier,
+        distributor: harbor,
+        title: 'Northstar algebra',
+        key: 'algebra',
+      });
+      credentials.replace(seller.credential);
+      await acceptListing(api, seller.organizationId, geometry.agreementId);
+
+      // Harbor gets a colleague to run the organization. The founder keeps
+      // only the role of leading its one site.
+      const joined = await createAccount(api, mailbox, {
+        email: 'colleague@example.test',
+        purpose: 'personal',
+        givenName: 'Grace',
+        familyName: 'Hopper',
+      });
+      const colleague = {
+        credential: joined.credential ?? '',
+        personId: joined.personId,
+      };
+      await giveOrganizationRole(api, {
+        organizationId,
+        roleCode: 'organization_administrator',
+        administrator: harbor,
+        person: colleague,
+      });
+      credentials.replace(harbor.credential);
+      const assignmentId = randomUUID();
+      const leads = await client.POST(
+        '/api/v1/organizations/{organizationId}/role-assignments',
+        {
+          headers,
+          params: { path },
+          body: {
+            assignmentId,
+            personId: harbor.personId,
+            roleCode: 'site_leader',
+            scopeKind: 'site',
+            scopeId: harbor.siteId,
+          },
+        },
       );
-      // The founder leaves the organization-wide role and leads its one site.
-      database.admin(
-        `UPDATE organizations SET status='active' WHERE id IN (${signedUp});
-         UPDATE sites SET status='active' WHERE owner_id IN (${signedUp});
-         UPDATE role_assignments SET revoked_at=now() WHERE person_id='${leader}';
-         SELECT becomuna_auth.ensure_role_permission(
-           becomuna_auth.ensure_role('site_leader','Site leader'),'manage_organization');
-         INSERT INTO entity_refs(id,site_id,kind)
-           SELECT gen_random_uuid(),s.id,'site' FROM sites s
-           WHERE s.owner_id='${organizationId}'
-             AND NOT EXISTS (SELECT 1 FROM entity_refs e WHERE e.site_id=s.id AND e.kind='site');
-         INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from)
-           SELECT gen_random_uuid(),'${leader}',r.id,e.id,now()-interval '1 day'
-           FROM roles r, entity_refs e JOIN sites s ON s.id=e.site_id
-           WHERE r.code='site_leader' AND e.kind='site' AND s.owner_id='${organizationId}';`,
+      assert.equal(leads.response.status, 201, JSON.stringify(leads.error));
+      const accepted = await client.POST(
+        '/api/v1/role-assignments/{assignmentId}/acceptance',
+        { headers, params: { path: { assignmentId } } },
       );
-      database.admin(
-        readFileSync(seed, 'utf8')
-          .replaceAll('10000000-0000-4000-8000-000000000013', organizationId)
-          .replaceAll(
-            '10000000-0000-4000-8000-000000000018',
-            supplier.site.organizationId,
-          )
-          .replaceAll(
-            '10000000-0000-4000-8000-000000000016',
-            seller.site.organizationId,
-          )
-          .replaceAll('10000000-0000-4000-8000-000000001007', leader),
-      );
-      credentials.replace(harbor.credential ?? '');
+      assert.equal(accepted.response.status, 200);
+      credentials.replace(colleague.credential);
+      await revokeRoles(api, {
+        organizationId,
+        personId: harbor.personId,
+        keep: ['site_leader'],
+      });
+      credentials.replace(harbor.credential);
 
       const access = async () => {
         const read = await client.GET(
@@ -183,17 +203,68 @@ void test(
       assert.equal((await choices('sender')).response.status, 404);
 
       // Orders placed with the organization are not for a leader of one of two.
-      database.admin(
-        `INSERT INTO purchase_orders(id,buyer_organization_id,seller_organization_id,currency,state,request_key)
-           SELECT gen_random_uuid(),seller_organization_id,'${organizationId}',currency,'submitted',gen_random_uuid()
-           FROM purchase_orders LIMIT 1;
-         INSERT INTO sites(id,name,kind,timezone,status,owner_id)
-           VALUES (gen_random_uuid(),'Second site','physical','UTC','draft','${organizationId}');`,
+      credentials.replace(seller.credential);
+      const sold = await client.POST(
+        '/api/v1/organizations/{organizationId}/curriculum-purchases',
+        {
+          headers: { 'X-Becomuna-Organization': seller.organizationId },
+          params: { path: { organizationId: seller.organizationId } },
+          body: {
+            agreementId: algebra.agreementId,
+            priceId: algebra.priceId,
+            idempotencyKey: 'seller-order-1',
+          },
+        },
       );
-      assert.equal((await access())?.canSell, true, 'a draft site is not open');
-      database.admin(
-        `UPDATE sites SET status='active' WHERE owner_id='${organizationId}'`,
+      assert.ok(sold.response.ok, JSON.stringify(sold.error));
+      credentials.replace(harbor.credential);
+      assert.ok(
+        (await purchases()).data?.items.some(
+          (item) => item.orderId === sold.data?.orderId,
+        ),
+        'the leader of the only site sees what it sold',
       );
+      credentials.replace(colleague.credential);
+      const siteId = randomUUID();
+      const opened = await client.POST(
+        '/api/v1/organizations/{organizationId}/sites',
+        {
+          headers,
+          params: { path },
+          body: {
+            id: siteId,
+            operationId: harbor.operationId,
+            name: 'Second site',
+            kind: 'physical',
+            timezone: 'UTC',
+          },
+        },
+      );
+      assert.equal(opened.response.status, 201, JSON.stringify(opened.error));
+      const transition = async (
+        action: 'close' | 'reopen',
+        expectedRevision: number,
+      ) => {
+        credentials.replace(colleague.credential);
+        const id = randomUUID();
+        const moved = await client.POST(
+          '/api/v1/organizations/{organizationId}/sites/{siteId}/transitions',
+          {
+            headers: { ...headers, 'Idempotency-Key': id },
+            params: { path: { organizationId, siteId } },
+            body: { id, expectedRevision, action },
+          },
+        );
+        assert.equal(moved.response.status, 200, JSON.stringify(moved.error));
+        credentials.replace(harbor.credential);
+      };
+      await transition('close', 1);
+      assert.equal(
+        (await access())?.canSell,
+        true,
+        'a closed site is not open',
+      );
+      await transition('reopen', 2);
       assert.deepEqual(await access(), {
         canBrowse: true,
         canOrder: true,
@@ -223,7 +294,7 @@ void test(
       );
 
       // A leader elsewhere gets nothing here.
-      credentials.replace(seller.credential ?? '');
+      credentials.replace(seller.credential);
       assert.equal(
         (
           await client.GET(

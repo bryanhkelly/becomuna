@@ -720,3 +720,150 @@ export async function allowGrading(
   ok('grading access', granted, 200);
   return granted.data?.grantId ?? '';
 }
+
+/**
+ * A supplier publishes a course and offers it, free, through a distributor,
+ * which still has to accept the listing.
+ */
+export async function proposeListing(
+  api: Pick<DisposableApi, 'client' | 'credentials' | 'signIn'>,
+  input: {
+    supplier: Awaited<ReturnType<typeof foundSite>>;
+    distributor: Awaited<ReturnType<typeof foundSite>>;
+    title: string;
+    key: string;
+  },
+): Promise<{ agreementId: string; priceId: string }> {
+  const { supplier, distributor, title, key } = input;
+  const headers = contextHeaders(supplier.organizationId);
+  api.credentials.replace(supplier.credential);
+  const { courseVersionId } = await publishCurriculum(api, {
+    organizationId: supplier.organizationId,
+    operationId: supplier.operationId,
+    key,
+    draft: {
+      title,
+      code: key.toUpperCase(),
+      revision: 1,
+      units: [
+        {
+          title: 'Unit 1',
+          lessons: [
+            {
+              title: 'Lesson 1',
+              activities: [{ title: 'Read', kind: 'reading' }],
+            },
+          ],
+        },
+      ],
+    },
+  });
+  const offered = await api.client.POST('/api/v1/offerings/publications', {
+    headers,
+    body: {
+      operationId: supplier.operationId,
+      programTitle: `${title} for schools`,
+      offeringTitle: `${title} license`,
+      description: 'Curriculum license.',
+      revision: 1,
+      creditEligible: false,
+      courseVersionIds: [courseVersionId],
+      idempotencyKey: `${key}-offering`,
+    },
+  });
+  ok('license offering', offered, 200);
+  const offeringVersionId = offered.data?.offeringVersionId ?? '';
+  const priced = await api.client.POST(
+    '/api/v1/organizations/{organizationId}/offering-versions/{offeringVersionId}/prices',
+    {
+      headers,
+      params: {
+        path: { organizationId: supplier.organizationId, offeringVersionId },
+      },
+      body: {
+        amount: '0.00',
+        currency: 'USD',
+        validFrom: null,
+        idempotencyKey: `${key}-price`,
+      },
+    },
+  );
+  ok('license price', priced, 200);
+  const priceId = priced.data?.priceId ?? '';
+  const proposed = await api.client.POST(
+    '/api/v1/organizations/{organizationId}/curriculum-listings',
+    {
+      headers,
+      params: { path: { organizationId: supplier.organizationId } },
+      body: {
+        distributorId: distributor.organizationId,
+        courseVersionId,
+        offeringVersionId,
+        priceId,
+        mandateValidTo: null,
+        licenseValidTo: null,
+        revenueShareAgreementId: null,
+        idempotencyKey: `${key}-listing`,
+      },
+    },
+  );
+  ok('listing proposal', proposed, 200);
+  return { agreementId: proposed.data?.agreementId ?? '', priceId };
+}
+
+/** The distributor accepts a listing, which puts it in the marketplace. */
+export async function acceptListing(
+  api: Pick<DisposableApi, 'client'>,
+  organizationId: string,
+  agreementId: string,
+): Promise<void> {
+  const accepted = await api.client.POST(
+    '/api/v1/organizations/{organizationId}/curriculum-listings/{agreementId}/acceptance',
+    {
+      headers: contextHeaders(organizationId),
+      params: { path: { organizationId, agreementId } },
+    },
+  );
+  ok('listing acceptance', accepted, 200);
+}
+
+/**
+ * An administrator takes back every current role a person holds in the
+ * organization, except those named. Roles that manage it go last, so someone
+ * can also give up their own.
+ */
+export async function revokeRoles(
+  api: Pick<DisposableApi, 'client'>,
+  input: {
+    organizationId: string;
+    personId: string;
+    keep?: readonly string[];
+  },
+): Promise<void> {
+  const { organizationId, personId, keep = [] } = input;
+  const headers = contextHeaders(organizationId);
+  const held = await api.client.GET(
+    '/api/v1/organizations/{organizationId}/role-assignments',
+    { headers, params: { path: { organizationId }, query: { limit: 99 } } },
+  );
+  ok('role assignments', held, 200);
+  assert.equal(held.data?.nextCursor, null, 'every role is on one page');
+  const current = held.data.items.filter(
+    (role) =>
+      role.personId === personId &&
+      role.revokedAt === null &&
+      !keep.includes(role.roleCode),
+  );
+  assert.ok(current.length > 0, 'the person holds a role to take back');
+  const manages = (role: (typeof current)[number]) =>
+    Number(role.roleCode === 'organization_administrator');
+  for (const { assignmentId, roleCode } of current.sort(
+    (a, b) => manages(a) - manages(b),
+  )) {
+    const revoked = await api.client.POST(
+      '/api/v1/role-assignments/{assignmentId}/revocation',
+      { headers, params: { path: { assignmentId } } },
+    );
+    ok(`revoke ${roleCode}`, revoked, 200);
+  }
+}

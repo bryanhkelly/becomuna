@@ -1275,7 +1275,7 @@
     {
       "path": "apps/api/tests/integration/launch-workspace.test.ts",
       "layer": "api_integration",
-      "rawWriteBaseline": 1,
+      "rawWriteBaseline": 0,
       "ownHarness": false,
       "note": ""
     },
@@ -1484,7 +1484,7 @@
     {
       "path": "apps/api/tests/integration/marketplace-sites.test.ts",
       "layer": "business_workflow",
-      "rawWriteBaseline": 8,
+      "rawWriteBaseline": 0,
       "ownHarness": false,
       "note": ""
     },
