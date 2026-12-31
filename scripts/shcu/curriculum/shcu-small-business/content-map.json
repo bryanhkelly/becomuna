@@ -1,0 +1,123 @@
+{
+  "packageKey": "shcu-small-business",
+  "content": [
+    {
+      "assetKey": "m1-l1-reading",
+      "file": "content/m1-l1-reading.html",
+      "origin": "original",
+      "sourceIds": ["sba-plan"],
+      "rights": "Written for SHCU. Based on the listed sources; copies none of their text or images."
+    },
+    {
+      "assetKey": "m1-l1-worksheet",
+      "file": "content/m1-l1-worksheet.html",
+      "origin": "original",
+      "sourceIds": [],
+      "rights": "Written for SHCU."
+    },
+    {
+      "assetKey": "m2-l1-reading",
+      "file": "content/m2-l1-reading.html",
+      "origin": "original",
+      "sourceIds": ["sba-plan"],
+      "rights": "Written for SHCU. Based on the listed sources; copies none of their text or images."
+    },
+    {
+      "assetKey": "m2-l1-worksheet",
+      "file": "content/m2-l1-worksheet.html",
+      "origin": "original",
+      "sourceIds": [],
+      "rights": "Written for SHCU."
+    },
+    {
+      "assetKey": "m3-l1-reading",
+      "file": "content/m3-l1-reading.html",
+      "origin": "original",
+      "sourceIds": [
+        "hayward-start-business",
+        "alameda-fbn",
+        "cdtfa-permit",
+        "ftb-llc",
+        "sba-plan"
+      ],
+      "rights": "Written for SHCU. Based on the listed sources; copies none of their text or images."
+    },
+    {
+      "assetKey": "m3-l1-worksheet",
+      "file": "content/m3-l1-worksheet.html",
+      "origin": "original",
+      "sourceIds": [],
+      "rights": "Written for SHCU."
+    },
+    {
+      "assetKey": "m4-l1-reading",
+      "file": "content/m4-l1-reading.html",
+      "origin": "original",
+      "sourceIds": ["sba-plan"],
+      "rights": "Written for SHCU. Based on the listed sources; copies none of their text or images."
+    },
+    {
+      "assetKey": "m4-l1-worksheet",
+      "file": "content/m4-l1-worksheet.html",
+      "origin": "original",
+      "sourceIds": [],
+      "rights": "Written for SHCU."
+    },
+    {
+      "assetKey": "m5-l1-reading",
+      "file": "content/m5-l1-reading.html",
+      "origin": "original",
+      "sourceIds": ["irs-records", "irs-self-employment"],
+      "rights": "Written for SHCU. Based on the listed sources; copies none of their text or images."
+    },
+    {
+      "assetKey": "m5-l1-worksheet",
+      "file": "content/m5-l1-worksheet.html",
+      "origin": "original",
+      "sourceIds": [],
+      "rights": "Written for SHCU."
+    },
+    {
+      "assetKey": "m6-l1-reading",
+      "file": "content/m6-l1-reading.html",
+      "origin": "original",
+      "sourceIds": ["sba-plan"],
+      "rights": "Written for SHCU. Based on the listed sources; copies none of their text or images."
+    },
+    {
+      "assetKey": "m6-l1-worksheet",
+      "file": "content/m6-l1-worksheet.html",
+      "origin": "original",
+      "sourceIds": [],
+      "rights": "Written for SHCU."
+    },
+    {
+      "assetKey": "m7-l1-reading",
+      "file": "content/m7-l1-reading.html",
+      "origin": "original",
+      "sourceIds": ["sba-microloans", "ftc-financing"],
+      "rights": "Written for SHCU. Based on the listed sources; copies none of their text or images."
+    },
+    {
+      "assetKey": "m7-l1-worksheet",
+      "file": "content/m7-l1-worksheet.html",
+      "origin": "original",
+      "sourceIds": [],
+      "rights": "Written for SHCU."
+    },
+    {
+      "assetKey": "m8-l1-reading",
+      "file": "content/m8-l1-reading.html",
+      "origin": "original",
+      "sourceIds": ["sba-plan"],
+      "rights": "Written for SHCU. Based on the listed sources; copies none of their text or images."
+    },
+    {
+      "assetKey": "m8-l1-worksheet",
+      "file": "content/m8-l1-worksheet.html",
+      "origin": "original",
+      "sourceIds": [],
+      "rights": "Written for SHCU."
+    }
+  ]
+}

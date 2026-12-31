@@ -1,0 +1,106 @@
+{
+  "packageKey": "shcu-emergency-preparedness",
+  "content": [
+    {
+      "assetKey": "m1-l1-reading",
+      "file": "content/m1-l1-reading.html",
+      "origin": "original",
+      "sourceIds": [
+        "ready-earthquakes",
+        "ready-alerts",
+        "hayward-ac-alert",
+        "usgs-hayward"
+      ],
+      "rights": "Written for SHCU. Based on the listed sources; copies none of their text or images."
+    },
+    {
+      "assetKey": "m1-l1-worksheet",
+      "file": "content/m1-l1-worksheet.html",
+      "origin": "original",
+      "sourceIds": [],
+      "rights": "Written for SHCU."
+    },
+    {
+      "assetKey": "m2-l1-reading",
+      "file": "content/m2-l1-reading.html",
+      "origin": "original",
+      "sourceIds": [
+        "ready-kit",
+        "ready-plan",
+        "ready-water",
+        "ready-low-cost",
+        "ready-older-adults"
+      ],
+      "rights": "Written for SHCU. Based on the listed sources; copies none of their text or images."
+    },
+    {
+      "assetKey": "m2-l1-worksheet",
+      "file": "content/m2-l1-worksheet.html",
+      "origin": "original",
+      "sourceIds": [],
+      "rights": "Written for SHCU."
+    },
+    {
+      "assetKey": "m3-l1-reading",
+      "file": "content/m3-l1-reading.html",
+      "origin": "original",
+      "sourceIds": [
+        "ready-home-fires",
+        "ready-safety-skills",
+        "usfa-extinguishers",
+        "pge-gas",
+        "ready-power"
+      ],
+      "rights": "Written for SHCU. Based on the listed sources; copies none of their text or images."
+    },
+    {
+      "assetKey": "m3-l1-worksheet",
+      "file": "content/m3-l1-worksheet.html",
+      "origin": "original",
+      "sourceIds": [],
+      "rights": "Written for SHCU."
+    },
+    {
+      "assetKey": "m4-l1-reading",
+      "file": "content/m4-l1-reading.html",
+      "origin": "original",
+      "sourceIds": ["ready-older-adults", "ready-earthquakes", "ready-power"],
+      "rights": "Written for SHCU. Based on the listed sources; copies none of their text or images."
+    },
+    {
+      "assetKey": "m4-l1-worksheet",
+      "file": "content/m4-l1-worksheet.html",
+      "origin": "original",
+      "sourceIds": [],
+      "rights": "Written for SHCU."
+    },
+    {
+      "assetKey": "m5-l1-reading",
+      "file": "content/m5-l1-reading.html",
+      "origin": "original",
+      "sourceIds": ["fema-ttt"],
+      "rights": "Written for SHCU. Based on the listed sources; copies none of their text or images."
+    },
+    {
+      "assetKey": "m5-l1-worksheet",
+      "file": "content/m5-l1-worksheet.html",
+      "origin": "original",
+      "sourceIds": [],
+      "rights": "Written for SHCU."
+    },
+    {
+      "assetKey": "m6-l1-reading",
+      "file": "content/m6-l1-reading.html",
+      "origin": "original",
+      "sourceIds": ["ready-community"],
+      "rights": "Written for SHCU. Based on the listed sources; copies none of their text or images."
+    },
+    {
+      "assetKey": "m6-l1-worksheet",
+      "file": "content/m6-l1-worksheet.html",
+      "origin": "original",
+      "sourceIds": [],
+      "rights": "Written for SHCU."
+    }
+  ]
+}

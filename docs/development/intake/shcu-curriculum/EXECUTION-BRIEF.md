@@ -4,6 +4,10 @@
 
 One folder per program under `scripts/shcu/curriculum/`, each ready for a person to upload in Curriculum Studio's Import curriculum plan step. Importing creates private drafts. A person opens the files, then approves and publishes each course. This round tests upload, import and use, so it needs no expert content review.
 
+## Audience
+
+The SHCU classes are free community information classes for neighbors, not college courses. Use everyday words and hands-on practice. Do not grade: leave out `grading`, scored assignments and pass marks. A short `formative` quiz that the group does aloud is enough, and take-home ideas are optional. The grading fields below are for programs that need them.
+
 ## Package folder
 
 | File               | Purpose                                                                  |
@@ -109,6 +113,8 @@ A file is at most 100 MiB. An upload batch is at most 20 files and 200 MiB; Beco
 
 ## Catalog
 
+The five SHCU classes are written, in the folders named below, and wait for SHCU's review. The youth programs are not started.
+
 Only the five class subjects, their audiences and the eight-week length of Diabetes Management come from SHCU's reviewed website content (`scripts/shcu/website-content.json`). SHCU has published no curriculum. All other titles, lengths, modules and grade bands below are proposals for SHCU to confirm, as are the after-school and summer programs.
 
 ### SHCU classes
@@ -135,17 +141,18 @@ Write separate lessons for each grade band; share a lesson only when it truly su
 - One to three objectives that a facilitator can observe. Prefer "Write a one-page plan" to "Understand planning".
 - A short reading, one thing to do, and something the learner takes home. Discussion needs no file.
 - Aim for a sixth-grade reading level for adults and the lower grade of the band for youth. Define technical words.
-- HTML files need a language, a title, real headings and text for any image. Do not add scripts.
+- HTML files need a language, a title, a viewport tag, real headings and text for any image. Do not add scripts. Open each page at phone width, and check that worksheets have room to write.
 - A `teacherGuide` for each lesson: timing that adds up to the session length, materials, steps, and how to adapt it.
-- For a course that gives a grade or completion: one short quiz or one assignment per lesson at most. Ask only what the lesson teaches, and check every answer against the reading.
+- One short review quiz or one take-home idea per lesson at most. Ask only what the lesson teaches, and check every answer against the reading.
 - Mark anything you could not confirm as an open question in your report. Do not invent local facts, statistics, partners or credentials.
 
 ### Subject limits
 
-- **Diabetes.** General education only. Say in every reading that it does not replace medical advice. Give no doses or personal targets. CDC's Prevent T2 is for preventing type 2 diabetes, not managing it, so do not present it as this class.
+- **Diabetes.** General education only. A clinician must review the session on highs, lows and sick days before it is taught. Say in every reading that it does not replace medical advice. Give no doses or personal targets. CDC's Prevent T2 is for preventing type 2 diabetes, not managing it, so do not present it as this class.
 - **Emergency preparedness.** Do not call the course CERT training or say it certifies anyone. Hands-on fire or rescue practice needs a qualified instructor.
 - **Air health.** A low-cost sensor gives an indication, not an official reading.
 - **AI.** Learners never enter medical, financial or identity details. Do not depend on one paid product.
+- **Food sales.** Food made at home needs county approval before it is sold. Say so wherever an example sells food.
 - **Small business.** Tax, legal and permit content points to the official source and is not advice.
 - **Youth.** No accounts, photos or personal details from children. A facilitator previews and shows any video. List materials, allergies and tool safety in the teacher guide.
 
