@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
-import { accountMailbox } from './support/builders.js';
+import {
+  accountMailbox,
+  approveLaunch,
+  platformOperator,
+} from './support/builders.js';
 import {
   disposableRun,
   startDisposableApi,
@@ -22,7 +26,7 @@ void test(
         app: mailbox.options,
         poolMax: 2,
       });
-      const { client, credentials, database } = api;
+      const { client, credentials } = api;
 
       /** A new person signs up and creates a site, as /site/new does. */
       const signUp = async (email: string, siteName: string) => {
@@ -120,9 +124,23 @@ void test(
 
       // A finished launch is no longer open, and the never-launched site
       // now comes first.
-      database.admin(
-        `UPDATE launch_workflows SET state='completed' WHERE id='${launchId}'`,
+      await approveLaunch(
+        api,
+        {
+          ...first,
+          credential: founder.credential ?? '',
+          personId: founder.personId,
+        },
+        await platformOperator(api),
       );
+      const finished = await client.POST(
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launches/{launchId}/completion',
+        {
+          headers: { 'X-Becomuna-Organization': first.organizationId },
+          params: { path: { ...first, launchId } },
+        },
+      );
+      assert.equal(finished.response.status, 200);
       assert.deepEqual(
         (await mySites()).map((item) => [
           item.siteName,
