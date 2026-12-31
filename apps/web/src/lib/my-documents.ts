@@ -40,6 +40,10 @@ const sourceLabels: Record<MyDocument['source'], string> = {
   'course-plan-file': 'Course plan file',
 };
 
+/** What kind of record it comes from, such as "Assignment". */
+export const documentSource = ({ source }: Pick<MyDocument, 'source'>) =>
+  sourceLabels[source];
+
 /** Where it comes from, such as "Assignment, Biology, for Ada Fixture". */
 export const documentOrigin = (item: MyDocument) =>
   [
