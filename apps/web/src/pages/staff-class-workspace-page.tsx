@@ -26,6 +26,7 @@ import {
   ClassAtAGlance,
   ClassFollowUp,
 } from '../components/class-follow-up.js';
+import { ReuseAssignment } from '../components/reuse-assignment.js';
 import { OutstandingWork } from '../components/outstanding-work.js';
 import { TeacherPeriodGrades } from '../components/teacher-period-grades.js';
 import { StudyGroupsPanel } from '../components/study-groups-panel.js';
@@ -690,6 +691,13 @@ export function StaffClassWorkspacePage() {
                     New assignment
                   </Button>
                 ) : null}
+                <ReuseAssignment
+                  classId={classId}
+                  onAdded={async (assignmentId) => {
+                    await assignments.refetch();
+                    confirmLeave(() => setDraftSelection(assignmentId));
+                  }}
+                />
                 <AssignmentAuthoringPanel
                   key={`${selectedDraft?.assignmentId || 'new'}:${plannedPoints ?? ''}`}
                   initialDraft={selectedDraft}
