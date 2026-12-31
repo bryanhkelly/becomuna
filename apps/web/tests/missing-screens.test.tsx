@@ -379,6 +379,21 @@ void test('a learner opens the file they handed in', async () => {
         ],
         nextCursor: null,
       }),
+    // Nobody to write to about it, now that the learner has left.
+    [`GET /me/message-records/assignment/${ASSIGNMENT}`]: () =>
+      Response.json({
+        about: {
+          kind: 'assignment',
+          id: ASSIGNMENT,
+          title: 'Essay',
+          side: 'own',
+          organizationId: ORGANIZATION,
+          classId: CLASS,
+          deploymentId: null,
+          personId: null,
+        },
+        people: [],
+      }),
     [`GET /assignments/${ASSIGNMENT}/my-work`]: () =>
       Response.json({
         // The learner has left the class, and the due date is past.
