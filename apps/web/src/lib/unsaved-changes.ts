@@ -4,8 +4,9 @@ import { toAppPath } from './address.js';
 /**
  * Device-local registry of editors that hold unsubmitted draft values.
  *
- * Only presence is tracked: draft values themselves are never copied,
- * persisted or transmitted, so sensitive input stays in its owning form.
+ * Only presence is tracked here: draft values are never copied or transmitted,
+ * so sensitive input stays in its owning form. The few long forms that recover
+ * after a closed tab keep theirs through `device-draft-storage.ts`.
  */
 const dirtyEditors = new Set<symbol>();
 /** Editors the user chose to discard for the navigation in progress. */
@@ -40,6 +41,11 @@ export function discardUnsavedChanges() {
   if (!hasUnsavedChanges()) return;
   for (const owner of dirtyEditors) discarded.add(owner);
   publish();
+}
+
+/** Whether the person chose to leave this editor without saving it. */
+export function isDiscardingUnsavedChanges(owner: symbol): boolean {
+  return discarded.has(owner);
 }
 
 /** Protect every still-registered draft again after a navigation settles. */

@@ -2838,6 +2838,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0278-related-records-and-history and recorded its artifact checksum",
       "skippedMessage": "skipped 0278-related-records-and-history; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0279-saved-views-and-favorites",
+      "sql": "0279-saved-views-and-favorites.sql",
+      "modelSha256": "89cb14f23449e7561eff2e7c2def796ccd583189a056fccfc86216cb6c6c328d",
+      "schemaSha256": "db1be1dea18c020fe83d484ebff2daaa0f04384564874e80082e475e6e6c056c",
+      "artifact": "../forward/0279-saved-views-and-favorites.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0279-saved-views-and-favorites and recorded its artifact checksum",
+      "skippedMessage": "skipped 0279-saved-views-and-favorites; recorded checksum matches the forward artifact"
     }
   ]
 }

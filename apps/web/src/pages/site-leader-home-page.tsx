@@ -2,7 +2,7 @@ import { Stack } from '@becomuna/brentwood';
 import { SiteLeaderDashboardPage as SiteLeaderDashboardView } from '@becomuna/brentwood/pages';
 import {
   HomeHighlights,
-  HomeRecentPages,
+  HomeShortcuts,
   HomeTaskQueue,
   OpenWorkQueue,
   ViewReporting,
@@ -140,7 +140,7 @@ export function SiteLeaderHomePage() {
       related={
         <Stack>
           <HomeHighlights />
-          <HomeRecentPages />
+          <HomeShortcuts />
           <ViewReporting />
         </Stack>
       }

@@ -12,6 +12,9 @@ import {
   threadKindLabels,
   type MessageThread,
 } from '../../lib/messages.js';
+import { useKeepDeviceDraft } from '../../lib/device-draft.js';
+import { useDeviceDraftKey } from '../../lib/device-draft-key.js';
+import { readDeviceDraft } from '../../lib/device-draft-storage.js';
 import { useUnsavedChangesRegistration } from '../../lib/unsaved-changes.js';
 import {
   useDiscussionStates,
@@ -66,6 +69,9 @@ export function useConversation(input: {
   const body = drafts[threadId] ?? '';
   const setBody = (value: string) =>
     setDrafts((prior) => ({ ...prior, [threadId]: value }));
+  const draftKey = useDeviceDraftKey('message-reply')(threadId);
+  if (threadId && drafts[threadId] === undefined)
+    setBody(readDeviceDraft<{ body: string }>(draftKey, '')?.body ?? '');
   const [active, setActive] = useState<{
     threadId: string;
     tool: Tool;
@@ -80,6 +86,8 @@ export function useConversation(input: {
     owner,
     Object.values(drafts).some((draft) => draft.trim() !== ''),
   );
+
+  useKeepDeviceDraft(owner, draftKey, '', { body }, body.trim() !== '');
 
   const messages = [...(history.data?.items ?? [])].sort(
     (a, b) =>

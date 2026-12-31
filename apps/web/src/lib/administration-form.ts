@@ -1,6 +1,8 @@
 import type { AdministrationFormState } from '@becomuna/brentwood/pages';
 import { useState } from 'react';
 import { ApiRequestError } from './api-error.js';
+import { useKeepDeviceDraft } from './device-draft.js';
+import { readDeviceDraft } from './device-draft-storage.js';
 import { commandState } from './page-state.js';
 import { useQueryEpoch } from './query.js';
 import { useUnsavedChangesRegistration } from './unsaved-changes.js';
@@ -12,6 +14,9 @@ interface AdministrationFormOptions<D, R> {
   initial: D;
   /** The draft is replaced by `initial` when this changes (and on a new query epoch). */
   draftKey?: string;
+  /** Keeps the draft on this device until it is saved (`device-draft-storage`).
+   * Never for a form that asks for something private. */
+  recoverKey?: string | undefined;
   /** Stable command target when readback changes the draft’s saved values. */
   commandScope?: string;
   validate: (draft: D) => Errors<D>;
@@ -52,6 +57,7 @@ function serverFields(error: unknown): Record<string, string> {
 export function useAdministrationForm<D, R = unknown>({
   initial,
   draftKey = '',
+  recoverKey,
   commandScope = draftKey,
   validate,
   accepted = 'Changes saved.',
@@ -60,28 +66,38 @@ export function useAdministrationForm<D, R = unknown>({
   refresh,
 }: AdministrationFormOptions<D, R>): AdministrationFormState<D> & {
   acceptedResult: R | undefined;
+  /** The draft came from this device; `startOver` returns to the saved values. */
+  recovered: { startOver: () => void } | undefined;
 } {
   const epoch = useQueryEpoch();
   const identity = `${epoch}:${draftKey}`;
   const base = JSON.stringify(initial);
-  const [draftState, setDraftState] = useState({
-    identity,
-    base,
-    draft: initial,
-  });
+  const begin = () => {
+    const found = readDeviceDraft<object>(recoverKey, base);
+    return {
+      identity,
+      base,
+      recoverKey,
+      draft: found ? { ...initial, ...found } : initial,
+      recovered: Boolean(found),
+    };
+  };
+  const [draftState, setDraftState] = useState(begin);
   // A new key, or new starting values under an untouched draft, restarts the
   // draft. Starting values often arrive after the first render, when the key
   // alone may not change (a profile that has never been revised).
   const restart =
     draftState.identity !== identity ||
-    (draftState.base !== base &&
+    ((draftState.base !== base || draftState.recoverKey !== recoverKey) &&
       JSON.stringify(draftState.draft) === draftState.base);
-  const draft = restart ? initial : draftState.draft;
-  if (restart) setDraftState({ identity, base, draft });
+  const current = restart ? begin() : draftState;
+  const { draft } = current;
+  if (restart) setDraftState(current);
   const mutation = useSdkMutation<R>(commandScope);
   const [owner] = useState(() => Symbol('administration-form'));
   const dirty = !mutation.accepted && changed(initial, draft);
   useUnsavedChangesRegistration(owner, dirty);
+  useKeepDeviceDraft(owner, recoverKey, base, draft as object, dirty);
   const command = commandState(mutation, accepted);
   // Messages for fields this form shows go beside them; any others stay in the notice.
   const fields = serverFields(mutation.error);
@@ -98,9 +114,19 @@ export function useAdministrationForm<D, R = unknown>({
   return {
     draft,
     acceptedResult: mutation.result,
+    recovered:
+      current.recovered && dirty
+        ? {
+            startOver: () => {
+              if (mutation.pending) return;
+              setDraftState({ ...current, draft: initial, recovered: false });
+              mutation.reset();
+            },
+          }
+        : undefined,
     onDraftChange: (next) => {
       if (mutation.pending) return;
-      setDraftState({ identity, base, draft: next });
+      setDraftState({ ...current, draft: next });
       mutation.reset();
     },
     errors: validate(draft),

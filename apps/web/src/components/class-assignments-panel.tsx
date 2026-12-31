@@ -19,7 +19,11 @@ import {
 } from '@becomuna/brentwood';
 import { uploadDocument, uploadFailed } from '../lib/document-upload.js';
 import { useState } from 'react';
+import { useKeepDeviceDraft } from '../lib/device-draft.js';
+import { useDeviceDraftKey } from '../lib/device-draft-key.js';
+import { readDeviceDraft } from '../lib/device-draft-storage.js';
 import { useUnsavedChangesRegistration } from '../lib/unsaved-changes.js';
+import { RecoveredDraftNotice } from './recovered-draft-notice.js';
 import { Link } from 'react-router-dom';
 import type { Assignment, Submission } from '../lib/learner-data.js';
 import { putToStorage, unwrap } from '../lib/api.js';
@@ -136,13 +140,19 @@ function AssignmentSubmission({
     classId,
     session?.context.representedPersonId ?? '',
   );
-  const [response, setResponse] = useState('');
+  const draftKey = useDeviceDraftKey('assignment-answer')(
+    assignment.revisionId,
+  );
+  const [recovered] = useState(() =>
+    readDeviceDraft<{ response: string }>(draftKey, ''),
+  );
+  const [showRecovered, setShowRecovered] = useState(Boolean(recovered));
+  const [response, setResponse] = useState(recovered?.response ?? '');
   const [file, setFile] = useState<File>();
   const [progress, setProgress] = useState<DocumentUploadProgress>({
     kind: 'idle',
   });
   const [owner] = useState(() => Symbol('assignment-response'));
-  useUnsavedChangesRegistration(owner, Boolean(response.trim() || file));
   const mutation = useSdkMutation<unknown>();
   const [fileSelection, setFileSelection] = useState(0);
   const own = submissions.filter(
@@ -185,6 +195,18 @@ function AssignmentSubmission({
   // The class says where its files are kept, so no workspace is needed.
   const operationId = work.data?.operationId;
   const closed = pastDue && Boolean(work.data) && !reopening?.open;
+  // A closed assignment shows no answer box, so nothing there can be lost.
+  useUnsavedChangesRegistration(
+    owner,
+    !closed && Boolean(response.trim() || file),
+  );
+  useKeepDeviceDraft(
+    owner,
+    draftKey,
+    '',
+    { response },
+    !closed && response.trim() !== '',
+  );
 
   async function submit() {
     if (file && !operationId) return;
@@ -228,6 +250,7 @@ function AssignmentSubmission({
           fileSelection,
         ]),
         onAccepted: () => {
+          setShowRecovered(false);
           setResponse('');
           setFile(undefined);
           setProgress({ kind: 'idle' });
@@ -338,6 +361,14 @@ function AssignmentSubmission({
       ) : (
         <>
           <div className="form-stack">
+            {showRecovered && response ? (
+              <RecoveredDraftNotice
+                onStartOver={() => {
+                  setShowRecovered(false);
+                  setResponse('');
+                }}
+              />
+            ) : null}
             <Field label="Submission response">
               <Textarea
                 value={response}

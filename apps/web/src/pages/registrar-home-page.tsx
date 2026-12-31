@@ -11,7 +11,7 @@ import { useState } from 'react';
 import {
   HomeHighlights,
   HomeReadNotice,
-  HomeRecentPages,
+  HomeShortcuts,
   OpenWorkQueue,
   ViewReporting,
 } from '../components/home-panels.js';
@@ -144,7 +144,7 @@ export function RegistrarHomePage() {
       related={
         <Stack>
           <HomeHighlights />
-          <HomeRecentPages />
+          <HomeShortcuts />
         </Stack>
       }
     />

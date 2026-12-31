@@ -1,5 +1,12 @@
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
-import { Button, Field, Inline, Input, Select } from '@becomuna/brentwood';
+import {
+  Button,
+  Field,
+  Inline,
+  Input,
+  Select,
+  Stack,
+} from '@becomuna/brentwood';
 import { AttendancePage as AttendanceView } from '@becomuna/brentwood/pages';
 import { iterateCollection, type paths } from '@becomuna/sdk';
 import { useState } from 'react';
@@ -24,6 +31,7 @@ import { useSession } from '../lib/session.js';
 import { localDateKey } from '../lib/school-operations.js';
 import { recordWindow } from '../lib/window-state.js';
 import { useUrlChoice } from '../lib/url-state.js';
+import { SavedViews } from '../components/saved-views.js';
 
 type DailyAttendance =
   paths['/api/v1/daily-attendance']['get']['responses'][200]['content']['application/json']['items'][number];
@@ -168,37 +176,40 @@ function AttendanceWorkspace({ operationId }: { operationId: string }) {
         />
       }
       filters={
-        <div className="form-grid">
-          <Field label="Attendance date">
-            <Input
-              type="date"
-              value={dateFilter}
-              onChange={(event) => setDateFilter(event.target.value)}
-            />
-          </Field>
-          <Field label="Attendance state">
-            <Select
-              value={stateFilter}
-              onChange={(event) => setStateFilter(event.target.value)}
-            >
-              <option value="">All states</option>
-              {attendanceStates.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Records to show">
-            <Select
-              value={historyFilter}
-              onChange={(event) => setHistoryFilter(event.target.value)}
-            >
-              <option value="current">Current records</option>
-              <option value="all">Current and replaced records</option>
-            </Select>
-          </Field>
-        </div>
+        <Stack>
+          <div className="form-grid">
+            <Field label="Attendance date">
+              <Input
+                type="date"
+                value={dateFilter}
+                onChange={(event) => setDateFilter(event.target.value)}
+              />
+            </Field>
+            <Field label="Attendance state">
+              <Select
+                value={stateFilter}
+                onChange={(event) => setStateFilter(event.target.value)}
+              >
+                <option value="">All states</option>
+                {attendanceStates.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Records to show">
+              <Select
+                value={historyFilter}
+                onChange={(event) => setHistoryFilter(event.target.value)}
+              >
+                <option value="current">Current records</option>
+                <option value="all">Current and replaced records</option>
+              </Select>
+            </Field>
+          </div>
+          <SavedViews list="attendance" onOpen={() => setChosenDate('')} />
+        </Stack>
       }
       {...(learnerId
         ? {

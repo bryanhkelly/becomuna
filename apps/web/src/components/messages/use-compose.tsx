@@ -16,12 +16,16 @@ import {
   contactOption,
   useMessageContacts,
 } from '../../lib/private-messages.js';
+import { useKeepDeviceDraft } from '../../lib/device-draft.js';
+import { useDeviceDraftKey } from '../../lib/device-draft-key.js';
+import { readDeviceDraft } from '../../lib/device-draft-storage.js';
 import { useUnsavedChangesRegistration } from '../../lib/unsaved-changes.js';
 import { useDebounced } from '../../lib/use-debounced.js';
 import { useClassPeople } from '../../lib/use-messages.js';
 import { useMessageRecord } from '../../lib/use-message-record.js';
 import { useScopedSdk } from '../../lib/use-scoped-sdk.js';
 import { useSdkMutation } from '../../lib/use-sdk-mutation.js';
+import { RecoveredDraftNotice } from '../recovered-draft-notice.js';
 import { ComposeRecord } from './message-record.js';
 
 /** A new message to one person, or a new post to a class. */
@@ -46,6 +50,22 @@ export function useCompose(input: {
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
   const [checked, setChecked] = useState(false);
+  // What was being written when the tab closed comes back with the form.
+  const draftKey = useDeviceDraftKey('new-message')('new');
+  const [looked, setLooked] = useState(false);
+  const [recovered, setRecovered] = useState(false);
+  if (open && !looked) {
+    setLooked(true);
+    const kept = readDeviceDraft<{ subject: string; body: string }>(
+      draftKey,
+      '',
+    );
+    if (kept && !subject && !body) {
+      setSubject(kept.subject ?? '');
+      setBody(kept.body ?? '');
+      setRecovered(true);
+    }
+  }
   const send = useSdkMutation<{ threadId: string }>('new-message');
   const search = useDebounced(query.trim());
   const recordRead = useMessageRecord(open ? input.about : undefined);
@@ -62,10 +82,9 @@ export function useCompose(input: {
   });
   const classPeople = useClassPeople(classId ? [classId] : [], open);
   const [owner] = useState(() => Symbol('new-message'));
-  useUnsavedChangesRegistration(
-    owner,
-    subject.trim() !== '' || body.trim() !== '',
-  );
+  const written = subject.trim() !== '' || body.trim() !== '';
+  useUnsavedChangesRegistration(owner, written);
+  useKeepDeviceDraft(owner, draftKey, '', { subject, body }, written);
 
   const fromContacts = (
     items: NonNullable<typeof contacts.data>['items'],
@@ -234,12 +253,47 @@ export function useCompose(input: {
           reset();
           setSubject('');
           setBody('');
+          setRecovered(false);
           input.onSent(result.threadId, recipient);
         },
       },
     );
   }
+  const recoveredNotice =
+    recovered && written ? (
+      <RecoveredDraftNotice
+        onStartOver={() => {
+          setSubject('');
+          setBody('');
+          setRecovered(false);
+        }}
+      />
+    ) : undefined;
   const partial = !about && !classId && Boolean(contacts.data?.nextCursor);
+  const composeNotice = input.about ? (
+    <ComposeRecord
+      title={record?.title}
+      pending={send.pending}
+      problem={
+        recordRead.error
+          ? 'The record this message was about could not be opened, so it will not be mentioned.'
+          : recordRead.data && !fromRecord.length
+            ? 'There is nobody you can write to about this right now. Remove it to write to someone else.'
+            : personId && looking.data && !preset.length && !chosen
+              ? 'You cannot write to that person about this. Choose someone else.'
+              : undefined
+      }
+      onRemove={input.onRemoveAbout}
+    />
+  ) : personId && looking.data && !preset.length && !chosen ? (
+    <Notice tone="info">
+      You cannot message that person now. Choose someone else.
+    </Notice>
+  ) : partial && !recipient ? (
+    <Notice tone="info">
+      Not everyone is listed. Type a name to find someone.
+    </Notice>
+  ) : undefined;
   return defined({
     onClose: close,
     recipient: recipient
@@ -293,29 +347,14 @@ export function useCompose(input: {
     error: send.error
       ? `Not sent. ${requestErrorMessage(send.error, 'Check your connection and try again.')}`
       : undefined,
-    notice: input.about ? (
-      <ComposeRecord
-        title={record?.title}
-        pending={send.pending}
-        problem={
-          recordRead.error
-            ? 'The record this message was about could not be opened, so it will not be mentioned.'
-            : recordRead.data && !fromRecord.length
-              ? 'There is nobody you can write to about this right now. Remove it to write to someone else.'
-              : personId && looking.data && !preset.length && !chosen
-                ? 'You cannot write to that person about this. Choose someone else.'
-                : undefined
-        }
-        onRemove={input.onRemoveAbout}
-      />
-    ) : personId && looking.data && !preset.length && !chosen ? (
-      <Notice tone="info">
-        You cannot message that person now. Choose someone else.
-      </Notice>
-    ) : partial && !recipient ? (
-      <Notice tone="info">
-        Not everyone is listed. Type a name to find someone.
-      </Notice>
-    ) : undefined,
+    notice:
+      composeNotice && recoveredNotice ? (
+        <>
+          {recoveredNotice}
+          {composeNotice}
+        </>
+      ) : (
+        (composeNotice ?? recoveredNotice)
+      ),
   });
 }

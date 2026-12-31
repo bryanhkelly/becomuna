@@ -22,6 +22,7 @@ import { navigationContext } from '../navigation-model.js';
 import { useOptionalSdkQuery } from '../lib/query.js';
 import { recordPath } from '../lib/record-routes.js';
 import { useUrlChoice } from '../lib/url-state.js';
+import { SavedViews } from '../components/saved-views.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { recordWindow } from '../lib/window-state.js';
 import {
@@ -140,6 +141,7 @@ export function WorkQueuePage() {
               </Select>
             </Field>
           ) : null}
+          <SavedViews list="work" />
           {sections.map((section) => (
             <PageSection
               key={section.id}

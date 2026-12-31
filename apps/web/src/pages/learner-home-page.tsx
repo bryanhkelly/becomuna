@@ -8,7 +8,7 @@ import { LearnerDashboardPage as LearnerDashboardView } from '@becomuna/brentwoo
 import {
   HomeHighlights,
   HomeReadNotice,
-  HomeRecentPages,
+  HomeShortcuts,
   ViewReporting,
 } from '../components/home-panels.js';
 import { LearnerDailyAgenda } from '../components/learner-daily-agenda.js';
@@ -107,7 +107,7 @@ export function LearnerHomePage() {
       }
       contextRail={
         <>
-          <HomeRecentPages />
+          <HomeShortcuts />
           <ViewReporting />
         </>
       }

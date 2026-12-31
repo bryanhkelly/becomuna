@@ -2,7 +2,7 @@ import { Stack } from '@becomuna/brentwood';
 import { GuardianDashboardPage as GuardianDashboardView } from '@becomuna/brentwood/pages';
 import {
   HomeHighlights,
-  HomeRecentPages,
+  HomeShortcuts,
   HomeTaskQueue,
   OpenWorkQueue,
   ViewReporting,
@@ -61,7 +61,7 @@ export function FamilyHomePage() {
       related={
         <Stack>
           <HomeHighlights />
-          <HomeRecentPages />
+          <HomeShortcuts />
         </Stack>
       }
     />

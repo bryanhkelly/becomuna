@@ -28,12 +28,12 @@ import { apiHeaders, requestId, unwrap, unwrapOptional } from '../lib/api';
 import { useApiContext } from '../lib/api-context';
 import { useSession } from '../lib/session.js';
 import { useSdkQuery } from '../lib/query';
+import { FavoriteButton } from '../components/favorite-button.js';
 import { useRecentDestinationScope } from '../lib/recent-destination-scope.js';
 import { useRecordRecentDestination } from '../lib/recent-destinations.js';
 import { historyTab } from '../components/record-history.js';
 import { RelatedRecords } from '../components/related-records.js';
 import { requestErrorMessage } from '../lib/api-error.js';
-import { recordPath } from '../lib/record-routes.js';
 
 export function ClassDetailPage() {
   const { classId = '' } = useParams();
@@ -150,16 +150,10 @@ export function ClassDetailPage() {
     };
   });
   useAddressName(classId, query.data?.registration.title);
-  useRecordRecentDestination(
-    useRecentDestinationScope(),
-    query.data?.registration.title
-      ? {
-          path: recordPath({ kind: 'class', classId: classId }),
-          label: query.data.registration.title,
-          kind: 'class',
-        }
-      : null,
-  );
+  const shortcut = query.data?.registration.title
+    ? { kind: 'class' as const, id: classId }
+    : undefined;
+  useRecordRecentDestination(useRecentDestinationScope(), shortcut);
   useEffect(() => {
     if (!staffPersonId || !query.data) return;
     document.getElementById('assign-staff')?.scrollIntoView({ block: 'start' });
@@ -212,6 +206,7 @@ export function ClassDetailPage() {
           <Button asChild variant="outline">
             <Link to="/classes">Back to classes</Link>
           </Button>
+          <FavoriteButton record={shortcut} />
           <Button asChild variant="outline">
             <Link to={`/enrollments?classId=${encodeURIComponent(classId)}`}>
               Enroll learner
