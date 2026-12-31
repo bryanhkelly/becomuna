@@ -286,13 +286,13 @@ void test(
       const filePath = (fileId: string) => ({
         params: { path: { recognitionId, fileId } },
       });
-      const reserve = () =>
+      const reserve = (idempotencyKey = 'dana-certificate') =>
         client.POST(
           '/api/v1/requirement-recognitions/{recognitionId}/files/uploads',
           {
             params: { path: { recognitionId } },
             body: {
-              idempotencyKey: 'dana-certificate',
+              idempotencyKey,
               fileName: 'Certificate.pdf',
               contentType: 'application/pdf',
               size: bytes.length,
@@ -326,6 +326,21 @@ void test(
       );
       as(dana);
       assert.equal(ok('finish', await finish(fileId)).name, 'Certificate.pdf');
+
+      // The wrong file comes off again; nobody can open it after that.
+      const wrongId = ok(
+        'reserve another',
+        await reserve('dana-wrong'),
+      ).uploadId;
+      ok('finish another', await finish(wrongId));
+      ok('remove', await remove(wrongId));
+      refused('removed file', await open(wrongId), 404);
+      assert.deepEqual(
+        ok('read', await read(enrollmentId)).items[0]?.files.map(
+          (file) => file.fileId,
+        ),
+        [fileId],
+      );
 
       // Another learner reads and changes nothing, nor does anyone signed out.
       as(eli);
