@@ -32,6 +32,7 @@ import {
 import { ClassAnnouncementsPanel } from '../components/class-announcements-panel.js';
 import { ClassCompletionPanel } from '../components/class-completion-panel.js';
 import { ClassRosterPanel } from '../components/class-roster-panel.js';
+import { PlannedAssignments } from '../components/class-planned-work.js';
 import { ClassAssessmentsTab } from '../components/class-assessments-tab.js';
 import { useDirectoryOrganization } from '../lib/directory-organization.js';
 import { usePersonPageOrganization } from '../lib/person-names.js';
@@ -46,6 +47,7 @@ import { useRecordRecentDestination } from '../lib/recent-destinations.js';
 import { confirmLeave } from '../lib/unsaved-changes.js';
 import { fileLabel } from '../lib/file-label.js';
 import { gradeNumber } from '../lib/grading.js';
+import { useClassPlannedWork } from '../lib/planned-work.js';
 import { formatDateTime as dateTime } from '../lib/format.js';
 import { recordWindow } from '../lib/window-state.js';
 import { recordPath } from '../lib/record-routes.js';
@@ -260,6 +262,13 @@ export function StaffClassWorkspacePage() {
   const selectedDraft = assignments.data?.items.find(
     (item) => item.assignmentId === draftSelection && item.state === 'draft',
   );
+  const plannedWork = useClassPlannedWork(
+    classId,
+    canTeach && view === 'assignments',
+  );
+  const plannedPoints = plannedWork.data?.assignments.find(
+    (item) => item.assignmentId === selectedDraft?.assignmentId,
+  )?.points;
   const selectedPublished = assignments.data?.items.find(
     (item) =>
       item.assignmentId === publishedSelection && item.state === 'published',
@@ -527,6 +536,11 @@ export function StaffClassWorkspacePage() {
             },
             assignments: (
               <div className="page-stack">
+                <PlannedAssignments
+                  classId={classId}
+                  work={plannedWork}
+                  onAdded={() => assignments.refetch()}
+                />
                 <Panel
                   title="Assignment revisions"
                   description="Review reads are authoritative. Draft authoring and publication controls are activated separately with exact server revision context."
@@ -628,10 +642,14 @@ export function StaffClassWorkspacePage() {
                   </Button>
                 ) : null}
                 <AssignmentAuthoringPanel
-                  key={selectedDraft?.assignmentId || 'new'}
+                  key={`${selectedDraft?.assignmentId || 'new'}:${plannedPoints ?? ''}`}
                   initialDraft={selectedDraft}
+                  plannedPoints={plannedPoints && gradeNumber(plannedPoints)}
                   assignments={assignments.data?.items ?? []}
-                  onPublished={() => setDraftSelection(null)}
+                  onPublished={() => {
+                    setDraftSelection(null);
+                    void plannedWork.refetch();
+                  }}
                   classId={classId}
                   reload={() => assignments.refetch()}
                 />

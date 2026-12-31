@@ -2,7 +2,15 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import type { paths } from '../../../../packages/sdk/src/generated/schema.js';
-import { accountMailbox } from './support/builders.js';
+import {
+  accountMailbox,
+  approveLaunch,
+  createAccount,
+  giveOrganizationRole,
+  offerProgram,
+  openClass,
+  platformOperator,
+} from './support/builders.js';
 import {
   disposableRun,
   startDisposableApi,
@@ -57,7 +65,22 @@ void test(
 
       const outsider = await signUp('outsider@example.test', 'Other Center');
       const founder = await signUp('founder@example.test', 'Prairie Learning');
-      credentials.replace(founder.credential ?? '');
+      const operator = await platformOperator(api);
+      for (const { credential, personId, site } of [outsider, founder])
+        await approveLaunch(
+          api,
+          { ...site, credential: credential ?? '', personId },
+          operator,
+        );
+      for (const { credential, personId, site } of [outsider, founder]) {
+        const person = { credential: credential ?? '', personId };
+        await giveOrganizationRole(api, {
+          organizationId: site.organizationId,
+          roleCode: 'registrar',
+          administrator: person,
+          person,
+        });
+      }
       const { organizationId } = founder.site;
       const headers = { 'X-Becomuna-Organization': organizationId };
       const org = { organizationId };
@@ -403,6 +426,7 @@ void test(
               audience: 'both',
               adultBands: ['adult_senior'],
               familyParticipation: 'guardian_may_attend',
+              ageExceptionsAllowed: true,
             },
             idempotencyKey: 'audience-both-0001',
           },
@@ -524,24 +548,48 @@ void test(
       assert.equal(afterRules.data?.settings?.rules.eligibility.length, 2);
 
       // Calendar: dates, the calendar it follows, meetings, delivery and site.
-      const yearId = randomUUID();
-      const outsiderYearId = randomUUID();
-      const calendarId = randomUUID();
-      const closureId = randomUUID();
-      database.admin(
-        `INSERT INTO academic_years(id, operation_id, name, starts_on, ends_on)
-           VALUES ('${yearId}', '${founder.site.operationId}', '2027-28', '2027-08-16', '2028-05-26'),
-                  ('${outsiderYearId}', '${outsider.site.operationId}', '2027-28', '2027-08-16', '2028-05-26');
-         INSERT INTO academic_terms(id, year_id, name, starts_on, ends_on)
-           VALUES ('${randomUUID()}', '${yearId}', 'Fall', '2027-08-16', '2027-12-17');
-         INSERT INTO calendars(id, operation_id, name, timezone)
-           VALUES ('${calendarId}', '${founder.site.operationId}', 'School calendar', 'America/Chicago');
-         INSERT INTO calendar_events(id, calendar_id, title, kind, starts_at, ends_at, state)
-           VALUES ('${closureId}', '${calendarId}', 'Thanksgiving', 'other', '2027-11-25 00:00-06', '2027-11-27 00:00-06', 'scheduled');
-         INSERT INTO operation_closures(id, operation_id, event_id, name, kind, starts_on, ends_on, declared_by, cancelled_sessions)
-           VALUES ('${closureId}', '${founder.site.operationId}', '${closureId}', 'Thanksgiving', 'holiday', '2027-11-25', '2027-11-26',
-                   (SELECT id FROM persons ORDER BY created_at LIMIT 1), 0);`,
+      const planYear = async (operationId: string, key: string) => {
+        const year = await client.POST('/api/v1/academic-years', {
+          body: {
+            operationId,
+            name: '2027-28',
+            startsOn: '2027-08-16',
+            endsOn: '2028-05-26',
+            idempotencyKey: key,
+          },
+        });
+        assert.equal(year.response.status, 200, JSON.stringify(year.error));
+        return year.data?.academicYearId ?? '';
+      };
+      credentials.replace(outsider.credential ?? '');
+      const outsiderYearId = await planYear(
+        outsider.site.operationId,
+        'outsider-year',
       );
+      credentials.replace(founder.credential ?? '');
+      const yearId = await planYear(founder.site.operationId, 'founder-year');
+      const fall = await client.POST('/api/v1/academic-terms', {
+        body: {
+          academicYearId: yearId,
+          name: 'Fall',
+          startsOn: '2027-08-16',
+          endsOn: '2027-12-17',
+          idempotencyKey: 'founder-fall',
+        },
+      });
+      assert.equal(fall.response.status, 200, JSON.stringify(fall.error));
+      const closed = await client.PUT('/api/v1/school-closures/{closureId}', {
+        params: { path: { closureId: randomUUID() } },
+        body: {
+          operationId: founder.site.operationId,
+          name: 'Thanksgiving',
+          kind: 'holiday',
+          startsOn: '2027-11-25',
+          endsOn: '2027-11-26',
+          timezone: 'America/Chicago',
+        },
+      });
+      assert.equal(closed.response.status, 200, JSON.stringify(closed.error));
       const choices = await client.GET(
         '/api/v1/organizations/{organizationId}/program-calendar-choices',
         { headers, params: { path: org } },
@@ -1025,46 +1073,133 @@ void test(
       );
       assert.equal(audited, '11');
 
+      // Publication: three separate actions. A change after the review
+      // makes it stale, so publishing waits for a new confirmation.
+      const changed = await setPage('page-changed-0001', 11, {
+        ...pageBody,
+        summary: 'Young makers design, build and test robots together.',
+      });
+      assert.equal(changed.data?.review.current, false);
+      const publish = (idempotencyKey: string, expectedRevision: number) =>
+        client.POST(
+          '/api/v1/organizations/{organizationId}/program-versions/{programVersionId}/publication',
+          { ...reviewPath, body: { expectedRevision, idempotencyKey } },
+        );
+      const stale = await publish('publish-stale-001', 12);
+      assert.equal(stale.response.status, 422);
+      assert.equal(
+        (await confirm('review-again-0001', 12, null)).data?.revision,
+        13,
+      );
+      const published = await publish('publish-saved-001', 13);
+      assert.equal(published.response.status, 200);
+      assert.equal(published.data?.registrationOpen, false);
+      assert.equal(published.data?.pageLive, false);
+      assert.equal(
+        (await publish('publish-saved-001', 13)).data?.offeringId,
+        published.data?.offeringId,
+      );
+      const afterPublish = await client.GET(
+        '/api/v1/organizations/{organizationId}/programs/{programId}/configuration',
+        { headers, params: { path: { ...org, programId: program.programId } } },
+      );
+      assert.equal(afterPublish.data?.versionState, 'published');
+      assert.equal(afterPublish.data?.status, 'active');
+      assert.equal(afterPublish.data?.editable, false);
+      assert.equal(afterPublish.data?.steps[9]?.complete, true);
+      assert.equal(
+        database.read(
+          `SELECT o.status || ':' || ov.state FROM offerings o
+             JOIN offering_versions ov ON ov.offering_id = o.id
+            WHERE o.id = '${published.data?.offeringId}'`,
+        ),
+        'available:published',
+      );
+      // The published answers no longer change.
+      assert.equal(
+        (await setPage('page-after-pub-01', 13, pageBody)).response.status,
+        422,
+      );
       // Age exceptions: one learner in one class, requested with a reason
       // and decided by someone who manages the class's site or the
       // organization.
-      const offeringId = randomUUID();
-      const offeringVersionId = randomUUID();
-      const deploymentId = randomUUID();
-      const classId = randomUUID();
-      const learnerId = randomUUID();
-      database.admin(
-        `INSERT INTO offerings(id, program_id, title, status)
-           VALUES ('${offeringId}', '${program.programId}', 'Young Makers', 'available');
-         INSERT INTO offering_versions(id, offering_id, program_version_id, revision, configuration, state)
-           VALUES ('${offeringVersionId}', '${offeringId}', '${program.programVersionId}', 1, '{}', 'published');
-         INSERT INTO deployments(id, operation_id, offering_version_id, name, state)
-           VALUES ('${deploymentId}', '${founder.site.operationId}', '${offeringVersionId}', 'Spring', 'active');
-         INSERT INTO deployment_sites(id, deployment_id, site_id)
-           VALUES ('${randomUUID()}', '${deploymentId}', '${founder.site.siteId}');
-         INSERT INTO classes(id, deployment_id, title, state, delivery_mode)
-           VALUES ('${classId}', '${deploymentId}', 'Makers lab', 'active', 'onsite');
-         INSERT INTO persons(id, given_name, family_name, status)
-           VALUES ('${learnerId}', 'Grace', 'Hopper', 'active');`,
+      const learner = await createAccount(api, mailbox, {
+        email: 'grace@example.test',
+        purpose: 'personal',
+        givenName: 'Grace',
+        familyName: 'Hopper',
+      });
+      const learnerId = learner.personId;
+      credentials.replace(founder.credential ?? '');
+      const deployed = await client.POST('/api/v1/deployments', {
+        headers,
+        body: {
+          operationId: founder.site.operationId,
+          offeringVersionId: published.data?.offeringVersionId ?? '',
+          name: 'Spring',
+          startsAt: new Date(Date.now() - 86_400_000).toISOString(),
+          endsAt: new Date(Date.now() + 60 * 86_400_000).toISOString(),
+          idempotencyKey: 'makers-deployment',
+        },
+      });
+      assert.equal(
+        deployed.response.status,
+        200,
+        JSON.stringify(deployed.error),
       );
-      const requestException = (idempotencyKey: string, reason: string) =>
+      const deploymentId = deployed.data?.deploymentId ?? '';
+      const placed = await client.POST('/api/v1/classes', {
+        headers,
+        body: {
+          deploymentId,
+          title: 'Makers lab',
+          deliveryMode: 'self_paced',
+          sessionCount: 0,
+          startsAt: null,
+          endsAt: null,
+          idempotencyKey: 'makers-class',
+        },
+      });
+      assert.equal(placed.response.status, 200, JSON.stringify(placed.error));
+      const classId = placed.data?.classId ?? '';
+      const requestException = (
+        idempotencyKey: string,
+        reason: string,
+        inClass = classId,
+      ) =>
         client.POST(
           '/api/v1/organizations/{organizationId}/program-age-exceptions',
           {
             headers,
             params: { path: org },
-            body: { classId, personId: learnerId, reason, idempotencyKey },
+            body: {
+              classId: inClass,
+              personId: learnerId,
+              reason,
+              idempotencyKey,
+            },
           },
         );
-      // Not while the program disallows exceptions.
+      // Not in a program that never allowed them.
+      const plain = await offerProgram(api, {
+        operationId: founder.site.operationId,
+        title: 'Plain program',
+        key: 'plain',
+      });
+      const strict = await openClass(api, {
+        deploymentId: plain.deploymentId,
+        title: 'Plain class',
+        key: 'plain',
+      });
       assert.equal(
-        (await requestException('exception-disallowed-01', 'Older sibling.'))
-          .response.status,
+        (
+          await requestException(
+            'exception-disallowed-01',
+            'Older sibling.',
+            strict.classId,
+          )
+        ).response.status,
         422,
-      );
-      database.admin(
-        `UPDATE program_version_settings SET age_exceptions_allowed = true
-         WHERE program_version_id = '${program.programVersionId}'`,
       );
       const requested = await requestException(
         'exception-request-0001',
@@ -1124,53 +1259,6 @@ void test(
         [[exceptionId, 'approved']],
       );
 
-      // Publication: three separate actions. A change after the review
-      // makes it stale, so publishing waits for a new confirmation.
-      const changed = await setPage('page-changed-0001', 11, {
-        ...pageBody,
-        summary: 'Young makers design, build and test robots together.',
-      });
-      assert.equal(changed.data?.review.current, false);
-      const publish = (idempotencyKey: string, expectedRevision: number) =>
-        client.POST(
-          '/api/v1/organizations/{organizationId}/program-versions/{programVersionId}/publication',
-          { ...reviewPath, body: { expectedRevision, idempotencyKey } },
-        );
-      const stale = await publish('publish-stale-001', 12);
-      assert.equal(stale.response.status, 422);
-      assert.equal(
-        (await confirm('review-again-0001', 12, null)).data?.revision,
-        13,
-      );
-      const published = await publish('publish-saved-001', 13);
-      assert.equal(published.response.status, 200);
-      assert.equal(published.data?.registrationOpen, false);
-      assert.equal(published.data?.pageLive, false);
-      assert.equal(
-        (await publish('publish-saved-001', 13)).data?.offeringId,
-        published.data?.offeringId,
-      );
-      const afterPublish = await client.GET(
-        '/api/v1/organizations/{organizationId}/programs/{programId}/configuration',
-        { headers, params: { path: { ...org, programId: program.programId } } },
-      );
-      assert.equal(afterPublish.data?.versionState, 'published');
-      assert.equal(afterPublish.data?.status, 'active');
-      assert.equal(afterPublish.data?.editable, false);
-      assert.equal(afterPublish.data?.steps[9]?.complete, true);
-      assert.equal(
-        database.read(
-          `SELECT o.status || ':' || ov.state FROM offerings o
-             JOIN offering_versions ov ON ov.offering_id = o.id
-            WHERE o.id = '${published.data?.offeringId}'`,
-        ),
-        'available:published',
-      );
-      // The published answers no longer change.
-      assert.equal(
-        (await setPage('page-after-pub-01', 13, pageBody)).response.status,
-        422,
-      );
       // The page is not public until it is put live.
       const publicPage = () =>
         client.GET('/api/v1/public/programs/{programId}', {
@@ -1218,30 +1306,6 @@ void test(
       assert.equal(shown.data?.settings.pricing.priceModel, 'free');
       // Someone reading the page joins where registration is open to anyone.
       assert.deepEqual(shown.data?.offerings, []);
-      const appointment = randomUUID();
-      const appointed = await client.POST(
-        '/api/v1/organizations/{organizationId}/role-assignments',
-        {
-          headers,
-          params: { path: org },
-          body: {
-            assignmentId: appointment,
-            personId: founder.personId,
-            roleCode: 'registrar',
-            scopeKind: 'operation',
-            scopeId: founder.site.operationId,
-          },
-        },
-      );
-      assert.equal(
-        appointed.response.status,
-        201,
-        JSON.stringify(appointed.error),
-      );
-      await client.POST('/api/v1/role-assignments/{assignmentId}/acceptance', {
-        headers,
-        params: { path: { assignmentId: appointment } },
-      });
       const joinable = await client.POST(
         '/api/v1/classes/{classId}/registration',
         {

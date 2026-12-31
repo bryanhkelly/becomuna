@@ -7,6 +7,7 @@ import {
 import { AssessmentAdministrationCreate } from './assessment-administration-create.js';
 import { AssessmentFormAuthoring } from './assessment-form-authoring.js';
 import { AssessmentItemAuthoring } from './assessment-item-authoring.js';
+import { PlannedAssessments } from './class-planned-work.js';
 import { AssessmentResultGovernance } from './assessment-result-governance.js';
 import { CopyTextButton } from './share-actions.js';
 import {
@@ -17,6 +18,7 @@ import {
 } from '../lib/assessment-authoring.js';
 import { learnerAssessmentPath } from '../lib/assessment-governance.js';
 import { purposeLabels } from '../lib/assessment-labels.js';
+import { useClassPlannedWork } from '../lib/planned-work.js';
 import { applicationUrl } from '../lib/share.js';
 import { useRoleAssignments } from '../lib/use-role-assignments.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
@@ -42,6 +44,7 @@ export function ClassAssessmentsTab({
   const [lifecycle, setLifecycle] =
     useState<AssessmentLifecycle>(emptyLifecycle);
   const roles = useRoleAssignments(organizationId, classId);
+  const plannedWork = useClassPlannedWork(classId);
   const workspace = session?.workspace;
   const canAuthor = Boolean(workspace?.capabilities.includes('write_catalog'));
   const owner = workspace?.organizationId ?? '';
@@ -109,6 +112,13 @@ export function ClassAssessmentsTab({
           ) : null}
         </Stack>
       </Panel>
+      {administration ? null : (
+        <PlannedAssessments
+          work={plannedWork}
+          chosen={lifecycle.form?.versionId}
+          onChoose={(form) => update((current) => ({ ...current, form }))}
+        />
+      )}
       {canAuthor ? (
         <>
           <AssessmentItemAuthoring lifecycle={lifecycle} update={update} />

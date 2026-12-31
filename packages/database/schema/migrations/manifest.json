@@ -2904,14 +2904,24 @@
       "skippedMessage": "skipped 0284-curriculum-plan-revisions; recorded checksum matches the forward artifact"
     },
     {
-      "version": "0285-institution-time-zones",
-      "sql": "0285-institution-time-zones.sql",
+      "version": "0285-curriculum-planned-work",
+      "sql": "0285-curriculum-planned-work.sql",
       "modelSha256": "89cb14f23449e7561eff2e7c2def796ccd583189a056fccfc86216cb6c6c328d",
-      "schemaSha256": "40c67c5bf299e75072c418423de88de5fcda99a0e90dd656708a42cfd94e8b15",
-      "artifact": "../forward/0285-institution-time-zones.sql",
+      "schemaSha256": "66045e28fc39824c7c40020196ad9f6fb03e224dff6a7a3e3539b52b697edc10",
+      "artifact": "../forward/0285-curriculum-planned-work.sql",
       "recordChecksums": true,
-      "appliedMessage": "applied 0285-institution-time-zones and recorded its artifact checksum",
-      "skippedMessage": "skipped 0285-institution-time-zones; recorded checksum matches the forward artifact"
+      "appliedMessage": "applied 0285-curriculum-planned-work and recorded its artifact checksum",
+      "skippedMessage": "skipped 0285-curriculum-planned-work; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0286-institution-time-zones",
+      "sql": "0286-institution-time-zones.sql",
+      "modelSha256": "89cb14f23449e7561eff2e7c2def796ccd583189a056fccfc86216cb6c6c328d",
+      "schemaSha256": "be7b1d1780c51e5e5b0c2373c6d1d95654a4e0ac4945f5ad6424e375b43087ad",
+      "artifact": "../forward/0286-institution-time-zones.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0286-institution-time-zones and recorded its artifact checksum",
+      "skippedMessage": "skipped 0286-institution-time-zones; recorded checksum matches the forward artifact"
     }
   ]
 }

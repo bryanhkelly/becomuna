@@ -7,6 +7,7 @@ import {
   giveOrganizationRole,
   offerProgram,
   openClass,
+  platformOperator,
 } from './support/builders.js';
 import {
   curriculumAuthor,
@@ -55,20 +56,7 @@ void test(
           person: founder,
         });
       }
-      // A platform operator lets the first one run programs. The product has
-      // no operation that appoints one, so that role is written directly.
-      const platform = await foundSite(api, mailbox, {
-        email: 'platform@example.test',
-        siteName: 'Platform',
-      });
-      api.database.admin(
-        `INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from)
-         SELECT gen_random_uuid(),'${platform.personId}',r.id,e.id,now()-interval '1 minute'
-         FROM roles r, entity_refs e
-         WHERE r.code='platform_operator' AND e.kind='organization'
-           AND e.organization_id='${platform.organizationId}'`,
-      );
-      await approveLaunch(api, harbor, platform);
+      await approveLaunch(api, harbor, await platformOperator(api));
       const harborOrg = harbor.organizationId;
       const operationId = harbor.operationId;
       const otherOrg = other.organizationId;

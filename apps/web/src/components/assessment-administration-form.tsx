@@ -54,7 +54,7 @@ export function AssessmentAdministrationForm({
           label: 'Purpose',
           type: 'select',
           required: true,
-          initialValue: 'assessed',
+          initialValue: form?.purpose ?? 'assessed',
           options: [
             { value: 'assessed', label: purposeLabels.assessed },
             { value: 'formative', label: purposeLabels.formative },
