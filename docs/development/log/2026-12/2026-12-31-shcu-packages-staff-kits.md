@@ -1,8 +1,8 @@
 # SHCU class packages: staff kits, course details and explained answers
 
-Date: 2026-12-31. The product owner asked that the five SHCU packages take full advantage of the [curriculum to classroom design](https://github.com/bryanhkelly/becomuna/blob/claude/gifted-goldberg-94k7na/docs/development/intake/curriculum-to-classroom/DESIGN.md), which is on its own branch and not merged.
+Date: 2026-12-31. The product owner asked that the five SHCU packages take full advantage of the [curriculum to classroom design](../../intake/curriculum-to-classroom/DESIGN.md). Merged in release eight, together with the design's code.
 
-**Do not merge this before that branch.** The importer on main refuses the new fields, so these packages cannot be imported until a release accepts them and migrations for course records, staff files and course details (provisionally `0293` to `0295`) are applied.
+**They need release eight.** An API without it refuses the new fields, and importing works once `0309-course-records` to `0311-course-details` are applied.
 
 ## Meaningful changes
 
