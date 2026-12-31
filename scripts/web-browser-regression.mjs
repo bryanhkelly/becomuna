@@ -7425,7 +7425,7 @@ try {
     await registrarPage.goto(webUrl + '/work?type=tutoring');
     await assertWorkspace(registrarPage);
     await registrarPage
-      .getByRole('button', { name: 'Arrange: Mila Harbor' })
+      .getByRole('button', { name: /^Arrange ?: Mila Harbor$/ })
       .click();
     const arranging = registrarPage.getByRole('dialog', {
       name: 'Tutoring for Mila Harbor',
@@ -7488,7 +7488,7 @@ try {
     await teacherPage.goto(webUrl + '/work?type=tutoring-sessions');
     await assertWorkspace(teacherPage);
     await teacherPage
-      .getByRole('button', { name: 'Mark as held: Mila Harbor' })
+      .getByRole('button', { name: /^Mark as held ?: Mila Harbor$/ })
       .click();
     await teacherPage.waitForURL((url) =>
       url.pathname.startsWith('/calendar/appointments/'),
@@ -7510,7 +7510,7 @@ try {
     await registrarPage.goto(webUrl + '/work?type=tutoring');
     await assertWorkspace(registrarPage);
     await registrarPage
-      .getByRole('button', { name: 'Arrange: Mila Harbor' })
+      .getByRole('button', { name: /^Arrange ?: Mila Harbor$/ })
       .click();
     await arranging
       .getByRole('button', { name: /^Confirm it was held/ })
