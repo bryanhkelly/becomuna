@@ -1333,7 +1333,7 @@ try {
         .getByText('Exception approved. The learner can now be enrolled.')
         .waitFor();
       await decider
-        .getByRole('button', { name: 'Revoke ' + exceptionRow })
+        .getByRole('button', { name: 'Withdraw approval ' + exceptionRow })
         .waitFor();
       for (const width of [390, 1440]) {
         await inspect(decider, 'Age exceptions', width);
