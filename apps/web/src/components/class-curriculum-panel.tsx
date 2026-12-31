@@ -486,9 +486,7 @@ export function CurriculumPanel({
                     },
                     {
                       label: 'Unit',
-                      value: (
-                        <span lang={language}>{selected.unitTitle}</span>
-                      ),
+                      value: <span lang={language}>{selected.unitTitle}</span>,
                     },
                     {
                       label: 'Completion',

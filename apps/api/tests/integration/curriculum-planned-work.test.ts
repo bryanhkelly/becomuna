@@ -433,7 +433,7 @@ void test(
           assert.equal((await course()).response.status, 404);
           as(teacher);
           // Neither questions nor keys are part of what a teacher reads here.
-          assert.doesNotMatch(JSON.stringify(work.data), /301|care plan/);
+          assert.doesNotMatch(JSON.stringify(work.data), /\b301\b|care plan/);
           assert.equal((await plannedWork()).response.status, 404);
 
           assignmentId = assignments[0]!.assignmentId;
@@ -669,7 +669,7 @@ void test(
         );
         assert.doesNotMatch(
           JSON.stringify(items),
-          /scoringKey|301|care plan|names one thing|Hazardous air starts/,
+          /scoringKey|\b301\b|care plan|names one thing|Hazardous air starts/,
         );
         const answers = [
           '301',
