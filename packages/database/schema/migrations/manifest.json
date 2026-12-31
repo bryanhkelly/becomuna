@@ -2932,6 +2932,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0287-read-lookup-indexes and recorded its artifact checksum",
       "skippedMessage": "skipped 0287-read-lookup-indexes; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0288-program-pathways",
+      "sql": "0288-program-pathways.sql",
+      "modelSha256": "384c0dde34fb2afb161f6c456ca81f7c5208de05ecc914a02c92378660996612",
+      "schemaSha256": "0de358836749a0652976a99544f3c001bbbfb411f5ef51418bde941380266fef",
+      "artifact": "../forward/0288-program-pathways.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0288-program-pathways and recorded its artifact checksum",
+      "skippedMessage": "skipped 0288-program-pathways; recorded checksum matches the forward artifact"
     }
   ]
 }

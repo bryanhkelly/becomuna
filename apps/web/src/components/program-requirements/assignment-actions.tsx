@@ -1,4 +1,4 @@
-import { Inline } from '@becomuna/brentwood';
+import { DisclosureSection, Inline } from '@becomuna/brentwood';
 import { unwrap } from '../../lib/api.js';
 import type { OutcomeOption } from '../../lib/learning-requirement-queries.js';
 import type { AssignmentState } from '../../lib/learning-requirements.js';
@@ -67,40 +67,46 @@ export function AssignmentActions({
       ),
     );
   return (
-    <Inline>
-      <OperationForm
-        compact
-        fields={[outcomeField(outcomes)]}
-        draftKey={`requirement-met:${assignmentId}`}
-        submitLabel={`Record ${title} as met`}
-        successLabel="Requirement met."
-        renderResult={() => null}
-        refresh={[refresh]}
-        onSubmit={(values) =>
-          transition('satisfied', formText(values['outcomeId']).trim())
-        }
-      />
-      <OperationForm
-        compact
-        fields={[]}
-        draftKey={`requirement-waive:${assignmentId}`}
-        submitLabel={`Waive ${title}`}
-        successLabel="Requirement waived."
-        renderResult={() => null}
-        refresh={[refresh]}
-        onSubmit={() => transition('waived')}
-      />
-      <OperationForm
-        compact
-        fields={[]}
-        draftKey={`requirement-cancel:${assignmentId}`}
-        submitTone="danger"
-        submitLabel={`Cancel ${title}`}
-        successLabel="Requirement cancelled for this learner."
-        renderResult={() => null}
-        refresh={[refresh]}
-        onSubmit={() => transition('cancelled')}
-      />
-    </Inline>
+    <DisclosureSection
+      title={`Change ${title}`}
+      headingLevel="h4"
+      collapsedSummary="Record it as met, waive it or cancel it"
+    >
+      <Inline>
+        <OperationForm
+          compact
+          fields={[outcomeField(outcomes)]}
+          draftKey={`requirement-met:${assignmentId}`}
+          submitLabel={`Record ${title} as met`}
+          successLabel="Requirement met."
+          renderResult={() => null}
+          refresh={[refresh]}
+          onSubmit={(values) =>
+            transition('satisfied', formText(values['outcomeId']).trim())
+          }
+        />
+        <OperationForm
+          compact
+          fields={[]}
+          draftKey={`requirement-waive:${assignmentId}`}
+          submitLabel={`Waive ${title}`}
+          successLabel="Requirement waived."
+          renderResult={() => null}
+          refresh={[refresh]}
+          onSubmit={() => transition('waived')}
+        />
+        <OperationForm
+          compact
+          fields={[]}
+          draftKey={`requirement-cancel:${assignmentId}`}
+          submitTone="danger"
+          submitLabel={`Cancel ${title}`}
+          successLabel="Requirement cancelled for this learner."
+          renderResult={() => null}
+          refresh={[refresh]}
+          onSubmit={() => transition('cancelled')}
+        />
+      </Inline>
+    </DisclosureSection>
   );
 }
