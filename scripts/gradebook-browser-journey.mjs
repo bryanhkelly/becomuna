@@ -250,10 +250,20 @@ export async function runGradebookJourney({
     .waitFor();
 
   // The teacher weights the work, and what has no category is named.
-  await main
-    .getByRole('link', { name: 'Set up categories, weights and final grades' })
-    // By keyboard: the link moves while the table above it refreshes.
-    .press('Enter');
+  // By keyboard: the link moves while the table above it refreshes. The refresh
+  // can also take the focus between the two halves of a key press.
+  const setUp = main.getByRole('link', {
+    name: 'Set up categories, weights and final grades',
+  });
+  for (let attempt = 1; ; attempt += 1) {
+    await setUp.press('Enter');
+    try {
+      await teacher.waitForURL(/view=period-grades/, { timeout: 5_000 });
+      break;
+    } catch (error) {
+      if (attempt === 3) throw error;
+    }
+  }
   await main
     .getByRole('combobox', { name: /^How the grade adds up/ })
     .selectOption('weighted_categories');
