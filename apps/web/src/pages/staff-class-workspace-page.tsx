@@ -21,6 +21,10 @@ import {
   staffGradebookKey,
   staffSubmissionsKey,
 } from '../lib/class-grade-queries.js';
+import {
+  ClassAtAGlance,
+  ClassFollowUp,
+} from '../components/class-follow-up.js';
 import { OutstandingWork } from '../components/outstanding-work.js';
 import { TeacherPeriodGrades } from '../components/teacher-period-grades.js';
 import { StudyGroupsPanel } from '../components/study-groups-panel.js';
@@ -281,8 +285,15 @@ export function StaffClassWorkspacePage() {
     'schedule',
     'roster',
     'announcements',
+    'lesson-guides',
     ...(canTeach
-      ? ['messages', 'period-grades', 'study-groups', 'assignments']
+      ? [
+          'follow-up',
+          'messages',
+          'period-grades',
+          'study-groups',
+          'assignments',
+        ]
       : []),
     ...(canScore ? ['grades', 'assessments'] : []),
   ];
@@ -320,13 +331,9 @@ export function StaffClassWorkspacePage() {
           ? reportLinks
           : []
       }
-      overviewContent={
-        <Notice tone="info">
-          This class serves both credit and noncredit learners. Session
-          delivery, participation, attendance, grading, and official credit
-          remain separate records.
-        </Notice>
-      }
+      {...(canTeach && selectedTab === 'overview'
+        ? { overviewContent: <ClassAtAGlance classId={classId} /> }
+        : {})}
       {...(curriculum.error != null && !curriculum.data
         ? {
             rail: (
@@ -469,6 +476,21 @@ export function StaffClassWorkspacePage() {
             </Stack>
           ),
         },
+        ...(canTeach
+          ? [
+              {
+                id: 'follow-up',
+                label: 'Follow up',
+                content:
+                  selectedTab === 'follow-up' ? (
+                    <ClassFollowUp
+                      key={`${scopeKey}:${classId}`}
+                      classId={classId}
+                    />
+                  ) : null,
+              },
+            ]
+          : []),
         {
           id: 'announcements',
           label: 'Announcements',

@@ -149,6 +149,10 @@ PRIVATE_EVIDENCE = {"class_session_patterns", "learning_requirement_sections", "
     "enrollment_deferrals",
     # Forward 0300 when a program takes applications: restricted commands only.
     "application_windows",
+    # Forward 0296 where a learner left off: restricted commands only.
+    "learner_class_positions",
+    # Forward 0301 following up with learners and lesson plans: restricted commands only.
+    "class_follow_ups", "class_learning_adjustments", "lesson_plans", "class_session_lesson_plans",
     # Forward 0238 family purchase retries: restricted commands only.
     "material_purchase_retry_keys",
 }
@@ -156,6 +160,9 @@ PRIVATE_EVIDENCE = {"class_session_patterns", "learning_requirement_sections", "
 # policy, so no role reads it except through a function that bypasses the rule.
 FORCED_PRIVATE = {"communication_thread_records"}
 EXPECTED_TRIGGERS = {
+    # Forward 0301: a learner's extra days reach assignments published, given or moved later.
+    ("assignment_recipients", "assignment_recipients_extra_days"),
+    ("assignment_revisions", "assignment_revisions_extra_days"),
     # Forward 0291: no offer is accepted with open conditions, and enrolling ends a deferral.
     ("admission_offers", "admission_offers_conditions_met"),
     ("enrollments", "enrollments_close_deferral"),
