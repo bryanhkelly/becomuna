@@ -8,7 +8,7 @@ BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM public.becomuna_migration_history
     WHERE version='0290-curriculum-purchase-refunds'
-      AND model_sha256='384c0dde34fb2afb161f6c456ca81f7c5208de05ecc914a02c92378660996612'
+      AND model_sha256='7c432cad879e6e47240b5bb81f1d647aaf27013e20639b64f9aa785630ad8796'
       AND schema_sha256='86cd00749b7334048dddca0a28a7bd1d28a9911b263cccf369782ad1f1e4dc89'
   ) THEN
     RAISE EXCEPTION '0291-admission-to-class requires the 0290-curriculum-purchase-refunds ledger row';
