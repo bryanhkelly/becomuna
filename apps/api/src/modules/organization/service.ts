@@ -2493,7 +2493,7 @@ export function createOrganizationService(
           const awards = section(row.credentials);
           const zones = await awardTimeZones(
             sql,
-            (awards ?? []).map((item) => String(item['issuanceId'])),
+            (awards ?? []).map((item) => item['issuanceId'] as string),
           );
           return {
             adult: row.adult,
@@ -2509,7 +2509,7 @@ export function createOrganizationService(
             credentials:
               awards?.map((item) => ({
                 ...item,
-                timeZone: zones.get(String(item['issuanceId'])) ?? null,
+                timeZone: zones.get(item['issuanceId'] as string) ?? null,
               })) ?? null,
             qualifications: section(row.qualifications),
             canOffboard: row.can_offboard,
