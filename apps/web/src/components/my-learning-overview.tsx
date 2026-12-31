@@ -16,7 +16,6 @@ import { Link as RouterLink } from 'react-router-dom';
 import { timeThere } from '../lib/calendar-span.js';
 import { formatDateTimeRange } from '../lib/format.js';
 import {
-  cannotWait,
   classToResume,
   dueLine,
   learningTime,
@@ -28,39 +27,6 @@ import {
 import { queryView } from '../lib/page-state.js';
 import { credentialLine, pathwaySummary } from '../lib/program-pathway.js';
 import { useMyProgramPathways } from '../lib/program-pathway-queries.js';
-
-/**
- * The one thing that cannot wait, above every section of My Learning, unless
- * the page already offers to go on with exactly that.
- */
-export function NextNotice({
-  summary,
-  resumeHref,
-}: {
-  summary: MyLearning;
-  resumeHref: string | undefined;
-}) {
-  const first = cannotWait(summary);
-  if (!first) return null;
-  const { overdue } = summary.totals;
-  const href = workHref(first);
-  if (!overdue && href === resumeHref) return null;
-  const status = workStatus(first)?.label;
-  return (
-    <Notice tone="attention">
-      {overdue > 1
-        ? `${overdue} things are overdue. The first is ${first.title}. `
-        : first.overdue
-          ? `${first.title} is overdue. `
-          : status && first.need !== 'started'
-            ? `${first.title}: ${status.toLowerCase()}. `
-            : `${first.title} is due today. `}
-      <Link asChild>
-        <RouterLink to={href}>Open {first.title}</RouterLink>
-      </Link>
-    </Notice>
-  );
-}
 
 function ToDo({ summary }: { summary: MyLearning }) {
   const { work, totals } = summary;
