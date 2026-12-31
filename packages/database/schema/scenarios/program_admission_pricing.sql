@@ -92,7 +92,7 @@ DO $$ BEGIN
 END $$;
 SET ROLE becomuna_app;
 DO $$ BEGIN
- IF jsonb_array_length(becomuna_auth.program_configuration_options()->'admissions')<>4
+ IF jsonb_array_length(becomuna_auth.program_configuration_options()->'admissions')<>5
   OR jsonb_array_length(becomuna_auth.program_configuration_options()->'priceModels')<>5
   OR jsonb_array_length(becomuna_auth.program_configuration_options()->'refundPolicies')<>4
   OR jsonb_array_length(becomuna_auth.program_configuration_options()->'fundingSources')<>6
