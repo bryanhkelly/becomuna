@@ -410,6 +410,8 @@ EXPECTED_TRIGGERS = {
     # Forward 0220 follows a cancelled session time and a refund.
     ("calendar_events", "follow_tutoring_event"),
     ("purchase_fulfillments", "follow_tutoring_refund"),
+    # Forward 0286 keeps a retired room free of new bookings.
+    ("resource_reservations", "resource_reservations_retired_room"),
 }
 
 
