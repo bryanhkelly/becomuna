@@ -81,10 +81,7 @@ void test('schedule projects actual scheduled event instants and preserves autho
     timezone: 'America/Los_Angeles',
     site_name: null,
   };
-  const pages = [
-    { id: 'calendar', intent: 'schedule' },
-    { id: 'home', intent: 'home' },
-  ];
+  const pages = ['calendar'];
   const rows = projectHostSchedule(
     pages,
     [],
