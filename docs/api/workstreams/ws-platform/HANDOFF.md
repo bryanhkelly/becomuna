@@ -62,6 +62,9 @@ activated, and an unreachable clamd fails closed. Without these settings
 activation answers 503 as before. clamd's StreamMaxLength must allow 100 MiB,
 and its signatures must be kept current (freshclam). A clamd on a private
 network next to the API is the intended deployment; it is not yet provisioned.
+`FILE_SCANNER_SKIP=1` accepts files unscanned and records them so, by the
+product owner's decision of 2026-12-31. Settings for both services are in
+[runtime configuration](../../foundation/RUNTIME-CONFIGURATION.md#file-scanner).
 
 ## Remaining external and consumer dependencies
 

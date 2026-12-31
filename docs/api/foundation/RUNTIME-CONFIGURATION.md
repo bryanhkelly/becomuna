@@ -152,6 +152,30 @@ Changing providers requires an implemented adapter, verified object access and
 a migration or routing strategy for existing assets; changing configuration alone
 must not orphan stored objects.
 
+## File scanner
+
+Uploaded files are kept only after ClamAV clears them. Without scanner settings, finishing an upload answers 503.
+
+| API setting                                      | Value                                                 |
+| ------------------------------------------------ | ----------------------------------------------------- |
+| `FILE_SCANNER_PROVIDER`                          | `clamav`                                              |
+| `CLAMAV_HOST`                                    | The private host name of the ClamAV service           |
+| `CLAMAV_PORT`, `CLAMAV_TIMEOUT_MS`, `CLAMAV_TLS` | Optional: `3310`, `120000` and `0`                    |
+| `FILE_SCANNER_SKIP`                              | `1` switches scanning off; `0` or absent leaves it on |
+
+`FILE_SCANNER_SKIP=1` accepts every file without a malware check, with or without the ClamAV settings. The API logs a warning at start, readiness reports `file_scanner` as `skipped`, and each file records the scan provider `skipped`. Size and SHA-256 are still verified. Turning scanning on later does not scan files that were skipped. Use it only by the product owner's decision.
+
+ClamAV needs private storage settings to be present. Run the official image `clamav/clamav:1.4` as a private service on the API's network, never on a public address, because clamd has no sign-in. It listens on port 3310, updates its own signatures and used about 1 GiB of memory in a test, so give it 2 GiB. Set on that service:
+
+| ClamAV setting                        | Value  |
+| ------------------------------------- | ------ |
+| `CLAMD_CONF_StreamMaxLength`          | `110M` |
+| `CLAMD_CONF_MaxFileSize`              | `110M` |
+| `CLAMD_CONF_MaxScanSize`              | `400M` |
+| `CLAMD_CONF_ConcurrentDatabaseReload` | `no`   |
+
+Readiness also reports `file_storage`. Both name only whether settings are present, not whether the service answers, and neither fails readiness.
+
 ## AI provider
 
 `AI_PROVIDER=gloo`, `GLOO_API_KEY` and `GLOO_MODEL` select the guarded Gloo

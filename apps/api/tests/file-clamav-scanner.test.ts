@@ -7,6 +7,7 @@ import {
   createClamavScanner,
   loadFileScanner,
 } from '../src/modules/files/clamav-scanner.js';
+import { requireCleanObject } from '../src/modules/files/quarantine.js';
 import type {
   FileStorage,
   StoredObject,
@@ -198,5 +199,46 @@ void test('scanner configuration has no synthetic fallback', () => {
       FILE_SCANNER_PROVIDER: 'clamav',
       CLAMAV_HOST: 'clamd.internal',
     }),
+  );
+});
+
+void test('a switched-off scanner accepts files and says they were not scanned', async () => {
+  const object = declare(Buffer.from('not looked at'));
+  const clamav = {
+    FILE_SCANNER_PROVIDER: 'clamav',
+    CLAMAV_HOST: 'clamd.internal',
+  };
+  for (const settings of [{}, clamav]) {
+    const scanner = loadFileScanner(storage, {
+      ...settings,
+      FILE_SCANNER_SKIP: '1',
+    });
+    assert.ok(scanner?.skips);
+    const decision = await requireCleanObject(scanner, object);
+    assert.equal(decision.provider, 'skipped');
+    assert.equal(decision.verdict, 'skipped');
+    assert.match(decision.reference, /^Not scanned: /);
+  }
+  const on = loadFileScanner(storage, { ...clamav, FILE_SCANNER_SKIP: '0' });
+  assert.ok(on && !on.skips);
+  assert.equal(loadFileScanner(storage, { FILE_SCANNER_SKIP: '0' }), undefined);
+  assert.throws(
+    () => loadFileScanner(storage, { FILE_SCANNER_SKIP: 'yes' }),
+    /must be 0 or 1/,
+  );
+  // Only the switched-off scanner may skip; a real one that does is refused.
+  await assert.rejects(
+    requireCleanObject(
+      {
+        scan: () =>
+          Promise.resolve({
+            provider: 'clamav',
+            reference: 'x',
+            sha256: object.sha256,
+            verdict: 'skipped',
+          }),
+      },
+      object,
+    ),
   );
 });
