@@ -593,6 +593,40 @@ AS $function$
   END
 $function$;
 
+CREATE OR REPLACE FUNCTION becomuna_auth.notification_email_purpose(p_kind text, p_payload jsonb)
+ RETURNS text
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'pg_catalog', 'pg_temp'
+AS $function$
+  SELECT CASE
+    WHEN p_kind='reminder' AND p_payload->>'source'='conference_booking' THEN 'schedule'
+    WHEN p_kind='reminder' AND p_payload->>'source'='calendar_reminder' THEN 'schedule'
+    WHEN p_kind='reminder' AND p_payload->>'source'='assignment_due' THEN 'learning'
+    WHEN p_kind='academic' AND p_payload->>'source'='work_reopened' THEN 'learning'
+    WHEN p_kind='reminder' AND p_payload->>'source'='launch_approval' THEN 'schedule'
+    WHEN p_kind='reminder' AND p_payload->>'source'='site_compliance' THEN 'schedule'
+    WHEN p_kind='workflow' AND p_payload->>'event' IN ('calendar.event.changed','conference.class.clash') THEN 'schedule'
+    WHEN p_kind='message' AND p_payload->>'source' IN ('private_class_message','private_message','safety_alert_reply') THEN 'communications'
+    WHEN p_kind='workflow' AND p_payload->>'event'='message.reported' THEN 'communications'
+    WHEN p_kind='announcement' AND p_payload->>'source' IN ('class_announcement','organization_announcement') THEN 'communications'
+    WHEN p_kind='reminder' AND p_payload->>'source' IN ('class_starting','application_waiting','offer_ending') THEN 'learning'
+    WHEN p_kind='workflow' AND p_payload->>'event' IN ('purchase.fulfilled','purchase.refunded') THEN 'purchases'
+    WHEN p_kind='workflow' AND p_payload->>'event' IN (
+      'attendance.excuse.reviewed','attendance.notice.acknowledged',
+      'attendance.absence.recorded','attendance.letter.sent','enrollment.changed',
+      'class.seat.offered','admission.application.submitted','prospect.inquiry.received','admission.decided','admission.offer.responded',
+      'admission.offer.changed','admission.information.requested','requirement.changed',
+      'assessment.scorer.appointed','assessment.access.granted',
+      'health.update.submitted','health.update.reviewed','health.visit.recorded',
+      'support.referral.submitted','support.referral.answered',
+      'custody.release.requested','custody.release.decided',
+      'study_group.invited','study_group.permission.requested','study_group.permission.granted') THEN 'learning'
+    WHEN p_kind='academic' AND p_payload->>'source' IN (
+      'report_card','learning_credential','grade') THEN 'learning'
+  END
+$function$;
+
 -- 4. What staff see and do ----------------------------------------------------------------
 
 -- Everyone who asks any site of the organization is in this list, so leading

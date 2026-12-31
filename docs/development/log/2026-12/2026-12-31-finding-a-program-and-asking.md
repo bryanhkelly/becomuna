@@ -10,7 +10,7 @@ A stranger finds a program, asks a question, asks to be kept informed or signs u
 - **Stay in touch.** People who asked for it get an email when the program opens and one a week before it closes. Each has a link that stops them, for that organization only.
 - **Where people come from.** Visits, questions, applications and enrollments for each program and source, for any period up to 800 days, and links that name their source.
 
-Migration `0303-prospect-follow-up` adds four tables, one index, two triggers and functions, and replaces five functions without changing how they are called. It changes no existing row and goes before the API release that calls it.
+Migration `0303-prospect-follow-up` adds four tables, one index, two triggers and functions, and replaces six functions without changing how they are called. It changes no existing row and goes before the API release that calls it.
 
 ## Verification
 
