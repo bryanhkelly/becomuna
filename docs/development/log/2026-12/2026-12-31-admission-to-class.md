@@ -18,6 +18,7 @@ Admissions, with writing to an applicant. Migration `0288-admission-to-class`, n
 - `admission_to_class.sql` covers what needs a child: only the guardian with enrollment authority is written to, and both hear about a seat.
 - Passed: formatting and lint on changed files, typecheck, `db:verify`, `db:apply`, `architecture:check`, `features:check`, `brentwood:check`, `brentwood:pages`, 759 web, 78 SDK and 505 API unit tests, the web build, and ten existing integration files that touch the same functions, one at a time. In `reference-workflows` two steps that make a PDF failed on this machine; its browser build is older than the one the pinned Playwright asks for.
 - `migrations:check` and all of the above ran with the migration numbered `0286`, because the runner allows no gap. It then took its reserved number `0288`, so `migrations:check` and `docs:check` fail on the sequence until it is chained after its predecessors.
+- With the new API on a database without this migration, seven of those files were run again. All passed but one, which expects a program that takes applications to be listed before a class opens; that needs the migration.
 - Not run: the whole integration suite, the whole scenario runner and the browser suite.
 
 ## Remaining work
@@ -26,6 +27,7 @@ Admissions, with writing to an applicant. Migration `0288-admission-to-class`, n
 - A class whose registration is open to everyone still lets people in without an application, also in a program that takes applications. The class page explains the choice; the server does not refuse it.
 - On an organization's website the button for a program still says Register. It leads to the page with the application.
 - Brentwood's `DiscoveryDetailPage` shows an application only for credit programs, so programs without credit use `ClassRegistrationPage`.
+- **Deadlines are next.** The database already refuses class registration and waitlist places after a window's closing time, but no route or screen sets that time. A program's registration dates are saved in Program Studio and refuse nothing. Closing applications hides the form but the database still accepts a sent application.
 - Scoring, forecasts and transfers between sites were left out on purpose.
 - The program, sessions and registrar of the January 18, 2027 start are not set up on primary. The website text says registration is not open yet.
 
