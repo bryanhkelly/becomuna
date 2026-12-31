@@ -500,6 +500,7 @@ function ContextControls() {
     session,
     contexts,
     operations,
+    operationsComplete,
     contextPending,
     selectContext,
     selectOrganization,
@@ -567,10 +568,20 @@ function ContextControls() {
         <ProductContextSwitcher
           label="Operation"
           kind="workspace"
-          options={operations.map((item) => ({
-            id: item.id,
-            label: item.name,
-          }))}
+          searchable={operations.length > 10}
+          options={[
+            ...operations.map((item) => ({ id: item.id, label: item.name })),
+            ...(operationsComplete
+              ? []
+              : [
+                  {
+                    id: 'not-listed',
+                    label: 'Some operations are not listed here.',
+                    detail: 'Refresh the page to try again.',
+                    disabled: true,
+                  },
+                ]),
+          ]}
           value={operationId}
           disabled={contextPending || operations.length < 2}
           state={contextPending ? { kind: 'pending' } : { kind: 'idle' }}
