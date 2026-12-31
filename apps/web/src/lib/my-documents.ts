@@ -30,9 +30,12 @@ const sourceLabels: Record<MyDocument['source'], string> = {
   credential: 'Certificate or badge',
   material: 'Purchased file',
   'assignment-file': 'Assignment',
+  'assignment-attachment': 'Assignment file',
   'class-material': 'Class material',
+  'class-curriculum': 'Class material',
   'student-work': 'Student work',
   'site-document': 'Site document',
+  'uploaded-document': 'Uploaded document',
 };
 
 /** Where it comes from, such as "Assignment, Biology, for Ada Fixture". */
@@ -145,12 +148,32 @@ export function documentRecordPath(
         ? recordPath({ kind: 'class-activity', classId, activityId: recordId })
         : null;
     case 'student-work':
+    case 'assignment-attachment':
       return classId
         ? recordPath({
             kind: 'assignment',
             classId,
             assignmentId: recordId,
             as: 'teaching',
+          })
+        : null;
+    case 'class-curriculum':
+      return classId
+        ? recordPath({
+            kind: 'class',
+            classId,
+            view: { as: 'teaching', tab: 'curriculum' },
+          })
+        : null;
+    // The launch it is a source of; otherwise the document is the record.
+    case 'uploaded-document':
+      return organizationId && item.operationId && item.siteId
+        ? recordPath({
+            kind: 'launch',
+            organizationId,
+            operationId: item.operationId,
+            siteId: item.siteId,
+            launchId: recordId,
           })
         : null;
     case 'site-document':
@@ -170,10 +193,30 @@ export const documentIsSaved = ({ source }: MyDocument) =>
   source === 'released-record' ||
   source === 'credential';
 
+interface DocumentAccess {
+  client: ReturnType<typeof createBecomunaClient>;
+  headers: HeadersInit;
+}
+
 const needed = (id: string | null) => {
   if (!id) throw new Error('This document could not be opened.');
   return id;
 };
+
+/** One version of a document staff uploaded. Call it from the click. */
+export const openUploadedDocument = (
+  versionId: string,
+  { client, headers }: DocumentAccess,
+) =>
+  openInNewTab(
+    async () =>
+      unwrap(
+        await client.POST(
+          '/api/v1/files/document-versions/{versionId}/download',
+          { headers, params: { path: { versionId } } },
+        ),
+      ).url,
+  );
 
 /**
  * Opens a file through the download its own record already has, which checks
@@ -181,13 +224,7 @@ const needed = (id: string | null) => {
  */
 export async function openDocument(
   item: MyDocument,
-  {
-    client,
-    headers,
-  }: {
-    client: ReturnType<typeof createBecomunaClient>;
-    headers: HeadersInit;
-  },
+  { client, headers }: DocumentAccess,
   stillCurrent: () => boolean,
 ): Promise<void> {
   const { documentId } = item;
@@ -327,6 +364,44 @@ export async function openDocument(
           ),
         ),
       );
+    case 'assignment-attachment':
+      return open(async () =>
+        unwrap(
+          await client.POST(
+            '/api/v1/classes/{classId}/staff-assignments/{assignmentId}/files/{assetId}/download',
+            {
+              headers,
+              params: {
+                path: {
+                  classId: needed(item.classId),
+                  assignmentId: item.recordId,
+                  assetId: documentId,
+                },
+              },
+            },
+          ),
+        ),
+      );
+    case 'class-curriculum':
+      return open(async () =>
+        unwrap(
+          await client.POST(
+            '/api/v1/classes/{classId}/staff-curriculum/activities/{activityId}/files/{assetId}/download',
+            {
+              headers,
+              params: {
+                path: {
+                  classId: needed(item.classId),
+                  activityId: item.recordId,
+                  assetId: documentId,
+                },
+              },
+            },
+          ),
+        ),
+      );
+    case 'uploaded-document':
+      return openUploadedDocument(documentId, { client, headers });
     case 'site-document':
       return open(async () =>
         unwrap(

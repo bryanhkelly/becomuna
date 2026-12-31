@@ -47,6 +47,7 @@ import { useRecordRecentDestination } from '../lib/recent-destinations.js';
 import { confirmLeave } from '../lib/unsaved-changes.js';
 import { fileLabel } from '../lib/file-label.js';
 import { gradeNumber } from '../lib/grading.js';
+import { DocumentList } from '../components/document-list.js';
 import { useClassPlannedWork } from '../lib/planned-work.js';
 import { inStartOrder, withTimeThere } from '../lib/calendar-span.js';
 import { formatDateTime as dateTime } from '../lib/format.js';
@@ -281,6 +282,8 @@ export function StaffClassWorkspacePage() {
     'schedule',
     'roster',
     'announcements',
+    'lesson-guides',
+    'documents',
     ...(canTeach
       ? ['messages', 'period-grades', 'study-groups', 'assignments']
       : []),
@@ -478,6 +481,14 @@ export function StaffClassWorkspacePage() {
                 key={`${scopeKey}:${classId}`}
                 classId={classId}
               />
+            ) : null,
+        },
+        {
+          id: 'documents',
+          label: 'Documents',
+          content:
+            selectedTab === 'documents' ? (
+              <DocumentList key={`${scopeKey}:${classId}`} classId={classId} />
             ) : null,
         },
         {

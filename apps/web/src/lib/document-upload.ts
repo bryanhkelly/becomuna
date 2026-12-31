@@ -22,6 +22,15 @@ export async function fileSha256(file: Blob): Promise<string> {
   ).join('');
 }
 
+/** The file's own name as the API accepts it, or nothing when it has none. */
+function sentName(file: File): { fileName?: string } {
+  const name = [...file.name.replace(/\p{Cc}/gu, ' ')]
+    .slice(0, 255)
+    .join('')
+    .trim();
+  return name ? { fileName: name } : {};
+}
+
 interface Reserved {
   state: string;
   upload?: UploadTarget | null;
@@ -154,6 +163,7 @@ export function uploadDocument(
                   size: file.size,
                   sha256,
                   idempotencyKey,
+                  ...sentName(file),
                   ...purpose,
                 },
               ],

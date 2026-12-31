@@ -55656,6 +55656,46 @@
       "verbs": "Set the dates",
       "history": "The current dates; every change is in the audit record",
       "security": "No direct table access; staff who write enrollment set them, whoever may open the program reads them"
+    },
+    "file_upload_names": {
+      "domain": "07 Shared infrastructure",
+      "meaning": "The name a file was sent with",
+      "introduced_by_forward": "0301-record-documents.sql",
+      "columns": [
+        {
+          "name": "upload_id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true,
+          "references": "file_upload_intents.id"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "file_name",
+          "type": "text",
+          "nullable": false
+        }
+      ],
+      "unique": [],
+      "structured_constraints": [
+        {
+          "name": "file_upload_names_file_name_check",
+          "kind": "check",
+          "expression": "btrim(file_name) <> '' AND char_length(file_name) <= 255 AND file_name !~ '[[:cntrl:]]'"
+        }
+      ],
+      "constraints": [
+        "One per upload. Uploads made before migration 0301 have none"
+      ],
+      "index_candidates": [],
+      "verbs": "Name the file as its upload starts",
+      "history": "The first name stays",
+      "security": "No direct table access; only the person sending the file names it, and only people who may open the file read it"
     }
   },
   "generated_from": "V0.4.6 f659b4231b853af470b7dc1350f56edc7792cf75",
@@ -56138,6 +56178,7 @@
     "message_templates": "module",
     "learner_class_positions": "module",
     "class_session_patterns": "module",
-    "application_windows": "module"
+    "application_windows": "module",
+    "file_upload_names": "module"
   }
 }

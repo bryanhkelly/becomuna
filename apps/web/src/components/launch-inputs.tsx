@@ -10,6 +10,7 @@ import {
   type OperationField,
 } from './operation-form.js';
 import { documentField } from './document-choice.js';
+import { useOpenUploadedDocument } from './uploaded-document.js';
 
 const launch =
   '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launches/{launchId}' as const;
@@ -22,7 +23,7 @@ type Workstream = NonNullable<InputBody['workstream']>;
 const kindLabels: Record<Kind, string> = {
   text: 'Notes or pasted text',
   url: 'Website reference',
-  document: 'Existing document version',
+  document: 'Document',
 };
 const rights: OperationField = {
   name: 'rights',
@@ -99,6 +100,7 @@ export function LaunchInputs({
   const [kind, setKind] = useState<Kind>('text');
   const [cursor, setCursor] = useState<string>();
   const [redact, setRedact] = useState<string>();
+  const document = useOpenUploadedDocument();
   const inputs = useSdkQuery(
     JSON.stringify([scopeKey, 'launch-inputs', target, cursor]),
     async (signal) =>
@@ -189,6 +191,9 @@ export function LaunchInputs({
           {inputs.data?.items.length === 0 ? (
             <p>No sources saved on this page.</p>
           ) : null}
+          {document.problem ? (
+            <Notice tone="danger">{document.problem}</Notice>
+          ) : null}
           <ul className="workspace-list">
             {inputs.data?.items.map((input) => (
               <li key={input.id}>
@@ -214,7 +219,19 @@ export function LaunchInputs({
                     {input.content ? <p>{input.content}</p> : null}
                     {input.sourceUri ? <p>{input.sourceUri}</p> : null}
                     {input.documentVersionId ? (
-                      <p>Document version: {input.documentVersionId}</p>
+                      <div>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          aria-label={`Open ${input.label}`}
+                          onClick={() =>
+                            void document.open(input.documentVersionId ?? '')
+                          }
+                        >
+                          Open document
+                        </Button>
+                      </div>
                     ) : null}
                     {redact === input.id ? (
                       <OperationForm

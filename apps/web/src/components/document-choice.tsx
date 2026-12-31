@@ -40,6 +40,17 @@ const noDetails = {
   notes: '',
 };
 
+/** Who is offered an upload. The server decides again. */
+export function mayUploadDocuments(
+  session: ReturnType<typeof useScopedSdk>['session'],
+) {
+  const capabilities = session?.workspace.capabilities ?? [];
+  return (
+    capabilities.includes('write_catalog') ||
+    capabilities.includes('manage_organization')
+  );
+}
+
 /**
  * Upload a document without leaving the form that asks for one, then choose
  * it. The server decides who may add a document to a program; anyone else is
@@ -48,11 +59,7 @@ const noDetails = {
 export function DocumentUploadAction(props: AddChoiceProps) {
   const { session } = useScopedSdk();
   const [open, setOpen] = useState(false);
-  const capabilities = session?.workspace.capabilities ?? [];
-  if (
-    !capabilities.includes('write_catalog') &&
-    !capabilities.includes('manage_organization')
-  )
+  if (!mayUploadDocuments(session))
     return (
       <p>
         Not in the list? A registrar, an administrator or the site’s leader can
@@ -94,15 +101,21 @@ export function DocumentUploadAction(props: AddChoiceProps) {
   );
 }
 
-function DocumentUploadForm({
+/** A new document, or a newer version of `value` when the reader uploaded it. */
+export function DocumentUploadForm({
   organizationId,
   relatedId,
   value,
   onAdded,
-}: AddChoiceProps) {
+  startAsVersion = false,
+  submitLabel = 'Upload and use it',
+}: Omit<AddChoiceProps, 'disabled'> & {
+  startAsVersion?: boolean;
+  submitLabel?: string;
+}) {
   const { client, headers, scopeKey, session } = useScopedSdk();
   const [chosenProgram, setProgram] = useState('');
-  const [asVersion, setAsVersion] = useState(false);
+  const [asVersion, setAsVersion] = useState(startAsVersion);
   const [title, setTitle] = useState('');
   const [file, setFile] = useState<File>();
   const [selection, setSelection] = useState(0);
@@ -142,8 +155,11 @@ function DocumentUploadForm({
   const document = asVersion ? existing.data : null;
   const name = document?.title ?? title.trim();
 
+  // Never a new document where a version was asked for.
+  const waiting = startAsVersion && !existing.data;
+
   async function upload() {
-    if (!file || !operationId || !name) return;
+    if (!file || !operationId || !name || waiting) return;
     await mutation.execute(
       async (idempotencyKey) => {
         const uploaded = await uploadDocument(client, scoped, {
@@ -224,7 +240,7 @@ function DocumentUploadForm({
           again, or choose a different workspace.
         </Notice>
       ) : null}
-      {existing.data ? (
+      {existing.data && !startAsVersion ? (
         <Field label="What is this file?">
           <Select
             value={asVersion ? 'version' : 'new'}
@@ -274,10 +290,11 @@ function DocumentUploadForm({
             !file ||
             !operationId ||
             !name ||
-            name.length > 200
+            name.length > 200 ||
+            waiting
           }
         >
-          Upload and use it
+          {submitLabel}
         </Button>
       </div>
     </Stack>

@@ -251,6 +251,120 @@ SELECT pg_temp.same((SELECT count(*)::text FROM becomuna_auth.my_documents(pg_te
 SELECT set_config('becomuna.actor_person_id',pg_temp.k(14)::text,true);
 SELECT pg_temp.same((SELECT count(*)::text FROM becomuna_auth.my_documents(pg_temp.k(614),'fixture-docs-14',NULL,NULL,NULL,10,NULL,NULL)),'0','another program workspace, records');
 
+-- 0301: the same list, asked from a record, with the files of staff.
+CREATE FUNCTION pg_temp.has(n integer, org integer, part text, person integer DEFAULT NULL, class integer DEFAULT NULL, q text DEFAULT NULL) RETURNS text LANGUAGE sql AS $$
+  SELECT coalesce(string_agg(d.source||':'||coalesce(d.file_name,d.title), ', ' ORDER BY d.source, coalesce(d.file_name,d.title), d.item_key), '') FROM (SELECT pg_temp.act(n,org) AS digest) a,
+    LATERAL becomuna_auth.find_documents(pg_temp.k(600+n), a.digest, NULL, part, q, 100, NULL, NULL, pg_temp.k(person), pg_temp.k(class)) d $$;
+SAVEPOINT records;
+INSERT INTO file_upload_names(upload_id,file_name) VALUES (pg_temp.k(1201),'lava.pdf'), (pg_temp.k(1204),'ada report.pdf');
+-- What the administrator, the site leader and a launch kept. One upload has
+-- not been checked, one is about safeguarding, one is somebody's own evidence.
+SELECT pg_temp.file(n,11) FROM generate_series(1901,1906) n;
+UPDATE file_upload_intents SET activated_asset_id=NULL,scan_provider=NULL,scan_reference=NULL,activated_at=NULL WHERE id=pg_temp.k(1904);
+INSERT INTO documents(id,owner_id,title,classification) VALUES (pg_temp.k(1911),pg_temp.k(1),'Lease','restricted'), (pg_temp.k(1912),pg_temp.k(1),'Charter','restricted'),
+  (pg_temp.k(1914),pg_temp.k(1),'Unchecked paper','restricted'), (pg_temp.k(1915),pg_temp.k(1),'Record basis','restricted'), (pg_temp.k(1916),pg_temp.k(1),'Consent','restricted');
+INSERT INTO document_versions(id,document_id,revision,asset_id,digest) VALUES (pg_temp.k(1921),pg_temp.k(1911),1,pg_temp.k(1901),repeat('a',64)), (pg_temp.k(1922),pg_temp.k(1911),2,pg_temp.k(1902),repeat('a',64)),
+  (pg_temp.k(1923),pg_temp.k(1912),1,pg_temp.k(1903),repeat('a',64)), (pg_temp.k(1924),pg_temp.k(1914),1,pg_temp.k(1904),repeat('a',64)),
+  (pg_temp.k(1925),pg_temp.k(1915),1,pg_temp.k(1905),repeat('a',64)), (pg_temp.k(1926),pg_temp.k(1916),1,pg_temp.k(1906),repeat('a',64));
+SET LOCAL session_replication_role = replica;
+INSERT INTO safeguarding_evidence(id,case_id,document_version_id,recorded_by,recorded_at) VALUES (gen_random_uuid(),gen_random_uuid(),pg_temp.k(1925),pg_temp.k(11),now());
+INSERT INTO individual_access_grants(id,subject_id,grantee_id,scope_id,role_assignment_id,permission_id,granted_by,purpose,basis,evidence_id,valid_from,valid_to)
+  VALUES (gen_random_uuid(),pg_temp.k(22),pg_temp.k(12),pg_temp.k(104),gen_random_uuid(),gen_random_uuid(),pg_temp.k(10),'learning','statutory',pg_temp.k(1926),now(),now()+interval '1 day');
+INSERT INTO launch_workflows(id,operation_id,site_id,owner_id,state) VALUES (pg_temp.k(1931),pg_temp.k(4),pg_temp.k(3),pg_temp.k(1),'draft');
+INSERT INTO launch_inputs(id,launch_id,kind,label,document_version_id,digest,rights_basis,created_by) VALUES
+  (pg_temp.k(1932),pg_temp.k(1931),'document','The lease',pg_temp.k(1921),repeat('a',64),'owned',pg_temp.k(11)), (pg_temp.k(1933),pg_temp.k(1931),'document','Basis',pg_temp.k(1925),repeat('a',64),'owned',pg_temp.k(11));
+SET LOCAL session_replication_role = origin;
+
+SELECT pg_temp.same(pg_temp.has(11,1,NULL),'site-document:permit-1501.pdf, uploaded-document:Charter, uploaded-document:Lease','a site leader, with what they uploaded');
+SELECT pg_temp.same(pg_temp.has(10,1,'organization'),'site-document:permit-1501.pdf, site-document:permit-1502.pdf, uploaded-document:Lease','the administrator, by the launch only');
+SELECT pg_temp.same(pg_temp.has(12,1,NULL),'assignment-attachment:Secret draft, assignment-attachment:lava.pdf, class-curriculum:Cell diagram, student-work:Volcano report, student-work:ada report.pdf','the teacher');
+SELECT pg_temp.same(pg_temp.has(12,1,NULL,NULL,NULL,'lava'),'assignment-attachment:lava.pdf','found by the name it was sent with');
+-- The uploader has the newest of two versions; the launch names the first.
+SELECT pg_temp.same((SELECT string_agg(coalesce(d.versions::text,'-')||(d.document_id=pg_temp.k(1922))||(d.record_id=pg_temp.k(1931)),',') FROM pg_temp.act(11,1) a, becomuna_auth.find_documents(pg_temp.k(611),a,NULL,'organization','lease',10,NULL,NULL) d),'2truefalse','the newest version');
+SELECT pg_temp.same((SELECT string_agg(coalesce(d.versions::text,'-')||(d.document_id=pg_temp.k(1921))||(d.record_id=pg_temp.k(1931)),',') FROM pg_temp.act(10,1) a, becomuna_auth.find_documents(pg_temp.k(610),a,NULL,'organization','lease',10,NULL,NULL) d),'-truetrue','the version the launch names');
+SELECT pg_temp.same((SELECT string_agg(v.revision::text,',') FROM pg_temp.act(11,1) a, becomuna_auth.read_document_versions(pg_temp.k(611),a,pg_temp.k(1921)) v),'2,1','the uploader reads every version');
+SELECT pg_temp.same((SELECT string_agg(v.revision::text,',') FROM pg_temp.act(10,1) a, becomuna_auth.read_document_versions(pg_temp.k(610),a,pg_temp.k(1921)) v),'1','the launch gives one');
+DO $$ DECLARE t record; BEGIN
+  FOR t IN SELECT * FROM (VALUES (10,1922),(10,1923),(10,1925),(11,1924),(11,1925),(11,1926),(12,1921),(14,1921),(20,1921),(40,1921)) v(n,version) LOOP
+    IF EXISTS (SELECT 1 FROM pg_temp.act(t.n,1) a, becomuna_auth.read_document_versions(pg_temp.k(600+t.n),a,pg_temp.k(t.version))) THEN
+      RAISE EXCEPTION '% opens version %', t.n, t.version; END IF;
+  END LOOP;
+END $$;
+
+-- One record's documents are the ones already in the reader's list.
+SELECT pg_temp.same(pg_temp.has(14,1,NULL,22),'application-document:birth.pdf, official-record:Transcript','the registrar, on the child''s record');
+SELECT pg_temp.same(pg_temp.has(12,1,NULL,20),'student-work:ada report.pdf','the teacher, on Ada''s record');
+SELECT pg_temp.same(pg_temp.has(10,1,NULL,22),'','an administrator with no part in enrollment');
+SELECT pg_temp.same(pg_temp.has(40,1,NULL,22),'','another school''s staff');
+SELECT pg_temp.same(pg_temp.has(40,2,NULL,22),'','another school''s staff in their own');
+SELECT pg_temp.same(pg_temp.has(12,1,NULL,NULL,57),'','a class the teacher does not teach');
+SELECT pg_temp.same(pg_temp.has(20,NULL,NULL,NULL,56),'assignment-file:lava.pdf, class-material:Cell diagram, submission:ada report.pdf','a learner, on the class');
+SELECT pg_temp.same(pg_temp.has(21,NULL,NULL,NULL,56),'class-material:Cell diagram','a learner without the assignment');
+DO $$ DECLARE n integer; BEGIN FOREACH n IN ARRAY ARRAY[10,11,12,13,14,20,21,22,30,31,40] LOOP
+  PERFORM pg_temp.same(pg_temp.has(n,1,NULL,22,NULL,'court'),'','custody papers on the record ('||n||')');
+  PERFORM pg_temp.same(pg_temp.has(n,1,NULL,NULL,NULL,'basis'),'','safeguarding evidence ('||n||')');
+  PERFORM pg_temp.same(pg_temp.has(n,1,NULL,NULL,NULL,'consent'),'','evidence about a learner ('||n||')');
+  PERFORM pg_temp.same(pg_temp.has(n,1,NULL,NULL,NULL,'unchecked'),'','an unchecked file ('||n||')');
+END LOOP; END $$;
+
+-- The new files open for whoever finds them, and for nobody else.
+DO $$
+DECLARE n integer; a text; d record; ok boolean; checked integer := 0;
+BEGIN
+  FOREACH n IN ARRAY ARRAY[10,11,12] LOOP
+    a := pg_temp.act(n,1);
+    FOR d IN SELECT * FROM becomuna_auth.find_documents(pg_temp.k(600+n),a,NULL,NULL,NULL,100,NULL,NULL) LOOP
+      ok := CASE d.source
+        WHEN 'assignment-attachment' THEN EXISTS (SELECT 1 FROM becomuna_auth.read_staff_assignment_file(pg_temp.k(600+n),a,d.class_id,d.record_id,d.document_id))
+        WHEN 'class-curriculum' THEN EXISTS (SELECT 1 FROM becomuna_auth.read_staff_curriculum_file(pg_temp.k(600+n),a,d.class_id,d.record_id,d.document_id))
+        WHEN 'uploaded-document' THEN EXISTS (SELECT 1 FROM becomuna_auth.read_document_versions(pg_temp.k(600+n),a,d.document_id) v WHERE v.version_id=d.document_id)
+        ELSE NULL END;
+      IF ok IS FALSE THEN RAISE EXCEPTION '% lists % and cannot open it', n, d.item_key; END IF;
+      IF ok THEN checked := checked + 1; END IF;
+    END LOOP;
+  END LOOP;
+  IF checked <> 6 THEN RAISE EXCEPTION 'checked % new files', checked; END IF;
+  -- Not released, so not offered to staff here either.
+  a := pg_temp.act(12,1);
+  IF EXISTS (SELECT 1 FROM becomuna_auth.read_staff_curriculum_file(pg_temp.k(612),a,pg_temp.k(56),pg_temp.k(1315),pg_temp.k(1302))) THEN RAISE EXCEPTION 'an unreleased file opens'; END IF;
+  FOREACH n IN ARRAY ARRAY[10,14,20,40] LOOP
+    a := pg_temp.act(n,1);
+    BEGIN PERFORM * FROM becomuna_auth.read_staff_assignment_file(pg_temp.k(600+n),a,pg_temp.k(56),pg_temp.k(1002),pg_temp.k(1202)); RAISE EXCEPTION 'allowed: draft file (%)', n;
+    EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+    BEGIN PERFORM * FROM becomuna_auth.read_staff_curriculum_file(pg_temp.k(600+n),a,pg_temp.k(56),pg_temp.k(1314),pg_temp.k(1301)); RAISE EXCEPTION 'allowed: class curriculum (%)', n;
+    EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  END LOOP;
+END $$;
+
+-- Names: the sender gives one, once; only people who may see the file read it.
+DO $$ DECLARE a text := pg_temp.act(20); BEGIN
+  PERFORM becomuna_auth.name_file_upload(pg_temp.k(620),a,pg_temp.k(1203),' first draft.pdf ');
+  PERFORM becomuna_auth.name_file_upload(pg_temp.k(620),a,pg_temp.k(1203),'other.pdf');
+  PERFORM pg_temp.same((SELECT file_name FROM file_upload_names WHERE upload_id=pg_temp.k(1203)),'first draft.pdf','the first name stays');
+  BEGIN PERFORM becomuna_auth.name_file_upload(pg_temp.k(620),a,pg_temp.k(1205),'mine.pdf'); RAISE EXCEPTION 'allowed: naming another person''s file';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM pg_temp.same((SELECT string_agg(f.file_name,', ' ORDER BY f.file_name) FROM becomuna_auth.assignment_file_names(pg_temp.k(620),a,pg_temp.k(56),ARRAY[pg_temp.k(1001),pg_temp.k(1002)]) f),'ada report.pdf, lava.pdf','a learner''s names');
+  a := pg_temp.act(21);
+  PERFORM pg_temp.same((SELECT count(*)::text FROM becomuna_auth.assignment_file_names(pg_temp.k(621),a,pg_temp.k(56),ARRAY[pg_temp.k(1001),pg_temp.k(1002)])),'0','names for a learner without the assignment');
+END $$;
+
+-- What ends takes them with it.
+SAVEPOINT over;
+UPDATE class_staff_assignments SET valid_to=now() WHERE class_id=pg_temp.k(56);
+SELECT pg_temp.same(pg_temp.has(12,1,NULL),'','a teacher who left the class');
+ROLLBACK TO over;
+UPDATE role_assignments SET revoked_at=now() WHERE person_id IN (pg_temp.k(10),pg_temp.k(11));
+SELECT pg_temp.same(pg_temp.has(11,1,'organization')||pg_temp.has(10,1,'organization'),'','former leaders');
+ROLLBACK TO over;
+SET LOCAL session_replication_role = replica;
+UPDATE launch_inputs SET redacted_at=now(),redacted_by=pg_temp.k(11),redaction_reason='Synthetic';
+SET LOCAL session_replication_role = origin;
+SELECT pg_temp.same(pg_temp.has(10,1,'organization',NULL,NULL,'lease'),'','after the source was removed from the launch');
+ROLLBACK TO over;
+-- The list released before this one is unchanged.
+SELECT pg_temp.same(pg_temp.finds(12,1,NULL),'student-work:Volcano report, student-work:Volcano report','the earlier list');
+ROLLBACK TO records;
+
 DO $$ DECLARE f regprocedure; BEGIN
   PERFORM pg_temp.act(10);
   BEGIN PERFORM * FROM becomuna_auth.my_documents(pg_temp.k(611),'fixture-docs-11',NULL,NULL,NULL,10,NULL,NULL); RAISE EXCEPTION 'allowed: another session';
@@ -258,7 +372,8 @@ DO $$ DECLARE f regprocedure; BEGIN
   BEGIN PERFORM * FROM becomuna_auth.my_documents(pg_temp.k(610),'fixture-docs-10',NULL,'health',NULL,10,NULL,NULL); RAISE EXCEPTION 'allowed: an unknown group';
   EXCEPTION WHEN check_violation THEN NULL; END;
   FOREACH f IN ARRAY ARRAY['becomuna_auth.my_document_rows(uuid,text,uuid,text)','becomuna_auth.may_open_own_upload(uuid,text,uuid,uuid)',
-    'becomuna_auth.may_open_class_work(uuid,text,uuid)','becomuna_auth.issued_record_versions(uuid)']::regprocedure[] LOOP
+    'becomuna_auth.may_open_class_work(uuid,text,uuid)','becomuna_auth.issued_record_versions(uuid)','becomuna_auth.work_document_rows(uuid,text,uuid,text)',
+    'becomuna_auth.openable_document_versions(uuid,text,uuid,uuid)','becomuna_auth.released_class_files(uuid)','becomuna_auth.document_is_about_a_person(uuid)','becomuna_auth.may_keep_documents(uuid,text,uuid)']::regprocedure[] LOOP
     IF has_function_privilege('becomuna_app',f,'EXECUTE') THEN RAISE EXCEPTION '% is granted', f; END IF;
   END LOOP;
   IF NOT has_function_privilege('becomuna_app','becomuna_auth.my_documents(uuid,text,uuid,text,text,integer,timestamptz,text)','EXECUTE') THEN RAISE EXCEPTION 'the list is not granted'; END IF;

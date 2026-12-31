@@ -26,6 +26,7 @@ import {
   type PrivateDocumentRow,
 } from './private-document.js';
 import type { FileScanner } from './quarantine.js';
+import { savedFileName } from '../../foundation/file-names.js';
 import type { FileStorage } from './storage.js';
 import type { SchemaTypes } from '../../foundation/schema-types.js';
 
@@ -236,7 +237,11 @@ function createApplicationDocumentService(
       return {
         name: row.file_name,
         contentType: row.content_type,
-        url: provider.createDownload(storedObject(row), 60),
+        url: provider.createDownload(
+          storedObject(row),
+          60,
+          savedFileName(row.content_type, row.file_name),
+        ),
         expiresInSeconds: 60,
       };
     },

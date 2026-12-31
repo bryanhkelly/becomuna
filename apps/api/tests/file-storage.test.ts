@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
+import { savedFileName } from '../src/foundation/file-names.js';
 import {
   createR2Storage,
   type StoredObject,
@@ -151,4 +152,22 @@ void test('cleanup never treats forbidden or surviving objects as absent', async
     clock,
   );
   await assert.rejects(surviving.deleteAbandonedObject(object), /absence/);
+});
+
+void test('a saved copy keeps its name, and the signature covers it', () => {
+  const storage = createR2Storage(credentials, fetch, clock);
+  const named = new URL(storage.createDownload(object, 60, 'año "1";x.pdf'));
+  assert.equal(
+    named.searchParams.get('response-content-disposition'),
+    "inline; filename*=UTF-8''a%C3%B1o%20%221%22%3Bx.pdf",
+  );
+  const plain = new URL(storage.createDownload(object, 60));
+  assert.equal(plain.searchParams.get('response-content-disposition'), null);
+  assert.notEqual(
+    named.searchParams.get('X-Amz-Signature'),
+    plain.searchParams.get('X-Amz-Signature'),
+  );
+  assert.equal(savedFileName('application/pdf', 'a/b\n.pdf'), 'a b .pdf');
+  assert.equal(savedFileName('application/pdf', null), 'document.pdf');
+  assert.equal(savedFileName('application/x-odd', '  '), 'document');
 });

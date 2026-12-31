@@ -22,7 +22,7 @@ import {
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { RecordMessageLink } from './messages/message-record.js';
 import { AssignmentFilesEditor } from './assignment-files-editor.js';
-import { fileLabel } from '../lib/file-label.js';
+import { fileName } from '../lib/file-label.js';
 import { ReopenWork } from './reopen-work.js';
 import { FeedbackInput } from './saved-comments.js';
 import { SubmissionComments } from './submission-comments.js';
@@ -321,7 +321,11 @@ export function SubmissionReviewItem({
   assignmentTitle: string;
   responseText: string | null;
   submittedAt: string | null;
-  attachments: { assetId: string; contentType: string }[];
+  attachments: {
+    assetId: string;
+    contentType: string;
+    fileName: string | null;
+  }[];
   savedFeedback: string | null;
   releasableGradeRevisionId: string | null;
   submissionId: string;
@@ -473,7 +477,7 @@ export function SubmissionReviewItem({
           variant="outline"
           onClick={() => void download(file.assetId)}
         >
-          Open attachment ({fileLabel(file.contentType)})
+          Open {fileName(file, 'attachment')}
         </Button>
       ))}
       {responseText || attachments.length ? (

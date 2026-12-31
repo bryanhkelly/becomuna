@@ -35,7 +35,7 @@ import {
 } from '../lib/learning-position.js';
 import { formatDateTime as dateTime } from '../lib/format.js';
 import { messageOf } from '../lib/error-message.js';
-import { fileLabel } from '../lib/file-label.js';
+import { fileName } from '../lib/file-label.js';
 import { openInNewTab } from '../lib/open-in-new-tab.js';
 
 function AssignmentFiles({
@@ -61,29 +61,26 @@ function AssignmentFiles({
       ),
   );
   const [downloadError, setDownloadError] = useState<string>();
-  const [downloadLink, setDownloadLink] = useState<{
-    assetId: string;
-    url: string;
-  }>();
   const [downloading, setDownloading] = useState(false);
   async function download(assetId: string) {
     setDownloading(true);
     setDownloadError(undefined);
-    setDownloadLink(undefined);
     try {
-      const result = unwrap(
-        await client.POST(
-          '/api/v1/classes/{classId}/assignments/{assignmentId}/files/{assetId}/download',
-          {
-            headers,
-            params: { path: { classId, assignmentId, assetId } },
-          },
-        ),
+      await openInNewTab(
+        async () =>
+          unwrap(
+            await client.POST(
+              '/api/v1/classes/{classId}/assignments/{assignmentId}/files/{assetId}/download',
+              {
+                headers,
+                params: { path: { classId, assignmentId, assetId } },
+              },
+            ),
+          ).url,
       );
-      setDownloadLink({ assetId, url: result.url });
     } catch (cause) {
       setDownloadError(
-        messageOf(cause, 'The resource could not be opened. Try again.'),
+        messageOf(cause, 'The file could not be opened. Try again.'),
       );
     } finally {
       setDownloading(false);
@@ -91,12 +88,12 @@ function AssignmentFiles({
   }
   return (
     <QueryState
-      loading={files.loading ? 'Loading assignment resources.' : undefined}
+      loading={files.loading ? 'Loading assignment files.' : undefined}
       error={files.error instanceof Error ? files.error.message : undefined}
       onRetry={() => void files.refetch()}
     >
       <div className="inline-actions">
-        {files.data?.items.map((file) => (
+        {files.data?.items.map((file, index) => (
           <Button
             key={file.assetId}
             type="button"
@@ -104,20 +101,12 @@ function AssignmentFiles({
             onClick={() => void download(file.assetId)}
             disabled={downloading}
           >
-            Prepare resource ({file.contentType})
+            Open {fileName(file, `file ${index + 1}`)}
           </Button>
         ))}
         {!files.data?.items.length ? <span>No files.</span> : null}
       </div>
       {downloadError ? <Notice tone="danger">{downloadError}</Notice> : null}
-      {downloadLink &&
-      files.data?.items.some(
-        (file) => file.assetId === downloadLink.assetId,
-      ) ? (
-        <a href={downloadLink.url} target="_blank" rel="noopener noreferrer">
-          Open prepared resource
-        </a>
-      ) : null}
     </QueryState>
   );
 }
@@ -315,8 +304,7 @@ function AssignmentSubmission({
                     void openSubmitted(submitted.operationId, submitted.assetId)
                   }
                 >
-                  Open the file you sent (
-                  {fileLabel(submitted.contentType, submitted.size)})
+                  Open {fileName(submitted, 'the file you sent')}
                 </Button>
               ))}
             </div>

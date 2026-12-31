@@ -149,6 +149,10 @@ PRIVATE_EVIDENCE = {"learner_class_positions", "class_session_patterns", "learni
     "enrollment_deferrals",
     # Forward 0300 when a program takes applications: restricted commands only.
     "application_windows",
+    # Forward 0296 where a learner resumes: the learner's own commands only.
+    "learner_class_positions",
+    # Forward 0301 the name a file was sent with: restricted commands only.
+    "file_upload_names",
     # Forward 0238 family purchase retries: restricted commands only.
     "material_purchase_retry_keys",
 }

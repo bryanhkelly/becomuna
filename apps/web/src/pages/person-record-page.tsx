@@ -7,6 +7,7 @@ import {
   useParams,
   useSearchParams,
 } from 'react-router-dom';
+import { DocumentList } from '../components/document-list.js';
 import { PersonAccessTab } from '../components/person-record/person-access-tab.js';
 import { PersonActivityTab } from '../components/person-record/person-activity-tab.js';
 import { PersonLearningTab } from '../components/person-record/person-learning-tab.js';
@@ -49,6 +50,7 @@ const tabLabels: Record<PersonRecordTab, string> = {
   teaching: 'Teaching',
   learning: 'Learning',
   support: 'Support',
+  documents: 'Documents',
   schedule: 'Schedule',
   relationships: 'Relationships',
   activity: 'Activity',
@@ -202,6 +204,10 @@ export function PersonRecordPage() {
             />
           ) : id === 'support' ? (
             <PersonSupportTab record={data} organizationId={organizationId} />
+          ) : id === 'documents' ? (
+            selectedTab === 'documents' ? (
+              <DocumentList personId={personId} />
+            ) : null
           ) : id === 'schedule' ? (
             <PersonScheduleTab record={data} details={details} />
           ) : id === 'relationships' ? (

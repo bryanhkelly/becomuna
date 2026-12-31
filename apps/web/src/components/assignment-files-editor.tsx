@@ -45,8 +45,6 @@ export function AssignmentFilesEditor({
   const [progress, setProgress] = useState<DocumentUploadProgress>({
     kind: 'idle',
   });
-  // Uploads keep no file name, so a name is known only where it was chosen.
-  const [names, setNames] = useState<Readonly<Record<string, string>>>({});
   const [openError, setOpenError] = useState('');
   const mutation = useSdkMutation<string>();
   const [owner] = useState(() => Symbol('assignment-files'));
@@ -102,7 +100,6 @@ export function AssignmentFilesEditor({
           throw cause;
         });
         await save([...current, uploadId]);
-        setNames((known) => ({ ...known, [uploadId]: file.name }));
         return `${file.name} is attached.`;
       },
       {
@@ -126,18 +123,22 @@ export function AssignmentFilesEditor({
     );
   }
 
-  async function open(uploadId: string) {
+  async function open(assetId: string) {
     setOpenError('');
     try {
       await openInNewTab(
         async () =>
           unwrap(
             await client.POST(
-              '/api/v1/operations/{operationId}/files/uploads/{uploadId}/download',
+              '/api/v1/classes/{classId}/staff-assignments/{assignmentId}/files/{assetId}/download',
               {
                 headers,
                 params: {
-                  path: { operationId: assignment.operationId, uploadId },
+                  path: {
+                    classId,
+                    assignmentId: assignment.assignmentId,
+                    assetId,
+                  },
                 },
               },
             ),
@@ -160,34 +161,31 @@ export function AssignmentFilesEditor({
           empty={<p>No files yet.</p>}
         >
           {assignment.files.map((item, index) => {
-            const label = `File ${index + 1}`;
-            const known = names[item.assetId];
+            const label = item.fileName ?? `File ${index + 1}`;
             return (
               <RecordRow
                 key={item.assetId}
-                title={known ?? label}
+                title={label}
                 detail={[
                   fileLabel(item.contentType, item.size),
                   ...(item.own ? [] : ['Added by another teacher']),
                 ].join('. ')}
                 actions={
                   <>
-                    {item.own ? (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        aria-label={`Open ${known ?? label}`}
-                        onClick={() => void open(item.assetId)}
-                      >
-                        Open
-                      </Button>
-                    ) : null}
                     <Button
                       type="button"
                       size="sm"
                       variant="outline"
-                      aria-label={`Remove ${known ?? label}`}
+                      aria-label={`Open ${label}`}
+                      onClick={() => void open(item.assetId)}
+                    >
+                      Open
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      aria-label={`Remove ${label}`}
                       disabled={mutation.pending}
                       onClick={() => void remove(item.assetId)}
                     >

@@ -100,6 +100,7 @@ void test('a scanned upload is bound to its purpose, transferred, verified and a
   ).files[0];
   assert.equal(declared?.['recipientId'], 'recipient-1');
   assert.equal(declared?.['assignmentRevisionId'], undefined);
+  assert.equal(declared?.['fileName'], file.name);
   assert.equal(declared?.['size'], 3);
   assert.equal(
     declared?.['sha256'],

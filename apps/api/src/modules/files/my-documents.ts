@@ -31,9 +31,12 @@ const documentSources = [
   'credential',
   'material',
   'assignment-file',
+  'assignment-attachment',
   'class-material',
+  'class-curriculum',
   'student-work',
   'site-document',
+  'uploaded-document',
 ] as const;
 
 interface MyDocumentRow {
@@ -60,9 +63,9 @@ interface MyDocumentRow {
   place: string;
 }
 
-const readMyDocuments = (sql: Sql, values: readonly unknown[]) =>
+const findDocuments = (sql: Sql, values: readonly unknown[]) =>
   sql.query<MyDocumentRow>(
-    'SELECT * FROM becomuna_auth.my_documents($1,$2,$3,$4,$5,$6,$7,$8)',
+    'SELECT * FROM becomuna_auth.find_documents($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
     [...values],
   );
 
@@ -110,7 +113,7 @@ const documentProjection = recordSchemaOf({
   recordId: {
     ...uuidSchema,
     description:
-      'The record it belongs to: the application, assignment, activity or material; otherwise the document itself.',
+      'The record it belongs to: the application, assignment, activity, material or launch; otherwise the document itself.',
   },
   personId: {
     ...nullableId,
@@ -135,11 +138,13 @@ export function createMyDocumentsService(database: Database) {
       query: {
         group?: (typeof documentGroups)[number];
         query?: string;
+        personId?: string;
+        classId?: string;
         limit?: number;
         cursor?: string;
       },
     ) {
-      const scope = `documents:${query.group ?? ''}`;
+      const scope = `documents:${[query.group, query.personId, query.classId].join(':')}`;
       const [afterAt, afterKey] = readProjectionCursor(query.cursor, scope, [
         'requiredTime',
         'key',
@@ -152,7 +157,7 @@ export function createMyDocumentsService(database: Database) {
         credential,
         true,
         async (sql, principal) => {
-          const { rows } = await readMyDocuments(sql, [
+          const { rows } = await findDocuments(sql, [
             principal.sessionId,
             principal.digest,
             principal.workspace.operationId,
@@ -161,6 +166,8 @@ export function createMyDocumentsService(database: Database) {
             fetchLimit,
             afterAt,
             afterKey,
+            query.personId ?? null,
+            query.classId ?? null,
           ]);
           const page = rows.slice(0, limit);
           const last = page.at(-1);
@@ -213,7 +220,7 @@ export function registerMyDocumentRoutes(
         tags: ['Files'],
         summary: 'The documents the signed-in person may open',
         description:
-          'The person’s own documents, those of a child they are guardian of or released to them, files of their classes, and those of the organization they are working in. Each is listed only while its own download would give it to this person. Newest first. Guardianship and custody papers, and anything from health, safeguarding or support, are never listed.',
+          'The person’s own documents, those of a child they are guardian of or released to them, files of the classes they are in or teach, and those of the organization they are working in. Each is listed only while its own download would give it to this person. Newest first. Guardianship and custody papers, and anything from health, safeguarding or support, are never listed.',
         security: [{ bearerAuth: [] }],
         querystring: {
           type: 'object',
@@ -226,6 +233,16 @@ export function registerMyDocumentRoutes(
               maxLength: 80,
               description:
                 'Words of the title, file name, class, program or person.',
+            },
+            personId: {
+              ...uuidSchema,
+              description:
+                'Only documents about this person, of those the reader may open. The answer is the same when there are none and when the reader may open none.',
+            },
+            classId: {
+              ...uuidSchema,
+              description:
+                'Only files of this class, of those the reader may open.',
             },
             limit: { type: 'integer', minimum: 1, maximum: 100 },
             cursor: { type: 'string', minLength: 1, maxLength: 512 },

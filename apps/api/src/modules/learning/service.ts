@@ -31,6 +31,7 @@ import {
   pageOf,
   pageInput,
 } from '../../foundation/http.js';
+import { assignmentFileNames } from '../../foundation/file-names.js';
 import * as repository from './repository.js';
 
 const POINTS = /^(?:0|[1-9]\d{0,11})(?:\.\d{1,6})?$/;
@@ -1846,6 +1847,12 @@ export function createLearningService(database: Database) {
               page.items.map((row) => row.assignment_id),
             )
           ).rows;
+          const names = await assignmentFileNames(
+            sql,
+            principal,
+            classId,
+            page.items.map((row) => row.assignment_id),
+          );
           return {
             items: page.items.map((row) => ({
               assignmentId: row.assignment_id,
@@ -1866,6 +1873,7 @@ export function createLearningService(database: Database) {
                   assetId: file.asset_id,
                   contentType: file.content_type,
                   size: file.byte_size,
+                  fileName: names.get(file.asset_id) ?? null,
                   own: file.own,
                 })),
             })),
@@ -1965,7 +1973,11 @@ export function createLearningService(database: Database) {
               submittedAt: instant(row.submitted_at ?? null),
               releasableGradeRevisionId:
                 row.releasable_grade_revision_id ?? null,
-              attachments: row.attachments ?? [],
+              attachments: (row.attachments ?? []).map((file) => ({
+                assetId: file.assetId,
+                contentType: file.contentType,
+                fileName: file.fileName ?? null,
+              })),
             })),
             nextCursor: page.nextCursor,
           };
@@ -2168,49 +2180,58 @@ export function createLearningService(database: Database) {
     },
 
     myAssignmentWork(credential: string, assignmentId: string) {
-      return withSessionSql(database, credential, true, async (sql) => {
-        const work = await repository.myAssignmentWork(sql, assignmentId);
-        const files = (await repository.mySubmittedFiles(sql, assignmentId))
-          .rows;
-        const reopening = (
-          await repository.myAssignmentReopening(sql, assignmentId)
-        ).rows[0];
-        return {
-          operationId:
-            (await repository.myAssignmentOperation(sql, assignmentId)).rows[0]
-              ?.operation_id ?? null,
-          items: work.rows.map((row) => ({
-            submissionId: row.submission_id,
-            attempt: row.attempt_no,
-            state: row.state,
-            submittedAt: instant(row.submitted_at),
-            text:
-              typeof row.response === 'object' &&
-              row.response !== null &&
-              'text' in row.response &&
-              typeof row.response.text === 'string'
-                ? row.response.text
-                : null,
-            returnNote: row.return_note,
-            returnedAt: instant(row.returned_at),
-            files: files
-              .filter((file) => file.submission_id === row.submission_id)
-              .map((file) => ({
-                operationId: file.operation_id,
-                assetId: file.asset_id,
-                contentType: file.content_type,
-                size: file.byte_size,
-              })),
-          })),
-          reopening: reopening
-            ? {
-                note: reopening.note,
-                submitBy: instant(reopening.submit_by),
-                open: reopening.open,
-              }
-            : null,
-        };
-      });
+      return withSessionPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          const work = await repository.myAssignmentWork(sql, assignmentId);
+          const files = (await repository.mySubmittedFiles(sql, assignmentId))
+            .rows;
+          const names = files.length
+            ? await assignmentFileNames(sql, principal, null, [assignmentId])
+            : undefined;
+          const reopening = (
+            await repository.myAssignmentReopening(sql, assignmentId)
+          ).rows[0];
+          return {
+            operationId:
+              (await repository.myAssignmentOperation(sql, assignmentId))
+                .rows[0]?.operation_id ?? null,
+            items: work.rows.map((row) => ({
+              submissionId: row.submission_id,
+              attempt: row.attempt_no,
+              state: row.state,
+              submittedAt: instant(row.submitted_at),
+              text:
+                typeof row.response === 'object' &&
+                row.response !== null &&
+                'text' in row.response &&
+                typeof row.response.text === 'string'
+                  ? row.response.text
+                  : null,
+              returnNote: row.return_note,
+              returnedAt: instant(row.returned_at),
+              files: files
+                .filter((file) => file.submission_id === row.submission_id)
+                .map((file) => ({
+                  operationId: file.operation_id,
+                  assetId: file.asset_id,
+                  contentType: file.content_type,
+                  size: file.byte_size,
+                  fileName: names?.get(file.asset_id) ?? null,
+                })),
+            })),
+            reopening: reopening
+              ? {
+                  note: reopening.note,
+                  submitBy: instant(reopening.submit_by),
+                  open: reopening.open,
+                }
+              : null,
+          };
+        },
+      );
     },
 
     missingWorkRule(credential: string, classId: string) {

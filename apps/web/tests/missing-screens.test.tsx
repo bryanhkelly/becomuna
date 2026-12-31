@@ -317,6 +317,7 @@ const draft = {
       assetId: COLLEAGUE_FILE,
       contentType: 'image/png',
       size: 2048,
+      fileName: null,
       own: false,
     },
   ],
@@ -337,7 +338,7 @@ void test('a teacher attaches a file to a draft and keeps a colleague’s', asyn
     { ...uploads, [`PUT ${files}`]: () => answer() },
   );
   await view.findByText('picture, 2 KB. Added by another teacher');
-  assert.equal(view.queryByRole('button', { name: 'Open File 1' }), null);
+  view.getByRole('button', { name: 'Open File 1' });
   fireEvent.change(await view.findByLabelText(/^Add a file/), {
     target: { files: [pdf()] },
   });
@@ -420,6 +421,7 @@ void test('a learner opens the file they handed in', async () => {
                 assetId: UPLOAD,
                 contentType: 'application/pdf',
                 size: 245_760,
+                fileName: 'my essay.pdf',
               },
             ],
           },
@@ -435,7 +437,7 @@ void test('a learner opens the file they handed in', async () => {
   });
   fireEvent.click(
     await view.findByRole('button', {
-      name: 'Open the file you sent (PDF, 240 KB)',
+      name: 'Open my essay.pdf (PDF, 240 KB)',
     }),
   );
   await waitFor(() =>
