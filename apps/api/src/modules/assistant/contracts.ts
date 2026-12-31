@@ -1,0 +1,299 @@
+import {
+  collectionSchemaOf,
+  recordSchemaOf,
+  uuidSchema,
+} from '../../foundation/http.js';
+
+/** Where Ask reads: each is an existing read of the signed-in person's own. */
+export const askSources = ['work', 'calendar', 'learning', 'records'] as const;
+export type AskSource = (typeof askSources)[number];
+
+/**
+ * A record an answer was made from. It names the record as its own read does;
+ * the web decides which page opens it. It gives nobody access to the record.
+ */
+export interface AskReference {
+  source: AskSource;
+  /** The kind the source gives it, for example a kind of work. */
+  kind: string;
+  id: string | null;
+  title: string;
+  state: string | null;
+  role: string | null;
+  startsAt: string | null;
+  sourceId: string | null;
+  participantId: string | null;
+  personId: string | null;
+  organizationId: string | null;
+  operationId: string | null;
+  classId: string | null;
+  deploymentId: string | null;
+  siteId: string | null;
+  launchId: string | null;
+}
+
+export const blockKinds = ['heading', 'paragraph', 'item'] as const;
+export interface AskBlock {
+  kind: (typeof blockKinds)[number];
+  text: string;
+  /** Positions in the answer's own list of records. */
+  records: number[];
+}
+
+export interface AskReading {
+  source: AskSource;
+  state: 'read' | 'refused';
+  found: number;
+  /** There is more than was read, or something was left out. */
+  partial: boolean;
+}
+
+export interface AskAnswer {
+  blocks: AskBlock[];
+  records: AskReference[];
+  readings: AskReading[];
+}
+
+/** What is being done for a question while the person waits. */
+export const askStages = ['understanding', ...askSources, 'writing'] as const;
+export type AskStage = (typeof askStages)[number];
+
+/** Why an answer was rated down. */
+export const askRatingReasons = ['wrong', 'incomplete', 'unhelpful'] as const;
+export type AskRatingReason = (typeof askRatingReasons)[number];
+
+/** Why there is no answer, in words for the person. */
+export const askFailures = {
+  refused: 'The AI service declined to answer this. Try asking it another way.',
+  busy: 'The AI service is busy. Ask again in a few minutes.',
+  unusable:
+    'The answer did not match your records, so it is not shown. Try asking it another way.',
+  unavailable: 'Ask is not available right now. Try again later.',
+  uncertain: 'The answer did not arrive. Ask again if you still want to know.',
+  names_a_child:
+    'Children’s details are not used in Ask right now. Ask without the child’s name, or open their page.',
+} as const;
+export type AskFailure = keyof typeof askFailures;
+
+const text = { type: 'string' } as const;
+const nullableText = { type: 'string', nullable: true } as const;
+const nullableUuid = { ...uuidSchema, nullable: true } as const;
+const moment = { type: 'string', format: 'date-time' } as const;
+const nullableMoment = { ...moment, nullable: true } as const;
+const count = { type: 'integer', minimum: 0 } as const;
+const source = { type: 'string', enum: askSources } as const;
+
+const reference = recordSchemaOf({
+  source,
+  kind: {
+    type: 'string',
+    description:
+      'The kind the source gives it: a work kind, a calendar source, a record-search kind, or class, assignment, assessment, session or award for learning.',
+  },
+  id: nullableUuid,
+  title: text,
+  state: nullableText,
+  role: nullableText,
+  startsAt: nullableMoment,
+  sourceId: nullableUuid,
+  participantId: nullableUuid,
+  personId: nullableUuid,
+  organizationId: nullableUuid,
+  operationId: nullableUuid,
+  classId: nullableUuid,
+  deploymentId: nullableUuid,
+  siteId: nullableUuid,
+  launchId: nullableUuid,
+});
+
+const stage = { type: 'string', enum: askStages } as const;
+
+const ratingSchema = {
+  rating: {
+    type: 'string',
+    enum: ['up', 'down'],
+    nullable: true,
+    description: 'What the person thought of the answer.',
+  },
+  ratingReasons: {
+    type: 'array',
+    items: { type: 'string', enum: askRatingReasons },
+  },
+  ratingNote: nullableText,
+} as const;
+export const ratedSchema = recordSchemaOf(ratingSchema);
+
+export const ratingChangeSchema = recordSchemaOf(
+  {
+    rating: {
+      type: 'string',
+      enum: ['up', 'down'],
+      nullable: true,
+      description: 'Null takes the rating back.',
+    },
+    reasons: {
+      type: 'array',
+      maxItems: askRatingReasons.length,
+      uniqueItems: true,
+      items: { type: 'string', enum: askRatingReasons },
+      description: 'Kept only with a rating of down, as is the note.',
+    },
+    note: { type: 'string', maxLength: 1000 },
+  },
+  ['reasons', 'note'],
+);
+
+export const currentTurnSchema = recordSchemaOf({
+  turn: {
+    ...recordSchemaOf({
+      conversationId: uuidSchema,
+      turnId: uuidSchema,
+      stage,
+    }),
+    nullable: true,
+  },
+});
+
+export const turnSchema = recordSchemaOf({
+  turnId: uuidSchema,
+  conversationId: uuidSchema,
+  question: text,
+  askedAt: moment,
+  state: { type: 'string', enum: ['working', 'ready', 'failed', 'stopped'] },
+  stage: {
+    ...stage,
+    nullable: true,
+    description: 'What is being done now, while the state is working.',
+  },
+  failure: {
+    ...recordSchemaOf({
+      code: { type: 'string', enum: Object.keys(askFailures) as AskFailure[] },
+      message: text,
+    }),
+    nullable: true,
+  },
+  answer: {
+    ...recordSchemaOf({
+      blocks: {
+        type: 'array',
+        items: recordSchemaOf({
+          kind: { type: 'string', enum: blockKinds },
+          text,
+          records: {
+            type: 'array',
+            items: count,
+            description: 'Positions in records of what this part is from.',
+          },
+        }),
+      },
+      records: { type: 'array', items: reference },
+      readings: {
+        type: 'array',
+        description:
+          'What was read for the answer. refused: the person may not read it here.',
+        items: recordSchemaOf({
+          source,
+          state: { type: 'string', enum: ['read', 'refused'] },
+          found: count,
+          partial: { type: 'boolean' },
+        }),
+      },
+    }),
+    nullable: true,
+  },
+  ...ratingSchema,
+});
+
+export const conversationSchema = recordSchemaOf({
+  conversationId: uuidSchema,
+  title: text,
+  turns: { type: 'array', items: turnSchema },
+});
+
+export const conversationListSchema = collectionSchemaOf(
+  recordSchemaOf({
+    conversationId: uuidSchema,
+    title: text,
+    createdAt: moment,
+    lastAskedAt: moment,
+  }),
+);
+
+export const statusSchema = recordSchemaOf({
+  access: {
+    type: 'string',
+    enum: ['adult', 'minor', 'birth_date_needed'],
+    description:
+      'Only adults may ask. birth_date_needed: none is known; setMyBirthDate records it.',
+  },
+  available: { type: 'boolean', description: 'A question can be asked now.' },
+});
+
+const providerName = {
+  type: 'string',
+  pattern: '^[a-z][a-z0-9_]{1,39}$',
+} as const;
+const settingsVersion = {
+  version: { type: 'integer', minimum: 1 },
+  provider: providerName,
+  childDetails: {
+    type: 'boolean',
+    description:
+      'Children’s names and details may be sent to the provider when the person asking can already see them.',
+  },
+} as const;
+
+export const settingsSchema = recordSchemaOf({
+  ...settingsVersion,
+  providers: {
+    type: 'array',
+    items: recordSchemaOf({
+      provider: providerName,
+      connected: {
+        type: 'boolean',
+        description:
+          'A usable key is set on the server. The key is never shown.',
+      },
+      model: nullableText,
+    }),
+  },
+  changes: {
+    type: 'array',
+    description:
+      'The latest versions, newest first; the first applies now. changedBy is null for the version Becomuna started with.',
+    items: recordSchemaOf({
+      ...settingsVersion,
+      models: {
+        type: 'array',
+        items: recordSchemaOf({ provider: providerName, model: text }),
+      },
+      changedAt: moment,
+      changedBy: nullableText,
+    }),
+  },
+});
+
+export const settingsChangeSchema = recordSchemaOf(
+  {
+    expectedVersion: { type: 'integer', minimum: 1 },
+    provider: providerName,
+    childDetails: { type: 'boolean' },
+    models: {
+      type: 'array',
+      maxItems: 20,
+      description:
+        'Models to set. Null takes one away. A provider left out keeps its model.',
+      items: recordSchemaOf({
+        provider: providerName,
+        model: {
+          type: 'string',
+          nullable: true,
+          minLength: 1,
+          maxLength: 200,
+          pattern: '^\\S+$',
+        },
+      }),
+    },
+  },
+  ['models'],
+);

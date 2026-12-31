@@ -165,6 +165,7 @@ export function prepareDurableGenerationAdmission(input: {
   const provider = route.selected;
   if (
     !durable ||
+    authority.organizationId === null ||
     !provider.providerModelId ||
     !provider.priceRevision ||
     !provider.generationPolicyRevision

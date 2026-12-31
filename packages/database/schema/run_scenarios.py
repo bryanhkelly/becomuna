@@ -149,6 +149,7 @@ SCENARIOS = [
     ROOT / "schema" / "scenarios" / "course_records.sql",
     ROOT / "schema" / "scenarios" / "after_the_last_day.sql",
     ROOT / "schema" / "scenarios" / "documents_and_course_versions.sql",
+    ROOT / "schema" / "scenarios" / "ask.sql",
 ]
 
 

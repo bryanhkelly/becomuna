@@ -26,6 +26,8 @@ const methods = ['get', 'post', 'put', 'patch', 'delete'] as const;
 void test('no signed-in operation answers a caller without a session', async () => {
   const app = await createApp(
     loadConfig({ NODE_ENV: 'test', LOG_LEVEL: 'fatal' }),
+    // Every operation is called within one minute from one address.
+    { requestLimits: { session: 10_000, address: 10_000 } },
   );
   const unexpected: string[] = [];
   let checked = 0;

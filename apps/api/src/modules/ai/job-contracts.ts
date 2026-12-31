@@ -45,7 +45,8 @@ export interface AiJobDurableAuthority {
 /** Internal trusted context. HTTP callers cannot supply this object directly. */
 export interface VerifiedAiJobAuthority {
   actorId: string;
-  organizationId: string;
+  /** Null for a person's own work outside any organization, if the job allows. */
+  organizationId: string | null;
   representedSubjectId?: string;
   purpose: 'external_generation';
   permissions: readonly string[];
@@ -128,8 +129,16 @@ export function parseAiJobSubmission(input: unknown): AiJobSubmission {
 export function assertVerifiedAuthority(
   authority: Readonly<VerifiedAiJobAuthority>,
   requiredPermission: string,
+  allowsNoOrganization = false,
 ): void {
-  const identifiers = [authority.actorId, authority.organizationId];
+  if (
+    authority.organizationId === null &&
+    (!allowsNoOrganization || authority.durable)
+  )
+    throw new AiJobError('authority_denied');
+  const identifiers = [authority.actorId];
+  if (authority.organizationId !== null)
+    identifiers.push(authority.organizationId);
   if (
     identifiers.some((value) => !value.trim() || value.length > 256) ||
     (authority.representedSubjectId !== undefined &&

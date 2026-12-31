@@ -18,6 +18,7 @@ import {
   createPlatformJobRunner,
   loadPlatformProvider,
   PlatformJobError,
+  staffWritingProviders,
 } from './platform-assistant.js';
 
 /** What the provider said, as something a person can act on. */
@@ -38,8 +39,8 @@ export function createWritingAssistant(
   model: string,
 ): WritingAssistant {
   const run = createPlatformJobRunner<WritingDraft>({
-    provider,
-    model,
+    connections: [{ provider, model }],
+    allowed: staffWritingProviders,
     job: writingHelpJob,
     revisionName: 'writing-help',
   });

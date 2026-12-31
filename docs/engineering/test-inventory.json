@@ -1166,6 +1166,13 @@
       "note": "Which emails people who ask about a program get and when they stop, what a source counts as, and who reads it; rolls back."
     },
     {
+      "path": "packages/database/schema/scenarios/ask.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Only adults ask; a request is claimed once; children's turns and names stay out when switched off; only a platform administrator reads or changes the settings; rolls back."
+    },
+    {
       "path": "packages/database/schema/scenarios/writing_help.sql",
       "layer": "database_function",
       "disposition": "keep",
@@ -1709,6 +1716,20 @@
       "rawWriteBaseline": 0,
       "ownHarness": false,
       "note": "Teachers see who falls behind, give extra days, write down follow-ups and use lesson plans again; learners and other teachers are refused."
+    },
+    {
+      "path": "apps/api/tests/integration/ask.test.ts",
+      "layer": "business_workflow",
+      "rawWriteBaseline": 0,
+      "ownHarness": false,
+      "note": "Adults ask about their own records from scripted providers; minors, unknown ages, other people and refused reads stay out; settings apply at once and only for platform administrators; children's details switched both ways."
+    },
+    {
+      "path": "apps/api/tests/integration/ask-children.test.ts",
+      "layer": "business_workflow",
+      "rawWriteBaseline": 0,
+      "ownHarness": false,
+      "note": "As installed, a guardian, a teacher and an administrator ask about a learner of 15 and no provider request holds anything about the learner, who may not ask."
     },
     {
       "path": "apps/api/tests/integration/writing-help.test.ts",

@@ -102,7 +102,7 @@ function operationIdentity(
     sha256(
       [
         authority.actorId,
-        authority.organizationId,
+        authority.organizationId ?? '',
         submission.idempotencyKey,
         submission.type,
         submission.version,
@@ -126,7 +126,11 @@ export async function prepareAiJobAdmission(
     submission.type,
     submission.version,
   );
-  assertVerifiedAuthority(authority, definition.requiredPermission);
+  assertVerifiedAuthority(
+    authority,
+    definition.requiredPermission,
+    definition.allowsNoOrganization,
+  );
   let input: unknown;
   try {
     input = definition.parseInput(submission.input);

@@ -205,6 +205,41 @@ and 200 for an organization in any 24 hours. These limits count requests, not
 money: set a spending limit with the provider before adding a key. Without the
 configuration no draft can be asked for and the screens say so.
 
+### Providers for Ask
+
+`apps/api/src/modules/ai/provider-catalog.ts` lists every text provider and the
+one address its requests go to. A provider is connected when its key is set on
+the server. Only keys are environment variables; everything else about Ask is a
+setting in Becomuna.
+
+| Provider     | Key                   | Requests go to                                 |
+| ------------ | --------------------- | ---------------------------------------------- |
+| Gloo         | `GLOO_API_KEY`        | `platform.ai.gloo.com`                         |
+| OpenAI       | `OPENAI_API_KEY`      | `api.openai.com`                               |
+| Claude       | `ANTHROPIC_API_KEY`   | `api.anthropic.com`                            |
+| Gemini       | `GEMINI_API_KEY`      | `generativelanguage.googleapis.com`            |
+| DeepSeek     | `DEEPSEEK_API_KEY`    | `api.deepseek.com`                             |
+| Qwen         | `QWEN_API_KEY`        | `dashscope-intl.aliyuncs.com` (Singapore)      |
+| Kimi         | `KIMI_API_KEY`        | `api.moonshot.ai`                              |
+| Hugging Face | `HUGGINGFACE_API_KEY` | `router.huggingface.co`, then the model's host |
+
+A Hugging Face model may name its host after a colon, as `maker/model:host`. A
+Qwen key must come from the international (Singapore) Model Studio.
+
+Platform administrators choose the provider, the model of each provider and
+whether children's details may be sent (`GET` and `PUT
+/api/v1/platform/ask-settings`). A change applies from the next question, with
+no deploy or restart. A provider without a key or a model cannot be chosen. If
+the chosen provider later loses its key or fails, Ask says it is unavailable; no
+other provider steps in.
+
+Ask starts with Gloo and the model `gloo-anthropic-claude-sonnet-5.5`, a name
+taken from Gloo's documentation that has not been tried against the live
+service. The other providers have no model until an administrator sets one.
+
+Ask does not read `AI_PROVIDER`, `GLOO_MODEL` or `OPENAI_MODEL`. Launch Studio
+and writing help take those as before and accept only Gloo or OpenAI.
+
 ## Generation workers (not activated)
 
 The knowledge-to-product backend contains controlled speech and dialogue

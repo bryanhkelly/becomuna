@@ -18,6 +18,7 @@ import {
   createPlatformJobRunner,
   loadPlatformProvider,
   PlatformJobError,
+  staffWritingProviders,
 } from './platform-assistant.js';
 
 const PERMISSION = 'converse_launch_assistant';
@@ -81,8 +82,8 @@ export function createLaunchConversationAssistant(
   model: string,
 ): LaunchConversationAssistant {
   const run = createPlatformJobRunner<ConversationReply>({
-    provider,
-    model,
+    connections: [{ provider, model }],
+    allowed: staffWritingProviders,
     job: launchConversationJob,
     revisionName: 'launch-conversation',
   });

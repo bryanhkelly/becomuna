@@ -69,7 +69,8 @@ export function routeAiJob(
       reasons.push('institution_provider_denied');
     if (
       provider.organizationIds !== '*' &&
-      !provider.organizationIds.includes(authority.organizationId)
+      (authority.organizationId === null ||
+        !provider.organizationIds.includes(authority.organizationId))
     )
       reasons.push('tenant_connection_denied');
     if (!provider.platformApproved || !provider.active)
