@@ -102,11 +102,37 @@ SELECT becomuna_auth.finalize_assessment_result(pg_temp.k(71),'next-things-scena
 -- The practice quiz asks for no review, so it is done.
 SELECT pg_temp.expect('a result to review',pg_temp.seen(11),'results/review/waiting/1');
 SELECT becomuna_auth.review_assessment_result(pg_temp.k(71),'next-things-scenario-digest-value-11',pg_temp.k(208),pg_temp.k(210),pg_temp.k(111),'accepted',NULL,NULL) \g /dev/null
-SELECT pg_temp.expect('reviewed',pg_temp.seen(11),NULL);
+SELECT pg_temp.expect('accepted, not yet in the gradebook',pg_temp.seen(11),'results/add/waiting/1');
 SELECT becomuna_auth.adopt_assessment_result(pg_temp.k(71),'next-things-scenario-digest-value-11',pg_temp.k(208),pg_temp.k(210),pg_temp.k(211),pg_temp.k(212),pg_temp.k(213),0,NULL) \g /dev/null
 SELECT pg_temp.expect('a result to release',pg_temp.seen(11),'results/release/waiting/1');
 UPDATE evaluation_revisions SET released_at=now() WHERE id=pg_temp.k(213);
 SELECT pg_temp.expect('released',pg_temp.seen(11),NULL);
+-- Added again from another visit: the same grade, once.
+SELECT pg_temp.expect('added once',(SELECT x.revision_id||'/'||x.revision FROM becomuna_auth.adopt_assessment_result(pg_temp.k(71),'next-things-scenario-digest-value-11',pg_temp.k(208),pg_temp.k(210),pg_temp.k(211),pg_temp.k(212),pg_temp.k(214),1,NULL) x),pg_temp.k(213)||'/1');
+-- Returned after its release: the scorer corrects it, and it goes round again.
+SELECT becomuna_auth.review_assessment_result(pg_temp.k(71),'next-things-scenario-digest-value-11',pg_temp.k(208),pg_temp.k(215),pg_temp.k(111),'returned','Read the last answer again.',NULL) \g /dev/null
+SELECT pg_temp.expect('returned to correct',pg_temp.seen(11),'scoring/returned/waiting/1');
+SELECT pg_temp.expect('what the scorer reads',(SELECT concat_ws('/',x.revision,x.step,x.reason,x.scores_changed) FROM becomuna_auth.scored_attempt_results(pg_temp.k(202),ARRAY[pg_temp.k(192)]) x),'1/returned/Read the last answer again./f');
+SELECT pg_temp.expect('nothing for someone else',(SELECT count(*)::text FROM (SELECT pg_temp.read(18)) o,becomuna_auth.scored_attempt_results(pg_temp.k(202),ARRAY[pg_temp.k(192)])),'0');
+SELECT pg_temp.expect('no results for someone else',(SELECT count(*)::text FROM becomuna_auth.class_assessment_results(pg_temp.k(140),50,NULL)),'0');
+SELECT pg_temp.read(11) \g /dev/null
+SELECT becomuna_auth.finalize_assessment_result(pg_temp.k(71),'next-things-scenario-digest-value-11',pg_temp.k(192),pg_temp.k(216),1) \g /dev/null
+SELECT pg_temp.expect('corrected, to review',pg_temp.seen(11),'results/review/waiting/1');
+SELECT becomuna_auth.review_assessment_result(pg_temp.k(71),'next-things-scenario-digest-value-11',pg_temp.k(216),pg_temp.k(217),pg_temp.k(111),'accepted',NULL,NULL) \g /dev/null
+SELECT pg_temp.expect('to add to the grade there is',(SELECT string_agg(concat_ws('/',x.step,x.revision,x.grade_revision),' ' ORDER BY x.step) FROM becomuna_auth.class_assessment_results(pg_temp.k(140),50,NULL) x),'add/2/1 done/1/0');
+-- Someone who neither scores it nor may read the grades gets no points.
+SAVEPOINT unscored;
+UPDATE assessment_scoring_assignments SET revoked_at=now() WHERE scorer_id=pg_temp.k(11);
+SELECT pg_temp.expect('no points without a reason to see them',(SELECT string_agg(concat_ws('/',x.step,x.revision,coalesce(x.points::text,'-')),' ' ORDER BY x.step) FROM becomuna_auth.class_assessment_results(pg_temp.k(140),50,NULL) x),'add/2/-');
+ROLLBACK TO SAVEPOINT unscored;
+SELECT becomuna_auth.adopt_assessment_result(pg_temp.k(71),'next-things-scenario-digest-value-11',pg_temp.k(216),pg_temp.k(217),pg_temp.k(211),pg_temp.k(212),pg_temp.k(218),1,NULL) \g /dev/null
+DO $old$ BEGIN
+  PERFORM becomuna_auth.adopt_assessment_result(pg_temp.k(71),'next-things-scenario-digest-value-11',pg_temp.k(208),pg_temp.k(210),pg_temp.k(211),pg_temp.k(212),pg_temp.k(219),2,NULL);
+  RAISE EXCEPTION 'an old result replaced a newer one';
+EXCEPTION WHEN serialization_failure THEN NULL; END $old$;
+SELECT pg_temp.expect('to release again',pg_temp.seen(11),'results/release/waiting/1');
+UPDATE evaluation_revisions SET released_at=now() WHERE id=pg_temp.k(218);
+SELECT pg_temp.expect('done again',pg_temp.seen(11),NULL);
 
 -- A study group someone asked for, and a learner to look at again.
 INSERT INTO study_group_creation_requests(id,class_id,requester_enrollment_id,title,description,group_kind,capacity,state) VALUES (pg_temp.k(220),pg_temp.k(140),pg_temp.k(160),'PRIVATE title','','study_circle',5,'requested');
@@ -240,12 +266,14 @@ SELECT pg_temp.expect('every award',pg_temp.summary(10)#>>'{totals,awards}','130
 DO $privileges$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['my_waiting_assessments(uuid)','work_operations(uuid,boolean)','personal_next_rows(uuid)','teaching_review_rows(uuid,date,timestamptz)',
+  FOREACH f IN ARRAY ARRAY['my_waiting_assessments(uuid)','work_operations(uuid,boolean)','personal_next_rows(uuid)','teaching_review_rows(uuid,date,timestamptz)','assessment_result_steps(uuid[])',
     'enrollment_review_rows(uuid,boolean,date,timestamptz)','office_review_rows(uuid,text,uuid,date,timestamptz)'] LOOP
     IF has_function_privilege('public','becomuna_auth.'||f,'EXECUTE') OR has_function_privilege('becomuna_app','becomuna_auth.'||f,'EXECUTE') THEN
       RAISE EXCEPTION '% can be called directly',f;
     END IF;
   END LOOP;
+  IF has_function_privilege('public','becomuna_auth.class_assessment_results(uuid,integer,uuid)','EXECUTE')
+    OR has_function_privilege('public','becomuna_auth.scored_attempt_results(uuid,uuid[])','EXECUTE') THEN RAISE EXCEPTION 'results are readable by anyone'; END IF;
 END $privileges$;
 ROLLBACK;
 \echo 'next things scenario passed'

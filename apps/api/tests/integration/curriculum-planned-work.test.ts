@@ -792,64 +792,183 @@ void test(
             'Stay indoors, close the windows, and follow their care plan.',
           criteria: quiz.questions[4]!.criteria,
         });
-        accepted(
-          await client.POST(
-            '/api/v1/assessment-responses/{responseId}/scores',
-            {
-              headers,
-              params: { path: { responseId: ordered[4].responseId } },
-              body: {
-                scoringAssignmentId,
-                expectedRevision: 0,
-                points: '2',
-                idempotencyKey: 'planned-work-score',
-              },
+        const written = ordered[4].responseId;
+        const giveScore = (points: string, expectedRevision: number) =>
+          client.POST('/api/v1/assessment-responses/{responseId}/scores', {
+            headers,
+            params: { path: { responseId: written } },
+            body: {
+              scoringAssignmentId,
+              expectedRevision,
+              points,
+              idempotencyKey: `planned-work-score-${points}`,
             },
-          ),
-        );
-        const { resultId } = accepted(
-          await client.POST('/api/v1/assessment-attempts/{attemptId}/results', {
+          });
+        const makeFinal = (expectedRevision: number, key: string) =>
+          client.POST('/api/v1/assessment-attempts/{attemptId}/results', {
             headers,
             params: { path: { attemptId } },
+            body: { expectedRevision, idempotencyKey: key },
+          });
+        const decide = async (
+          resultId: string,
+          decision: 'accepted' | 'returned',
+          key: string,
+        ) =>
+          accepted(
+            await client.POST('/api/v1/assessment-results/{resultId}/reviews', {
+              headers,
+              params: { path: { resultId } },
+              body: {
+                roleAssignmentId,
+                decision,
+                ...(decision === 'returned'
+                  ? { reason: 'Read the last answer again.' }
+                  : {}),
+                idempotencyKey: key,
+              },
+            }),
+          );
+        const readClassResults = () =>
+          client.GET('/api/v1/classes/{classId}/assessment-results', inClass);
+        /** What a later visit reads: nothing is kept from the one before. */
+        const listed = async () => {
+          as(teacher);
+          const [row, ...more] = accepted(await readClassResults()).items;
+          assert.deepEqual(more, []);
+          assert.ok(row);
+          return row;
+        };
+        const add = async (
+          row: { resultId: string; reviewId: string | null },
+          expectedHead: number,
+          key: string,
+        ) =>
+          client.POST('/api/v1/assessment-results/{resultId}/adopt', {
+            headers,
+            params: { path: { resultId: row.resultId } },
             body: {
-              expectedRevision: 0,
-              idempotencyKey: 'planned-work-result',
+              reviewId: row.reviewId ?? '',
+              expectedHead,
+              idempotencyKey: key,
             },
-          }),
-        );
+          });
+        const release = async (revisionId: string) =>
+          accepted(
+            await client.POST('/api/v1/grade-revisions/{revisionId}/release', {
+              headers,
+              params: { path: { revisionId } },
+            }),
+          );
+        const read = async () =>
+          accepted(
+            await client.GET(
+              '/api/v1/assessment-scoring-assignments/{scoringAssignmentId}/responses',
+              scoring,
+            ),
+          ).items[0]?.attemptResult;
+        const learnerSees = async (points: number | null) =>
+          assert.deepEqual(
+            (await results(learner)).map((item) => Number(item.points)),
+            points === null ? [] : [points],
+          );
+
+        assert.equal(await read(), null);
+        accepted(await giveScore('1', 0));
+        const first = accepted(await makeFinal(0, 'planned-work-result'));
         assert.deepEqual(await kinds(teacher), ['results/review']);
-        const { reviewId } = accepted(
-          await client.POST('/api/v1/assessment-results/{resultId}/reviews', {
-            headers,
-            params: { path: { resultId } },
-            body: {
-              roleAssignmentId,
-              decision: 'accepted',
-              idempotencyKey: 'planned-work-review',
-            },
-          }),
-        );
+        await decide(first.resultId, 'accepted', 'planned-work-review');
+        assert.deepEqual(await kinds(teacher), ['results/add']);
         // Scored and accepted is not released: the learner sees nothing yet.
-        assert.deepEqual(await results(learner), []);
-        as(teacher);
-        const adopted = accepted(
-          await client.POST('/api/v1/assessment-results/{resultId}/adopt', {
-            headers,
-            params: { path: { resultId } },
-            body: {
-              reviewId,
-              expectedHead: 0,
-              idempotencyKey: 'planned-work-adopt-result',
-            },
-          }),
+        await learnerSees(null);
+
+        // Only the class's teachers read its results.
+        for (const other of [learner, stranger]) {
+          as(other);
+          assert.equal(
+            (
+              await client.GET('/api/v1/classes/{classId}/assessment-results', {
+                params: { path: { classId } },
+              })
+            ).response.status,
+            404,
+          );
+        }
+        as({ credential: 'nobody' });
+        assert.equal((await readClassResults()).response.status, 401);
+
+        // Added in a later visit, once, however often it is asked.
+        const waiting = await listed();
+        assert.deepEqual(
+          [waiting.step, waiting.revision, waiting.gradeRevision],
+          ['add', 1, 0],
         );
+        const added = accepted(await add(waiting, 0, 'planned-work-add'));
+        for (const [head, key] of [
+          [0, 'planned-work-add'],
+          [0, 'planned-work-add-later'],
+          [1, 'planned-work-add-again'],
+        ] as const)
+          assert.equal(
+            accepted(await add(waiting, head, key)).revisionId,
+            added.revisionId,
+          );
         assert.deepEqual(await kinds(teacher), ['results/release']);
-        accepted(
-          await client.POST('/api/v1/grade-revisions/{revisionId}/release', {
-            headers,
-            params: { path: { revisionId: adopted.revisionId } },
-          }),
+        const inGradebook = await listed();
+        assert.deepEqual(
+          [inGradebook.step, inGradebook.gradeRevisionId],
+          ['release', added.revisionId],
         );
+        await release(added.revisionId);
+        assert.deepEqual(await kinds(teacher), []);
+        await learnerSees(7);
+
+        // Returned after its release, corrected, and round again.
+        as(teacher);
+        await decide(first.resultId, 'returned', 'planned-work-return');
+        assert.deepEqual(await kinds(teacher), ['scoring/returned']);
+        assert.equal((await listed()).step, 'returned');
+        await learnerSees(7);
+        as(teacher);
+        const returned = await read();
+        assert.deepEqual(
+          [returned?.revision, returned?.step, returned?.returnReason],
+          [1, 'returned', 'Read the last answer again.'],
+        );
+        accepted(await giveScore('2', 1));
+        assert.equal((await read())?.scoresChanged, true);
+        // Someone who read the attempt before its first result is refused.
+        const stale = await makeFinal(0, 'planned-work-stale');
+        assert.equal(stale.response.status, 409);
+        const second = accepted(
+          await makeFinal(returned?.revision ?? 0, 'planned-work-corrected'),
+        );
+        assert.deepEqual([second.revision, Number(second.points)], [2, 8]);
+        assert.deepEqual(await kinds(teacher), ['results/review']);
+        await learnerSees(7);
+        as(teacher);
+        await decide(second.resultId, 'accepted', 'planned-work-review-again');
+        const corrected = await listed();
+        assert.deepEqual(
+          [corrected.step, corrected.revision, corrected.gradeRevision],
+          ['add', 2, 1],
+        );
+        // Neither an old head nor an old result replaces what is there.
+        assert.equal(
+          (await add(corrected, 0, 'planned-work-old-head')).response.status,
+          409,
+        );
+        const replaced = accepted(
+          await add(corrected, 1, 'planned-work-add-corrected'),
+        );
+        assert.equal(replaced.revision, 2);
+        assert.equal(
+          (await add(waiting, 2, 'planned-work-old-result')).response.status,
+          409,
+        );
+        await learnerSees(7);
+        as(teacher);
+        await release(replaced.revisionId);
 
         assert.deepEqual(await kinds(teacher), []);
         const [given, ...others] = await results(learner);

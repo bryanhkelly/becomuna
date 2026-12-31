@@ -3,11 +3,9 @@ import { AssessmentScoringPage as AssessmentScoringView } from '@becomuna/brentw
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import {
-  AssessmentResultGovernance,
-  type FinalizedResult,
-} from '../components/assessment-result-governance.js';
+import { AssessmentResultGovernance } from '../components/assessment-result-governance.js';
 import { useDirectoryOrganization } from '../lib/directory-organization.js';
+import { classResultsKey } from '../lib/class-grade-queries.js';
 import { recordPath } from '../lib/record-routes.js';
 import {
   answerText,
@@ -16,7 +14,7 @@ import {
   pointsText,
 } from '../lib/assessment-question.js';
 import { requestId, unwrap } from '../lib/api.js';
-import { useSdkQuery } from '../lib/query.js';
+import { invalidateSdkQuery, useSdkQuery } from '../lib/query.js';
 import { recordWindow } from '../lib/window-state.js';
 
 type ScoreDraft = {
@@ -31,7 +29,6 @@ export function AssessmentScoringPage() {
   const { client, headers, scopeKey } = useScopedSdk();
   const organizationId = useDirectoryOrganization();
   const classId = useSearchParams()[0].get('classId') ?? '';
-  const [finalized, setFinalized] = useState<FinalizedResult[]>([]);
   const [selected, setSelected] = useState('');
   const [scores, setScores] = useState<Record<string, ScoreDraft>>({});
   const [pendingAttempt, setPendingAttempt] = useState<string>();
@@ -143,15 +140,7 @@ export function AssessmentScoringPage() {
       setResult(
         `Result ${next.resultId} finalized: ${Number(next.points)} / ${Number(next.maxPoints)} at revision ${next.revision}.`,
       );
-      setFinalized((current) => [
-        ...current.filter((item) => item.resultId !== next.resultId),
-        {
-          resultId: next.resultId,
-          label: `Attempt ${attemptId}`,
-          points: next.points,
-          maxPoints: next.maxPoints,
-        },
-      ]);
+      await invalidateSdkQuery(classResultsKey(scopeKey, classId));
     } catch (cause) {
       setError(
         cause instanceof Error
@@ -206,11 +195,12 @@ export function AssessmentScoringPage() {
               {keyNotice}
             </Notice>
           ) : null}
-          <AssessmentResultGovernance
-            results={finalized}
-            organizationId={organizationId}
-            classId={classId || undefined}
-          />
+          {classId ? (
+            <AssessmentResultGovernance
+              organizationId={organizationId}
+              classId={classId}
+            />
+          ) : null}
         </>
       }
       state={recordWindow(

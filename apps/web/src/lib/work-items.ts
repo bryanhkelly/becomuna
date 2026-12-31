@@ -97,6 +97,12 @@ const teachingTab = (item: WorkItem, tab: string) =>
     view: { as: 'teaching', tab },
   });
 
+const resultNeeds: Record<string, string> = {
+  review: 'To review',
+  add: 'Accepted, to add to the gradebook',
+  release: 'To release',
+};
+
 /** Each of these is private, so the list only says that something waits. */
 const careLists: Record<string, string> = {
   health: enrollmentQueuePath('health'),
@@ -272,28 +278,27 @@ const workKinds: Readonly<Record<WorkKind, WorkKindView>> = {
     action: 'Score answers',
     view: (item) => ({
       title: item.title ?? '',
-      description: joined(item.context, `Handed in: ${item.count ?? 0}`),
+      description: joined(
+        item.context,
+        `${item.state === 'returned' ? 'Returned to correct' : 'Handed in'}: ${item.count ?? 0}`,
+      ),
       ...dated('Oldest', item.since),
+      ...(item.state === 'returned' ? { status: 'Returned' } : {}),
       href: scoringPath(item.recordId ?? '', item.classId ?? undefined),
     }),
   },
   results: {
-    title: 'Results to review or release',
+    title: 'Results to review, add or release',
     noun: ['set of results to finish', 'sets of results to finish'],
     action: 'Open results',
     view: (item) => ({
       title: item.title ?? '',
       description: joined(
         item.context,
-        item.state === 'release'
-          ? `To release: ${item.count ?? 0}`
-          : `To review: ${item.count ?? 0}`,
+        `${resultNeeds[item.state ?? ''] ?? 'To review'}: ${item.count ?? 0}`,
       ),
       ...dated('Oldest', item.since),
-      href: teachingTab(
-        item,
-        item.state === 'release' ? 'grades' : 'assessments',
-      ),
+      href: teachingTab(item, 'assessments'),
     }),
   },
   'study-group-requests': {

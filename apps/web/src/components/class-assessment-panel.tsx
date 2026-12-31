@@ -253,7 +253,7 @@ export function AssessmentPanel({
 
   return (
     <Panel
-      title="Assessment"
+      title={taking && only ? only.title : 'Assessment'}
       description="Assessments your teacher has opened for you in this class."
     >
       {linked && open.data && !only && !submitted && !taking ? closed : null}

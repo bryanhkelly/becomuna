@@ -4936,6 +4936,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Make the scores of an attempt final
+         * @description expectedRevision is the attemptResult revision that was read with the answers, or 0 before the first result. A result that changed since is refused with 409.
+         */
         post: operations["finalizeAssessmentResult"];
         delete?: never;
         options?: never;
@@ -4968,6 +4972,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Put an accepted result in the gradebook, once
+         * @description Asked again, by anyone, it answers with the grade that is already there. A result that is no longer the newest, or was returned since, is refused with 409.
+         */
         post: operations["adoptAssessmentResultIntoGradebook"];
         delete?: never;
         options?: never;
@@ -6755,6 +6763,26 @@ export interface paths {
          * @description Creates a draft for each named planned assignment, with its planned title and instructions. A teacher then sets the due date and publishes it; when it is published with the planned points, the planned rubric is put on it. An assignment the class already has stays as it is, so the request can be repeated.
          */
         post: operations["addClassPlannedAssignments"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/classes/{classId}/assessment-results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The newest result of each scored attempt in a class
+         * @description For the people who may review and record results in the class, with what each result needs next. Their own results are left out. Results with nothing left to do are only for those who see the points.
+         */
+        get: operations["listClassAssessmentResults"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -66977,6 +67005,21 @@ export interface operations {
                             /** @description The current score revision; 0 when not scored. */
                             scoreRevision: number;
                             points: string | null;
+                            /** @description The newest final result of the whole attempt. Null before the first. */
+                            attemptResult: {
+                                /** @description What finalizing the attempt again expects. */
+                                revision: number;
+                                points: string;
+                                maxPoints: string;
+                                /**
+                                 * @description review: waits for a decision. returned: its scorer corrects it. add: accepted, not yet in the gradebook. release: in the gradebook, not shown to the learner.
+                                 * @enum {string}
+                                 */
+                                step: "review" | "returned" | "rejected" | "add" | "release" | "done";
+                                returnReason: string | null;
+                                /** @description A score was given after this result was made final. */
+                                scoresChanged: boolean;
+                            } | null;
                         }[];
                         nextCursor: string | null;
                     };
@@ -86044,6 +86087,155 @@ export interface operations {
             };
             /** @description Default Response */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    listClassAssessmentResults: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+            };
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                classId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            attemptId: string;
+                            administrationId: string;
+                            classEnrollmentId: string;
+                            givenName: string;
+                            familyName: string;
+                            title: string;
+                            /** @enum {string} */
+                            purpose: "formative" | "assessed";
+                            resultId: string;
+                            revision: number;
+                            /** @description Null for someone who neither scores this assessment nor may read this learner’s grades. */
+                            points: string | null;
+                            maxPoints: string;
+                            /** Format: date-time */
+                            finalizedAt: string;
+                            /**
+                             * @description review: waits for a decision. returned: its scorer corrects it. add: accepted, not yet in the gradebook. release: in the gradebook, not shown to the learner.
+                             * @enum {string}
+                             */
+                            step: "review" | "returned" | "rejected" | "add" | "release" | "done";
+                            reviewId: string | null;
+                            reviewReason: string | null;
+                            /** @description What releasing the grade names. */
+                            gradeRevisionId: string | null;
+                            /** @description The newest revision of the learner’s grade for this assessment, which adding the result expects; 0 when there is none. */
+                            gradeRevision: number;
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

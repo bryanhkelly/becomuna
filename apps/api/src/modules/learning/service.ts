@@ -2475,8 +2475,26 @@ export function createLearningService(database: Database) {
           after,
         );
         const page = pageOf(rows.rows, limit, (row) => row.response_id);
+        const results = new Map(
+          (
+            await repository.scoredAttemptResults(sql, scoringAssignmentId, [
+              ...new Set(page.items.map((row) => row.attempt_id)),
+            ])
+          ).map((row) => [
+            row.attempt_id,
+            {
+              revision: row.revision,
+              points: numericText(row.points),
+              maxPoints: numericText(row.max_points),
+              step: row.step,
+              returnReason: row.reason,
+              scoresChanged: row.scores_changed,
+            },
+          ]),
+        );
         return {
           items: page.items.map((row) => ({
+            attemptResult: results.get(row.attempt_id) ?? null,
             responseId: row.response_id,
             attemptId: row.attempt_id,
             attemptItemId: row.attempt_item_id,
@@ -2694,7 +2712,8 @@ export function createLearningService(database: Database) {
             body.reviewId,
             body.idempotencyKey,
           ]);
-          const row = requireMutationRowReceipt(
+          // A result that is already there answers with the grade it has.
+          const row = requireMutationResult(
             (
               await repository.adoptAssessment(sql, {
                 sessionId: principal.sessionId,
@@ -2708,8 +2727,6 @@ export function createLearningService(database: Database) {
                 feedback: body.feedback ?? null,
               })
             ).rows,
-            revisionId,
-            (item) => item.revision_id,
           );
           return {
             resultId,

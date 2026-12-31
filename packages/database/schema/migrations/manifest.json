@@ -3196,7 +3196,7 @@
       "version": "0313-next-things",
       "sql": "0313-next-things.sql",
       "modelSha256": "cf680ae98f519ada003fab7af056bf62cabb7819ad72a38c44c16e96769a3186",
-      "schemaSha256": "6aa385f83fdc787a5122e896ae9946d96135eaac62f61a9d3e25d38c6f2cb88f",
+      "schemaSha256": "05746c88ea9e70deafc1695b94c4dc72374dcdd0a79636241bcaaebf7244c586",
       "artifact": "../forward/0313-next-things.sql",
       "recordChecksums": true,
       "releaseFirst": true,

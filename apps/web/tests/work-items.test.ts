@@ -214,7 +214,12 @@ void test('private requests are counted and never described', () => {
 void test('results open where the next step is', () => {
   const at = (state: string) => workTask(item('results', { state })).href;
   assert.equal(at('review'), '/teaching/classes/c1?view=assessments');
-  assert.equal(at('release'), '/teaching/classes/c1?view=grades');
+  assert.equal(at('add'), at('review'));
+  assert.equal(at('release'), at('review'));
+  assert.equal(
+    workTask(item('scoring', { state: 'returned', count: 1 })).description,
+    'Returned to correct: 1',
+  );
 });
 
 void test('headings follow the urgency and count work not shown yet', () => {

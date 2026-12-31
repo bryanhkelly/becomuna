@@ -9,11 +9,15 @@
 --    gone when that is done. Kinds about health, support, custody, reported
 --    messages, age and inquiries say only how many wait, and name nobody.
 --
+-- 3. A result that a reviewer returned can be made final again, and an accepted
+--    one can be put in the gradebook later, once, however often that is asked.
+--    One read says what each result needs next, for the pages and for the list.
+--
 -- To add a kind: a function that returns these same columns (or a query in the
 -- one of these its people already have), one line in my_work_items when the
 -- function is new, the kind in the API's list and its words in the web's.
 --
--- Adds functions, and replaces two with the same signature. No table, no index
+-- Adds functions, and replaces three with the same signature. No table, no index
 -- and no stored row changes.
 
 CREATE FUNCTION becomuna_auth.my_waiting_assessments(p_class uuid)
@@ -234,6 +238,163 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION becomuna_auth.personal_next_rows(uuid) FROM PUBLIC;
 
+-- The newest result of each scored attempt in some classes, and what it needs
+-- next: a review, a correction after it was returned, a place in the gradebook,
+-- or a release. The work list and the pages that finish it all read this.
+CREATE FUNCTION becomuna_auth.assessment_result_steps(p_classes uuid[])
+RETURNS TABLE(attempt_id uuid,administration_id uuid,class_id uuid,class_enrollment_id uuid,person_id uuid,title text,purpose text,
+  result_id uuid,revision integer,points numeric,max_points numeric,finalized_at timestamptz,review_id uuid,decision text,reason text,decided_at timestamptz,
+  grade_revision_id uuid,grade_revision integer,step text)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT a.id,ad.id,a.class_id,ce.id,ce.person_id,s.title,ad.purpose,r.id,r.revision,r.points,r.max_points,r.finalized_at,
+    w.id,w.decision,w.reason,w.decided_at,head.id,coalesce(head.revision,0),
+    CASE WHEN w.decision='returned' THEN 'returned' WHEN w.decision='rejected' THEN 'rejected'
+      WHEN w.id IS NULL AND (ad.purpose='assessed' OR ad.requires_result_review) THEN 'review'
+      WHEN ad.purpose<>'assessed' THEN 'done'
+      WHEN NOT EXISTS (SELECT 1 FROM evaluation_revisions x WHERE x.assessment_result_id=r.id) THEN 'add'
+      WHEN head.assessment_result_id=r.id AND head.state='finalized' AND head.released_at IS NULL THEN 'release'
+      ELSE 'done' END
+  FROM assessment_attempts a JOIN assessment_administrations ad ON ad.id=a.administration_id
+  JOIN assessment_versions v ON v.id=ad.assessment_version_id JOIN assessments s ON s.id=v.assessment_id
+  JOIN class_enrollments ce ON ce.id=a.class_enrollment_id
+  CROSS JOIN LATERAL (SELECT x.* FROM assessment_results x WHERE x.attempt_id=a.id ORDER BY x.revision DESC LIMIT 1) r
+  LEFT JOIN LATERAL (SELECT x.* FROM assessment_result_reviews x WHERE x.result_id=r.id ORDER BY x.decided_at DESC,x.id DESC LIMIT 1) w ON true
+  LEFT JOIN LATERAL (SELECT x.* FROM gradebook_items g JOIN evaluations e ON e.item_id=g.id AND e.class_enrollment_id=ce.id
+    JOIN evaluation_revisions x ON x.evaluation_id=e.id WHERE g.administration_id=ad.id ORDER BY g.created_at,g.id,x.revision DESC LIMIT 1) head ON true
+  WHERE a.class_id=ANY(p_classes) AND a.state='evaluated'
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.assessment_result_steps(uuid[]) FROM PUBLIC;
+
+-- The results of one class for the people who may review and record them. They
+-- already choose a result to review by its learner and title. Its points, the
+-- reason of a decision and results with nothing left to do are only for those
+-- who may read that learner's grades or who score that assessment.
+CREATE FUNCTION becomuna_auth.class_assessment_results(p_class uuid,p_limit integer,p_after uuid)
+RETURNS TABLE(attempt_id uuid,administration_id uuid,class_enrollment_id uuid,given_name text,family_name text,title text,purpose text,
+  result_id uuid,revision integer,points numeric,max_points numeric,finalized_at timestamptz,review_id uuid,reason text,
+  grade_revision_id uuid,grade_revision integer,step text)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  WITH allowed AS MATERIALIZED (SELECT 1 WHERE becomuna_auth.actor_teaches_class(p_class)),
+  scores AS MATERIALIZED (
+    SELECT DISTINCT sa.administration_id FROM assessment_scoring_assignments sa
+    JOIN role_assignments ra ON ra.id=sa.role_assignment_id AND ra.person_id=sa.scorer_id
+    JOIN assessment_administrations ad ON ad.id=sa.administration_id JOIN classes c ON c.id=ad.class_id JOIN deployments d ON d.id=c.deployment_id
+    WHERE ad.class_id=p_class AND sa.scorer_id=becomuna_auth.actor()
+      AND sa.revoked_at IS NULL AND sa.valid_from<=now() AND (sa.valid_to IS NULL OR sa.valid_to>now())
+      AND ra.revoked_at IS NULL AND ra.valid_from<=now() AND (ra.valid_to IS NULL OR ra.valid_to>now())
+      AND becomuna_auth.scope_matches(ra.scope_id,d.operation_id,d.id,c.id)
+  )
+  SELECT s.attempt_id,s.administration_id,s.class_enrollment_id,p.given_name,p.family_name,s.title,s.purpose,
+    s.result_id,s.revision,CASE WHEN sees.points THEN s.points END,s.max_points,s.finalized_at,s.review_id,
+    CASE WHEN sees.points THEN s.reason END,s.grade_revision_id,s.grade_revision,s.step
+  FROM allowed CROSS JOIN LATERAL becomuna_auth.assessment_result_steps(ARRAY[p_class]) s JOIN persons p ON p.id=s.person_id
+  CROSS JOIN LATERAL (SELECT s.administration_id IN (SELECT x.administration_id FROM scores x)
+    OR coalesce(becomuna_auth.can_read_evaluation(s.class_enrollment_id,NULL),false) AS points) sees
+  WHERE s.person_id<>becomuna_auth.actor() AND (p_after IS NULL OR s.attempt_id>p_after)
+    AND (sees.points OR s.step NOT IN ('rejected','done'))
+  ORDER BY s.attempt_id LIMIT greatest(1,least(coalesce(p_limit,50),101))
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.class_assessment_results(uuid,integer,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.class_assessment_results(uuid,integer,uuid) TO becomuna_app;
+
+-- The newest result of the attempts someone was asked to score, by the rule of
+-- finalize_assessment_result, so they make it final again from what they read.
+CREATE FUNCTION becomuna_auth.scored_attempt_results(p_scoring_assignment uuid,p_attempts uuid[])
+RETURNS TABLE(attempt_id uuid,revision integer,points numeric,max_points numeric,step text,reason text,scores_changed boolean)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  WITH mine AS MATERIALIZED (
+    SELECT sa.administration_id,ad.class_id FROM assessment_scoring_assignments sa
+    JOIN role_assignments ra ON ra.id=sa.role_assignment_id AND ra.person_id=sa.scorer_id
+    JOIN assessment_administrations ad ON ad.id=sa.administration_id JOIN classes c ON c.id=ad.class_id JOIN deployments d ON d.id=c.deployment_id
+    WHERE sa.id=p_scoring_assignment AND sa.scorer_id=becomuna_auth.actor()
+      AND sa.revoked_at IS NULL AND sa.valid_from<=now() AND (sa.valid_to IS NULL OR sa.valid_to>now())
+      AND ra.revoked_at IS NULL AND ra.valid_from<=now() AND (ra.valid_to IS NULL OR ra.valid_to>now())
+      AND becomuna_auth.scope_matches(ra.scope_id,d.operation_id,d.id,c.id)
+  )
+  SELECT s.attempt_id,s.revision,s.points,s.max_points,s.step,CASE WHEN s.step='returned' THEN s.reason END,
+    EXISTS (SELECT 1 FROM assessment_item_scores x WHERE x.attempt_id=s.attempt_id AND x.scored_at>s.finalized_at)
+  FROM mine m CROSS JOIN LATERAL becomuna_auth.assessment_result_steps(ARRAY[m.class_id]) s
+  WHERE s.administration_id=m.administration_id AND s.attempt_id=ANY(p_attempts)
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.scored_attempt_results(uuid,uuid[]) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.scored_attempt_results(uuid,uuid[]) TO becomuna_app;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.adopt_assessment_result(
+ p_session uuid,p_digest text,p_result uuid,p_review uuid,p_gradebook_item uuid,
+ p_evaluation uuid,p_revision uuid,p_expected_head integer,p_feedback text
+)
+RETURNS TABLE(evaluation_id uuid,revision_id uuid,revision integer)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+DECLARE actor_id uuid; result assessment_results%ROWTYPE; a assessment_attempts%ROWTYPE;
+        ad assessment_administrations%ROWTYPE; review assessment_result_reviews%ROWTYPE;
+        ce class_enrollments%ROWTYPE; item gradebook_items%ROWTYPE; eval evaluations%ROWTYPE;
+        prior evaluation_revisions%ROWTYPE; head integer;
+BEGIN
+ actor_id:=becomuna_auth.require_command_actor(p_session,p_digest);
+ SELECT * INTO result FROM assessment_results WHERE id=p_result;
+ SELECT * INTO a FROM assessment_attempts WHERE id=result.attempt_id;
+ SELECT * INTO ad FROM assessment_administrations WHERE id=a.administration_id;
+ SELECT * INTO review FROM assessment_result_reviews WHERE id=p_review;
+ SELECT * INTO ce FROM class_enrollments WHERE id=a.class_enrollment_id;
+ PERFORM becomuna_auth.require_learning_staff(p_session,p_digest,a.class_id);
+ -- One at a time for an attempt, so the same result is never added twice.
+ PERFORM 1 FROM assessment_attempts WHERE id=a.id FOR UPDATE;
+ IF ad.purpose<>'assessed' OR review.id IS NULL OR review.result_id<>result.id
+   OR review.decision<>'accepted' OR (ad.requires_result_review AND review.decision<>'accepted')
+ THEN RAISE EXCEPTION 'assessment result is not adopted' USING ERRCODE='check_violation'; END IF;
+ SELECT * INTO item FROM gradebook_items WHERE id=p_gradebook_item;
+ IF item.id IS NULL THEN
+  INSERT INTO gradebook_items(
+   id,class_id,administration_id,administration_purpose,administration_key,title,category,max_points
+  ) VALUES(
+   p_gradebook_item,a.class_id,ad.id,'assessed',ad.id::text,
+   (SELECT av.configuration->>'title' FROM assessment_versions av
+    WHERE av.id=ad.assessment_version_id),'assessment',result.max_points
+  );
+  SELECT * INTO item FROM gradebook_items WHERE id=p_gradebook_item;
+ ELSIF item.class_id IS DISTINCT FROM a.class_id OR item.administration_id IS DISTINCT FROM ad.id THEN
+  RAISE EXCEPTION 'assessment gradebook item conflict' USING ERRCODE='unique_violation';
+ END IF;
+ SELECT * INTO eval FROM evaluations WHERE id=p_evaluation;
+ IF eval.id IS NULL THEN
+  INSERT INTO evaluations(id,item_id,administration_key,class_enrollment_id,class_id)
+  VALUES(p_evaluation,item.id,ad.id::text,ce.id,ce.class_id);
+  SELECT * INTO eval FROM evaluations WHERE id=p_evaluation;
+ ELSIF eval.item_id<>item.id OR eval.class_enrollment_id<>ce.id THEN
+  RAISE EXCEPTION 'assessment evaluation conflict' USING ERRCODE='unique_violation';
+ END IF;
+ IF EXISTS(SELECT 1 FROM evaluation_revisions v WHERE v.id=p_revision
+   AND v.evaluation_id=eval.id AND v.assessment_result_id=result.id AND v.review_id=review.id)
+ THEN RETURN QUERY SELECT eval.id,p_revision,
+  (SELECT v.revision FROM evaluation_revisions v WHERE v.id=p_revision); RETURN; END IF;
+ SELECT * INTO prior FROM evaluation_revisions WHERE evaluation_id=eval.id
+ ORDER BY revision DESC LIMIT 1;
+ -- Already there, from another visit or another person.
+ IF prior.assessment_result_id=result.id THEN
+  RETURN QUERY SELECT eval.id,prior.id,prior.revision; RETURN;
+ END IF;
+ -- A newer result, or a later decision to return this one, comes first.
+ IF EXISTS(SELECT 1 FROM assessment_results n WHERE n.attempt_id=a.id AND n.revision>result.revision)
+  OR (SELECT w.decision FROM assessment_result_reviews w WHERE w.result_id=result.id
+   ORDER BY w.decided_at DESC,w.id DESC LIMIT 1)<>'accepted' THEN
+  RAISE EXCEPTION 'assessment result revision conflict' USING ERRCODE='serialization_failure';
+ END IF;
+ head:=COALESCE(prior.revision,0);
+ IF head<>p_expected_head THEN
+  RAISE EXCEPTION 'grade revision conflict' USING ERRCODE='serialization_failure';
+ END IF;
+ INSERT INTO evaluation_revisions(
+  id,evaluation_id,class_enrollment_id,class_id,administration_key,administration_id,
+  revision,assessment_result_id,assessment_attempt_id,assessment_purpose,review_id,
+  review_decision,points,state,evaluator_id,recorded_at,disposition,feedback
+ ) VALUES(
+  p_revision,eval.id,ce.id,ce.class_id,ad.id::text,ad.id,head+1,result.id,a.id,'assessed',
+  review.id,'accepted',result.points,'finalized',actor_id,clock_timestamp(),'scored',p_feedback
+ );
+ RETURN QUERY SELECT eval.id,p_revision,head+1;
+END $$;
+
 -- What waits for the people who teach and score a class, one row for each
 -- assessment or class.
 CREATE FUNCTION becomuna_auth.teaching_review_rows(p_operation uuid, p_today date, p_day_start timestamptz)
@@ -256,14 +417,20 @@ BEGIN
       AND d.operation_id=ANY(v_operations) AND becomuna_auth.scope_matches(ra.scope_id,d.operation_id,d.id,c.id)
     ORDER BY sa.administration_id,sa.valid_from DESC,sa.id
   )
-  SELECT 'scoring:'||m.administration_id,'scoring','teacher',m.id,s.title,m.class_title,NULL::uuid,NULL::text,count(*)::integer,NULL::integer,
-    NULL::timestamptz,NULL::date,min(a.submitted_at),m.operation_id,m.class_id,NULL::uuid,NULL::uuid,NULL::uuid
-  FROM mine m JOIN assessment_attempts a ON a.administration_id=m.administration_id AND a.state='submitted'
-  JOIN assessment_administrations ad ON ad.id=m.administration_id JOIN assessment_versions v ON v.id=ad.assessment_version_id
-  JOIN assessments s ON s.id=v.assessment_id
-  GROUP BY m.id,m.administration_id,s.title,m.class_title,m.operation_id,m.class_id;
+  SELECT 'scoring:'||m.administration_id||coalesce(':'||q.need,''),'scoring','teacher',m.id,q.title,m.class_title,NULL::uuid,q.need,count(*)::integer,NULL::integer,
+    NULL::timestamptz,NULL::date,min(q.since),m.operation_id,m.class_id,NULL::uuid,NULL::uuid,NULL::uuid
+  FROM mine m JOIN (
+    SELECT a.administration_id,s.title,NULL::text AS need,a.submitted_at AS since FROM assessment_attempts a
+    JOIN assessment_administrations ad ON ad.id=a.administration_id JOIN assessment_versions v ON v.id=ad.assessment_version_id
+    JOIN assessments s ON s.id=v.assessment_id WHERE a.state='submitted' AND a.administration_id IN (SELECT x.administration_id FROM mine x)
+    UNION ALL
+    -- Returned by the reviewer: to correct and make final again.
+    SELECT r.administration_id,r.title,'returned',r.decided_at
+    FROM becomuna_auth.assessment_result_steps((SELECT array_agg(DISTINCT x.class_id) FROM mine x)) r WHERE r.step='returned'
+  ) q ON q.administration_id=m.administration_id
+  GROUP BY m.id,m.administration_id,q.title,q.need,m.class_title,m.operation_id,m.class_id;
 
-  -- Scored results to review, and those in the gradebook to release. A
+  -- Scored results to review, to put in the gradebook, and there to release. A
   -- practice result needs a review only when its assessment asks for one.
   RETURN QUERY
   WITH mine AS MATERIALIZED (
@@ -271,23 +438,12 @@ BEGIN
     WHERE d.operation_id=ANY(v_operations)
       AND EXISTS (SELECT 1 FROM class_staff_assignments ca WHERE ca.class_id=c.id AND ca.person_id=v_actor)
       AND becomuna_auth.actor_teaches_class(c.id)
-  ), latest AS MATERIALIZED (
-    SELECT DISTINCT ON (a.id) m.id AS class_id,m.title AS class_title,m.operation_id,ad.id AS administration_id,s.title,r.id AS result_id,r.finalized_at,
-      ad.purpose='assessed' OR ad.requires_result_review AS reviewed_first
-    FROM mine m JOIN assessment_attempts a ON a.class_id=m.id AND a.state='evaluated'
-    JOIN assessment_administrations ad ON ad.id=a.administration_id JOIN assessment_versions v ON v.id=ad.assessment_version_id
-    JOIN assessments s ON s.id=v.assessment_id JOIN class_enrollments ce ON ce.id=a.class_enrollment_id AND ce.person_id<>v_actor
-    JOIN assessment_results r ON r.attempt_id=a.id ORDER BY a.id,r.revision DESC
-  ), judged AS (
-    SELECT l.*,CASE
-      WHEN l.reviewed_first AND NOT EXISTS (SELECT 1 FROM assessment_result_reviews w WHERE w.result_id=l.result_id) THEN 'review'
-      WHEN EXISTS (SELECT 1 FROM evaluation_revisions x WHERE x.assessment_result_id=l.result_id AND x.state='finalized' AND x.released_at IS NULL
-        AND NOT EXISTS (SELECT 1 FROM evaluation_revisions later WHERE later.evaluation_id=x.evaluation_id AND later.revision>x.revision)) THEN 'release'
-      END AS need FROM latest l
   )
-  SELECT 'results:'||j.need||':'||j.administration_id,'results','teacher',j.administration_id,j.title,j.class_title,NULL::uuid,j.need,count(*)::integer,NULL::integer,
-    NULL::timestamptz,NULL::date,min(j.finalized_at),j.operation_id,j.class_id,NULL::uuid,NULL::uuid,NULL::uuid
-  FROM judged j WHERE j.need IS NOT NULL GROUP BY j.need,j.administration_id,j.title,j.class_title,j.operation_id,j.class_id;
+  SELECT 'results:'||r.step||':'||r.administration_id,'results','teacher',r.administration_id,r.title,m.title,NULL::uuid,r.step,count(*)::integer,NULL::integer,
+    NULL::timestamptz,NULL::date,min(coalesce(r.decided_at,r.finalized_at)),m.operation_id,m.id,NULL::uuid,NULL::uuid,NULL::uuid
+  FROM becomuna_auth.assessment_result_steps((SELECT array_agg(x.id) FROM mine x)) r JOIN mine m ON m.id=r.class_id
+  WHERE r.step IN ('review','add','release') AND r.person_id<>v_actor
+  GROUP BY r.step,r.administration_id,r.title,m.title,m.operation_id,m.id;
 
   -- Study groups learners asked for, by the rule of the decision.
   RETURN QUERY

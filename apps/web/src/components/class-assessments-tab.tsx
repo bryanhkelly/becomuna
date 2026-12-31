@@ -155,7 +155,6 @@ export function ClassAssessmentsTab({
         roles={roles}
       />
       <AssessmentResultGovernance
-        results={[]}
         organizationId={organizationId}
         classId={classId}
       />
