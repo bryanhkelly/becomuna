@@ -31,6 +31,11 @@ Date: 2026-12-31. The product owner asked whether the plan format holds everythi
 - No operation creates an item bank on its own; importing a course with a quiz creates one.
 - Grading rules set after work is published do not reach that work's category; a teacher sets it in the gradebook.
 
+## Remaining work
+
+- The coordinator applies `0285` to primary before the API release that uses it.
+- Other areas still have tests that build their own data. They follow one area at a time.
+
 ## References
 
 - [Curriculum Studio](../../../product/CURRICULUM-STUDIO.md)
