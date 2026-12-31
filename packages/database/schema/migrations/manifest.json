@@ -2942,6 +2942,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0288-work-queue-learning-hours and recorded its artifact checksum",
       "skippedMessage": "skipped 0288-work-queue-learning-hours; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0289-learning-hours-list",
+      "sql": "0289-learning-hours-list.sql",
+      "modelSha256": "89cb14f23449e7561eff2e7c2def796ccd583189a056fccfc86216cb6c6c328d",
+      "schemaSha256": "8d76e8773da3f232ec4ff71368f6a55a0a7dd95c2553b5fdb4f6f8eacbd15b11",
+      "artifact": "../forward/0289-learning-hours-list.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0289-learning-hours-list and recorded its artifact checksum",
+      "skippedMessage": "skipped 0289-learning-hours-list; recorded checksum matches the forward artifact"
     }
   ]
 }
