@@ -39,10 +39,11 @@ void test(
       const ok = <T>(
         step: string,
         result: { response: Response; data?: T; error?: unknown },
+        status = 200,
       ): T => {
         assert.equal(
           result.response.status,
-          200,
+          status,
           `${step}: ${JSON.stringify(result.error)}`,
         );
         return result.data as T;
@@ -447,39 +448,42 @@ void test(
         });
       ok('arrival', await arrive(deploymentId));
       refused('arrival nowhere', await arrive(randomUUID()), 404);
-      const { applicationId } = ok(
-        'draft',
-        await client.POST('/api/v1/application-drafts', {
-          body: {
-            deploymentId,
-            personId: ana.personId,
-            idempotencyKey: 'ana-application',
-          },
-        }),
-      );
-      ok(
-        'details',
-        await client.PUT('/api/v1/applications/{applicationId}/details', {
-          params: { path: { applicationId } },
-          body: {
-            expectedRevision: 0,
-            yearLevel: null,
-            previousSchool: null,
-            homeAddress: '1 Mission Boulevard',
-            contactPhone: '555 0100',
-            emergencyName: 'Sam Rivera',
-            emergencyPhone: '555 0101',
-            message: null,
-            signedName: 'A Rivera',
-          },
-        }),
-      );
-      ok(
-        'sent',
-        await client.POST('/api/v1/applications/{applicationId}/submission', {
-          params: { path: { applicationId } },
-        }),
-      );
+      const apply = async ({ personId }: { personId: string }) => {
+        const { applicationId } = ok(
+          'draft',
+          await client.POST('/api/v1/application-drafts', {
+            body: {
+              deploymentId,
+              personId,
+              idempotencyKey: `${personId}-application`,
+            },
+          }),
+        );
+        ok(
+          'details',
+          await client.PUT('/api/v1/applications/{applicationId}/details', {
+            params: { path: { applicationId } },
+            body: {
+              expectedRevision: 0,
+              yearLevel: null,
+              previousSchool: null,
+              homeAddress: '1 Mission Boulevard',
+              contactPhone: '555 0100',
+              emergencyName: 'Sam Rivera',
+              emergencyPhone: '555 0101',
+              message: null,
+              signedName: 'A Rivera',
+            },
+          }),
+        );
+        ok(
+          'sent',
+          await client.POST('/api/v1/applications/{applicationId}/submission', {
+            params: { path: { applicationId } },
+          }),
+        );
+      };
+      await apply(ana);
       const reach = (from: string, to: string) =>
         client.GET('/api/v1/operations/{operationId}/program-reach', {
           params: { path: { operationId }, query: { from, to } },
@@ -559,6 +563,78 @@ void test(
           ),
         ).asked[0]?.updatesStopped,
         true,
+      );
+
+      // -- Somebody asks and applies before anybody answered -----------------------------
+      const cleo = await account('Cleo');
+      ok(
+        'another question',
+        await ask({
+          ...question,
+          name: 'Cleo R',
+          email: 'cleo@example.test',
+          keepInformed: false,
+          idempotencyKey: 'cleo-question',
+        }),
+      );
+      as(cleo);
+      await apply(cleo);
+      as(rosa);
+      const unanswered = async () =>
+        ok('not answered yet', await list({ show: 'new' })).items.map(
+          (item) => item.email,
+        );
+      assert.ok((await unanswered()).includes('cleo@example.test'));
+      const cleoId = ok('all', await list({ show: 'all' })).items.find(
+        (item) => item.email === 'cleo@example.test',
+      )?.prospectId;
+      ok(
+        'answered',
+        await client.POST(
+          '/api/v1/operations/{operationId}/prospects/{prospectId}/follow-ups',
+          {
+            params: { path: { operationId, prospectId: cleoId ?? '' } },
+            body: {
+              kind: 'email',
+              note: 'Yes, in the next room.',
+              status: 'contacted',
+              idempotencyKey: 'cleo-answer',
+            },
+          },
+        ),
+      );
+      assert.ok(!(await unanswered()).includes('cleo@example.test'));
+
+      // -- A colleague is invited by email ----------------------------------------------
+      const invite = () =>
+        client.POST('/api/v1/organizations/{organizationId}/invitations', {
+          headers: contextHeaders(organizationId),
+          params: { path: { organizationId } },
+          body: {
+            assignmentId: randomUUID(),
+            personId: randomUUID(),
+            accountId: randomUUID(),
+            grantId: randomUUID(),
+            contactId: randomUUID(),
+            givenName: 'Dov',
+            familyName: 'Rivera',
+            email: 'dov@example.test',
+            roleCode: 'registrar',
+            scopeKind: 'organization',
+            scopeId: organizationId,
+            emailInvitation: true,
+          },
+        });
+      as(cleo);
+      refused('an applicant invites nobody', await invite(), 404);
+      as(founder);
+      const invited = ok('invitation', await invite(), 201);
+      assert.equal(invited.emailDelivery, 'accepted');
+      const letter = mailbox.sent.find(({ to }) => to === 'dov@example.test');
+      assert.ok(letter?.text.includes(invited.invitationCode));
+      assert.match(
+        letter?.text ?? '',
+        /works until [A-Z][a-z]+ \d{1,2}, \d{4} at \d{1,2}:\d{2} [AP]M UTC\./,
       );
     } finally {
       await sender.close();

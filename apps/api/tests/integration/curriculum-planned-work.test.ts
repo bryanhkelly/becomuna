@@ -284,6 +284,19 @@ void test(
             ]),
             [[quiz.title, '10', 5, 0]],
           );
+          // The teacher finds which course the class follows, as its lesson
+          // guides need. Nobody outside the class does.
+          const course = () =>
+            client.GET('/api/v1/classes/{classId}/curriculum', {
+              params: { path: { classId } },
+            });
+          assert.equal(
+            accepted(await course()).courseVersionId,
+            courseVersionId,
+          );
+          as(stranger);
+          assert.equal((await course()).response.status, 404);
+          as(teacher);
           // Neither questions nor keys are part of what a teacher reads here.
           assert.doesNotMatch(JSON.stringify(work.data), /301|care plan/);
           assert.equal((await plannedWork()).response.status, 404);
