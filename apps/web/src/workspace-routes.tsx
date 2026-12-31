@@ -770,8 +770,9 @@ export const workspaceRoutes: readonly WorkspaceRouteDefinition[] = [
   },
   {
     path: '/sessions/:occurrenceId',
+    // Also for whoever schedules the class, to arrange rooms and staff. The
+    // API decides who may open which session.
     element: <FacilitatorSessionPage />,
-    experience: 'instructional',
   },
   {
     path: '/assessment-scoring/:scoringAssignmentId',

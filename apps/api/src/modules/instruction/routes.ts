@@ -9,6 +9,9 @@ import {
 import { createInstructionService } from './service.js';
 import { registerRoomSupervisionRoutes } from './room-supervision-routes.js';
 import { registerClassDateRoutes } from './class-dates-routes.js';
+import { registerClassRoomMeasures } from './class-room-measures.js';
+import { registerSessionRoomRoutes } from './session-room-routes.js';
+import { registerSessionStaffRoutes } from './session-staff-routes.js';
 import {
   acceptedClashes,
   registerClassScheduleRoutes,
@@ -580,6 +583,9 @@ export function registerInstructionRoutes(
   registerClassScheduleRoutes(app, database);
   registerClassDateRoutes(app, database);
   registerRoomSupervisionRoutes(app, database);
+  registerSessionRoomRoutes(app, database);
+  registerSessionStaffRoutes(app, database);
+  registerClassRoomMeasures(app, database);
   const service = createInstructionService(database);
   app.post(
     '/api/v1/organizations/:organizationId/operations/:operationId/staff-assignments',

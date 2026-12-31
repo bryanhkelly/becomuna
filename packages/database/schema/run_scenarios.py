@@ -142,6 +142,7 @@ SCENARIOS = [
     ROOT / "schema" / "scenarios" / "teaching_follow_up.sql",
     ROOT / "schema" / "scenarios" / "prospect_follow_up.sql",
     ROOT / "schema" / "scenarios" / "writing_help.sql",
+    ROOT / "schema" / "scenarios" / "classroom_connect_rooms.sql",
 ]
 
 

@@ -260,3 +260,29 @@ void test('a notice about a learner names them, and stays general without a name
     /^4 Pottery sessions moved\. The first is now /,
   );
 });
+
+void test('a change of who runs a session says what to do and opens it', () => {
+  const change = (value: string) =>
+    presentNotification(
+      {
+        id: 'n',
+        kind: 'workflow',
+        state: 'unread',
+        createdAt: '2026-12-28T07:52:00Z',
+        snoozedUntil: null,
+        muted: false,
+        payload: {
+          event: 'session.staff.changed',
+          change: value,
+          classSessionId: 's',
+          startsAt: '2027-01-18T18:00:00Z',
+        },
+      },
+      { family: false },
+    );
+  assert.equal(change('room').href, '/sessions/s');
+  assert.match(change('room').body, /take attendance/);
+  assert.equal(change('substitute').href, '/sessions/s');
+  assert.equal(change('room_ended').href, '/facilitation');
+  assert.match(change('replaced').body, /in your place/);
+});

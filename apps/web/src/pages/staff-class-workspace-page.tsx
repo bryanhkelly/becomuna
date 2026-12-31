@@ -37,6 +37,7 @@ import {
 } from '../components/teacher-assignment-controls.js';
 import { ClassAnnouncementsPanel } from '../components/class-announcements-panel.js';
 import { ClassCompletionPanel } from '../components/class-completion-panel.js';
+import { ClassRoomMeasures } from '../components/class-room-measures.js';
 import { ClassRosterPanel } from '../components/class-roster-panel.js';
 import { PlannedAssignments } from '../components/class-planned-work.js';
 import { ClassAssessmentsTab } from '../components/class-assessments-tab.js';
@@ -298,6 +299,7 @@ export function StaffClassWorkspacePage() {
           'period-grades',
           'study-groups',
           'assignments',
+          'rooms',
         ]
       : []),
     ...(canScore ? ['grades', 'assessments'] : []),
@@ -541,6 +543,21 @@ export function StaffClassWorkspacePage() {
               />
             ) : null,
         },
+        ...(canTeach
+          ? [
+              {
+                id: 'rooms',
+                label: 'Rooms',
+                content:
+                  selectedTab === 'rooms' ? (
+                    <ClassRoomMeasures
+                      key={`${scopeKey}:${classId}`}
+                      classId={classId}
+                    />
+                  ) : null,
+              },
+            ]
+          : []),
         ...(canScore
           ? [
               {

@@ -5,6 +5,7 @@ import {
   notificationTitle,
   notificationPriority,
   type NotificationSubject,
+  type SessionStaffChange,
   type WorkspaceExperience,
   type paths,
 } from '@becomuna/sdk';
@@ -61,6 +62,10 @@ export function notificationDestination(
       });
     case 'conference_class_clash':
       return recordPath({ kind: 'conference-at', startsAt: subject.startsAt });
+    case 'session_staff_change':
+      return subject.change === 'room' || subject.change === 'substitute'
+        ? `/sessions/${encodeURIComponent(subject.classSessionId)}`
+        : '/facilitation';
     case 'assignment_due':
     case 'work_reopened':
       return recordPath({
@@ -391,6 +396,8 @@ function notificationBody(
         : 'Your conference booking is recorded.';
     case 'conference_class_clash':
       return `You now have a class during your conference on ${calendarStart(subject.startsAt)}. Move or cancel the conference.`;
+    case 'session_staff_change':
+      return sessionStaffBody(subject.change, calendarStart(subject.startsAt));
     case 'study_group_invited':
       return subject.needsPermission
         ? 'You are invited to a study group. A guardian has to give permission before you join.'
@@ -615,11 +622,28 @@ function notificationBody(
   }
 }
 
+function sessionStaffBody(change: SessionStaffChange, start: string): string {
+  switch (change) {
+    case 'room':
+      return `You run a room for a class session on ${start}. Open it to see who sits there and take attendance.`;
+    case 'room_ended':
+      return `You no longer run a room for the class session on ${start}.`;
+    case 'substitute':
+      return `You teach a class session on ${start} in place of a colleague. Open it to prepare.`;
+    case 'replaced':
+      return `A colleague teaches the class session on ${start} in your place.`;
+  }
+}
+
 function actionLabel(subject: NotificationSubject): string {
   switch (subject.type) {
     case 'conference_booking':
     case 'conference_class_clash':
       return 'View conferences';
+    case 'session_staff_change':
+      return subject.change === 'room' || subject.change === 'substitute'
+        ? 'Open session'
+        : 'View your sessions';
     case 'assignment_due':
       return 'View assignments';
     case 'class_starting':

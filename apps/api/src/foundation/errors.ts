@@ -435,6 +435,58 @@ const patternProblems: readonly (readonly [string, string])[] = [
   ],
 ];
 
+const sessionRoomProblems: readonly (readonly [string, string])[] = [
+  [
+    'session staffing is closed',
+    'This session has ended or was cancelled, so its staff can no longer change.',
+  ],
+  ['room replacement needs a reason', 'Say why, in up to 500 characters.'],
+  [
+    'person already has a room in this session',
+    'This person already has a room in this session.',
+  ],
+  [
+    'room supervision approval needed',
+    'This class may have learners under 18. Approve this person to supervise rooms first, on their profile.',
+  ],
+  [
+    'person cannot take this room',
+    'This person cannot take a room. They need a role that runs rooms or teaches, and a place in this program on that day.',
+  ],
+  [
+    'person cannot teach this session',
+    'This person cannot teach this session. They need a role that teaches, and a place in this program on that day.',
+  ],
+  [
+    'hand over the supervised room first',
+    'This room is supervised. Hand the room over to them first, then make them the teacher of this session.',
+  ],
+  [
+    'supervised session cannot be recorded later',
+    'A supervised session is recorded only while it takes place, because its room duty and check-ins are needed.',
+  ],
+  [
+    'session cannot be recorded as held',
+    'Only a session that was not opened, and that ended in the last 14 days, can be recorded afterwards.',
+  ],
+  [
+    'held session times do not fit',
+    'The session began at most 2 hours before its planned start and ended at most 4 hours after its planned end. Check both times.',
+  ],
+  [
+    'learner places have changed',
+    'The learners or rooms of this session have changed. Refresh and try again.',
+  ],
+  [
+    'room has no space for these learners',
+    'This room does not have enough places for these learners.',
+  ],
+  [
+    'room updates are closed',
+    'Rooms can report from a day before the session until a day after it.',
+  ],
+];
+
 const minorConflicts: readonly (readonly [string, string])[] = [
   ['username is taken', 'That username is taken. Choose another.'],
   [
@@ -833,6 +885,11 @@ function translateKnownDatabaseError(error: unknown): ApiError {
   );
   if (patternProblem)
     return new ApiError(422, 'invalid_precondition', patternProblem[1]);
+  const sessionRoomProblem = sessionRoomProblems.find(([text]) =>
+    message.includes(text),
+  );
+  if (sessionRoomProblem)
+    return new ApiError(422, 'invalid_precondition', sessionRoomProblem[1]);
   if (message.includes('class session clash not accepted')) {
     return new ApiError(
       409,

@@ -56777,6 +56777,419 @@
       "verbs": "Ask for a draft, send it once, and record how it went",
       "history": "One row per request; a settled request never changes",
       "security": "No direct table access; only the person who asked reads or moves a request, after proving they may write that text."
+    },
+    "session_room_staff": {
+      "domain": "04 SIS and operations",
+      "meaning": "Who is in charge of a room during one class session",
+      "introduced_by_forward": "0306-classroom-connect-rooms.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "session_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "class_sessions.id"
+        },
+        {
+          "name": "space_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "spaces.id"
+        },
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "assigned_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "last_contact_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "ended_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "ended_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "end_reason",
+          "type": "text",
+          "nullable": true
+        }
+      ],
+      "unique": [],
+      "structured_constraints": [
+        {
+          "name": "session_room_staff_end_check",
+          "kind": "check",
+          "expression": "(ended_at IS NULL) = (ended_by IS NULL)"
+        },
+        {
+          "name": "session_room_staff_reason_check",
+          "kind": "check",
+          "expression": "end_reason = btrim(end_reason) AND char_length(end_reason) BETWEEN 1 AND 500"
+        },
+        {
+          "name": "session_room_staff_one_place",
+          "kind": "partial_unique",
+          "columns": [
+            "session_id",
+            "person_id"
+          ],
+          "predicate": "ended_at IS NULL"
+        }
+      ],
+      "constraints": [
+        "A person has one room at a time in a session",
+        "Somebody replaced keeps an ended row with the reason"
+      ],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "name": "session_room_staff_space_idx",
+          "columns": [
+            "space_id"
+          ]
+        },
+        {
+          "name": "session_room_staff_person_idx",
+          "columns": [
+            "person_id"
+          ]
+        },
+        {
+          "name": "session_room_staff_assigned_by_idx",
+          "columns": [
+            "assigned_by"
+          ]
+        },
+        {
+          "name": "session_room_staff_ended_by_idx",
+          "columns": [
+            "ended_by"
+          ]
+        }
+      ],
+      "verbs": "Place, replace and end",
+      "history": "Kept; only the end and the last contact are filled in later",
+      "security": "No direct table access; read and written only through governed functions."
+    },
+    "session_room_learners": {
+      "domain": "04 SIS and operations",
+      "meaning": "Where a learner takes part in one class session",
+      "introduced_by_forward": "0306-classroom-connect-rooms.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "session_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "class_sessions.id"
+        },
+        {
+          "name": "class_enrollment_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "class_enrollments.id"
+        },
+        {
+          "name": "space_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "spaces.id"
+        },
+        {
+          "name": "placed_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "placed_at",
+          "type": "timestamptz",
+          "nullable": false
+        }
+      ],
+      "unique": [
+        [
+          "session_id",
+          "class_enrollment_id"
+        ]
+      ],
+      "structured_constraints": [],
+      "constraints": [
+        "No room means online",
+        "Later sessions keep the last place until it is changed"
+      ],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "name": "session_room_learners_class_enrollment_idx",
+          "columns": [
+            "class_enrollment_id"
+          ]
+        },
+        {
+          "name": "session_room_learners_space_idx",
+          "columns": [
+            "space_id"
+          ]
+        },
+        {
+          "name": "session_room_learners_placed_by_idx",
+          "columns": [
+            "placed_by"
+          ]
+        }
+      ],
+      "verbs": "Place learners",
+      "history": "Current place only",
+      "security": "No direct table access; read and written only through governed functions."
+    },
+    "session_room_updates": {
+      "domain": "04 SIS and operations",
+      "meaning": "What staff reported from a room, and notes between the rooms",
+      "introduced_by_forward": "0306-classroom-connect-rooms.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "session_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "class_sessions.id"
+        },
+        {
+          "name": "space_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "spaces.id"
+        },
+        {
+          "name": "author_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "connection",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "equipment",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "needs_help",
+          "type": "boolean",
+          "nullable": true
+        },
+        {
+          "name": "note",
+          "type": "text",
+          "nullable": true
+        }
+      ],
+      "unique": [],
+      "structured_constraints": [
+        {
+          "name": "session_room_updates_connection_check",
+          "kind": "check",
+          "expression": "connection IN ('connected', 'unstable', 'lost', 'not_used')"
+        },
+        {
+          "name": "session_room_updates_equipment_check",
+          "kind": "check",
+          "expression": "equipment IN ('working', 'problem')"
+        },
+        {
+          "name": "session_room_updates_note_check",
+          "kind": "check",
+          "expression": "note = btrim(note) AND char_length(note) BETWEEN 1 AND 1000"
+        },
+        {
+          "name": "session_room_updates_content_check",
+          "kind": "check",
+          "expression": "num_nonnulls(connection, equipment, needs_help, note) > 0"
+        },
+        {
+          "name": "session_room_updates_everyone_check",
+          "kind": "check",
+          "expression": "space_id IS NOT NULL OR num_nonnulls(connection, equipment, needs_help) = 0"
+        }
+      ],
+      "constraints": [
+        "The latest report of each kind counts",
+        "A note without a room is for every room"
+      ],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "name": "session_room_updates_session_idx",
+          "columns": [
+            "session_id",
+            "created_at"
+          ]
+        },
+        {
+          "name": "session_room_updates_space_idx",
+          "columns": [
+            "space_id"
+          ]
+        },
+        {
+          "name": "session_room_updates_author_idx",
+          "columns": [
+            "author_id"
+          ]
+        }
+      ],
+      "verbs": "Report and write a note",
+      "history": "Immutable",
+      "security": "No direct table access; read and written only through governed functions."
+    },
+    "session_staff_substitutions": {
+      "domain": "04 SIS and operations",
+      "meaning": "Somebody taking over a class session from its teaching staff",
+      "introduced_by_forward": "0306-classroom-connect-rooms.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "session_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "class_sessions.id"
+        },
+        {
+          "name": "outgoing_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "incoming_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "reason",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "arranged_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        }
+      ],
+      "unique": [],
+      "structured_constraints": [
+        {
+          "name": "session_staff_substitutions_people_check",
+          "kind": "check",
+          "expression": "outgoing_id <> incoming_id"
+        },
+        {
+          "name": "session_staff_substitutions_reason_check",
+          "kind": "check",
+          "expression": "reason = btrim(reason) AND char_length(reason) BETWEEN 1 AND 500"
+        }
+      ],
+      "constraints": [
+        "The session staff row moves to the substitute",
+        "The class staff do not change"
+      ],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "name": "session_staff_substitutions_session_idx",
+          "columns": [
+            "session_id",
+            "created_at"
+          ]
+        },
+        {
+          "name": "session_staff_substitutions_outgoing_idx",
+          "columns": [
+            "outgoing_id"
+          ]
+        },
+        {
+          "name": "session_staff_substitutions_incoming_idx",
+          "columns": [
+            "incoming_id"
+          ]
+        },
+        {
+          "name": "session_staff_substitutions_arranged_by_idx",
+          "columns": [
+            "arranged_by"
+          ]
+        }
+      ],
+      "verbs": "Arrange a substitute",
+      "history": "Immutable",
+      "security": "No direct table access; read and written only through governed functions."
     }
   },
   "generated_from": "V0.4.6 f659b4231b853af470b7dc1350f56edc7792cf75",
@@ -57265,6 +57678,10 @@
     "class_learning_adjustments": "module",
     "lesson_plans": "module",
     "class_session_lesson_plans": "module",
-    "class_session_plans": "module"
+    "class_session_plans": "module",
+    "session_room_staff": "module",
+    "session_room_learners": "module",
+    "session_room_updates": "module",
+    "session_staff_substitutions": "module"
   }
 }

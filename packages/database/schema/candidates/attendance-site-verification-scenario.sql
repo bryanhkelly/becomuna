@@ -120,8 +120,9 @@ BEGIN
    WHERE r.participant_id IN(participant_a,participant_b))<>2
  OR NOT EXISTS(SELECT 1 FROM becomuna_auth.site_session_attendance_roster(op,site,day,100,NULL) r
    WHERE r.participant_id=participant_a AND r.can_record AND r.revision_id=revision_a AND r.run_id=run_a AND r.verification_closes_at>now())
- OR EXISTS(SELECT 1 FROM becomuna_auth.site_session_attendance_roster(op,site,day,100,NULL) r
-   WHERE r.participant_id=participant_b AND r.can_record)
+ -- Whoever leads the session records everyone in it, with or without a grant.
+ OR NOT EXISTS(SELECT 1 FROM becomuna_auth.site_session_attendance_roster(op,site,day,100,NULL) r
+   WHERE r.participant_id=participant_b AND r.can_record AND r.run_id=run_a)
  THEN RAISE EXCEPTION 'site roster failed program/individual authority'; END IF;
  IF NOT EXISTS(SELECT 1 FROM becomuna_auth.session_attendance_verification_context(occ_a) r
    WHERE r.requires_verification AND r.verification_open AND r.run_id=run_a AND r.closes_at>now())
@@ -175,17 +176,23 @@ BEGIN
  OR EXISTS(SELECT 1 FROM session_device_connections WHERE run_id=run_a)
  OR EXISTS(SELECT 1 FROM daily_attendance WHERE enrollment_id=en_a)
  THEN RAISE EXCEPTION 'independent verification persistence or separation failed'; END IF;
+ -- The grant and the site role add nothing for whoever leads the session.
  UPDATE role_assignments SET revoked_at=now() WHERE id=site_assignment;
+ UPDATE individual_access_grants SET revoked_at=now(),revoked_by=a WHERE id=grant_a;
+ SET LOCAL ROLE becomuna_app;
+ IF (SELECT count(*) FROM becomuna_auth.site_session_attendance_roster(op,site,day,100,NULL) r
+   WHERE r.participant_id IN(participant_a,participant_b) AND r.can_record)<>2
+ THEN RAISE EXCEPTION 'whoever leads the session lost its roster'; END IF;
+ RESET ROLE;
+ -- With the role they teach by, all of it ends, and an old request too.
+ UPDATE role_assignments SET revoked_at=now() WHERE id=assignment_id;
  SET LOCAL ROLE becomuna_app;
  IF EXISTS(SELECT 1 FROM becomuna_auth.site_session_attendance_roster(op,site,day,100,NULL) r
    WHERE r.participant_id IN(participant_a,participant_b))
- THEN RAISE EXCEPTION 'revoked site authority retained access'; END IF;
- RESET ROLE;
- UPDATE individual_access_grants SET revoked_at=now(),revoked_by=a WHERE id=grant_a;
- SET LOCAL ROLE becomuna_app;
+ THEN RAISE EXCEPTION 'an ended role retained access'; END IF;
  BEGIN
    PERFORM becomuna_auth.record_attendance(sid,digest,participant_a,correction,revision_a,'late',run_a,'Observed arrival after start',site);
-   RAISE EXCEPTION 'revoked individual authority replay accepted';
+   RAISE EXCEPTION 'an ended role replayed attendance';
  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  RESET ROLE;
 END $scenario$;

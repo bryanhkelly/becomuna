@@ -157,6 +157,8 @@ PRIVATE_EVIDENCE = {"learner_class_positions", "class_session_patterns", "class_
     "prospect_inquiries", "prospect_follow_ups", "program_page_visits", "program_arrivals",
     # Forward 0305 drafts staff asked for while writing: restricted commands only.
     "writing_help_requests",
+    # Forward 0306 rooms of a class session: governed functions only.
+    "session_room_staff", "session_room_learners", "session_room_updates", "session_staff_substitutions",
     # Forward 0238 family purchase retries: restricted commands only.
     "material_purchase_retry_keys",
 }

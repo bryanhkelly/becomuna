@@ -3114,6 +3114,17 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0305-writing-help and recorded its artifact checksum",
       "skippedMessage": "skipped 0305-writing-help; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0306-classroom-connect-rooms",
+      "sql": "0306-classroom-connect-rooms.sql",
+      "modelSha256": "250cf66d2c82c12d4c72ea6681571c378a08bbc16cc30cf37ce253baaea2dccc",
+      "schemaSha256": "cb419d3ed30643de4d760d1150705a96cd2629d525c455418d9b97d4e43c05df",
+      "artifact": "../forward/0306-classroom-connect-rooms.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0306-classroom-connect-rooms and recorded its artifact checksum",
+      "skippedMessage": "skipped 0306-classroom-connect-rooms; recorded checksum matches the forward artifact"
     }
   ]
 }

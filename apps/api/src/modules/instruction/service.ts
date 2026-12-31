@@ -63,7 +63,7 @@ function instructionReceipt(actual: string | undefined, expected: string) {
   });
 }
 
-async function requireInstructionResourceWorkspace(
+export async function requireInstructionResourceWorkspace(
   sql: Parameters<typeof repository.resourceScope>[0],
   principal: Principal,
   kind: Parameters<typeof repository.resourceScope>[1],
@@ -976,19 +976,12 @@ export function createInstructionService(database: Database) {
         false,
         async (sql, principal) => {
           const scope = requireAdministrativeScope(principal);
-          const siteId = principal.workspace.siteId;
-          if (!siteId) {
-            throw new ApiError(
-              403,
-              'context_required',
-              'Choose a site before reserving a room.',
-            );
-          }
+          // Without a chosen site the database uses the room's own.
           const result = await repository.reserveRoom(
             sql,
             scope,
             occurrenceId,
-            siteId,
+            principal.workspace.siteId,
             body,
           );
           return {
@@ -1128,7 +1121,12 @@ export function createInstructionService(database: Database) {
             principal.workspace.state !== 'resolved' ||
             !principal.workspace.operationIds.includes(path.operationId) ||
             principal.workspace.siteId !== path.siteId ||
-            !principal.workspace.capabilities.includes('read_attendance')
+            // Teachers read the learners of their own sessions here; the
+            // database leaves out everybody else.
+            !['read_attendance', 'manage_delivery', 'facilitate_room'].some(
+              (permission) =>
+                principal.workspace.capabilities.includes(permission),
+            )
           ) {
             throw new ApiError(
               403,

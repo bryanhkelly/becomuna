@@ -69,6 +69,8 @@ export function ClassDetailPage() {
     session?.workspace,
     'instructional',
   );
+  const schedules =
+    session?.workspace.capabilities.includes('write_catalog') ?? false;
   // The API checks authority again for this class.
   const canManageCompletion =
     session?.workspace.capabilities.some(
@@ -934,7 +936,7 @@ export function ClassDetailPage() {
                       (row) => ({
                         id: row.id,
                         name: row.title || 'Class session',
-                        ...(instructional
+                        ...(instructional || schedules
                           ? { href: classOccurrenceLink(row.id).href }
                           : {}),
                         status: { label: row.state, tone: 'neutral' as const },

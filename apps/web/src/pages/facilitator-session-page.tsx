@@ -7,7 +7,7 @@ import {
   type PresentationDisplayState,
 } from '@becomuna/brentwood';
 import { FacilitatorSessionPage as FacilitatorSessionView } from '@becomuna/brentwood/pages';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { createApi, requestId, unwrap } from '../lib/api.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
@@ -35,6 +35,8 @@ import {
   ClassroomSupervisionPanel,
   useFacilitatedRunReadiness,
 } from '../components/classroom-supervision-panel.js';
+import { SessionRoomsPanel } from '../components/session-rooms-panel.js';
+import { useSessionRooms } from '../lib/session-rooms.js';
 import { ClassSessionMeeting } from '../components/class-session-meeting.js';
 import {
   classRecordLink,
@@ -54,14 +56,128 @@ export function FacilitatorSessionPage() {
   const { occurrenceId = '' } = useParams();
   const { scopeKey } = useSession();
   return (
-    <FacilitatorSession
+    <SessionByRole
       occurrenceId={occurrenceId}
       key={scopeKey + ':' + occurrenceId}
     />
   );
 }
 
-function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
+type Rooms = ReturnType<typeof useSessionRooms>;
+
+/** Whoever teaches the session gets the whole console. Whoever runs one of its
+ * rooms gets that room, and whoever schedules the class arranges its rooms and
+ * staff. A failed rooms read never closes the console. */
+function SessionByRole({ occurrenceId }: { occurrenceId: string }) {
+  const rooms = useSessionRooms(occurrenceId);
+  // Stays on one view for this visit once the first answer is known.
+  const view = useRef<'console' | 'rooms' | undefined>(undefined);
+  if (rooms.data) view.current = rooms.data.teaches ? 'console' : 'rooms';
+  else if (rooms.error != null) view.current ??= 'console';
+  if (!view.current)
+    return (
+      <FacilitatorSessionView
+        frameId="main-content"
+        title="Instructional session"
+        subtitle="Open the session and take attendance."
+        state={{ kind: 'loading', message: 'Loading this session.' }}
+      />
+    );
+  return view.current === 'rooms' ? (
+    <RoomSession occurrenceId={occurrenceId} rooms={rooms} />
+  ) : (
+    <FacilitatorSession occurrenceId={occurrenceId} rooms={rooms} />
+  );
+}
+
+const sessionStates: Record<string, string> = {
+  scheduled: 'Not open yet',
+  in_progress: 'In progress',
+  completed: 'Finished',
+  cancelled: 'Cancelled',
+};
+
+/** The session for someone who does not teach it: the rooms they run or
+ * arrange, and what the rooms tell each other. */
+function RoomSession({
+  occurrenceId,
+  rooms,
+}: {
+  occurrenceId: string;
+  rooms: Rooms;
+}) {
+  const { data } = rooms;
+  const arranges = data?.role === 'lead';
+  return (
+    <FacilitatorSessionView
+      frameId="main-content"
+      title={data?.title ?? 'Instructional session'}
+      subtitle={
+        arranges
+          ? 'Choose who teaches this session, who runs each room, and see how the rooms are doing.'
+          : 'You run a room for this session. Take attendance here and tell the instructor how the room is doing.'
+      }
+      actions={
+        <Button asChild variant="secondary">
+          {arranges ? (
+            <Link to={classRecordLink(data.classId).href}>
+              Back to the class
+            </Link>
+          ) : (
+            <Link to="/facilitation">Back to sessions and room duties</Link>
+          )}
+        </Button>
+      }
+      state={
+        data
+          ? { kind: 'ready' }
+          : queryView(
+              { ...rooms, data: undefined },
+              'Loading this session.',
+              'You no longer run a room in this session, or it could not be loaded.',
+            )
+      }
+      onRetry={() => void rooms.refetch()}
+      {...(data
+        ? {
+            facts: [
+              {
+                label: 'State',
+                value: sessionStates[data.state] ?? data.state,
+              },
+              { label: 'Starts', value: dateTime(data.startsAt) },
+              { label: 'Ends', value: dateTime(data.endsAt) },
+              { label: 'Led by', value: data.lead.join(', ') || 'Nobody yet' },
+            ],
+            ...(arranges
+              ? {}
+              : {
+                  meeting: (
+                    <ClassSessionMeeting
+                      occurrenceId={occurrenceId}
+                      schedule={data}
+                    />
+                  ),
+                }),
+            supervision: (
+              <>
+                <SessionRoomsPanel occurrenceId={occurrenceId} rooms={rooms} />
+                <ClassroomSupervisionPanel occurrenceId={occurrenceId} />
+              </>
+            ),
+          }
+        : {})}
+    />
+  );
+}
+
+function FacilitatorSession({
+  occurrenceId,
+  rooms,
+}: {
+  occurrenceId: string;
+  rooms: Rooms;
+}) {
   const { context } = useApiContext();
   const { headers, scopeKey, session: account } = useSession();
   const structure = useOrganizationStructure(
@@ -168,6 +284,11 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
           { headers, signal, params: { path: { occurrenceId } } },
         ),
       ),
+  );
+  const { refetch: rereadHistory } = attendanceHistory;
+  const refreshAttendance = useCallback(
+    () => void rereadHistory(),
+    [rereadHistory],
   );
   const sessions = useSdkQuery(
     `${scopeKey}:facilitated-session:${occurrenceId}`,
@@ -406,7 +527,11 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
       setOpenAttempt(undefined);
       setNotice(`Instructional run ${result.runId} is open.`);
       // Opening adds the Class's active learners as session participants.
-      await Promise.all([sessions.refetch(), participants.refetch()]);
+      await Promise.all([
+        sessions.refetch(),
+        participants.refetch(),
+        rooms.refetch(),
+      ]);
     } catch {
       setError(
         'Run opening was not confirmed. Check the refreshed session or retry the same request.',
@@ -442,7 +567,7 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
       setPairingExpiry(undefined);
       await classroom.refetch();
       setNotice(`Instructional run ${result.runId} is finished.`);
-      await sessions.refetch();
+      await Promise.all([sessions.refetch(), rooms.refetch()]);
     } catch {
       setError(
         'Run closure was not confirmed. Check the refreshed session or retry the same request.',
@@ -661,7 +786,11 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
             return next;
           });
         },
-        refresh: [attendanceHistory.refetch, verification.refetch],
+        refresh: [
+          attendanceHistory.refetch,
+          verification.refetch,
+          rooms.refetch,
+        ],
       },
     );
   }
@@ -777,7 +906,19 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
             },
           }
         : {})}
-      supervision={<ClassroomSupervisionPanel occurrenceId={occurrenceId} />}
+      supervision={
+        <>
+          <SessionRoomsPanel
+            occurrenceId={occurrenceId}
+            rooms={rooms}
+            onAttendanceRecorded={refreshAttendance}
+            onHeld={async () => {
+              await Promise.all([sessions.refetch(), participants.refetch()]);
+            }}
+          />
+          <ClassroomSupervisionPanel occurrenceId={occurrenceId} />
+        </>
+      }
       plan={
         <ClassroomSessionPlanPanel
           occurrenceId={occurrenceId}
