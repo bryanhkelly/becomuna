@@ -445,6 +445,21 @@ void test('email titles and purposes in SQL match the SDK vocabulary', () => {
       family: false,
     })),
     { type: 'assignment_due', assignmentId: id, classId: id, dueAt: startsAt },
+    { type: 'class_starting', classId: id, startsAt, family: false },
+    {
+      type: 'application_waiting',
+      applicationId: id,
+      deploymentId: id,
+      family: false,
+    },
+    {
+      type: 'offer_ending',
+      applicationId: id,
+      deploymentId: id,
+      offerId: id,
+      endsAt: startsAt,
+      family: false,
+    },
     {
       type: 'work_reopened',
       assignmentId: id,
@@ -535,6 +550,11 @@ void test('email titles and purposes in SQL match the SDK vocabulary', () => {
       classId: id,
       announcementId: id,
       family: false,
+    },
+    {
+      type: 'organization_announcement',
+      organizationId: id,
+      announcementId: id,
     },
     { type: 'organization_alert', organizationId: id, alertId: id },
     { type: 'safeguarding_report', operationId: id, reportId: id },

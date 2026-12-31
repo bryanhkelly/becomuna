@@ -12,7 +12,13 @@ export const organizationSections = [
 export type OrganizationSection = (typeof organizationSections)[number];
 
 export const organizationViews = {
-  communications: ['campaigns', 'surveys', 'alerts'],
+  communications: [
+    'announcements',
+    'campaigns',
+    'surveys',
+    'alerts',
+    'templates',
+  ],
   finance: ['invoices', 'funding'],
   settings: ['general', 'classification', 'grading', 'go-links'],
 } as const;

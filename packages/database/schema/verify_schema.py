@@ -81,7 +81,9 @@ PROTECTED = {
     "session_activity_responses",
     "verified_learning_time",
 }
-PRIVATE_EVIDENCE = {"learning_requirement_sections", "learning_requirement_placements", "learning_requirement_prerequisites", "credential_version_pathways", 
+PRIVATE_EVIDENCE = {"learning_requirement_sections", "learning_requirement_placements", "learning_requirement_prerequisites", "credential_version_pathways",
+    # Forward 0292 announcements and message templates: governed functions only.
+    "organization_announcements", "message_templates",
     # Forward 0275 what a conversation is about: governed functions only.
     "communication_thread_records",
     "professional_profile_versions",
@@ -821,6 +823,8 @@ WHERE extname = 'btree_gist';
         signature("on site_compliance_documents expires_on where archived_at is null and expires_on is not null"),
         # Forward 0265 lists a student's current emergency contacts in call order.
         signature("on emergency_contacts learner_id operation_id call_order where ended_at is null"),
+        # Forward 0292 counts the notices of one announcement.
+        signature("on notifications (payload ->> 'announcementId') where kind = 'announcement'"),
         # Forward 0278 finds the audit entries of a class and of a program version.
         signature("on audit_events ((details -> 'request') ->> 'classId') where action = any (array['set_registration', 'set_class_age_policy'])"),
         signature("on audit_events ((details -> 'request') ->> 'programVersionId') where object_type = 'program_command' and ((details -> 'request') ->> 'programVersionId') is not null"),

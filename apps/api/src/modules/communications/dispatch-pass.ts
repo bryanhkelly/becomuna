@@ -103,6 +103,14 @@ export async function runReminderPass(
       'site compliance reminders',
       'SELECT becomuna_auth.issue_site_compliance_reminders($1) AS issued',
     ],
+    [
+      'follow-up reminders',
+      'SELECT becomuna_auth.issue_follow_up_reminders($1) AS issued',
+    ],
+    [
+      'scheduled announcements',
+      'SELECT becomuna_auth.publish_due_announcements($1) AS issued',
+    ],
   ] as const)
     counts.push(
       await attempt(lane, () =>

@@ -60,6 +60,10 @@ const areas: readonly {
     id: 'communications',
     title: 'Communications',
     links: [
+      [
+        'organization-announcements',
+        'Tell a site, a program, a class or your staff something.',
+      ],
       ['organization-alerts', 'Closures and other urgent notices.'],
       ['campaigns', 'News and outreach to people you choose.'],
       ['surveys', 'Ask people questions and read the answers.'],

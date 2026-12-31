@@ -214,6 +214,23 @@ export async function notificationContexts(
     );
   }
 
+  const wider = from('organization_announcement');
+  if (self && wider.length) {
+    describe(
+      wider,
+      'announcementId',
+      (
+        await read.organizationAnnouncements(
+          sql,
+          actor,
+          idsOf(wider, 'announcementId'),
+        )
+      ).rows,
+      (item) => item.announcement_id,
+      (item) => known({ title: item.title, preview: previewOf(item.body) }),
+    );
+  }
+
   const alerts = from('organization_alert');
   if (alerts.length) {
     describe(
@@ -413,6 +430,8 @@ export async function notificationContexts(
     'admission.decided',
     'admission.offer.changed',
     'admission.information.requested',
+    'application_waiting',
+    'offer_ending',
   );
   if (decisions.length) {
     describe(

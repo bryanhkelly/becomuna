@@ -361,8 +361,8 @@ function AuthorizedMessages() {
       time: shortTime(item.publishedAt),
       dateLabel: dayGroup(item.publishedAt),
       unread: item.unread,
-      classTag: tagFor(item.classId, item.classTitle),
-      kindLabel: 'Announcement',
+      classTag: tagFor(item.classId, item.placeName),
+      kindLabel: item.classId ? 'Announcement' : item.placeName,
     });
   const visible = sortedThreads(
     threads.filter(
@@ -398,7 +398,7 @@ function AuthorizedMessages() {
                     kind: 'ready' as const,
                     value: notices
                       .filter((item) =>
-                        [item.authorName, item.classTitle, item.title]
+                        [item.authorName, item.placeName, item.title]
                           .join(' ')
                           .toLocaleLowerCase()
                           .includes(words),
@@ -430,9 +430,13 @@ function AuthorizedMessages() {
               ? announcements.refetch()
               : inbox.refetch()),
           footnote:
-            inbox.data && !inbox.data.complete
-              ? 'Only part of the conversation list was loaded.'
-              : undefined,
+            shownBox === 'announcements'
+              ? announcements.data && !announcements.data.complete
+                ? 'Only the most recent announcements are shown.'
+                : undefined
+              : inbox.data && !inbox.data.complete
+                ? 'Only part of the conversation list was loaded.'
+                : undefined,
           empty: words
             ? {
                 title: 'No matches',
@@ -457,14 +461,23 @@ function AuthorizedMessages() {
         : threadId;
   const unavailable: MessagePane = !selected
     ? { kind: 'none' }
-    : inbox.error && !inbox.data
-      ? listFailure(inbox.error)
-      : inbox.data && !inbox.loading
-        ? {
-            kind: 'restricted',
-            message: 'This conversation is not available to you.',
-          }
-        : { kind: 'loading' };
+    : shownBox === 'announcements'
+      ? announcements.error && !announcements.data
+        ? listFailure(announcements.error)
+        : announcements.data && !announcements.loading
+          ? {
+              kind: 'restricted',
+              message: 'This announcement was withdrawn or is not for you.',
+            }
+          : { kind: 'loading' }
+      : inbox.error && !inbox.data
+        ? listFailure(inbox.error)
+        : inbox.data && !inbox.loading
+          ? {
+              kind: 'restricted',
+              message: 'This conversation is not available to you.',
+            }
+          : { kind: 'loading' };
   const simplePane: MessagePane = childId
     ? family.pane()
     : shownBox === 'safety'
@@ -475,8 +488,10 @@ function AuthorizedMessages() {
               kind: 'conversation' as const,
               id: announcement.announcementId,
               title: announcement.title,
-              classTag: tagFor(announcement.classId, announcement.classTitle),
-              kindLabel: 'Announcement',
+              classTag: tagFor(announcement.classId, announcement.placeName),
+              kindLabel: announcement.classId
+                ? 'Announcement'
+                : announcement.placeName,
               messages: [
                 defined({
                   id: announcement.announcementId,
@@ -493,8 +508,9 @@ function AuthorizedMessages() {
                         ),
                 }),
               ],
-              readOnlyReason:
-                'Announcements go to everyone in the class. Nobody can reply to them here.',
+              readOnlyReason: announcement.classId
+                ? 'Announcements go to everyone in the class. Nobody can reply to them here.'
+                : `This announcement is from ${announcement.placeName}. Nobody can reply to it here.`,
             })
           : unavailable
         : unavailable;

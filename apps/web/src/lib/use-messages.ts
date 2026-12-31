@@ -1,4 +1,5 @@
 import { iterateCollection } from '@becomuna/sdk';
+import { mergeAnnouncements } from './messages.js';
 import { useVisibleRefresh } from './use-visible-refresh.js';
 import { unwrap } from './api.js';
 import { useSdkQuery, type QueryResult } from './query.js';
@@ -45,19 +46,36 @@ export function useMessageClasses() {
 
 export function useMessageAnnouncements() {
   const { client, headers, scopeKey } = useScopedSdk();
-  return useSdkQuery(`${scopeKey}:message-announcements`, (signal) =>
-    iterateCollection(
-      async (cursor) =>
-        unwrap(
-          await client.GET('/api/v1/me/class-announcements', {
-            headers,
-            signal,
-            params: { query: { limit: 50, ...(cursor ? { cursor } : {}) } },
-          }),
-        ),
-      { signal },
-    ),
-  );
+  return useSdkQuery(`${scopeKey}:message-announcements`, async (signal) => {
+    const query = (cursor: string | null) => ({
+      headers,
+      signal,
+      params: { query: { limit: 50, ...(cursor ? { cursor } : {}) } },
+    });
+    const [classes, organizations] = await Promise.all([
+      iterateCollection(
+        async (cursor) =>
+          unwrap(
+            await client.GET('/api/v1/me/class-announcements', query(cursor)),
+          ),
+        { signal },
+      ),
+      iterateCollection(
+        async (cursor) =>
+          unwrap(
+            await client.GET(
+              '/api/v1/me/organization-announcements',
+              query(cursor),
+            ),
+          ),
+        { signal },
+      ),
+    ]);
+    return {
+      items: mergeAnnouncements(classes.items, organizations.items),
+      complete: classes.complete && organizations.complete,
+    };
+  });
 }
 
 export function useThreadMessages(threadId: string | undefined) {

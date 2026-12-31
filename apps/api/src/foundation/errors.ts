@@ -431,6 +431,18 @@ const studyGroupPolicyRefusals: readonly (readonly [string, string])[] = [
   ],
 ];
 
+const announcementRefusals: readonly (readonly [string, string])[] = [
+  [
+    'announcement time is not ahead',
+    'Choose a time that is still ahead, within the next year.',
+  ],
+  [
+    'announcement reaches nobody',
+    'Nobody would receive this now. Choose other people.',
+  ],
+  ['too many templates', 'You can keep 100 templates here. Remove one first.'],
+];
+
 const siteSetupRefusals: readonly (readonly [string, string])[] = [
   [
     'launch approval is not in force',
@@ -828,6 +840,7 @@ function translateKnownDatabaseError(error: unknown): ApiError {
       ...schoolOfficeRefusals,
       ...siteSetupRefusals,
       ...curriculumRefundRefusals,
+      ...announcementRefusals,
       ...familySaleRefusals,
     ].find(([text]) => message.includes(text));
     if (completionRefusal) {

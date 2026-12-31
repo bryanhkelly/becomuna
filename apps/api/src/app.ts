@@ -54,6 +54,8 @@ import { registerPushRoutes } from './modules/communications/push-routes.js';
 import { webPushSettings } from './modules/communications/web-push.js';
 import { registerClassMessagingRoutes } from './modules/communications/class-messaging-routes.js';
 import { registerInternalMessagingRoutes } from './modules/communications/internal-messaging-routes.js';
+import { registerMessageTemplateRoutes } from './modules/communications/message-template-routes.js';
+import { registerOrganizationAnnouncementRoutes } from './modules/communications/organization-announcement-routes.js';
 import { registerPrivateMessagingRoutes } from './modules/communications/private-messaging-routes.js';
 import { registerCommunicationsRoutes } from './modules/communications/routes.js';
 import { registerConferenceRoutes } from './modules/conferences/routes.js';
@@ -827,6 +829,8 @@ export async function createApp(
   registerCommunicationsRoutes(app, database);
   registerClassMessagingRoutes(app, database);
   registerAnnouncementRoutes(app, database);
+  registerOrganizationAnnouncementRoutes(app, database);
+  registerMessageTemplateRoutes(app, database);
   registerPushRoutes(
     app,
     database,

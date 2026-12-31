@@ -907,6 +907,13 @@
       "note": "Unregistered chronological paging, visibility, read-receipt readback, cursor tie-break and rollback rehearsal on fresh and upgraded catalogs."
     },
     {
+      "path": "packages/database/schema/scenarios/announcements_and_follow_up.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Who an announcement or alert to one site reaches, waiting announcements and follow-up reminders sent once by the sending role; rolls back."
+    },
+    {
       "path": "packages/database/schema/scenarios/organization_alert_administrators.sql",
       "layer": "database_function",
       "disposition": "keep",
@@ -1655,6 +1662,13 @@
       "rawWriteBaseline": 4,
       "ownHarness": false,
       "note": "Publication evidence is uploaded and registered through the files module, and the reviewer role is granted through the API. Remaining writes: a role revocation, a registration window and a domain marked verified in place of the external provider."
+    },
+    {
+      "path": "apps/api/tests/integration/announcements.test.ts",
+      "layer": "business_workflow",
+      "rawWriteBaseline": 0,
+      "ownHarness": false,
+      "note": ""
     }
   ],
   "seeds": [

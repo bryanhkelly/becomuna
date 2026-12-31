@@ -30,6 +30,24 @@ One page, [`MessagesPage`](../../apps/web/src/pages/internal-messages-page.tsx),
 - **Safety** appears only to the safeguarding team, above Inbox, with a count. Rows name nobody until opened, and someone takes an alert up before replying. It is another way into the same alerts and cases, and never part of the inbox, its search or a class. Learners always have Get help; staff report a concern from the conversation's menu.
 - **Your children** appears for a guardian whose current authority covers a child's learning. It opens what staff and that child write to each other, until the child is 18. The guardian reads and reports, never replies, and marks nothing read for the child. Their own messages with staff stay in Inbox. My Family opens the same conversations.
 
+### Announcements
+
+Whoever manages an organization announces to all of it, to one site, one program or one class; whoever manages one site announces to that site. A class's teachers announce to their class.
+
+- **Who receives it** is everyone, the learners and their guardians, or the staff of the place. A class announcement always goes to its learners and their guardians. The number of people is shown before it is sent, and nobody hears twice.
+- **At a site** the learners are those whose class uses a room there or, when no room is booked, whose program that site delivers. Staff are those with a role for that site, and whoever works in its classes. An urgent alert to a site reaches the same learners.
+- **When.** Now, or at a set time within a year. The audience is decided when it goes out, so later joiners are told and those who left are not. It can be cancelled until then, and withdrawn afterwards; an email already sent stays sent.
+- **Delivery report.** It counts who was told, who opened it, and what became of each email and push, only from the delivery records. "Sent" means that the mail service took it, not that it arrived. It lists the people with their email and push, but never says which person opened it.
+- People read them in Messages, under Announcements. Announcements are updates: email goes only to people who turned it on.
+
+### Message templates
+
+Staff can start an announcement or a message from a template. Managers of the organization keep the shared ones, and everyone on staff can keep their own, which nobody else sees. A template is only text and never changes who may write to whom.
+
+### Follow-up
+
+Each person is reminded once, in the app and by their own email and push choices: two to seven days before a class starts, three days after a registrar's request for information went unanswered, and three days before an admission offer ends. The guardian who handles enrollment is told too.
+
 ## Lifecycle
 
 Create authorized context/thread, send/reply, read, moderate or close; campaign consent/suppression and provider evidence follow their own lifecycle.

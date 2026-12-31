@@ -6441,7 +6441,7 @@ try {
       .getByRole('textbox', { name: /^Message/ })
       .fill('Bring your clay on Friday.');
     await staffMain.getByRole('button', { name: 'Post announcement' }).click();
-    await staffMain.getByText('Announcement posted.').waitFor();
+    await staffMain.getByText('Announcement saved.').waitFor();
     await inspect(teacherPage, 'teacher announcements tab', 1440);
     const learnerPage = await openSchoolPage('learner-harbor');
     await learnerPage.goto(webUrl + `/learning/classes/${practiceClass}`);

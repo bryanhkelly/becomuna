@@ -27,6 +27,7 @@ export function useClassAnnouncements(classId: string) {
     post: async (body: {
       title: string;
       body: string;
+      sendAt?: string;
       idempotencyKey: string;
     }) =>
       unwrap(
