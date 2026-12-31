@@ -3,7 +3,10 @@ import { after, afterEach, test } from 'node:test';
 import { installTestDom } from './dom.js';
 import { OperationForm } from '../src/components/operation-form.js';
 import { UnsavedChangesGuard } from '../src/components/unsaved-changes-guard.js';
-import { operationDraftChanged } from '../src/lib/operation-draft.js';
+import {
+  operationDraftChanged,
+  operationDraftEdited,
+} from '../src/lib/operation-draft.js';
 import {
   discardUnsavedChanges,
   hasUnsavedChanges,
@@ -190,4 +193,20 @@ void test('leaving a dirty form asks first; staying keeps the draft, discarding 
   fireEvent.click(view.getByRole('button', { name: 'Discard changes' }));
   await view.findByText('Arrived elsewhere');
   assert.equal(hasUnsavedChanges(), false);
+});
+
+test('a starting value that moves on under an untouched form is not an edit', () => {
+  const opened = { startsAt: '2026-12-31T09:00' };
+  const aMinuteLater = [
+    { name: 'startsAt', label: 'Starts', initialValue: '2026-12-31T09:01' },
+  ];
+  assert.equal(operationDraftEdited(aMinuteLater, opened, opened), false);
+  const typed = { startsAt: '2026-12-31T10:00' };
+  assert.equal(operationDraftEdited(aMinuteLater, typed, opened), true);
+  // Once saved, going back to the first value is an edit again.
+  const saved = [
+    { name: 'startsAt', label: 'Starts', initialValue: typed.startsAt },
+  ];
+  assert.equal(operationDraftEdited(saved, typed, typed), false);
+  assert.equal(operationDraftEdited(saved, opened, typed), true);
 });

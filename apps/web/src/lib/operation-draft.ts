@@ -64,6 +64,25 @@ export function operationDraftChanged(
   });
 }
 
+/**
+ * True while a form holds input that is neither what it opened with, or last
+ * saved, nor what it would open with now. A starting value can change under an
+ * untouched form, such as the current minute or a refreshed record, and that
+ * is not an edit.
+ */
+export function operationDraftEdited(
+  fields: readonly OperationField[],
+  values: Readonly<Record<string, unknown>>,
+  baseline: Readonly<Record<string, unknown>>,
+): boolean {
+  return (
+    fields.some(
+      ({ name }) =>
+        JSON.stringify(values[name]) !== JSON.stringify(baseline[name]),
+    ) && operationDraftChanged(fields, values)
+  );
+}
+
 export function validateOperationValues(
   fields: readonly OperationField[],
   values: Readonly<Record<string, unknown>>,
@@ -91,10 +110,16 @@ export function validateOperationValues(
 
 export function useOperationDraft(fields: readonly OperationField[]) {
   const [values, setValues] = useState(() => initialOperationValues(fields));
+  const [baseline, setBaseline] = useState(values);
   const [errors, setErrors] = useState<Record<string, string>>({});
   return {
     values,
     errors,
+    edited: operationDraftEdited(fields, values, baseline),
+    /** The values on screen were accepted; later edits count from them. */
+    saved() {
+      setBaseline(values);
+    },
     update(name: string, value: unknown) {
       setValues((current) => {
         const next: Record<string, unknown> = { ...current, [name]: value };
