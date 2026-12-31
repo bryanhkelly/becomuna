@@ -5082,11 +5082,13 @@ void test(
           },
         );
         const recovered = await readonly.run({ readOnly: true }, (sql) =>
-          sql.query<{ idle: string }>(
-            `SELECT current_setting('idle_in_transaction_session_timeout') AS idle`,
+          sql.query<{ idle: string; jit: string }>(
+            `SELECT current_setting('idle_in_transaction_session_timeout') AS idle,
+                    current_setting('jit') AS jit`,
           ),
         );
         assert.equal(recovered.rows[0]?.idle, '1min');
+        assert.equal(recovered.rows[0].jit, 'off');
         await readonly.close();
 
         let insertBlocked = '';
