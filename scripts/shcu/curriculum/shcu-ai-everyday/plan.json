@@ -1,0 +1,763 @@
+{
+  "schemaVersion": "curriculum-plan/v1",
+  "packageKey": "shcu-ai-everyday",
+  "revision": 1,
+  "title": "AI for Everyday Life",
+  "modules": [
+    {
+      "key": "m1-what-ai-is",
+      "title": "What AI is and is not",
+      "lessonKeys": ["m1-l1-what-ai-is"]
+    },
+    {
+      "key": "m2-asking-good-questions",
+      "title": "Asking good questions",
+      "lessonKeys": ["m2-l1-asking-good-questions"]
+    },
+    {
+      "key": "m3-everyday-tasks",
+      "title": "Everyday tasks",
+      "lessonKeys": ["m3-l1-everyday-tasks"]
+    },
+    {
+      "key": "m4-checking-answers",
+      "title": "Checking answers",
+      "lessonKeys": ["m4-l1-checking-answers"]
+    },
+    {
+      "key": "m5-privacy-and-scams",
+      "title": "Privacy and scams",
+      "lessonKeys": ["m5-l1-privacy-and-scams"]
+    },
+    {
+      "key": "m6-your-own-project",
+      "title": "Your own project",
+      "lessonKeys": ["m6-l1-your-own-project"]
+    }
+  ],
+  "lessons": [
+    {
+      "key": "m1-l1-what-ai-is",
+      "title": "What AI is and is not",
+      "objectives": [
+        "Explain in one or two sentences what an AI chat tool does",
+        "Sort everyday tools into \"uses AI\" and \"does not need AI\"",
+        "Name one thing AI does well and one thing it does badly"
+      ],
+      "assetKeys": ["m1-l1-reading", "m1-l1-worksheet"],
+      "activities": [
+        {
+          "key": "read",
+          "title": "Read: What AI is and is not",
+          "kind": "reading",
+          "assetKeys": ["m1-l1-reading"],
+          "instructions": "Read the page. Be ready to explain AI to a friend in two sentences."
+        },
+        {
+          "key": "sort",
+          "title": "Practice: AI or not?",
+          "kind": "practice",
+          "assetKeys": ["m1-l1-worksheet"],
+          "instructions": "Sort the tools with your table. It is fine to disagree. Give your reason."
+        },
+        {
+          "key": "hopes",
+          "title": "Discuss: One hope and one worry",
+          "kind": "discussion",
+          "assetKeys": [],
+          "instructions": "What could AI make easier for you? What worries you about it?"
+        }
+      ],
+      "teacherGuide": "90 minutes.\n\nMaterials: printed handouts, sort cards, a projector if there is one, one facilitator account on any free AI chat tool, printed screenshots or copied answers in case the internet fails.\n\n0-10 min. Welcome. Ask for a show of hands: never used it, tried it, use it often. Mix these groups at the tables. Say that no one needs an account or a smartphone for this class.\n\n10-25 min. \"Finish my sentence\": read \"Peanut butter and...\" and have everyone answer. Then \"The best day of my life was...\". The first is easy to predict and the second is not. This is close to how a chat tool picks words.\n\n25-45 min. Read together. Pause after each part and ask one person to say it in their own words.\n\n45-65 min. Sort cards at tables: spam filter, map directions, light switch, phone face unlock, paper calendar, song suggestions, calculator, chat tool. Expect debate. A plain calculator follows fixed rules and does not need AI.\n\n65-80 min. Live demonstration. Ask a chat tool to explain how to boil an egg, then ask about a small made-up local event. Look at how sure it sounds both times.\n\n80-90 min. Name one hope and one worry. Post them on the wall for session 6. Do the quick review together, out loud. It is not a test.\n\nAdapt: Seat people so everyone can see the screen, and read all screen text aloud. For more experienced learners, ask them to explain and not to take over the keyboard.\n\nSafety: Use only the facilitator's account and practice content. Remind people not to share private details, even as a joke.",
+      "assessments": [
+        {
+          "key": "ai-basics-check",
+          "title": "Quick review: What AI is",
+          "purpose": "formative",
+          "questions": [
+            {
+              "key": "chat",
+              "kind": "single_choice",
+              "prompt": "How does an AI chat tool build an answer?",
+              "choices": [
+                {
+                  "key": "a",
+                  "text": "It copies one correct answer from an encyclopedia"
+                },
+                {
+                  "key": "b",
+                  "text": "It picks words that are likely to come next, from patterns it learned"
+                },
+                {
+                  "key": "c",
+                  "text": "It asks a person in an office"
+                },
+                {
+                  "key": "d",
+                  "text": "It reads your mind"
+                }
+              ],
+              "answer": "b",
+              "points": 1
+            },
+            {
+              "key": "sure",
+              "kind": "true_false",
+              "prompt": "If an AI tool sounds sure, the answer must be right.",
+              "answer": false,
+              "points": 1
+            },
+            {
+              "key": "prompt",
+              "kind": "single_choice",
+              "prompt": "What is a prompt?",
+              "choices": [
+                {
+                  "key": "a",
+                  "text": "A kind of computer screen"
+                },
+                {
+                  "key": "b",
+                  "text": "A mistake made by the tool"
+                },
+                {
+                  "key": "c",
+                  "text": "The request you give the tool"
+                },
+                {
+                  "key": "d",
+                  "text": "The bill for using the tool"
+                }
+              ],
+              "answer": "c",
+              "points": 1
+            },
+            {
+              "key": "good",
+              "kind": "multiple_choice",
+              "prompt": "Which tasks does a chat tool often do well?",
+              "instructions": "Choose every correct answer.",
+              "choices": [
+                {
+                  "key": "a",
+                  "text": "Decide your medical treatment"
+                },
+                {
+                  "key": "b",
+                  "text": "Know private facts about your neighbor"
+                },
+                {
+                  "key": "c",
+                  "text": "Explain something in simpler words"
+                },
+                {
+                  "key": "d",
+                  "text": "Draft a letter"
+                }
+              ],
+              "answer": ["c", "d"],
+              "points": 1
+            },
+            {
+              "key": "charge",
+              "kind": "single_choice",
+              "prompt": "Who is responsible for what you do with an AI answer?",
+              "choices": [
+                {
+                  "key": "a",
+                  "text": "The person who sold you the phone"
+                },
+                {
+                  "key": "b",
+                  "text": "The tool is"
+                },
+                {
+                  "key": "c",
+                  "text": "You are"
+                },
+                {
+                  "key": "d",
+                  "text": "Nobody is"
+                }
+              ],
+              "answer": "c",
+              "points": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "m2-l1-asking-good-questions",
+      "title": "Asking good questions",
+      "objectives": [
+        "Write a prompt that gives a task, details and a format",
+        "Improve an answer with a follow-up request",
+        "Remove private details from a prompt"
+      ],
+      "assetKeys": ["m2-l1-reading", "m2-l1-worksheet"],
+      "activities": [
+        {
+          "key": "read",
+          "title": "Read: How to ask",
+          "kind": "reading",
+          "assetKeys": ["m2-l1-reading"],
+          "instructions": "Read the page. Underline the task, the details and the format in the example."
+        },
+        {
+          "key": "builder",
+          "title": "Practice: Build a prompt",
+          "kind": "practice",
+          "assetKeys": ["m2-l1-worksheet"],
+          "instructions": "Choose a real but harmless task, such as an invitation, a recipe change or a thank-you note."
+        },
+        {
+          "key": "fix",
+          "title": "Try it: Fix a weak prompt",
+          "kind": "exercise",
+          "assetKeys": [],
+          "instructions": "Start with \"Help me with dinner\". Add a task, details, a format and one limit."
+        },
+        {
+          "key": "take-home",
+          "title": "At home: Try one good question",
+          "kind": "practice",
+          "assetKeys": [],
+          "instructions": "Pick a small everyday job. Write a request with a task, details and a format. If you have an AI tool, try it and ask for one change. If not, bring your request to class."
+        }
+      ],
+      "teacherGuide": "90 minutes.\n\nMaterials: printed handouts, prompt cards, shared devices if there are any, saved answers printed for people without devices.\n\n0-10 min. Welcome. Who noticed AI this week? Where?\n\n10-20 min. Weak and strong. Show \"Write a letter\". Then show the same request with task, details and format. Compare the answers.\n\n20-35 min. Read together. Label the four parts on the example prompt with colored pens.\n\n35-65 min. Prompt workshop. At each table one person types or writes and the others coach. Start with a weak prompt card, improve it, look at the answer, then ask for one change. Switch roles every 10 minutes. Tables without devices give the prompt to the facilitator to enter.\n\n65-80 min. Privacy pass. Read a prompt full of private details aloud. The class crosses out what does not belong and replaces it with general words, such as \"a family member\" or \"my city\".\n\n80-90 min. Point out the take-home idea. Each person chooses the task they will use.\n\nAdapt: Let people speak their prompt with voice typing, or write in the language they know best. Ask for the answer in large print or short sentences.\n\nSafety: Check prompts for private details before anyone presses Enter."
+    },
+    {
+      "key": "m3-l1-everyday-tasks",
+      "title": "Everyday tasks",
+      "objectives": [
+        "Use or plan AI help for one task at home, at work or in learning",
+        "Decide which tasks should not be given to AI",
+        "Edit an AI draft so that it is true and sounds like the learner"
+      ],
+      "assetKeys": ["m3-l1-reading", "m3-l1-worksheet"],
+      "activities": [
+        {
+          "key": "read",
+          "title": "Read: Good jobs for AI, and jobs to keep",
+          "kind": "reading",
+          "assetKeys": ["m3-l1-reading"],
+          "instructions": "Read the page. Mark one green task you want to try."
+        },
+        {
+          "key": "stations",
+          "title": "Try it: Three stations",
+          "kind": "exercise",
+          "assetKeys": [],
+          "instructions": "Visit home, work and learning. Bring back one idea you would really use."
+        },
+        {
+          "key": "edit",
+          "title": "Practice: Fix the draft",
+          "kind": "practice",
+          "assetKeys": ["m3-l1-worksheet"],
+          "instructions": "Find what is wrong first. Then rewrite it so it sounds like you."
+        },
+        {
+          "key": "red",
+          "title": "Discuss: What should stay with people?",
+          "kind": "discussion",
+          "assetKeys": [],
+          "instructions": "Which decisions should never be left to AI? Why?"
+        },
+        {
+          "key": "take-home",
+          "title": "At home: Fix one draft",
+          "kind": "practice",
+          "assetKeys": [],
+          "instructions": "Take a short draft and make it true, clear and yours. Read it aloud. If you would not say it, change it."
+        }
+      ],
+      "teacherGuide": "90 minutes.\n\nMaterials: printed handouts, station cards, printed AI drafts with planted mistakes, shared devices if there are any.\n\n0-10 min. Welcome. Two people share a weak and strong prompt.\n\n10-20 min. Read \"Good jobs for AI\" and the stop light together.\n\n20-55 min. Stations, about 11 minutes each: (1) Home: turn a list of foods into three dinners and a shopping list. (2) Work: turn rough notes into a job-application paragraph without adding any skill the person does not have. (3) Learning: ask for a simple explanation and three practice questions. Print a sample answer for each station.\n\n55-75 min. Edit the draft. Give out the printed draft for a church picnic. It has a wrong day, a made-up quote and a stiff tone. Pairs fix it and mark each change as \"true\", \"clear\" or \"sounds like me\".\n\n75-85 min. Stop light. Call out tasks. People hold up green, yellow or red. Ask why.\n\n85-90 min. Point out the take-home idea.\n\nAdapt: People may stay at one station the whole time. Offer the job station to people looking for work and the learning station to parents and grandparents.\n\nSafety: A resume must be true. Do not let a tool add jobs, dates or licenses. Tell people to check their employer's rules before using AI with work information."
+    },
+    {
+      "key": "m4-l1-checking-answers",
+      "title": "Checking answers",
+      "objectives": [
+        "Check an AI answer with a source that is not the AI",
+        "Name three warning signs in an answer or a picture",
+        "Decide when to stop and ask a person"
+      ],
+      "assetKeys": ["m4-l1-reading", "m4-l1-worksheet"],
+      "activities": [
+        {
+          "key": "read",
+          "title": "Read: Trust, but check",
+          "kind": "reading",
+          "assetKeys": ["m4-l1-reading"],
+          "instructions": "Read the page. Think of a time you were fooled by something that sounded right."
+        },
+        {
+          "key": "detective",
+          "title": "Practice: Fact detectives",
+          "kind": "practice",
+          "assetKeys": ["m4-l1-worksheet"],
+          "instructions": "Check three claims with a source that is not the AI."
+        },
+        {
+          "key": "share",
+          "title": "Discuss: Before you share",
+          "kind": "discussion",
+          "assetKeys": [],
+          "instructions": "A friend sends a shocking video. What could you say that is kind and still slows things down?"
+        }
+      ],
+      "teacherGuide": "90 minutes.\n\nMaterials: printed handouts, three answer cards with a mix of true and false claims that you checked yourself before class, devices or printed web pages for checking.\n\n0-10 min. Welcome. Ask: \"Has a phone, a map or a person ever sounded sure and been wrong?\"\n\n10-25 min. Read together. Say \"made-up answer\" rather than any technical word.\n\n25-55 min. Fact detectives. Each table gets an answer card, picks the three claims that matter most, and checks each with a source that is not the AI. Tables report: right, wrong or could not tell.\n\n55-70 min. Pictures, voices and video. Show the five questions. Explain that strange hands or odd letters were once good clues, but newer tools make fewer of these mistakes. Where it came from matters more than how it looks.\n\n70-85 min. Who would you ask? Match each question to a person or an official source: a benefit letter, a pill, a permit, a school rule, a news story.\n\n85-90 min. Do the quick review together, out loud. It is not a test.\n\nAdapt: For people without devices, print the official page that answers each claim.\n\nSafety: Do not use real political stories about people in the room or local rumors as examples. Use harmless ones.",
+      "assessments": [
+        {
+          "key": "checking-check",
+          "title": "Quick review: Checking answers",
+          "purpose": "formative",
+          "questions": [
+            {
+              "key": "best",
+              "kind": "single_choice",
+              "prompt": "An AI tool gives you a phone number for a city office. What is the best check?",
+              "choices": [
+                {
+                  "key": "a",
+                  "text": "Trust it if it looks like a phone number"
+                },
+                {
+                  "key": "b",
+                  "text": "Look on the city's official website"
+                },
+                {
+                  "key": "c",
+                  "text": "Ask the same tool if it is sure"
+                },
+                {
+                  "key": "d",
+                  "text": "Ask for the number in capital letters"
+                }
+              ],
+              "answer": "b",
+              "points": 1
+            },
+            {
+              "key": "signs",
+              "kind": "multiple_choice",
+              "prompt": "Which are warning signs?",
+              "instructions": "Choose every correct answer.",
+              "choices": [
+                {
+                  "key": "a",
+                  "text": "A quote you cannot find anywhere else"
+                },
+                {
+                  "key": "b",
+                  "text": "Exact numbers with no source"
+                },
+                {
+                  "key": "c",
+                  "text": "Advice that puts money at risk"
+                },
+                {
+                  "key": "d",
+                  "text": "A short answer"
+                }
+              ],
+              "answer": ["a", "b", "c"],
+              "points": 1
+            },
+            {
+              "key": "eye",
+              "kind": "true_false",
+              "prompt": "You can always spot an AI-made video by looking closely.",
+              "answer": false,
+              "points": 1
+            },
+            {
+              "key": "unsure",
+              "kind": "single_choice",
+              "prompt": "You cannot tell whether a claim is true. What should you do?",
+              "choices": [
+                {
+                  "key": "a",
+                  "text": "Make the wording stronger"
+                },
+                {
+                  "key": "b",
+                  "text": "Use it if you like it"
+                },
+                {
+                  "key": "c",
+                  "text": "Share it and ask others to check"
+                },
+                {
+                  "key": "d",
+                  "text": "Do not use it or share it"
+                }
+              ],
+              "answer": "d",
+              "points": 1
+            },
+            {
+              "key": "pill",
+              "kind": "single_choice",
+              "prompt": "You want to know if two medicines are safe together. Who should you ask?",
+              "choices": [
+                {
+                  "key": "a",
+                  "text": "Nobody"
+                },
+                {
+                  "key": "b",
+                  "text": "An AI chat tool only"
+                },
+                {
+                  "key": "c",
+                  "text": "A neighbor who takes one of them"
+                },
+                {
+                  "key": "d",
+                  "text": "A pharmacist or doctor"
+                }
+              ],
+              "answer": "d",
+              "points": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "m5-l1-privacy-and-scams",
+      "title": "Privacy and scams",
+      "objectives": [
+        "Name five kinds of information never to give an AI tool",
+        "Use a stop, check and call routine for a suspicious message",
+        "Set up a family safety word or a callback plan"
+      ],
+      "assetKeys": ["m5-l1-reading", "m5-l1-worksheet"],
+      "activities": [
+        {
+          "key": "read",
+          "title": "Read: Keep it private, and spot the scam",
+          "kind": "reading",
+          "assetKeys": ["m5-l1-reading"],
+          "instructions": "Read the page. Decide who should know your safety word."
+        },
+        {
+          "key": "plan",
+          "title": "Practice: Make a safety plan",
+          "kind": "practice",
+          "assetKeys": ["m5-l1-worksheet"],
+          "instructions": "Do part 1 with your table. Do part 2 alone or with your family."
+        },
+        {
+          "key": "call",
+          "title": "Role play: The emergency call",
+          "kind": "exercise",
+          "assetKeys": [],
+          "instructions": "Practice one sentence that ends the call, such as \"I am hanging up and calling back.\""
+        },
+        {
+          "key": "ftc",
+          "title": "Look it up: Fake emergencies",
+          "kind": "other",
+          "assetKeys": [],
+          "instructions": "Read the page and find one tip to give an older relative or friend.",
+          "link": "https://consumer.ftc.gov/articles/scammers-use-fake-emergencies-steal-your-money"
+        }
+      ],
+      "teacherGuide": "90 minutes.\n\nMaterials: printed handouts, message cards, a phone for a pretend call, sticky notes.\n\n0-10 min. Welcome. Say: \"Smart people get scammed. Nobody here will be laughed at.\"\n\n10-25 min. Read \"Keep it private\" together. Play \"Share or not?\" with ten examples on cards.\n\n25-45 min. Read \"Voices and messages can be faked\". Act out a pretend emergency call: a \"grandchild\" in trouble needs gift cards at once. The class calls out each trick: fear, hurry, secrecy and an odd way to pay.\n\n45-65 min. Message cards at tables. Decide: real, scam or cannot tell? For each, say what you would do. The answer to \"cannot tell\" is always to contact the person or company in a way you already know.\n\n65-80 min. Make the family plan. Choose a safety word and write two trusted numbers. Do not share the word with the class.\n\n80-90 min. If it already happened: practice the first three steps. Do the quick review together, out loud. It is not a test.\n\nAdapt: Offer the plan as a wallet card in large print. Invite people to translate the key sentence for a relative.\n\nSafety: Someone may realize during class that they are being scammed. Help them in private to stop paying and call their bank. Do not take their account details yourself.",
+      "assessments": [
+        {
+          "key": "privacy-check",
+          "title": "Quick review: Privacy and scams",
+          "purpose": "formative",
+          "questions": [
+            {
+              "key": "private",
+              "kind": "multiple_choice",
+              "prompt": "What should you never type into an AI tool?",
+              "instructions": "Choose every correct answer.",
+              "choices": [
+                {
+                  "key": "a",
+                  "text": "A password"
+                },
+                {
+                  "key": "b",
+                  "text": "Someone's health record"
+                },
+                {
+                  "key": "c",
+                  "text": "A question about how to cook rice"
+                },
+                {
+                  "key": "d",
+                  "text": "A bank account number"
+                }
+              ],
+              "answer": ["a", "b", "d"],
+              "points": 1
+            },
+            {
+              "key": "voice",
+              "kind": "single_choice",
+              "prompt": "A caller sounds just like your grandson and needs money now. What should you do first?",
+              "choices": [
+                {
+                  "key": "a",
+                  "text": "Send half the money"
+                },
+                {
+                  "key": "b",
+                  "text": "Hang up and call him at the number you already have"
+                },
+                {
+                  "key": "c",
+                  "text": "Keep it secret, as they asked"
+                },
+                {
+                  "key": "d",
+                  "text": "Ask the caller for a number to call back"
+                }
+              ],
+              "answer": "b",
+              "points": 1
+            },
+            {
+              "key": "signs",
+              "kind": "multiple_choice",
+              "prompt": "Which are signs of a scam?",
+              "instructions": "Choose every correct answer.",
+              "choices": [
+                {
+                  "key": "a",
+                  "text": "The office asks you to call its main number"
+                },
+                {
+                  "key": "b",
+                  "text": "You must act right now"
+                },
+                {
+                  "key": "c",
+                  "text": "You must pay with gift cards"
+                }
+              ],
+              "answer": ["b", "c"],
+              "points": 1
+            },
+            {
+              "key": "spelling",
+              "kind": "true_false",
+              "prompt": "A message with perfect spelling cannot be a scam.",
+              "answer": false,
+              "points": 1
+            },
+            {
+              "key": "code",
+              "kind": "single_choice",
+              "prompt": "Someone who says they are from your bank asks for the code just sent to your phone. What do you do?",
+              "choices": [
+                {
+                  "key": "a",
+                  "text": "Give them half of the code"
+                },
+                {
+                  "key": "b",
+                  "text": "Do not give it, and call the bank at the number on your card"
+                },
+                {
+                  "key": "c",
+                  "text": "Read them the code"
+                },
+                {
+                  "key": "d",
+                  "text": "Text the code instead"
+                }
+              ],
+              "answer": "b",
+              "points": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "m6-l1-your-own-project",
+      "title": "Your own project",
+      "objectives": [
+        "Plan and finish one small, useful project with AI help",
+        "Show what was checked and what was changed",
+        "Explain the project to others in two minutes"
+      ],
+      "assetKeys": ["m6-l1-reading", "m6-l1-worksheet"],
+      "activities": [
+        {
+          "key": "read",
+          "title": "Read: Plan a small project",
+          "kind": "reading",
+          "assetKeys": ["m6-l1-reading"],
+          "instructions": "Read the page and choose one project before you start."
+        },
+        {
+          "key": "project",
+          "title": "Project: Make something useful",
+          "kind": "project",
+          "assetKeys": ["m6-l1-worksheet"],
+          "instructions": "Follow the six steps. Fill in the page as you go."
+        },
+        {
+          "key": "show",
+          "title": "Share: Two-minute show",
+          "kind": "discussion",
+          "assetKeys": [],
+          "instructions": "Show your project. Say what the AI did, what you checked and what you changed."
+        },
+        {
+          "key": "take-home",
+          "title": "At home: Use your project",
+          "kind": "practice",
+          "assetKeys": [],
+          "instructions": "Use your project for real this week, or give it to the person you made it for. Notice what you would do differently next time."
+        }
+      ],
+      "teacherGuide": "90 minutes.\n\nMaterials: printed handouts, shared devices, printed sample answers, the hopes and worries from session 1, certificates of participation only if SHCU has approved them.\n\n0-10 min. Welcome. Look at the hopes and worries from session 1. What has changed?\n\n10-20 min. Read the project steps. Show one finished example, with its mistakes and fixes.\n\n20-55 min. Project time. Walk around and ask three questions: What is the job? What did you check? What did you change? People without devices plan on paper and give you prompts to enter.\n\n55-80 min. Share in groups of four, about six minutes each: two minutes to show and time for one question and one kind comment.\n\n80-90 min. Close. Each person writes one rule they will keep. Point out the take-home idea, and thank everyone.\n\nAdapt: Pairs may share a project. A project done fully on paper is complete if it shows a prompt, a check plan and an edited draft.\n\nSafety: Check for private details before anything is shown on the big screen. Projects should not give medical, legal or tax advice."
+    }
+  ],
+  "assets": [
+    {
+      "key": "m1-l1-reading",
+      "title": "What AI is and is not",
+      "kind": "reading"
+    },
+    {
+      "key": "m1-l1-worksheet",
+      "title": "AI or not?",
+      "kind": "activity"
+    },
+    {
+      "key": "m2-l1-reading",
+      "title": "How to ask",
+      "kind": "reading"
+    },
+    {
+      "key": "m2-l1-worksheet",
+      "title": "Prompt builder",
+      "kind": "activity"
+    },
+    {
+      "key": "m3-l1-reading",
+      "title": "Good jobs for AI, and jobs to keep",
+      "kind": "reading"
+    },
+    {
+      "key": "m3-l1-worksheet",
+      "title": "My task, my draft",
+      "kind": "activity"
+    },
+    {
+      "key": "m4-l1-reading",
+      "title": "Trust, but check",
+      "kind": "reading"
+    },
+    {
+      "key": "m4-l1-worksheet",
+      "title": "Fact check",
+      "kind": "activity"
+    },
+    {
+      "key": "m5-l1-reading",
+      "title": "Keep it private, and spot the scam",
+      "kind": "reading"
+    },
+    {
+      "key": "m5-l1-worksheet",
+      "title": "My safety plan",
+      "kind": "activity"
+    },
+    {
+      "key": "m6-l1-reading",
+      "title": "Plan a small project",
+      "kind": "reading"
+    },
+    {
+      "key": "m6-l1-worksheet",
+      "title": "Project page",
+      "kind": "activity"
+    }
+  ],
+  "courses": [
+    {
+      "key": "ai-everyday",
+      "title": "AI for Everyday Life",
+      "moduleKeys": [
+        "m1-what-ai-is",
+        "m2-asking-good-questions",
+        "m3-everyday-tasks",
+        "m4-checking-answers",
+        "m5-privacy-and-scams",
+        "m6-your-own-project"
+      ],
+      "deliveryPlans": [
+        {
+          "key": "onsite",
+          "mode": "onsite",
+          "sessions": [
+            {
+              "key": "s1",
+              "title": "Session 1: What AI is and is not",
+              "minutes": 90,
+              "lessonKeys": ["m1-l1-what-ai-is"]
+            },
+            {
+              "key": "s2",
+              "title": "Session 2: Asking good questions",
+              "minutes": 90,
+              "lessonKeys": ["m2-l1-asking-good-questions"]
+            },
+            {
+              "key": "s3",
+              "title": "Session 3: Everyday tasks",
+              "minutes": 90,
+              "lessonKeys": ["m3-l1-everyday-tasks"]
+            },
+            {
+              "key": "s4",
+              "title": "Session 4: Checking answers",
+              "minutes": 90,
+              "lessonKeys": ["m4-l1-checking-answers"]
+            },
+            {
+              "key": "s5",
+              "title": "Session 5: Privacy and scams",
+              "minutes": 90,
+              "lessonKeys": ["m5-l1-privacy-and-scams"]
+            },
+            {
+              "key": "s6",
+              "title": "Session 6: Your own project",
+              "minutes": 90,
+              "lessonKeys": ["m6-l1-your-own-project"]
+            }
+          ],
+          "requiredAssetKeys": [
+            "m1-l1-reading",
+            "m1-l1-worksheet",
+            "m2-l1-reading",
+            "m2-l1-worksheet",
+            "m3-l1-reading",
+            "m3-l1-worksheet",
+            "m4-l1-reading",
+            "m4-l1-worksheet",
+            "m5-l1-reading",
+            "m5-l1-worksheet",
+            "m6-l1-reading",
+            "m6-l1-worksheet"
+          ],
+          "optionalAssetKeys": []
+        }
+      ]
+    }
+  ]
+}
