@@ -21,6 +21,8 @@ One registration policy for each offered program, held by the database whichever
 - `registration_policies.sql` covers every policy on every path, the default, the history, people already in or in line, limits, another organization and the restricted role.
 - `registration-policies.test.ts` runs each operation through the API with an accepted and a refused request.
 - In Chromium at 1440 and 390 pixels, against the production web build and a disposable database: staff choose invitation only and invite three people; one opens the emailed link, creates an account, accepts and registers; another declines; the wrong account is refused; the public page says that the program is by invitation; staff see the answers and withdraw one. No page error and no sideways scrolling.
+- Passed: the whole lint, typecheck, `db:verify`, `db:apply`, all scenarios, `migrations:check`, `architecture:check`, `features:check`, `brentwood:check`, `brentwood:pages`, `brentwood:audit`, web, API and SDK unit tests, the web build, `release:bundle` and the integration files for programs, admission, accounts, families, deadlines and launch.
+- `docs:check` reports one error: `STATE.json` still names 0313 as the next id, which the coordinator updates.
 - Not run: the whole integration suite and the browser suite.
 
 ## Remaining work
