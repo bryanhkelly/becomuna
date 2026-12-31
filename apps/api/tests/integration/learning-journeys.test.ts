@@ -5,7 +5,6 @@ import {
   createBecomunaClient,
   loadDependentGrades,
   loadLearnerClasswork,
-  loadMyLearning,
   loadTeacherReviewQueue,
 } from '../../../../packages/sdk/src/index.js';
 import {
@@ -440,16 +439,18 @@ void test(
       );
       assert.equal(progress.response.status, 200);
       assert.equal(progress.data?.completedActivityCount, 1);
-      const learning = await loadMyLearning(sdkOptions, {
-        organizationId: IDS.harbor,
-      });
-      const myClass = learning.items.find(
-        (entry) => entry.class.id === IDS.classId,
+      const learning = await client.GET('/api/v1/me/learning');
+      assert.equal(learning.response.status, 200);
+      const myClass = learning.data?.classes.find(
+        (entry) => entry.classId === IDS.classId,
       );
-      assert.ok(myClass);
-      assert.deepEqual(myClass.progress, progress.data);
-      assert.equal(myClass.resumeActivity, null);
-      assert.equal(myClass.recentCompletions[0]?.activityId, activityId);
+      assert.equal(
+        myClass?.completedActivityCount,
+        progress.data?.completedActivityCount,
+      );
+      assert.equal(myClass?.activityCount, progress.data?.activityCount);
+      assert.equal(myClass?.nextActivity, null);
+      assert.equal(myClass?.lastActivity?.activityId, activityId);
       const ended = await client.POST('/api/v1/study-sessions/{studyId}/end', {
         params: { path: { studyId } },
       });

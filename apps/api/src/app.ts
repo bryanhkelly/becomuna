@@ -98,6 +98,7 @@ import { registerCurriculumPlanImportRoutes } from './modules/programs/curriculu
 import { registerApplicationDocumentRoutes } from './modules/files/application-document-files.js';
 import { registerMyDocumentRoutes } from './modules/files/my-documents.js';
 import { registerLearnerRequestRoutes } from './modules/learning/learner-request-routes.js';
+import { registerMyLearningRoutes } from './modules/learning/my-learning-routes.js';
 import { registerLessonContentRoutes } from './modules/programs/lesson-content-routes.js';
 import { registerCoursePlannedWorkRoutes } from './modules/programs/planned-work-routes.js';
 import { registerClassPlannedWorkRoutes } from './modules/learning/planned-work-routes.js';
@@ -798,6 +799,7 @@ export async function createApp(
   registerCoursePlannedWorkRoutes(app, database);
   registerClassPlannedWorkRoutes(app, database);
   registerLearnerRequestRoutes(app, database);
+  registerMyLearningRoutes(app, database);
   registerApplicationDocumentRoutes(app, database, fileStorage, fileScanner);
   registerMyDocumentRoutes(app, database);
   registerRecordConnectionRoutes(app, database);
