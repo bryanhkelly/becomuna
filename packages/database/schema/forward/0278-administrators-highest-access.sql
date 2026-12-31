@@ -928,6 +928,53 @@ BEGIN
   RAISE EXCEPTION 'operation is not valid' USING ERRCODE = 'check_violation';
 END $function$;
 
+-- Grading asks for a place on the class's staff, and a place asked for the
+-- teacher role. An administrator, and the leader of the program's only site, may
+-- take a place too; otherwise their gradebook permissions open nothing.
+CREATE OR REPLACE FUNCTION becomuna_auth.instruction_place_operation_staff(
+ p_session uuid,p_digest text,p_organization uuid,p_operation uuid,p_assignment uuid,
+ p_person uuid,p_role text,p_from timestamptz,p_to timestamptz
+) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE actor_id uuid; operation_ref uuid; prior staff_assignments%ROWTYPE;
+BEGIN
+ actor_id:=becomuna_auth.require_staff_placement_manager(p_session,p_digest,p_organization,p_operation);
+ operation_ref:=becomuna_auth.resolve_scope_ref(p_organization,'operation',p_operation);
+ SELECT * INTO prior FROM staff_assignments WHERE id=p_assignment;
+ IF FOUND THEN
+  IF prior.operation_id IS DISTINCT FROM p_operation THEN
+   RAISE EXCEPTION 'staff placement not authorized' USING ERRCODE='insufficient_privilege';
+  END IF;
+  IF prior.person_id=p_person AND prior.role=p_role AND prior.valid_from=p_from
+    AND prior.valid_to IS NOT DISTINCT FROM p_to THEN RETURN prior.id; END IF;
+  RAISE EXCEPTION 'staff placement replay mismatch' USING ERRCODE='unique_violation';
+ END IF;
+ IF p_assignment IS NULL OR p_person IS NULL OR p_from IS NULL OR NOT isfinite(p_from)
+  OR (p_to IS NOT NULL AND (NOT isfinite(p_to) OR p_to<=p_from OR p_to<=now()))
+  OR p_role IS NULL OR p_role NOT IN ('teacher','instructor','facilitator','tutor','assistant','grader')
+ THEN RAISE EXCEPTION 'staff placement interval or role invalid' USING ERRCODE='check_violation'; END IF;
+ -- Require an accepted, independently granted staff role covering this operation.
+ IF NOT EXISTS(
+  SELECT 1 FROM persons pe JOIN role_assignments ra ON ra.person_id=pe.id
+  JOIN roles r ON r.id=ra.role_id
+  WHERE pe.id=p_person AND pe.status='active' AND ra.revoked_at IS NULL
+   AND ra.valid_from<=now() AND (ra.valid_to IS NULL OR ra.valid_to>now())
+   AND ((becomuna_auth.scope_covers(ra.scope_id,operation_ref)
+     AND (r.code IN ('teacher','organization_administrator') OR (r.code='room_facilitator' AND p_role='facilitator')))
+    OR (r.code='site_leader' AND EXISTS(SELECT 1 FROM entity_refs led WHERE led.id=ra.scope_id AND led.kind='site'
+     AND becomuna_auth.site_runs_operation_alone(led.site_id,p_operation))))
+ ) THEN RAISE EXCEPTION 'staff placement not authorized' USING ERRCODE='insufficient_privilege'; END IF;
+ IF EXISTS(
+  SELECT 1 FROM staff_assignments a WHERE a.operation_id=p_operation AND a.person_id=p_person
+   AND a.role=p_role AND tstzrange(a.valid_from,a.valid_to,'[)') && tstzrange(p_from,p_to,'[)')
+ ) THEN RAISE EXCEPTION 'staff placement overlaps' USING ERRCODE='unique_violation'; END IF;
+ INSERT INTO staff_assignments(id,operation_id,person_id,role,valid_from,valid_to)
+ VALUES(p_assignment,p_operation,p_person,p_role,p_from,p_to);
+ INSERT INTO audit_events(id,actor_id,scope_id,action,object_type,object_id,occurred_at,details,auth_session_id)
+ VALUES(gen_random_uuid(),actor_id,operation_ref,'staff_placement_created','staff_assignment',p_assignment,
+  clock_timestamp(),jsonb_build_object('personId',p_person,'role',p_role,'validFrom',p_from,'validTo',p_to),p_session);
+ RETURN p_assignment;
+END $$;
+
 -- Roles that already exist. A role nobody was given yet is made, with these
 -- permissions, when somebody is first given it.
 DO $$

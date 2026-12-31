@@ -50,7 +50,9 @@ Someone who leads two sites cannot yet work on a program that runs at both.
 
 ### Classes
 
-An administrator or leader can schedule classes, enroll, take daily attendance, record completion and place staff. They cannot grade work, release grades or take a session's attendance unless they are on the class's staff. Nobody can grade as someone else.
+An administrator or leader can schedule classes, enroll, take daily attendance, record completion and place staff. They cannot open a gradebook, grade work, release grades or take a session's attendance unless they are on the class's staff. Nobody can grade as someone else.
+
+A place on a class's staff used to need the teacher role as well, so the gradebook permissions opened nothing. An administrator can now be placed without that role, and so can the leader of a program's only site. Seeing one learner's grades still needs an access grant for that learner, and only someone with the teacher role can be given one.
 
 ## Verification
 
@@ -58,12 +60,16 @@ An administrator or leader can schedule classes, enroll, take daily attendance, 
 - All 125 other scenario files in the runner's list passed one by one, in order, on one database. Only `roles_created_when_needed.sql` expected something else: it lists each role's permissions, and now lists the new ones. Two files accept only the shared test database, so copies with the database name changed were run.
 - The migration was applied once over roles that already existed, and refused a second time.
 - Web and API unit tests and type checks passed.
-- The integration tests were read for an administrator or a site leader who is refused. None of those refusals depends on a permission given here, so none was changed. **The integration and browser suites have not been run**, and no request in them yet proves a leader's new access over HTTP.
+- The integration tests were read for an administrator or a site leader who is refused. None of those refusals depends on a permission given here, so none was changed.
+- The API integration suite passed on a separate disposable PostgreSQL server: 137 tests, none failed or skipped. The full scenario runner, with its concurrency checks, passed there too.
+- `organization-structure.test.ts` now sends real requests as a new administrator and a new site leader, who hold no other role. It covers the catalog, admissions, attendance, diplomas, conferences, events, uploads, prices and gradebook items. The leader is refused prices, a second site and another organization, and sees no invoices. Both are refused health records.
+- **The browser suite has not been run.**
 - `docs:check` reports the next migration number in `STATE.json`, which the coordinator updates.
 
 ## Remaining work
 
-- Run the API integration, browser and concurrency suites, and look at the pages as a site leader.
+- Run the browser suite, and look at the pages as a site leader.
+- Decide whether an administrator or a leader may be given access to one learner's grades without the teacher role.
 - A person who asks for an age exception can also approve it, if they lead. This was already so for administrators.
 - Money for site leaders needs checks that know the site.
 - Release the API and web before applying `0278`.

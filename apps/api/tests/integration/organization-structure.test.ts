@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
-import { contextHeaders, grantAndAcceptRoles } from './support/builders.js';
+import {
+  accountMailbox,
+  contextHeaders,
+  createAccount,
+  fileStore,
+  grantAndAcceptRoles,
+} from './support/builders.js';
 import { disposableRun, startDisposableApi } from './support/disposable-api.js';
 
 const organizationId = 'f1000000-0000-4000-8000-000000000001';
@@ -150,6 +156,345 @@ void test(
       ]);
       const invited = await invite();
       assert.equal(invited.response.status, 200, JSON.stringify(invited.error));
+    } finally {
+      await api.close();
+    }
+  },
+);
+
+void test(
+  'an administrator works in the whole organization and a site leader only at their site',
+  disposableRun,
+  async () => {
+    const mailbox = accountMailbox();
+    const api = await startDisposableApi({
+      database: 'becomuna_test_org_highest_access',
+      app: { ...mailbox.options, ...fileStore().options },
+    });
+    try {
+      const { client, credentials, signIn } = api;
+      const enrollmentId = 'f1000000-0000-4000-8000-000000000033';
+      const classId = 'f1000000-0000-4000-8000-000000000030';
+      const elsewhere = {
+        organizationId: 'f1000000-0000-4000-8000-000000000002',
+        operationId: 'f1000000-0000-4000-8000-000000000007',
+      };
+      const here = { organizationId, operationId };
+
+      // Two people with no other role here or anywhere.
+      const join = async (
+        name: string,
+        roleCode: 'organization_administrator' | 'site_leader',
+        scopeKind: 'organization' | 'site',
+        scopeId: string,
+      ) => {
+        const account = await createAccount(api, mailbox, {
+          email: `${name}@example.test`,
+          purpose: 'personal',
+          givenName: name,
+          familyName: 'Synthetic',
+        });
+        const credential = account.credential ?? '';
+        await grantAndAcceptRoles(
+          {
+            client,
+            signIn: async (subject) => {
+              if (subject !== name) return signIn(subject);
+              credentials.replace(credential);
+              return account;
+            },
+          },
+          {
+            organizationId,
+            grantor: 'staff-a',
+            grantee: name,
+            personId: account.personId,
+            grants: [
+              { assignmentId: randomUUID(), roleCode, scopeKind, scopeId },
+            ],
+          },
+        );
+        return {
+          personId: account.personId,
+          use: () => credentials.replace(credential),
+        };
+      };
+      const administrator = await join(
+        'avery',
+        'organization_administrator',
+        'organization',
+        organizationId,
+      );
+      const leader = await join('lee', 'site_leader', 'site', siteId);
+
+      type Place = typeof here;
+      const daysAgo = (days: number) =>
+        new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
+      const scope = (place: Place) => ({
+        headers: contextHeaders(place.organizationId, place.operationId),
+      });
+      /** One request of each kind of work a registrar or teacher does. */
+      const work = {
+        catalog: (place: Place) =>
+          client.POST('/api/v1/curriculum/drafts', {
+            ...scope(place),
+            body: {
+              operationId: place.operationId,
+              title: 'Boat building',
+              code: `BOAT-${randomUUID().slice(0, 8)}`,
+              revision: 1,
+              units: [
+                {
+                  title: 'Hulls',
+                  lessons: [
+                    {
+                      title: 'Planks',
+                      activities: [{ title: 'Bend a plank', kind: 'exercise' }],
+                    },
+                  ],
+                },
+              ],
+              idempotencyKey: randomUUID(),
+            },
+          }),
+        admissions: (place: Place) =>
+          client.GET('/api/v1/operations/{operationId}/applications', {
+            ...scope(place),
+            params: { path: { operationId: place.operationId } },
+          }),
+        attendance: (place: Place) =>
+          client.GET('/api/v1/daily-attendance', {
+            ...scope(place),
+            params: { query: { operationId: place.operationId } },
+          }),
+        records: (place: Place) =>
+          client.GET('/api/v1/diplomas', {
+            ...scope(place),
+            params: { query: { operationId: place.operationId } },
+          }),
+        conference: (place: Place) =>
+          client.POST('/api/v1/conference-series', {
+            ...scope(place),
+            body: {
+              operationId: place.operationId,
+              title: 'Autumn conferences',
+              idempotencyKey: randomUUID(),
+            },
+          }),
+        event: (place: Place) =>
+          client.PUT('/api/v1/organization-events/{eventId}', {
+            ...scope(place),
+            params: { path: { eventId: randomUUID() } },
+            body: {
+              operationId: place.operationId,
+              title: 'Open evening',
+              purpose: 'community',
+              visibility: 'members',
+              startsAt: new Date(Date.now() + 2 * 86_400_000).toISOString(),
+              endsAt: new Date(Date.now() + 2.1 * 86_400_000).toISOString(),
+              timezone: 'America/Los_Angeles',
+            },
+          }),
+        upload: (place: Place) =>
+          client.POST('/api/v1/files/uploads', {
+            ...scope(place),
+            body: {
+              operationId: place.operationId,
+              contentType: 'application/pdf',
+              size: 100,
+              sha256: 'a'.repeat(64),
+              idempotencyKey: randomUUID(),
+            },
+          }),
+      };
+      type Kind = keyof typeof work;
+      const kinds = Object.keys(work) as Kind[];
+      const outcomes = async (place: Place) => {
+        const found: Partial<Record<Kind, string>> = {};
+        for (const kind of kinds) {
+          const { response, error } = await work[kind](place);
+          found[kind] = response.ok
+            ? 'accepted'
+            : [403, 404].includes(response.status)
+              ? 'refused'
+              : `${response.status} ${JSON.stringify(error)}`;
+        }
+        return found;
+      };
+      const all = (
+        outcome: string,
+        except: Partial<Record<Kind, string>> = {},
+      ) => ({
+        ...Object.fromEntries(kinds.map((kind) => [kind, outcome])),
+        ...except,
+      });
+      const setPrice = () =>
+        client.POST(
+          '/api/v1/organizations/{organizationId}/offering-versions/{offeringVersionId}/prices',
+          {
+            headers: contextHeaders(organizationId),
+            params: {
+              path: {
+                organizationId,
+                offeringVersionId: 'f1000000-0000-4000-8000-00000000000e',
+              },
+            },
+            body: {
+              amount: '25',
+              currency: 'USD',
+              validFrom: null,
+              idempotencyKey: randomUUID(),
+            },
+          },
+        );
+      const invoices = async () => {
+        const { response, data } = await client.GET(
+          '/api/v1/organizations/{organizationId}/invoices',
+          {
+            headers: contextHeaders(organizationId),
+            params: { path: { organizationId } },
+          },
+        );
+        assert.equal(response.status, 200);
+        return data?.items.length ?? 0;
+      };
+      const health = () =>
+        client.GET('/api/v1/student-health/students', {
+          ...scope(here),
+          params: { query: { operationId } },
+        });
+      const mark = (attendanceDate: string) =>
+        client.POST('/api/v1/daily-attendance', {
+          ...scope(here),
+          body: {
+            enrollmentId,
+            attendanceDate,
+            state: 'absent',
+            presenceIds: [],
+            idempotencyKey: randomUUID(),
+          },
+        });
+      const gradebook = () =>
+        client.GET('/api/v1/classes/{classId}/gradebook-items', {
+          ...scope(here),
+          params: { path: { classId } },
+        });
+      const joinClassStaff = async (personId: string) => {
+        const placement = {
+          assignmentId: randomUUID(),
+          personId,
+          role: 'teacher' as const,
+          validFrom: new Date().toISOString(),
+        };
+        const inProgram = await client.POST(
+          '/api/v1/organizations/{organizationId}/operations/{operationId}/staff-assignments',
+          { ...scope(here), params: { path: here }, body: placement },
+        );
+        assert.equal(
+          inProgram.response.status,
+          200,
+          JSON.stringify(inProgram.error),
+        );
+        const inClass = await client.POST(
+          '/api/v1/classes/{classId}/staff-assignments',
+          {
+            ...scope(here),
+            params: { path: { classId } },
+            body: { ...placement, assignmentId: randomUUID() },
+          },
+        );
+        assert.equal(
+          inClass.response.status,
+          200,
+          JSON.stringify(inClass.error),
+        );
+      };
+
+      // While the organization has one site, its leader does what an
+      // administrator does, but for money.
+      administrator.use();
+      assert.deepEqual(await outcomes(here), all('accepted'));
+      const marked = await mark(daysAgo(2));
+      assert.equal(marked.response.status, 200, JSON.stringify(marked.error));
+      const priced = await setPrice();
+      assert.equal(priced.response.status, 200, JSON.stringify(priced.error));
+      assert.ok((await invoices()) > 0);
+      assert.deepEqual(await outcomes(elsewhere), all('refused'));
+      assert.equal((await health()).response.status, 404);
+      leader.use();
+      assert.deepEqual(await outcomes(here), all('accepted'));
+      assert.equal((await mark(daysAgo(3))).response.status, 200);
+      assert.ok([403, 404].includes((await setPrice()).response.status));
+      assert.equal(await invoices(), 0);
+      assert.equal((await health()).response.status, 404);
+      assert.deepEqual(await outcomes(elsewhere), all('refused'));
+
+      // A gradebook opens to the class's staff. Both can be placed there.
+      assert.equal((await gradebook()).response.status, 404);
+      administrator.use();
+      assert.equal((await gradebook()).response.status, 404);
+      await joinClassStaff(administrator.personId);
+      await joinClassStaff(leader.personId);
+      for (const person of [administrator, leader]) {
+        person.use();
+        const { response, data } = await gradebook();
+        assert.equal(response.status, 200);
+        assert.ok((data?.items.length ?? 0) > 0);
+      }
+
+      // A second program at a second site. The leader does not reach it, and
+      // no longer the catalog and records both sites share.
+      administrator.use();
+      const annex = { organizationId, operationId: randomUUID() };
+      const program = await client.POST(
+        '/api/v1/organizations/{organizationId}/operations',
+        {
+          headers: contextHeaders(organizationId),
+          params: { path: { organizationId } },
+          body: {
+            id: annex.operationId,
+            name: 'Annex learning',
+            kind: 'community_learning',
+          },
+        },
+      );
+      assert.equal(program.response.status, 201, JSON.stringify(program.error));
+      const site = await client.POST(
+        '/api/v1/organizations/{organizationId}/sites',
+        {
+          headers: contextHeaders(organizationId),
+          params: { path: { organizationId } },
+          body: {
+            id: randomUUID(),
+            operationId: annex.operationId,
+            name: 'Annex',
+            kind: 'physical',
+            timezone: 'America/Los_Angeles',
+          },
+        },
+      );
+      assert.equal(site.response.status, 201, JSON.stringify(site.error));
+      assert.deepEqual(await outcomes(annex), all('accepted'));
+      const misplaced = await client.POST(
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/staff-assignments',
+        {
+          ...scope(annex),
+          params: { path: annex },
+          body: {
+            assignmentId: randomUUID(),
+            personId: leader.personId,
+            role: 'teacher',
+            validFrom: new Date().toISOString(),
+          },
+        },
+      );
+      assert.ok([403, 404].includes(misplaced.response.status));
+      leader.use();
+      assert.deepEqual(await outcomes(annex), all('refused'));
+      assert.deepEqual(
+        await outcomes(here),
+        all('accepted', { catalog: 'refused', records: 'refused' }),
+      );
     } finally {
       await api.close();
     }
