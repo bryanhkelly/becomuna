@@ -166,36 +166,8 @@ export function useLearnerOutcomes(
   );
 }
 
-export type EnrollmentRequirementDetail =
-  paths['/api/v1/enrollments/{enrollmentId}/requirements']['get']['responses'][200]['content']['application/json']['items'][number];
 export type EnrollmentOutcomeOption =
   paths['/api/v1/enrollments/{enrollmentId}/outcome-options']['get']['responses'][200]['content']['application/json']['items'][number];
-
-/**
- * An enrollment's requirements with the titles their author wrote, readable
- * by the learner, their guardians and enrollment staff without catalog access.
- */
-export function useEnrollmentRequirementDetails(enrollmentId: string) {
-  const { client, headers, scopeKey } = useScopedSdk();
-  return useSdkQuery(
-    `${scopeKey}:enrollment:${enrollmentId}:requirement-details`,
-    (signal) =>
-      iterateCollection<EnrollmentRequirementDetail>(
-        async (cursor) =>
-          unwrap(
-            await client.GET(
-              '/api/v1/enrollments/{enrollmentId}/requirements',
-              {
-                headers,
-                signal,
-                params: { path: { enrollmentId }, query: page(cursor) },
-              },
-            ),
-          ),
-        { signal },
-      ),
-  );
-}
 
 /**
  * The learner's current class outcomes in the enrollment's program, each with

@@ -1040,6 +1040,13 @@
       "note": "Which letter each student is due, who is told, and coding why a student left; rolls back."
     },
     {
+      "path": "packages/database/schema/scenarios/program_pathways.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Earlier classes first on every way in, where a learner stands and who may read it; rolls back."
+    },
+    {
       "path": "packages/database/schema/candidates/attendance-operations-scenario.sql",
       "layer": "database_function",
       "disposition": "keep",
@@ -1438,6 +1445,13 @@
       "rawWriteBaseline": 0,
       "ownHarness": false,
       "note": "The example package's quiz, assignment, rubric and grading rules from import to a learner's grade."
+    },
+    {
+      "path": "apps/api/tests/integration/program-pathways.test.ts",
+      "layer": "business_workflow",
+      "rawWriteBaseline": 0,
+      "ownHarness": false,
+      "note": "A program from its author's setup to each learner's certificate, with progress and refusals."
     },
     {
       "path": "apps/api/tests/integration/curriculum-plan-usage.test.ts",

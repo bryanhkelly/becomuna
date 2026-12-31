@@ -48,8 +48,7 @@ export const requirementFields = (
   {
     name: 'versionId',
     label: 'Course or competency',
-    description:
-      'The published version a class outcome must record for this requirement to be met.',
+    description: 'A class counts when it teaches this version.',
     required: true,
     resetOn: ['evidence'],
     validate: check('versionId'),

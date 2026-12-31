@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import process from 'node:process';
 import { fileURLToPath, URL } from 'node:url';
 
 const deploymentId = '10000010-0000-4000-8000-000000000005';

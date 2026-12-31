@@ -129,7 +129,7 @@ export function OfferingRequirementsPanel({
   const query = usePathwaySetup(deploymentId);
   const setup = query.data;
   const may = (capability: string) =>
-    Boolean(session?.workspace.capabilities.includes(capability as never));
+    Boolean(session?.workspace.capabilities.includes(capability));
   const edits = Boolean(operationId) && may('write_catalog');
   const refresh = query.refetch;
   const [given, setGiven] = useState(false);
