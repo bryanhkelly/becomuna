@@ -35,7 +35,6 @@ export const RAW_WRITE_CEILINGS = {
   'apps/api/tests/integration/knowledge-generation-dispatch.test.ts': 3,
   'apps/api/tests/integration/launch-conversation.test.ts': 4,
   'apps/api/tests/integration/launch-workflows.test.ts': 4,
-  'apps/api/tests/integration/learning-journeys.test.ts': 26,
   'apps/api/tests/integration/organization-journeys.test.ts': 9,
   'apps/api/tests/integration/phase02-closure.test.ts': 6,
   'apps/api/tests/integration/product-activity-round-trip.test.ts': 1,
