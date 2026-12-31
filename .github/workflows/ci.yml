@@ -104,7 +104,10 @@ jobs:
         run: npm run release:bundle
       - name: Release tooling regression tests
         run: node --test scripts/release.test.mjs scripts/bundle-budget.test.mjs scripts/accessibility-check.test.mjs scripts/operation-evidence.test.mjs scripts/check-ledger.test.mjs
+      # Typed linting of the whole repository no longer fits Node's default 4 GB.
       - run: npm run lint
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
       - name: Check formatting and report exact corrections
         run: |
           if ! npm run format; then
