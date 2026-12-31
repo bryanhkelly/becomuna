@@ -76,3 +76,19 @@ export function commandState(
   if (mutation.accepted) return { kind: 'accepted', detail: accepted };
   return { kind: 'idle' };
 }
+
+/**
+ * What an action and its undo show when one command turns something on and off.
+ * The action says how it went, for the state it is in now; the undo only waits,
+ * so the page never says both.
+ */
+export function switchCommands(
+  mutation: Parameters<typeof commandState>[0],
+  on: boolean,
+  said: { on: string; off: string },
+): { action: PageCommandState; undo: PageCommandState } {
+  return {
+    action: commandState(mutation, on ? said.on : said.off),
+    undo: { kind: mutation.pending ? 'pending' : 'idle' },
+  };
+}

@@ -26,7 +26,7 @@ const problems: Record<NonNullable<ClassDate['problem']>, string> = {
   outside_class: 'Outside the dates of the class.',
   already_scheduled: 'The class already has a session then.',
   no_teacher:
-    'No teacher is assigned to the class then. Add one under Staffing.',
+    'No teacher is assigned to the class then. Add one under Assign instructional staff on this page.',
   no_such_time: 'The clocks change, and this time does not exist that day.',
   in_the_past: 'This time has passed.',
   staff_not_assigned: 'The teacher of this session is not assigned then.',

@@ -1,3 +1,4 @@
+import { lessonPlace } from './lesson-place.js';
 import type { paths } from '@becomuna/sdk';
 import type { StatusTone } from '@becomuna/brentwood';
 import { timeThere } from './calendar-span.js';
@@ -51,7 +52,7 @@ function activityStep(item: MyLearningClass): NextStep | undefined {
         : item.completedActivityCount || item.lastActivity
           ? 'Up next'
           : 'Start here',
-    place: `${next.unitTitle} / ${next.lessonTitle}`,
+    place: lessonPlace(next),
     href: `${classHref(item.classId)}?view=curriculum&activity=${next.activityId}`,
   };
 }

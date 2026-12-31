@@ -30,6 +30,7 @@ void test('authorized empty roster is distinct from a denied or failed roster', 
     />,
   );
   assert.ok(view.getByText('No one is on this roster yet'));
+  assert.ok(view.getByText(/Follow up lists everyone who is enrolled/));
   view.rerender(
     <ClassRosterPanel
       classId="class-one"

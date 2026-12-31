@@ -25,6 +25,8 @@ import { useSdkQuery } from '../lib/query.js';
 import { selectCurriculumActivity } from '../lib/learner-rules.js';
 import { useOpenedPosition } from '../lib/learning-position.js';
 import { apiHeaders } from '../lib/api.js';
+import { explainNotFound } from '../lib/api-error.js';
+import { lessonPlace } from '../lib/lesson-place.js';
 type Client = ReturnType<typeof createApi>;
 type Headers = ReturnType<typeof apiHeaders>;
 
@@ -83,22 +85,29 @@ function StudyControls({
       'start',
       async () => {
         const attempt = journal.current.start(enrollmentId);
-        const result = unwrap(
-          await client.POST(
-            '/api/v1/class-enrollments/{enrollmentId}/study-sessions',
-            {
-              headers,
-              params: { path: { enrollmentId } },
-              body: attempt,
-            },
-          ),
+        const response = await client.POST(
+          '/api/v1/class-enrollments/{enrollmentId}/study-sessions',
+          {
+            headers,
+            params: { path: { enrollmentId } },
+            body: attempt,
+          },
         );
-        return result.studyId;
+        try {
+          return unwrap(response).studyId;
+        } catch (error) {
+          throw explainNotFound(
+            error,
+            'Your progress can be recorded only while the class is running: from its first day until it ends. You can read the lessons now.',
+          );
+        }
       },
       (id) => {
         journal.current.acceptStart(enrollmentId);
         setStudyId(id);
-        setNotice(`Study session ${id} started.`);
+        setNotice(
+          'Study started. Mark the activity complete when you finish it.',
+        );
       },
     );
   }
@@ -162,9 +171,7 @@ function StudyControls({
       (id) => {
         journal.current.end(id);
         setStudyId(undefined);
-        setNotice(
-          'The study session ended. No time was inferred in the browser.',
-        );
+        setNotice('Study ended.');
       },
       true,
     );
@@ -437,7 +444,7 @@ export function CurriculumPanel({
                   onClick={() => onSelect(activity.activityId)}
                 >
                   <span>
-                    {activity.unitTitle} / {activity.lessonTitle}
+                    {lessonPlace(activity)}
                     <br />
                     <strong>{activity.title}</strong>
                   </span>

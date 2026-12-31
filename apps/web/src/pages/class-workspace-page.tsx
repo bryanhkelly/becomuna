@@ -1,3 +1,4 @@
+import { lessonPlace } from '../lib/lesson-place.js';
 import { useAddressName } from '../lib/use-address-name.js';
 import { InternalMessagesPanel } from '../components/internal-messages-panel.js';
 import {
@@ -177,7 +178,7 @@ export function ClassWorkspacePage() {
                     >
                       <p>
                         {nextActivity
-                          ? `${nextActivity.unitTitle} / ${nextActivity.lessonTitle}: ${nextActivity.title}`
+                          ? `${lessonPlace(nextActivity)}: ${nextActivity.title}`
                           : 'No incomplete activity is currently returned.'}
                       </p>
                       {nextActivity ? (

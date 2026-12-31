@@ -110,7 +110,7 @@ export function PurchasePanel({
         isEmpty={!prices.loading && items.length === 0}
         empty={
           <Notice tone="info">
-            This opportunity is not offered for purchase right now.
+            Nothing is for sale here, so there is nothing to pay on this page.
           </Notice>
         }
       >

@@ -281,10 +281,10 @@ function calendarSubject(
   }
   if (subject.family) {
     return className && learnerName
-      ? `A ${className} session for ${learnerName}`
+      ? `A session of ${className} for ${learnerName}`
       : 'A class session for a learner you support';
   }
-  return className ? `A ${className} session` : 'A class session';
+  return className ? `A session of ${className}` : 'A class session';
 }
 
 /** Said of a meeting with Becomuna-hosted video. */
@@ -418,7 +418,7 @@ function notificationBody(
           : `${many} moved. The first is now ${calendarStart(subject.startsAt)}.`;
       }
       return subject.change === 'cancelled'
-        ? `${what} was cancelled.`
+        ? `${what} on ${calendarStart(subject.startsAt)} was cancelled.`
         : `${what} moved to ${calendarStart(subject.startsAt)}.`;
     }
     case 'assignment_due':
@@ -464,7 +464,9 @@ function notificationBody(
     case 'enrollment_changed':
       return subject.family
         ? `The enrollment of ${learner}${inProgram} changed.`
-        : `Your enrollment${inClass || inProgram} changed.`;
+        : subject.state === 'active'
+          ? `You are enrolled${inClass || inProgram}.`
+          : `Your enrollment${inClass || inProgram} changed.`;
     case 'private_class_message':
     case 'private_message': {
       const where = [

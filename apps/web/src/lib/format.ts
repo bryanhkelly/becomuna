@@ -125,7 +125,6 @@ export function formatDateTime(
   }
 }
 
-/** A start and end; the date is said once when both fall on the same day. */
 /** The time of day alone, for records already listed under their date. */
 export function formatTime(
   value: string | Date | null | undefined,
@@ -140,6 +139,12 @@ export function formatTime(
   }).format(date);
 }
 
+/** A stored clock time such as "18:00", in the reader's own style. */
+export function formatClockTime(value: string): string {
+  return formatTime(`2000-01-01T${value.slice(0, 5)}:00Z`, { timeZone: 'UTC' });
+}
+
+/** A start and end; the date is said once when both fall on the same day. */
 export function formatDateTimeRange(
   start: string | null | undefined,
   end: string | null | undefined,

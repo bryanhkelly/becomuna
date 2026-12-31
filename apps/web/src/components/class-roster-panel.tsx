@@ -66,6 +66,7 @@ export function ClassRosterPanel({
         itemCount={roster.data?.items.length ?? 0}
         loadingLabel="Loading roster."
         emptyLabel="No one is on this roster yet"
+        emptyDescription="A learner appears here after sharing their record with you, on My Learning under Records. Follow up lists everyone who is enrolled."
         incompleteLabel="More roster records may exist than are shown here."
       >
         {items.length ? (

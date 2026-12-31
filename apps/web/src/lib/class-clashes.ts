@@ -1,4 +1,5 @@
 import type { paths } from '@becomuna/sdk';
+import { explainNotFound } from './api-error.js';
 import { formatDateTime, formatTime } from './format.js';
 
 export type ClassClash =
@@ -36,4 +37,19 @@ export function staffClashText(
     .join(', ');
   const more = clashes.length - 5;
   return `This person is already booked during ${clashes.length === 1 ? 'a session' : `${clashes.length} sessions`} of this class: ${named}${more > 0 ? ` and ${more} more` : ''}.`;
+}
+
+/**
+ * Reads what a person is booked for. Only people placed as staff have such a
+ * read, so its "not found" is explained as the step that is still missing.
+ */
+export async function placedStaffRead<T>(read: () => Promise<T>): Promise<T> {
+  try {
+    return await read();
+  } catch (error) {
+    throw explainNotFound(
+      error,
+      'This person is not placed as staff yet. Open them under People, choose Teaching, then Place as staff. After that, assign them here.',
+    );
+  }
 }
