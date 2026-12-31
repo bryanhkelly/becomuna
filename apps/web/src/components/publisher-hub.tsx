@@ -43,6 +43,7 @@ import {
   type PublisherRecords,
 } from '../lib/publisher-hub.js';
 import { useUrlChoice } from '../lib/url-state.js';
+import { CurriculumFreeOfferDrawer } from './curriculum-free-offer.js';
 import { CurriculumListingProposal } from './curriculum-listing-proposal.js';
 import { CurriculumListingsPanel } from './curriculum-listings-panel.js';
 import { CurriculumPurchasesPanel } from './curriculum-purchases-panel.js';
@@ -196,7 +197,7 @@ function Invitation({
       title="Start selling"
       description={
         access.writeFinance
-          ? 'Sell a file or tutoring to your families, offer published curriculum through a distributor, or set up payouts to sell program places online. Your listings, orders and payouts then appear here.'
+          ? 'Sell a file or tutoring to your families, offer a published course to other organizations, or set up payouts to sell program places online. Your listings, orders and payouts then appear here.'
           : 'Your organization does not sell anything yet. Someone with finance permission can start, because a listing sets a price.'
       }
       actions={
@@ -360,6 +361,7 @@ function Listings({ organizationId, access }: HubProps) {
     access.manage || access.readFinance,
   );
   const [proposing, setProposing] = useState(false);
+  const [offering, setOffering] = useState(false);
   const partnerList = partners.data ?? [];
   return (
     <Stack>
@@ -389,9 +391,18 @@ function Listings({ organizationId, access }: HubProps) {
           {...(access.propose
             ? {
                 actions: (
-                  <Button type="button" onClick={() => setProposing(true)}>
-                    Propose a listing
-                  </Button>
+                  <>
+                    <Button type="button" onClick={() => setOffering(true)}>
+                      Offer a course for free
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setProposing(true)}
+                    >
+                      Propose a listing
+                    </Button>
+                  </>
                 ),
               }
             : {})}
@@ -405,6 +416,11 @@ function Listings({ organizationId, access }: HubProps) {
           canDecide={access.writeFinance}
         />
       ) : null}
+      <CurriculumFreeOfferDrawer
+        organizationId={organizationId}
+        open={offering}
+        onClose={() => setOffering(false)}
+      />
       <Drawer
         title="Propose a listing"
         description="Offer published curriculum through a partner organization. The distributor accepts it before buyers can request it."

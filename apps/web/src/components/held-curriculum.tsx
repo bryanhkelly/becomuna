@@ -22,6 +22,10 @@ import type { MarketplaceAccess } from '../lib/publisher-hub.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { CollectionState } from './collection-state.js';
+import {
+  CurriculumVersionStepDrawer,
+  type CurriculumStepTarget,
+} from './curriculum-version-actions.js';
 import { CurriculumPurchasesPanel } from './curriculum-purchases-panel.js';
 import { OperationForm } from './operation-form.js';
 import { localDateTimeInstant } from '../lib/personal-calendar.js';
@@ -43,6 +47,7 @@ export function HeldCurriculum({
   const direct = recorded.data?.items ?? [];
   const [drawer, setDrawer] = useState<'program' | 'license' | null>(null);
   const items = licenses.data?.items ?? [];
+  const [chosen, setChosen] = useState<CurriculumStepTarget | null>(null);
   return (
     <Stack>
       <Panel
@@ -67,7 +72,7 @@ export function HeldCurriculum({
           itemCount={items.length}
           loadingLabel="Loading licenses."
           emptyLabel="No licensed curriculum"
-          emptyDescription="A license appears here once a purchase is paid and the seller issues it."
+          emptyDescription="A license appears here once the seller issues it."
           incompleteLabel="More licenses exist than are shown."
         >
           <RecordList label="Licensed curriculum" presentation="plain">
@@ -82,7 +87,28 @@ export function HeldCurriculum({
                     {item.licenseEffective ? 'License active' : 'Not in effect'}
                   </StatusBadge>
                 }
-                detail={`From ${item.supplierName} · ${formatDateTime(item.validFrom, { empty: 'No start date' })} to ${formatDateTime(item.validTo, { empty: 'no fixed end' })}`}
+                detail={`From ${item.supplierName} · ${formatDateTime(item.validFrom, { empty: 'No start date' })} ${item.validTo ? `to ${formatDateTime(item.validTo)}` : 'with no end date'}`}
+                {...(item.licenseEffective
+                  ? {
+                      actions: (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          aria-label={`Use ${item.title} in a class`}
+                          onClick={() =>
+                            setChosen({
+                              step: { kind: 'adopt' },
+                              courseVersionId: item.courseVersionId,
+                              revision: item.revision,
+                            })
+                          }
+                        >
+                          Use in a class
+                        </Button>
+                      ),
+                    }
+                  : {})}
               />
             ))}
           </RecordList>
@@ -132,6 +158,11 @@ export function HeldCurriculum({
             : {})}
         />
       ) : null}
+      <CurriculumVersionStepDrawer
+        target={chosen}
+        onClose={() => setChosen(null)}
+        refresh={[]}
+      />
       <Drawer
         title="Buy program places"
         description="Orders places in a program for your organization. Payment and fulfillment are separate steps."

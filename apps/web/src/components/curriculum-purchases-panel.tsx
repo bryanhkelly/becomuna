@@ -138,7 +138,7 @@ const sides = {
   buyer: {
     title: 'Curriculum purchases',
     description:
-      'Curriculum your organization asked to buy. The seller invoices it, you pay online, and the seller then issues the license.',
+      'Curriculum your organization asked for. The seller invoices it, you pay online, and the seller then issues the license. A free course needs no invoice.',
     empty: 'No curriculum purchases',
     emptyDescription: 'Request one from an offer above.',
     partner: 'Bought from ',
@@ -146,7 +146,7 @@ const sides = {
   seller: {
     title: 'Curriculum orders',
     description:
-      "Orders for curriculum your organization offers. Issue the invoice, then issue the license once it is paid. A refund goes back to the buyer's payment method; once the provider confirms it, reconcile it to update the invoice. Becomuna pays you and the supplier after the payout hold.",
+      "Orders for curriculum your organization offers. Issue the invoice, then issue the license once it is paid; for a free course you issue the license right away. A refund goes back to the buyer's payment method; once the provider confirms it, reconcile it to update the invoice. Becomuna pays you and the supplier after the payout hold.",
     empty: 'No curriculum orders',
     emptyDescription: 'Orders from other organizations appear here.',
     partner: 'Sold to ',
@@ -259,7 +259,9 @@ export function CurriculumPurchasesPanel({
                       ? ` · Refunded ${formatPrice(purchase.refunded, purchase.currency)}`
                       : null}
                     {purchase.licenseId
-                      ? ` · License valid to ${formatDateTime(purchase.validTo, { empty: 'no fixed end' })}`
+                      ? purchase.validTo
+                        ? ` · License until ${formatDateTime(purchase.validTo)}`
+                        : ' · License with no end date'
                       : null}
                     {side === 'seller' &&
                     payableOrders.has(purchase.orderId) ? (

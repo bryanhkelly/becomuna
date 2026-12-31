@@ -7,5 +7,5 @@ export function curriculumSchoolNeeded(
   if (operationId) return undefined;
   return schools > 0
     ? 'Curriculum files belong to one school or program. Choose one in the workspace menu at the top.'
-    : 'Curriculum files belong to a school or program, and this workspace has none that you can work in. Switch to a workspace that has one, or add an operation on the organization page first.';
+    : 'Curriculum files belong to a school or program, and this workspace has none that you can work in. Switch to a workspace that has one, or add one under Operations on the organization page first.';
 }

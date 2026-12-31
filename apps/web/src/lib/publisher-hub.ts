@@ -157,8 +157,8 @@ export function publisherTasks(records: PublisherRecords): PublisherTask[] {
     [
       'fulfillment',
       orders.filter((action) => action === 'fulfill').length,
-      'paid order to fulfill',
-      'paid orders to fulfill',
+      'order waiting for its license',
+      'orders waiting for their license',
       'sales',
     ],
     [

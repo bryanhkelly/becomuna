@@ -22,13 +22,18 @@ export function MarketplacePurchase({
   const { client, context, organizationHeaders, session } = useScopedSdk();
   const mutation = useSdkMutation<MarketplaceOrder>();
   const [confirming, setConfirming] = useState(false);
+  const free = Number(listing.unitAmount) === 0;
 
   return (
     <Stack>
       {mutation.result ? (
         <Notice tone="success" announcement="polite">
-          <strong>Purchase request recorded.</strong> Payment and fulfillment
-          are separate; this receipt does not establish access.
+          <strong>
+            {free ? 'License requested.' : 'Purchase request recorded.'}
+          </strong>{' '}
+          {free
+            ? 'There is nothing to pay. You can use the course as soon as its owner issues the license.'
+            : 'The seller sends an invoice. You can use the course once it is paid and the seller has issued the license.'}
           <RecordFacts
             columns={1}
             items={curriculumPurchaseFacts(mutation.result)}
@@ -38,15 +43,15 @@ export function MarketplacePurchase({
         <>
           {confirming ? (
             <Notice tone="attention">
-              Request one organization-owned curriculum license at the listed
-              price. No payment is collected by this action. An existing request
-              for this listing on this browser will be recovered.
+              {free
+                ? 'You ask for one license for your organization. It costs nothing.'
+                : 'You ask for one license for your organization at the listed price. Nothing is charged now; the seller sends an invoice.'}
             </Notice>
           ) : null}
           {mutation.error != null ? (
             <Notice tone="attention" announcement="assertive">
-              Purchase was not confirmed. Retry here using the same request
-              rather than starting a new purchase.
+              Your request was not confirmed. Try again here; it is not sent
+              twice.
               {mutation.error instanceof Error
                 ? ' ' + mutation.error.message
                 : ''}
@@ -90,10 +95,14 @@ export function MarketplacePurchase({
               {mutation.pending
                 ? 'Submitting...'
                 : mutation.error != null
-                  ? 'Retry purchase request'
+                  ? 'Try again'
                   : confirming
-                    ? 'Confirm purchase request'
-                    : 'Request purchase'}
+                    ? free
+                      ? 'Confirm the request'
+                      : 'Confirm purchase request'
+                    : free
+                      ? 'Get this course for free'
+                      : 'Request purchase'}
             </Button>
             {confirming && mutation.error == null ? (
               <Button
