@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { CurriculumActivity } from '../src/lib/learner-data.js';
 import {
-  inLessonOrder,
   nextIncompleteActivity,
   releasedGradeValue,
   selectCurriculumActivity,
@@ -61,28 +60,4 @@ void test('resume deep links select the exact authorized activity, not a fallbac
   assert.equal(selectCurriculumActivity(activities, '3'), later);
   assert.equal(selectCurriculumActivity(activities, 'outside'), undefined);
   assert.equal(selectCurriculumActivity([], null), undefined);
-});
-
-void test('activities paged by id are put back in lesson and activity order', () => {
-  const at = (
-    id: string,
-    unitId: string,
-    lesson: number,
-    position: number,
-  ) => ({
-    ...activity(id, null),
-    unitId,
-    lessonPosition: lesson,
-    activityPosition: position,
-  });
-  const listed = [
-    at('a', 'one', 2, 2),
-    at('b', 'two', 1, 1),
-    at('c', 'one', 1, 1),
-    at('d', 'one', 2, 1),
-  ];
-  assert.deepEqual(
-    inLessonOrder(listed).map((item) => item.activityId),
-    ['c', 'd', 'a', 'b'],
-  );
 });

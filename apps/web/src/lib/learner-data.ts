@@ -1,7 +1,6 @@
 import { iterateCollection, type paths } from '@becomuna/sdk';
 import { unwrap, unwrapOptional, type ApiContextValue } from './api.js';
 import { apiHeaders, createApi } from './api.js';
-import { inLessonOrder } from './learner-rules.js';
 
 export type Workspace =
   paths['/api/v1/workspaces/me']['get']['responses'][200]['content']['application/json'];
@@ -205,7 +204,7 @@ export async function loadClassCurriculum(
   ]);
   return {
     curriculum: unwrapOptional(curriculum),
-    activities: inLessonOrder(activities.items),
+    activities: activities.items,
     activitiesComplete: activities.complete,
   };
 }
