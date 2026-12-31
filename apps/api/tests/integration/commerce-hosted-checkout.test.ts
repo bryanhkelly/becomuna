@@ -1,17 +1,12 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { createHmac } from 'node:crypto';
 import test from 'node:test';
 import {
-  RUNTIME_PASSWORD,
   adminPsql,
   disposableRun,
   startDisposableApi,
 } from './support/disposable-api.js';
-import { createDatabase } from '../../src/foundation/database.js';
-import type { PaymentWebhookTarget } from '../../src/modules/commerce/payment-webhook-route.js';
 import {
-  createProviderPaymentRepository,
   reconcileProviderPayments,
   recoverPaidFulfillment,
   type ProviderPaymentRepository,
@@ -20,12 +15,15 @@ import {
   createSellerPayoutRepository,
   runSellerPayouts,
 } from '../../src/modules/commerce/seller-payouts.js';
-import { createStripeProvider } from '../../src/modules/commerce/stripe.js';
+
+import {
+  WEBHOOK_PATH,
+  openPaymentWorker,
+  signedPaymentEvent,
+  stripeDouble,
+} from './support/stripe.js';
 
 const DATABASE = 'becomuna_test_ws08_checkout';
-const WEBHOOK_PATH = '/api/v1/providers/stripe/webhook';
-const SECRET = 'whsec_syntheticcheckoutsecret01';
-const MERCHANT = 'f9000000-0000-4000-8000-000000000001';
 
 const IDS = {
   harborDeployment: 'f1000000-0000-4000-8000-000000000010',
@@ -55,281 +53,25 @@ function count(sql: string): number {
   return Number(adminPsql(DATABASE, sql).trim());
 }
 
-/** Controlled Stripe test double: checkout sessions and payment intents. */
-function stripeDouble() {
-  const intents = new Map<
-    string,
-    { orderId: string; amount: number; status: string }
-  >();
-  const checkouts: URLSearchParams[] = [];
-  const disputes = new Map<string, Record<string, unknown>>();
-  // Stripe Connect: one connected seller account, transfers and reversals.
-  const connect = {
-    accounts: [] as URLSearchParams[],
-    account: { payouts_enabled: false, details_submitted: false },
-    transfers: [] as URLSearchParams[],
-    reversals: [] as { transfer: string; body: URLSearchParams }[],
-    /** Refunded on a charge at Stripe, keyed by charge id. */
-    refunded: new Map<string, number>(),
-  };
-  const request: typeof fetch = (input, init) => {
-    const url = input instanceof Request ? input.url : input.toString();
-    const body = init?.body as URLSearchParams | undefined;
-    if (url === 'https://api.stripe.com/v1/accounts' && body) {
-      connect.accounts.push(body);
-      return Promise.resolve(
-        Response.json({
-          id: 'acct_testseller',
-          metadata: {
-            becomuna_organization_id: body.get(
-              'metadata[becomuna_organization_id]',
-            ),
-          },
-        }),
-      );
-    }
-    if (url === 'https://api.stripe.com/v1/accounts/acct_testseller') {
-      return Promise.resolve(
-        Response.json({
-          id: 'acct_testseller',
-          ...connect.account,
-          capabilities: {
-            transfers: connect.account.payouts_enabled ? 'active' : 'inactive',
-          },
-        }),
-      );
-    }
-    if (url === 'https://api.stripe.com/v1/account_links' && body) {
-      return Promise.resolve(
-        Response.json({
-          url: 'https://connect.stripe.com/setup/e/' + body.get('account'),
-        }),
-      );
-    }
-    // Transfers already sent for a sale, looked up before sending one.
-    const group = /\/v1\/transfers\?transfer_group=([A-Za-z0-9_]+)&/.exec(url);
-    if (group?.[1] && !body) {
-      return Promise.resolve(
-        Response.json({
-          data: connect.transfers.flatMap((sent, index) =>
-            sent.get('transfer_group') === group[1]
-              ? [
-                  {
-                    id: 'tr_test_' + String(index + 1),
-                    amount: Number(sent.get('amount')),
-                    currency: sent.get('currency'),
-                    destination: sent.get('destination'),
-                    livemode: false,
-                    metadata: {
-                      becomuna_payment_id: sent.get(
-                        'metadata[becomuna_payment_id]',
-                      ),
-                      ...(sent.get('metadata[becomuna_recipient]')
-                        ? { becomuna_recipient: 'supplier' }
-                        : {}),
-                    },
-                  },
-                ]
-              : [],
-          ),
-        }),
-      );
-    }
-    const charge = /\/v1\/charges\/(ch_[A-Za-z0-9_]+)$/.exec(url);
-    if (charge?.[1]) {
-      const intent = intents.get('pi_' + charge[1].slice(3));
-      return Promise.resolve(
-        intent
-          ? Response.json({
-              id: charge[1],
-              amount: intent.amount,
-              amount_refunded: connect.refunded.get(charge[1]) ?? 0,
-            })
-          : new Response('{}', { status: 404 }),
-      );
-    }
-    if (url === 'https://api.stripe.com/v1/transfers' && body) {
-      connect.transfers.push(body);
-      return Promise.resolve(
-        Response.json({
-          id: 'tr_test_' + connect.transfers.length,
-          amount: Number(body.get('amount')),
-          currency: body.get('currency'),
-          destination: body.get('destination'),
-          livemode: false,
-        }),
-      );
-    }
-    const reversalOf = /\/transfers\/(tr_[A-Za-z0-9_]+)\/reversals$/.exec(url);
-    if (reversalOf?.[1] && body) {
-      connect.reversals.push({ transfer: reversalOf[1], body });
-      return Promise.resolve(
-        Response.json({
-          id: 'trr_test_' + connect.reversals.length,
-          amount: Number(body.get('amount')),
-          transfer: reversalOf[1],
-        }),
-      );
-    }
-    const disputeReference = url.split('/disputes/')[1];
-    if (disputeReference) {
-      const dispute = disputes.get(disputeReference);
-      return Promise.resolve(
-        dispute
-          ? Response.json({ id: disputeReference, livemode: false, ...dispute })
-          : new Response('{}', { status: 404 }),
-      );
-    }
-    if (url === 'https://api.stripe.com/v1/checkout/sessions') {
-      const body = init?.body as URLSearchParams;
-      checkouts.push(body);
-      const orderId = body.get('client_reference_id') ?? '';
-      return Promise.resolve(
-        Response.json({
-          id: 'cs_test_' + orderId.replaceAll('-', ''),
-          livemode: false,
-          url:
-            'https://checkout.stripe.com/c/pay/cs_test_' + orderId.slice(0, 8),
-          client_reference_id: orderId,
-          amount_total: Number(
-            body.get('line_items[0][price_data][unit_amount]'),
-          ),
-          currency: body.get('line_items[0][price_data][currency]'),
-        }),
-      );
-    }
-    if (url.includes('/payment_intents?')) {
-      return Promise.resolve(
-        Response.json({
-          has_more: false,
-          data: [...intents].map(([id, intent]) => ({
-            id,
-            status: intent.status,
-            metadata: { becomuna_order_id: intent.orderId },
-          })),
-        }),
-      );
-    }
-    const reference = url.split('/payment_intents/')[1];
-    const intent = reference ? intents.get(reference) : undefined;
-    if (!intent || !reference) {
-      return Promise.resolve(new Response('{}', { status: 404 }));
-    }
-    return Promise.resolve(
-      Response.json({
-        id: reference,
-        amount: intent.amount,
-        amount_received: intent.status === 'succeeded' ? intent.amount : 0,
-        livemode: false,
-        currency: 'usd',
-        status: intent.status,
-        latest_charge: 'ch_' + reference.slice(3),
-        metadata: { becomuna_order_id: intent.orderId },
-      }),
-    );
-  };
-  return { intents, checkouts, disputes, connect, request };
-}
-
-function signedEvent(
-  eventId: string,
-  reference: string,
-  orderId: string,
-  type = 'payment_intent.succeeded',
-) {
-  const payload = JSON.stringify({
-    id: eventId,
-    type,
-    livemode: false,
-    created: Math.floor(Date.now() / 1000) - 5,
-    data: {
-      object: {
-        id: reference,
-        object: 'payment_intent',
-        metadata: { becomuna_order_id: orderId },
-      },
-    },
-  });
-  const timestamp = String(Math.floor(Date.now() / 1000));
-  const signature = createHmac('sha256', SECRET)
-    .update(timestamp + '.')
-    .update(payload)
-    .digest('hex');
-  return {
-    payload,
-    headers: {
-      'content-type': 'application/json',
-      'stripe-signature': `t=${timestamp},v1=${signature}`,
-    },
-  };
-}
-
 void test(
   'WS-COMMERCE hosted checkout records one verified payment and recovers fulfillment',
   disposableRun,
   async () => {
     const stripe = stripeDouble();
     let failFulfillment = false;
-    const built: {
-      worker?: {
-        url: string;
-        database: ReturnType<typeof createDatabase>;
-        repository: ProviderPaymentRepository;
-        provider: ReturnType<typeof createStripeProvider>;
-      };
-    } = {};
+    const built: { worker?: ReturnType<typeof openPaymentWorker> } = {};
     const api = await startDisposableApi({
       database: DATABASE,
       poolMax: 3,
       app: (disposable) => {
-        // The payment worker has its own restricted login.
-        disposable.admin(
-          `DO $$ BEGIN
-             CREATE ROLE becomuna_payment_worker_runtime LOGIN PASSWORD '${RUNTIME_PASSWORD}'
-               NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
-           EXCEPTION WHEN duplicate_object THEN
-             ALTER ROLE becomuna_payment_worker_runtime PASSWORD '${RUNTIME_PASSWORD}';
-           END $$;
-           GRANT becomuna_payment_worker TO becomuna_payment_worker_runtime;
-           GRANT CONNECT ON DATABASE ${DATABASE} TO becomuna_payment_worker_runtime;`,
-        );
         // Labelled prerequisite: offering prices have no API operation yet.
         disposable.admin(
           `INSERT INTO prices(id, offering_version_id, currency, amount, valid_from)
            VALUES ('${IDS.paidPrice}', '${IDS.offeringVersion}', 'USD', 120, now() - interval '1 day')`,
         );
-        const workerUrl = new URL(disposable.runtimeUrl);
-        workerUrl.username = 'becomuna_payment_worker_runtime';
-        workerUrl.password = RUNTIME_PASSWORD;
-        const workerDatabase = createDatabase({
-          connectionString: workerUrl.toString(),
-          runtimeRole: 'becomuna_payment_worker_runtime',
-          appRole: 'becomuna_payment_worker',
-          databaseName: DATABASE,
-          poolMax: 3,
-        });
-        const provider = createStripeProvider(
-          {
-            apiKey: 'sk_test_synthetic',
-            successUrl: 'https://learn.example.test/purchases/complete',
-            cancelUrl: 'https://learn.example.test/purchases/cancelled',
-            connect: {
-              returnUrl: 'https://learn.example.test/finance/payouts',
-              feeBasisPoints: 1000,
-            },
-          },
-          stripe.request,
-        );
-        const repository = createProviderPaymentRepository(workerDatabase, {
-          provider: 'stripe',
-          account: 'platform:test',
-        });
-        built.worker = {
-          url: workerUrl.toString(),
-          database: workerDatabase,
-          repository,
-          provider,
-        };
+        const worker = openPaymentWorker(disposable, stripe);
+        built.worker = worker;
+        const { provider, repository } = worker;
         const observed: ProviderPaymentRepository = {
           ...repository,
           fulfill(orderId) {
@@ -339,14 +81,12 @@ void test(
             return repository.fulfill(orderId);
           },
         };
-        const webhookTarget: PaymentWebhookTarget = {
-          secret: SECRET,
-          scope: { organizationId: MERCHANT, liveMode: false },
-          context: { repository: observed, provider, account: 'platform:test' },
-        };
         return {
           paymentProvider: provider,
-          paymentWebhookTarget: webhookTarget,
+          paymentWebhookTarget: {
+            ...worker.webhookTarget,
+            context: { ...worker.webhookTarget.context, repository: observed },
+          },
         };
       },
     });
@@ -374,7 +114,7 @@ void test(
       assert.equal(submitted.response.status, 200);
       return submitted.data?.orderId ?? '';
     };
-    const deliver = (event: ReturnType<typeof signedEvent>) =>
+    const deliver = (event: ReturnType<typeof signedPaymentEvent>) =>
       app.inject({
         method: 'POST',
         url: WEBHOOK_PATH,
@@ -444,7 +184,7 @@ void test(
         amount: 12000,
         status: 'succeeded',
       });
-      const event = signedEvent(
+      const event = signedPaymentEvent(
         'evt_test_checkout_a',
         'pi_test_checkout_a',
         orderId,
@@ -508,7 +248,11 @@ void test(
       );
       // A different event about the same payment adds evidence, not money.
       const second = await deliver(
-        signedEvent('evt_test_checkout_a2', 'pi_test_checkout_a', orderId),
+        signedPaymentEvent(
+          'evt_test_checkout_a2',
+          'pi_test_checkout_a',
+          orderId,
+        ),
       );
       assert.equal(second.statusCode, 204);
       assert.equal(
@@ -546,7 +290,7 @@ void test(
         status: 'needs_response',
         evidence_details: { due_by: Math.floor(Date.now() / 1000) + 86400 },
       });
-      const opened = signedEvent(
+      const opened = signedPaymentEvent(
         'evt_test_dispute_a1',
         'du_test_checkout_a',
         orderId,
@@ -565,7 +309,7 @@ void test(
       assert.equal(
         (
           await deliver(
-            signedEvent(
+            signedPaymentEvent(
               'evt_test_dispute_a2',
               'du_test_checkout_a',
               orderId,
@@ -612,7 +356,7 @@ void test(
       });
       for (const reference of ['du_test_checkout_x', 'du_test_checkout_y']) {
         const refused = await deliver(
-          signedEvent(
+          signedPaymentEvent(
             'evt_' + reference,
             reference,
             orderId,
@@ -647,7 +391,11 @@ void test(
         status: 'succeeded',
       });
       const mismatch = await deliver(
-        signedEvent('evt_test_checkout_b', 'pi_test_checkout_b', mismatchOrder),
+        signedPaymentEvent(
+          'evt_test_checkout_b',
+          'pi_test_checkout_b',
+          mismatchOrder,
+        ),
       );
       assert.equal(mismatch.statusCode, 503);
       assert.equal(
@@ -671,7 +419,11 @@ void test(
       });
       failFulfillment = true;
       const deferred = await deliver(
-        signedEvent('evt_test_checkout_c', 'pi_test_checkout_c', recoveryOrder),
+        signedPaymentEvent(
+          'evt_test_checkout_c',
+          'pi_test_checkout_c',
+          recoveryOrder,
+        ),
       );
       assert.equal(deferred.statusCode, 204);
       failFulfillment = false;
@@ -779,7 +531,7 @@ void test(
       assert.equal(
         (
           await deliver(
-            signedEvent(
+            signedPaymentEvent(
               'evt_test_dispute_d1',
               'du_test_checkout_d',
               missedOrder,

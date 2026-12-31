@@ -153,8 +153,22 @@ void test(
            settled_at, provider_account, request_key
          ) VALUES
            ('${IDS.paidPaymentA}', '${invoiceId}', 'synthetic', 'paid-a', 75, 'USD', 'settled', now(), 'ws08', 'f8000000-0000-4000-8000-000000000040'),
-           ('${IDS.paidPaymentB}', '${invoiceId}', 'synthetic', 'paid-b', 45, 'USD', 'settled', now(), 'ws08', 'f8000000-0000-4000-8000-000000000041');
-         INSERT INTO payment_provider_events(
+           ('${IDS.paidPaymentB}', '${invoiceId}', 'synthetic', 'paid-b', 45, 'USD', 'settled', now(), 'ws08', 'f8000000-0000-4000-8000-000000000041')`);
+      // Settled money counts only once the provider has confirmed it.
+      await signIn('finance-a');
+      const unverified = await client.POST(
+        '/api/v1/purchases/{orderId}/payment-allocations',
+        {
+          params: { path: { orderId } },
+          body: {
+            paymentId: IDS.paidPaymentA,
+            idempotencyKey: 'f8000000-0000-4000-8000-000000000050',
+          },
+        },
+      );
+      assert.equal(unverified.response.status, 422);
+      await signIn('learner-a');
+      psql(`INSERT INTO payment_provider_events(
            id, provider, provider_account, external_event_id, payment_id,
            verified_at, event_kind, payload_digest, state
          ) VALUES

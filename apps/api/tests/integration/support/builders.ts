@@ -606,6 +606,33 @@ export async function platformOperator(
   return { credential, personId };
 }
 
+/**
+ * The signed-in administrator records an adult's birth date, which roles that
+ * open private records or money require.
+ */
+export async function recordAdult(
+  api: Pick<Api, 'client'>,
+  input: {
+    organizationId: string;
+    operationId: string;
+    personId: string;
+    displayName: string;
+  },
+): Promise<void> {
+  const { organizationId, operationId, personId, displayName } = input;
+  const recorded = await api.client.PUT(
+    '/api/v1/organizations/{organizationId}/operations/{operationId}/profiles/{profileId}',
+    {
+      headers: contextHeaders(organizationId),
+      params: {
+        path: { organizationId, operationId, profileId: randomUUID() },
+      },
+      body: { personId, displayName, birthDate: '1990-05-04' },
+    },
+  );
+  ok('adult profile', recorded, 200);
+}
+
 /** An administrator grants a role in the organization, and its holder accepts. */
 export async function giveOrganizationRole(
   api: Pick<DisposableApi, 'client' | 'credentials'>,

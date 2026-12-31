@@ -15,6 +15,7 @@ import {
   openClass,
   platformOperator,
   revokeRoles,
+  recordAdult,
 } from './support/builders.js';
 import {
   disposableRun,
@@ -809,24 +810,12 @@ void test(
         [teacher, 'Theo'],
       ] as const) {
         as(admin1);
-        const profileId = randomUUID();
-        const profile = await client.PUT(
-          '/api/v1/organizations/{organizationId}/operations/{operationId}/profiles/{profileId}',
-          {
-            headers,
-            params: { path: { organizationId, operationId, profileId } },
-            body: {
-              personId: person.personId,
-              displayName,
-              birthDate: '1990-05-04',
-            },
-          },
-        );
-        assert.equal(
-          profile.response.status,
-          200,
-          JSON.stringify(profile.error),
-        );
+        await recordAdult(api, {
+          organizationId,
+          operationId,
+          personId: person.personId,
+          displayName,
+        });
         await giveOrganizationRole(api, {
           organizationId,
           roleCode: 'safeguarding_team',
