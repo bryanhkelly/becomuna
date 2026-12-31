@@ -1,0 +1,871 @@
+{
+  "schemaVersion": "curriculum-plan/v1",
+  "packageKey": "shcu-air-health-ambassadors",
+  "revision": 1,
+  "title": "Community Air Health Ambassadors",
+  "modules": [
+    {
+      "key": "m1-air-and-health",
+      "title": "Air and health",
+      "lessonKeys": ["m1-l1-air-and-health"]
+    },
+    {
+      "key": "m2-reading-the-index",
+      "title": "Reading the Air Quality Index",
+      "lessonKeys": ["m2-l1-reading-the-index"]
+    },
+    {
+      "key": "m3-local-sources",
+      "title": "Local pollution sources",
+      "lessonKeys": ["m3-l1-local-sources"]
+    },
+    {
+      "key": "m4-smoke-days",
+      "title": "Smoke days and cleaner indoor air",
+      "lessonKeys": ["m4-l1-smoke-days"]
+    },
+    {
+      "key": "m5-air-sensors",
+      "title": "Air sensors and what they can show",
+      "lessonKeys": ["m5-l1-air-sensors"]
+    },
+    {
+      "key": "m6-talking-with-neighbors",
+      "title": "Talking with neighbors",
+      "lessonKeys": ["m6-l1-talking-with-neighbors"]
+    }
+  ],
+  "lessons": [
+    {
+      "key": "m1-l1-air-and-health",
+      "title": "Air and health",
+      "objectives": [
+        "Name the two kinds of air pollution people in the Bay Area hear about most",
+        "Explain who feels the effects of dirty air first",
+        "Describe what an air health ambassador does and does not do"
+      ],
+      "assetKeys": ["m1-l1-reading", "m1-l1-worksheet"],
+      "activities": [
+        {
+          "key": "read",
+          "title": "Read: Air and health",
+          "kind": "reading",
+          "assetKeys": ["m1-l1-reading"],
+          "instructions": "Read the page. Think of one person you know who may feel dirty air first."
+        },
+        {
+          "key": "map",
+          "title": "Practice: Make your air map",
+          "kind": "practice",
+          "assetKeys": ["m1-l1-worksheet"],
+          "instructions": "Fill in part 1 for a normal weekday. Bring it back next week."
+        },
+        {
+          "key": "first",
+          "title": "Discuss: Who feels it first?",
+          "kind": "discussion",
+          "assetKeys": [],
+          "instructions": "Who on your street would be affected soonest on a smoky day? How do they get their news?"
+        }
+      ],
+      "teacherGuide": "90 minutes.\n\nMaterials: printed handouts, a few grains of fine sand and a hair for the size demonstration, sticky notes, a large outline of a body.\n\n0-10 min. Welcome. Each person says their name, their street or area, and one smell or sight they notice in the air there.\n\n10-25 min. Read the first part together. Show the size of fine particles: many of them side by side would only span the width of a hair.\n\n25-45 min. Body map. Small groups draw the path of a particle from the nose to the lungs and the blood. Add how it can feel: cough, tight chest, tired, headache.\n\n45-65 min. Who is affected first? Give each group a person card, such as an 8-year-old with asthma, a street vendor, a grandmother with heart disease or a pregnant neighbor. Groups say why this person has more risk and one thing that would help.\n\n65-80 min. The ambassador's role. Sort tasks into \"we do\", \"we do not\" and \"we pass on to someone\". Examples: share today's air number (do), tell someone to change an inhaler (do not), report smoke from a business (pass on).\n\n80-90 min. Write one reason you came. Do the quick review together, out loud. It is not a test.\n\nAdapt: Use the body map for people who prefer to draw. Pair people who share a language.\n\nSafety: People may share health stories. Thank them, and do not give medical advice. If anyone has trouble breathing, call 911.",
+      "assessments": [
+        {
+          "key": "air-basics-check",
+          "title": "Quick review: Air and health",
+          "purpose": "formative",
+          "questions": [
+            {
+              "key": "pm",
+              "kind": "single_choice",
+              "prompt": "What are fine particles?",
+              "choices": [
+                {
+                  "key": "a",
+                  "text": "Drops of rain"
+                },
+                {
+                  "key": "b",
+                  "text": "Pollen and nothing else"
+                },
+                {
+                  "key": "c",
+                  "text": "Clouds"
+                },
+                {
+                  "key": "d",
+                  "text": "Tiny bits you can breathe deep into your lungs"
+                }
+              ],
+              "answer": "d",
+              "points": 1
+            },
+            {
+              "key": "ozone",
+              "kind": "single_choice",
+              "prompt": "When is ozone usually worse?",
+              "choices": [
+                {
+                  "key": "a",
+                  "text": "On cold, rainy mornings"
+                },
+                {
+                  "key": "b",
+                  "text": "On hot, sunny afternoons"
+                },
+                {
+                  "key": "c",
+                  "text": "Only during earthquakes"
+                },
+                {
+                  "key": "d",
+                  "text": "At midnight in winter"
+                }
+              ],
+              "answer": "b",
+              "points": 1
+            },
+            {
+              "key": "first",
+              "kind": "multiple_choice",
+              "prompt": "Who often feels dirty air sooner than others?",
+              "instructions": "Choose every correct answer.",
+              "choices": [
+                {
+                  "key": "a",
+                  "text": "Older adults"
+                },
+                {
+                  "key": "b",
+                  "text": "Children"
+                },
+                {
+                  "key": "c",
+                  "text": "People who own cars"
+                },
+                {
+                  "key": "d",
+                  "text": "People with asthma"
+                }
+              ],
+              "answer": ["a", "b", "d"],
+              "points": 1
+            },
+            {
+              "key": "role",
+              "kind": "single_choice",
+              "prompt": "A neighbor asks whether to use more of their inhaler. What does an ambassador say?",
+              "choices": [
+                {
+                  "key": "a",
+                  "text": "Ask your care team or pharmacist; I can help you find the number"
+                },
+                {
+                  "key": "b",
+                  "text": "Stop using it"
+                },
+                {
+                  "key": "c",
+                  "text": "Use twice as much on bad days"
+                },
+                {
+                  "key": "d",
+                  "text": "Borrow a different one"
+                }
+              ],
+              "answer": "a",
+              "points": 1
+            },
+            {
+              "key": "cause",
+              "kind": "true_false",
+              "prompt": "An ambassador can say for sure what caused a person's illness.",
+              "answer": false,
+              "points": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "m2-l1-reading-the-index",
+      "title": "Reading the Air Quality Index",
+      "objectives": [
+        "Look up the current Air Quality Index for a ZIP code",
+        "Match each color to its range and an action",
+        "Explain the difference between a current reading and a forecast"
+      ],
+      "assetKeys": ["m2-l1-reading", "m2-l1-worksheet"],
+      "activities": [
+        {
+          "key": "read",
+          "title": "Read: The Air Quality Index",
+          "kind": "reading",
+          "assetKeys": ["m2-l1-reading"],
+          "instructions": "Read the page, then find the color for an index of 135."
+        },
+        {
+          "key": "log",
+          "title": "Practice: Three-day air log",
+          "kind": "practice",
+          "assetKeys": ["m2-l1-worksheet"],
+          "instructions": "Look up the AQI for a ZIP code you know. Do it at the same time on three days."
+        },
+        {
+          "key": "airnow",
+          "title": "Look it up: Today's air",
+          "kind": "other",
+          "assetKeys": [],
+          "instructions": "Type in a ZIP code. Write the number and the color.",
+          "link": "https://www.airnow.gov/"
+        }
+      ],
+      "teacherGuide": "90 minutes.\n\nMaterials: printed handouts, six color sheets, phones or a projector with airnow.gov, printed screenshots in case the internet fails.\n\n0-10 min. Welcome. Pairs compare air maps from last week.\n\n10-25 min. Read together. Put the six color sheets on the wall in order and have people place the number ranges under them.\n\n25-45 min. Live look-up. Use airnow.gov for a Hayward ZIP code, such as 94544. Find the number, the color and the forecast. Then open the Fire and Smoke Map at fire.airnow.gov.\n\n45-65 min. What would you do? Call out a number and a person, such as \"128, a soccer coach\" or \"165, a man repairing a roof\". People move to the matching color and say what they would change.\n\n65-80 min. Say it simply. Pairs write today's air in one sentence a neighbor would understand. Test it on another pair.\n\n80-90 min. Do the quick review together, out loud. It is not a test. At home, check the index at the same time on three days.\n\nAdapt: Use color names, numbers and words together, because some people do not see color differences. Print the large chart.\n\nSafety: Do not tell anyone they are safe because the color is green. People with symptoms should follow their own plan.",
+      "assessments": [
+        {
+          "key": "index-check",
+          "title": "Quick review: The Air Quality Index",
+          "purpose": "formative",
+          "questions": [
+            {
+              "key": "color",
+              "kind": "single_choice",
+              "prompt": "The AQI is 135. Which color is it?",
+              "choices": [
+                {
+                  "key": "a",
+                  "text": "Red"
+                },
+                {
+                  "key": "b",
+                  "text": "Yellow"
+                },
+                {
+                  "key": "c",
+                  "text": "Purple"
+                },
+                {
+                  "key": "d",
+                  "text": "Orange"
+                }
+              ],
+              "answer": "d",
+              "points": 1
+            },
+            {
+              "key": "red-start",
+              "kind": "numeric",
+              "prompt": "At what AQI number does the red range start?",
+              "answer": 151,
+              "points": 1
+            },
+            {
+              "key": "smoke",
+              "kind": "single_choice",
+              "prompt": "The number looks fine, but you smell strong smoke. What do you do?",
+              "choices": [
+                {
+                  "key": "a",
+                  "text": "Act on the smoke and check again soon"
+                },
+                {
+                  "key": "b",
+                  "text": "Open all the windows"
+                },
+                {
+                  "key": "c",
+                  "text": "Ignore it, because the number is right"
+                },
+                {
+                  "key": "d",
+                  "text": "Exercise harder"
+                }
+              ],
+              "answer": "a",
+              "points": 1
+            },
+            {
+              "key": "forecast",
+              "kind": "single_choice",
+              "prompt": "What is a forecast?",
+              "choices": [
+                {
+                  "key": "a",
+                  "text": "The average for last year"
+                },
+                {
+                  "key": "b",
+                  "text": "A rule that people must follow"
+                },
+                {
+                  "key": "c",
+                  "text": "The exact level right now"
+                },
+                {
+                  "key": "d",
+                  "text": "A best guess about later today or tomorrow"
+                }
+              ],
+              "answer": "d",
+              "points": 1
+            },
+            {
+              "key": "sensitive",
+              "kind": "multiple_choice",
+              "prompt": "For particle pollution, who is in the sensitive groups?",
+              "instructions": "Choose every correct answer.",
+              "choices": [
+                {
+                  "key": "a",
+                  "text": "Everyone who drives a truck"
+                },
+                {
+                  "key": "b",
+                  "text": "Older adults"
+                },
+                {
+                  "key": "c",
+                  "text": "People with heart disease"
+                }
+              ],
+              "answer": ["b", "c"],
+              "points": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "m3-l1-local-sources",
+      "title": "Local pollution sources",
+      "objectives": [
+        "Name common sources of air pollution in and around Hayward",
+        "Map possible sources within walking distance without blaming a person or business",
+        "Report a problem to the right office with facts"
+      ],
+      "assetKeys": ["m3-l1-reading", "m3-l1-worksheet"],
+      "activities": [
+        {
+          "key": "read",
+          "title": "Read: Where local pollution comes from",
+          "kind": "reading",
+          "assetKeys": ["m3-l1-reading"],
+          "instructions": "Read the page. Choose one source you pass every day."
+        },
+        {
+          "key": "facts",
+          "title": "Practice: Write just the facts",
+          "kind": "practice",
+          "assetKeys": ["m3-l1-worksheet"],
+          "instructions": "Leave out names, blame and guesses."
+        },
+        {
+          "key": "group-map",
+          "title": "Group map: Sources and people",
+          "kind": "exercise",
+          "assetKeys": [],
+          "instructions": "Add dots for sources and for places where people gather. Look for where they meet."
+        },
+        {
+          "key": "report",
+          "title": "Look it up: How to report",
+          "kind": "other",
+          "assetKeys": [],
+          "instructions": "Find what the form asks for. Do not send a practice report.",
+          "link": "https://www.baaqmd.gov/online-services/air-pollution-complaints/"
+        }
+      ],
+      "teacherGuide": "90 minutes.\n\nMaterials: printed handouts, a large street map of South Hayward, colored dots, phones for looking up the complaint page. Check the Air District's phone number and web address on the day.\n\n0-10 min. Welcome. Compare three-day logs. Did the number change by the hour or by the day?\n\n10-25 min. Read together. Ask what is missing from the list.\n\n25-50 min. Group map. Use colored dots for roads and trucks, burning, businesses, and dust. Use another color for places where people gather, such as schools, parks, bus stops and churches. Look for places where the colors meet.\n\n50-70 min. See it, write it. Show a sample event and practice writing facts: what, where, when, how long. Cross out guesses and insults.\n\n70-85 min. Who handles what? Match problems with the Air District, the city, a landlord or 911.\n\n85-90 min. Do the quick review together, out loud. It is not a test.\n\nAdapt: If the weather and the air are good, do 15 minutes of the mapping outside, on sidewalks only.\n\nSafety: Nobody enters private property, confronts a business, or photographs people. If there is a fire, a gas smell or a chemical release, move away and call 911.",
+      "assessments": [
+        {
+          "key": "sources-check",
+          "title": "Quick review: Local sources",
+          "purpose": "formative",
+          "questions": [
+            {
+              "key": "fact",
+              "kind": "single_choice",
+              "prompt": "Which sentence gives facts for a report?",
+              "choices": [
+                {
+                  "key": "a",
+                  "text": "\"Those people do not care about us\""
+                },
+                {
+                  "key": "b",
+                  "text": "\"Gray smoke came from the roof vent from 6:10 to 6:40 a.m.\""
+                },
+                {
+                  "key": "c",
+                  "text": "\"That shop makes everyone sick\""
+                },
+                {
+                  "key": "d",
+                  "text": "\"It is always bad over there\""
+                }
+              ],
+              "answer": "b",
+              "points": 1
+            },
+            {
+              "key": "sources",
+              "kind": "multiple_choice",
+              "prompt": "Which add fine particles to the air?",
+              "instructions": "Choose every correct answer.",
+              "choices": [
+                {
+                  "key": "a",
+                  "text": "Solar panels"
+                },
+                {
+                  "key": "b",
+                  "text": "Wildfires"
+                },
+                {
+                  "key": "c",
+                  "text": "Burning wood"
+                },
+                {
+                  "key": "d",
+                  "text": "Diesel trucks"
+                }
+              ],
+              "answer": ["b", "c", "d"],
+              "points": 1
+            },
+            {
+              "key": "gas",
+              "kind": "single_choice",
+              "prompt": "You smell gas near a building. What do you do?",
+              "choices": [
+                {
+                  "key": "a",
+                  "text": "Fill in an online form and wait"
+                },
+                {
+                  "key": "b",
+                  "text": "Light a match to check"
+                },
+                {
+                  "key": "c",
+                  "text": "Go inside to find the leak"
+                },
+                {
+                  "key": "d",
+                  "text": "Move away and call 911"
+                }
+              ],
+              "answer": "d",
+              "points": 1
+            },
+            {
+              "key": "prove",
+              "kind": "true_false",
+              "prompt": "Seeing smoke from a business proves it made someone sick.",
+              "answer": false,
+              "points": 1
+            },
+            {
+              "key": "winter",
+              "kind": "single_choice",
+              "prompt": "When does wood smoke matter most in the Bay Area?",
+              "choices": [
+                {
+                  "key": "a",
+                  "text": "In spring"
+                },
+                {
+                  "key": "b",
+                  "text": "In winter"
+                },
+                {
+                  "key": "c",
+                  "text": "Only on holidays"
+                },
+                {
+                  "key": "d",
+                  "text": "It never matters"
+                }
+              ],
+              "answer": "b",
+              "points": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "m4-l1-smoke-days",
+      "title": "Smoke days and cleaner indoor air",
+      "objectives": [
+        "Set up a cleaner air room on paper for a real home",
+        "Explain how to use a box-fan air cleaner safely",
+        "Write a smoke-day plan for a household"
+      ],
+      "assetKeys": ["m4-l1-reading", "m4-l1-worksheet"],
+      "activities": [
+        {
+          "key": "read",
+          "title": "Read: When the smoke comes",
+          "kind": "reading",
+          "assetKeys": ["m4-l1-reading"],
+          "instructions": "Read the page. Choose the room in your home that would be easiest to keep clean."
+        },
+        {
+          "key": "plan",
+          "title": "Practice: Write your smoke-day plan",
+          "kind": "practice",
+          "assetKeys": ["m4-l1-worksheet"],
+          "instructions": "Plan for the home you live in now, even if it is one room."
+        },
+        {
+          "key": "fan",
+          "title": "Watch: Build a box-fan air cleaner",
+          "kind": "exercise",
+          "assetKeys": [],
+          "instructions": "Find the safety mark, the year and the arrow on the filter. Repeat the safety rules to a partner."
+        },
+        {
+          "key": "epa",
+          "title": "Look it up: EPA's box-fan air cleaner",
+          "kind": "other",
+          "assetKeys": [],
+          "instructions": "Compare the picture with what you saw in class.",
+          "link": "https://www.epa.gov/indoor-air-quality-iaq/diy-air-cleaner-reduce-wildfire-smoke-indoors-infographic"
+        },
+        {
+          "key": "take-home",
+          "title": "At home: Get one thing ready",
+          "kind": "practice",
+          "assetKeys": [],
+          "instructions": "Pick one thing on your plan and get it ready this week, such as a spare filter or an alert on your phone."
+        }
+      ],
+      "teacherGuide": "90 minutes.\n\nMaterials: printed handouts, one 20-inch box fan from 2012 or later with a UL or ETL mark, one 20 by 20 inch MERV 13 filter, tape or a bungee cord, one N95 respirator to show.\n\n0-10 min. Welcome. Ask who remembers a day when the sky turned orange or smelled of smoke. What did people do?\n\n10-25 min. Read \"Make one room cleaner\" together. Sketch a small apartment and choose the best room.\n\n25-50 min. Build and show a box-fan cleaner. Point to the UL or ETL mark and the year. Match the arrow on the filter to the direction the air moves. Tape it, turn it on, and hold a tissue near the front to show the airflow. Read the safety list aloud before you turn it on.\n\n50-60 min. Show how an N95 fits: two straps, a pinch at the nose and no gaps. It does not seal over a beard, and most are not made for young children. People with breathing problems ask their care team first.\n\n60-85 min. Write the household plan. Pairs test each other with \"What if?\" cards: no air conditioner, a heat wave at the same time, a roommate who smokes, no money for a filter.\n\n85-90 min. Point out the take-home idea.\n\nAdapt: For renters, plan around one bedroom and a shared kitchen. For people who sleep outside or in a vehicle, plan where to go: a library, a mall or a public cooling or clean air center if one is open.\n\nSafety: Keep the cord out of the walkway. Do not leave the running fan alone. Do not use a damaged fan."
+    },
+    {
+      "key": "m5-l1-air-sensors",
+      "title": "Air sensors and what they can show",
+      "objectives": [
+        "Explain how a low-cost sensor differs from an official monitor",
+        "Read a simple sensor chart and describe the pattern",
+        "Name two things that can make a sensor reading wrong"
+      ],
+      "assetKeys": ["m5-l1-reading", "m5-l1-worksheet"],
+      "activities": [
+        {
+          "key": "read",
+          "title": "Read: What a sensor can tell you",
+          "kind": "reading",
+          "assetKeys": ["m5-l1-reading"],
+          "instructions": "Read the page. Write one question about the air on your street."
+        },
+        {
+          "key": "chart",
+          "title": "Practice: Read the chart",
+          "kind": "practice",
+          "assetKeys": ["m5-l1-worksheet"],
+          "instructions": "Say what you see before you say why."
+        },
+        {
+          "key": "map",
+          "title": "Look it up: Sensors near you",
+          "kind": "other",
+          "assetKeys": [],
+          "instructions": "Find one official monitor and one sensor. Compare the colors and the times.",
+          "link": "https://fire.airnow.gov/"
+        }
+      ],
+      "teacherGuide": "90 minutes.\n\nMaterials: printed handouts, the Fire and Smoke Map on a screen or printed, a sensor to show if SHCU can borrow one.\n\n0-10 min. Welcome. Ask two people to share a step from their smoke-day plans.\n\n10-25 min. Read together. Compare a kitchen thermometer on a sunny wall with one in the shade: the tool is not broken, but its place changes the reading.\n\n25-50 min. Read the chart. Pairs use the made-up day on the worksheet. Describe first, explain second. Expected pattern: two peaks, near morning and evening travel times. The chart does not prove the cause.\n\n50-70 min. Explore the Fire and Smoke Map. Find an official monitor and a sensor near Hayward. Do they agree? Click for the time of the reading.\n\n70-85 min. Plan a good question. Groups write one question a sensor could help answer and one that it could not.\n\n85-90 min. Do the quick review together, out loud. It is not a test.\n\nAdapt: Draw the chart on the wall as bars and let people stand along it. For learners who like numbers, compare averages.\n\nSafety: Ask before placing a sensor on any building. Do not share a location or data that identifies a home without permission.",
+      "assessments": [
+        {
+          "key": "sensor-check",
+          "title": "Quick review: Air sensors",
+          "purpose": "formative",
+          "questions": [
+            {
+              "key": "differ",
+              "kind": "single_choice",
+              "prompt": "How is a low-cost sensor different from an official monitor?",
+              "choices": [
+                {
+                  "key": "a",
+                  "text": "It is always more exact"
+                },
+                {
+                  "key": "b",
+                  "text": "It is used to give out fines"
+                },
+                {
+                  "key": "c",
+                  "text": "It can measure every gas"
+                },
+                {
+                  "key": "d",
+                  "text": "It gives an indication, not an official reading"
+                }
+              ],
+              "answer": "d",
+              "points": 1
+            },
+            {
+              "key": "wrong",
+              "kind": "multiple_choice",
+              "prompt": "What can make a sensor reading wrong?",
+              "instructions": "Choose every correct answer.",
+              "choices": [
+                {
+                  "key": "a",
+                  "text": "The day of the week"
+                },
+                {
+                  "key": "b",
+                  "text": "Fog or very damp air"
+                },
+                {
+                  "key": "c",
+                  "text": "A grill next to it"
+                }
+              ],
+              "answer": ["b", "c"],
+              "points": 1
+            },
+            {
+              "key": "place",
+              "kind": "single_choice",
+              "prompt": "Where is a poor place for a sensor?",
+              "choices": [
+                {
+                  "key": "a",
+                  "text": "Away from vents"
+                },
+                {
+                  "key": "b",
+                  "text": "At about head height"
+                },
+                {
+                  "key": "c",
+                  "text": "Right beside a grill"
+                },
+                {
+                  "key": "d",
+                  "text": "On a shaded wall in the open air"
+                }
+              ],
+              "answer": "c",
+              "points": 1
+            },
+            {
+              "key": "observe",
+              "kind": "single_choice",
+              "prompt": "Which sentence is an observation?",
+              "choices": [
+                {
+                  "key": "a",
+                  "text": "\"Trucks cause the pollution\""
+                },
+                {
+                  "key": "b",
+                  "text": "\"The reading rises at 8 a.m.\""
+                },
+                {
+                  "key": "c",
+                  "text": "\"The air made my neighbor sick\""
+                },
+                {
+                  "key": "d",
+                  "text": "\"The factory broke the law\""
+                }
+              ],
+              "answer": "b",
+              "points": 1
+            },
+            {
+              "key": "low",
+              "kind": "true_false",
+              "prompt": "A low particle reading means there is no pollution of any kind.",
+              "answer": false,
+              "points": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "m6-l1-talking-with-neighbors",
+      "title": "Talking with neighbors",
+      "objectives": [
+        "Give a two-minute talk on air and health in plain words",
+        "Answer a hard question honestly, including \"I do not know\"",
+        "Plan one outreach activity with a place, a date and a partner"
+      ],
+      "assetKeys": ["m6-l1-reading", "m6-l1-worksheet"],
+      "activities": [
+        {
+          "key": "read",
+          "title": "Read: How to talk so people listen",
+          "kind": "reading",
+          "assetKeys": ["m6-l1-reading"],
+          "instructions": "Read the page. Think of one place where neighbors already gather."
+        },
+        {
+          "key": "talk",
+          "title": "Practice: Give your two-minute talk",
+          "kind": "exercise",
+          "assetKeys": [],
+          "instructions": "Speak to your group. Then listen for one thing to keep and one thing to try."
+        },
+        {
+          "key": "outreach",
+          "title": "Project: Plan one outreach activity",
+          "kind": "project",
+          "assetKeys": ["m6-l1-worksheet"],
+          "instructions": "Choose something you could do in the next month with one partner."
+        },
+        {
+          "key": "take-home",
+          "title": "At home: Share it with one neighbor",
+          "kind": "practice",
+          "assetKeys": [],
+          "instructions": "Give your two-minute talk to one neighbor, friend or relative. Ask what was clear and what was not."
+        }
+      ],
+      "teacherGuide": "90 minutes.\n\nMaterials: printed handouts, question cards, a timer, a sign-up sheet for people who want to stay in touch, certificates of participation only if SHCU has approved them.\n\n0-10 min. Welcome. Look back at \"Why I am here\" from session 1.\n\n10-20 min. Read together. Show a poor talk (long, scary, full of short forms) and a better one.\n\n20-35 min. Build a two-minute talk with the four parts on the worksheet.\n\n35-65 min. Practice in groups of four, about seven minutes each: two minutes to talk, one hard-question card, then one \"keep\" and one \"try\". Rotate the timer.\n\n65-80 min. Plan one real activity. Keep it small: a table after church, a note in a building, or a visit to a senior lunch.\n\n80-90 min. Close. Everyone names their first step. Point out the take-home idea, and thank them.\n\nAdapt: Talks may be given in any language, or as a poster, a short skit or a voice message.\n\nSafety: Outreach is done in pairs, in public places and in daylight. Do not collect health information. Ask the site or building before you put up a sign."
+    }
+  ],
+  "assets": [
+    {
+      "key": "m1-l1-reading",
+      "title": "Air and health",
+      "kind": "reading"
+    },
+    {
+      "key": "m1-l1-worksheet",
+      "title": "My air map",
+      "kind": "activity"
+    },
+    {
+      "key": "m2-l1-reading",
+      "title": "The Air Quality Index",
+      "kind": "reading"
+    },
+    {
+      "key": "m2-l1-worksheet",
+      "title": "Three-day air log",
+      "kind": "activity"
+    },
+    {
+      "key": "m3-l1-reading",
+      "title": "Where local pollution comes from",
+      "kind": "reading"
+    },
+    {
+      "key": "m3-l1-worksheet",
+      "title": "What I saw",
+      "kind": "activity"
+    },
+    {
+      "key": "m4-l1-reading",
+      "title": "When the smoke comes",
+      "kind": "reading"
+    },
+    {
+      "key": "m4-l1-worksheet",
+      "title": "Our smoke-day plan",
+      "kind": "activity"
+    },
+    {
+      "key": "m5-l1-reading",
+      "title": "What a sensor can tell you",
+      "kind": "reading"
+    },
+    {
+      "key": "m5-l1-worksheet",
+      "title": "Read the chart",
+      "kind": "activity"
+    },
+    {
+      "key": "m6-l1-reading",
+      "title": "How to talk so people listen",
+      "kind": "reading"
+    },
+    {
+      "key": "m6-l1-worksheet",
+      "title": "My two-minute talk",
+      "kind": "activity"
+    }
+  ],
+  "courses": [
+    {
+      "key": "air-health-ambassadors",
+      "title": "Community Air Health Ambassadors",
+      "moduleKeys": [
+        "m1-air-and-health",
+        "m2-reading-the-index",
+        "m3-local-sources",
+        "m4-smoke-days",
+        "m5-air-sensors",
+        "m6-talking-with-neighbors"
+      ],
+      "deliveryPlans": [
+        {
+          "key": "onsite",
+          "mode": "onsite",
+          "sessions": [
+            {
+              "key": "s1",
+              "title": "Session 1: Air and health",
+              "minutes": 90,
+              "lessonKeys": ["m1-l1-air-and-health"]
+            },
+            {
+              "key": "s2",
+              "title": "Session 2: Reading the Air Quality Index",
+              "minutes": 90,
+              "lessonKeys": ["m2-l1-reading-the-index"]
+            },
+            {
+              "key": "s3",
+              "title": "Session 3: Local pollution sources",
+              "minutes": 90,
+              "lessonKeys": ["m3-l1-local-sources"]
+            },
+            {
+              "key": "s4",
+              "title": "Session 4: Smoke days and cleaner indoor air",
+              "minutes": 90,
+              "lessonKeys": ["m4-l1-smoke-days"]
+            },
+            {
+              "key": "s5",
+              "title": "Session 5: Air sensors and what they can show",
+              "minutes": 90,
+              "lessonKeys": ["m5-l1-air-sensors"]
+            },
+            {
+              "key": "s6",
+              "title": "Session 6: Talking with neighbors",
+              "minutes": 90,
+              "lessonKeys": ["m6-l1-talking-with-neighbors"]
+            }
+          ],
+          "requiredAssetKeys": [
+            "m1-l1-reading",
+            "m1-l1-worksheet",
+            "m2-l1-reading",
+            "m2-l1-worksheet",
+            "m3-l1-reading",
+            "m3-l1-worksheet",
+            "m4-l1-reading",
+            "m4-l1-worksheet",
+            "m5-l1-reading",
+            "m5-l1-worksheet",
+            "m6-l1-reading",
+            "m6-l1-worksheet"
+          ],
+          "optionalAssetKeys": []
+        }
+      ]
+    }
+  ]
+}
