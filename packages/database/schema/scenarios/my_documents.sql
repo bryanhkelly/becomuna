@@ -143,7 +143,7 @@ CREATE FUNCTION pg_temp.act(n integer, org integer DEFAULT NULL) RETURNS text LA
        set_config('becomuna.workspace_operation_ids', '', true),
        set_config('becomuna.workspace_organization_wide', (org IS NOT NULL)::text, true); SELECT 'fixture-docs-'||n $$;
 CREATE FUNCTION pg_temp.finds(n integer, org integer, part text, q text DEFAULT NULL) RETURNS text LANGUAGE sql AS $$
-  SELECT coalesce(string_agg(d.source||':'||d.title, ', ' ORDER BY d.source, d.title, d.item_key), '') FROM (SELECT pg_temp.act(n,org) AS digest) a,
+  SELECT coalesce(string_agg(d.source||':'||d.title, ', ' ORDER BY d.source COLLATE "C", d.title COLLATE "C", d.item_key), '') FROM (SELECT pg_temp.act(n,org) AS digest) a,
     LATERAL becomuna_auth.my_documents(pg_temp.k(600+n), a.digest, NULL, part, q, 100, NULL, NULL) d $$;
 CREATE FUNCTION pg_temp.same(got text, want text, why text) RETURNS void LANGUAGE plpgsql AS $$
 BEGIN IF got IS DISTINCT FROM want THEN RAISE EXCEPTION '%: expected "%", got "%"', why, want, got; END IF; END $$;
@@ -253,7 +253,7 @@ SELECT pg_temp.same((SELECT count(*)::text FROM becomuna_auth.my_documents(pg_te
 
 -- 0301: the same list, asked from a record, with the files of staff.
 CREATE FUNCTION pg_temp.has(n integer, org integer, part text, person integer DEFAULT NULL, class integer DEFAULT NULL, q text DEFAULT NULL) RETURNS text LANGUAGE sql AS $$
-  SELECT coalesce(string_agg(d.source||':'||coalesce(d.file_name,d.title), ', ' ORDER BY d.source, coalesce(d.file_name,d.title), d.item_key), '') FROM (SELECT pg_temp.act(n,org) AS digest) a,
+  SELECT coalesce(string_agg(d.source||':'||coalesce(d.file_name,d.title), ', ' ORDER BY d.source COLLATE "C", coalesce(d.file_name,d.title) COLLATE "C", d.item_key), '') FROM (SELECT pg_temp.act(n,org) AS digest) a,
     LATERAL becomuna_auth.find_documents(pg_temp.k(600+n), a.digest, NULL, part, q, 100, NULL, NULL, pg_temp.k(person), pg_temp.k(class)) d $$;
 SAVEPOINT records;
 INSERT INTO file_upload_names(upload_id,file_name) VALUES (pg_temp.k(1201),'lava.pdf'), (pg_temp.k(1204),'ada report.pdf');
@@ -343,7 +343,7 @@ DO $$ DECLARE a text := pg_temp.act(20); BEGIN
   PERFORM pg_temp.same((SELECT file_name FROM file_upload_names WHERE upload_id=pg_temp.k(1203)),'first draft.pdf','the first name stays');
   BEGIN PERFORM becomuna_auth.name_file_upload(pg_temp.k(620),a,pg_temp.k(1205),'mine.pdf'); RAISE EXCEPTION 'allowed: naming another person''s file';
   EXCEPTION WHEN insufficient_privilege THEN NULL; END;
-  PERFORM pg_temp.same((SELECT string_agg(f.file_name,', ' ORDER BY f.file_name) FROM becomuna_auth.assignment_file_names(pg_temp.k(620),a,pg_temp.k(56),ARRAY[pg_temp.k(1001),pg_temp.k(1002)]) f),'ada report.pdf, lava.pdf','a learner''s names');
+  PERFORM pg_temp.same((SELECT string_agg(f.file_name,', ' ORDER BY f.file_name COLLATE "C") FROM becomuna_auth.assignment_file_names(pg_temp.k(620),a,pg_temp.k(56),ARRAY[pg_temp.k(1001),pg_temp.k(1002)]) f),'ada report.pdf, lava.pdf','a learner''s names');
   a := pg_temp.act(21);
   PERFORM pg_temp.same((SELECT count(*)::text FROM becomuna_auth.assignment_file_names(pg_temp.k(621),a,pg_temp.k(56),ARRAY[pg_temp.k(1001),pg_temp.k(1002)])),'0','names for a learner without the assignment');
 END $$;
