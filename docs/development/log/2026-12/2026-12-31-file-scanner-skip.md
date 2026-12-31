@@ -20,3 +20,7 @@ The product owner asked for ClamAV to be set up and skipped for now, so that fil
 - Start ClamAV as a private service, set its address, then remove the switch.
 - While scanning is skipped, upload screens still say that files are checked for malware.
 - Files accepted meanwhile are not scanned later. Nothing rescans them; find them by the scan provider `skipped`.
+
+## References
+
+- [Runtime configuration](../../../api/foundation/RUNTIME-CONFIGURATION.md#file-scanner)
