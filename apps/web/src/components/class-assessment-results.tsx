@@ -87,7 +87,12 @@ export function AssessmentResultView({
   );
 }
 
-/** The learner's own results, once their teacher has released them. */
+/** Where a learner's results in a class are kept, so a submission can ask for
+ * them again. */
+export const assessmentResultsKey = (scopeKey: string, classId: string) =>
+  `${scopeKey}:class:${classId}:assessment-results`;
+
+/** The learner's own results: practice scores, and what was released. */
 export function AssessmentResults({
   classId,
   language,
@@ -97,7 +102,7 @@ export function AssessmentResults({
 }) {
   const { client, headers, scopeKey } = useScopedSdk();
   const results = useSdkQuery(
-    `${scopeKey}:class:${classId}:assessment-results`,
+    assessmentResultsKey(scopeKey, classId),
     async (signal) => ({
       items: unwrap(
         await client.GET(path, {
@@ -112,14 +117,14 @@ export function AssessmentResults({
   return (
     <Panel
       title="Results"
-      description="Assessments your teacher has scored and released to you."
+      description="Practice quizzes with fixed answers show your score as soon as you submit. Your teacher releases the others."
     >
       <CollectionState
         query={results}
         itemCount={results.data?.items.length ?? 0}
         loadingLabel="Loading results."
         emptyLabel="No results yet"
-        emptyDescription="A result appears here when your teacher releases it."
+        emptyDescription="A practice score appears here when you submit, and a graded one when your teacher releases it."
         incompleteLabel="More results may exist."
       >
         <Stack>
