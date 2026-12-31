@@ -67,7 +67,7 @@ export function EnrollmentDeferral({
   const { client, headers, operationId } = useScopedSdk();
   const query = useEnrollmentDeferrals(operationId, null, about);
   if (!operationId) return null;
-  if (query.error)
+  if (query.error && !query.data)
     return (
       <Notice tone="attention">
         Deferrals could not be loaded. Reload the page to try again.

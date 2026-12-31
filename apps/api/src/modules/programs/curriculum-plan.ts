@@ -1,7 +1,14 @@
 import { z } from 'zod';
+import {
+  key,
+  plannedAssessment,
+  plannedAssignment,
+  plannedGrading,
+  plannedWorkProblems,
+  plannedWorkWarnings,
+  title,
+} from './curriculum-plan-work.js';
 
-const key = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/);
-const title = z.string().trim().min(1).max(300);
 const keys = z.array(key).max(2000);
 // The native lesson content limit.
 const longText = z.string().trim().min(1).max(20_000);
@@ -60,6 +67,9 @@ const planSchema = z.strictObject({
           .min(1)
           .max(200)
           .optional(),
+        // Work that is handed in, scored and counted in a class's grades.
+        assignments: z.array(plannedAssignment).min(1).max(20).optional(),
+        assessments: z.array(plannedAssessment).min(1).max(20).optional(),
       }),
     )
     .min(1)
@@ -93,6 +103,7 @@ const planSchema = z.strictObject({
         moduleKeys: keys.min(1),
         lessonKeys: keys.min(1).optional(),
         assetKeys: keys.optional(),
+        grading: plannedGrading.optional(),
         deliveryPlans: z
           .array(
             z.strictObject({
@@ -337,6 +348,7 @@ function inspect(input: unknown) {
         message: issue.message,
       })),
       ...(references.success ? referenceProblems(references.data) : []),
+      ...(parsed.success ? plannedWorkProblems(parsed.data) : []),
     ],
   };
 }
@@ -408,6 +420,7 @@ export function reviewCurriculumPlan(input: unknown): {
         : `${asset.key} can never be loaded: no activity holds it`,
     });
   });
+  warnings.push(...plannedWorkWarnings(plan));
   return { plan, problems, warnings };
 }
 

@@ -5,15 +5,18 @@ import { runReminderPass } from '../../src/modules/communications/dispatch-pass.
 import {
   accountMailbox,
   createAccount,
-  offerProgram,
+  approveLaunch,
+  contextHeaders,
+  foundSite,
+  giveOrganizationRole,
+  platformOperator,
+  publishAdultProgram,
 } from './support/builders.js';
 import { disposableRun, startDisposableApi } from './support/disposable-api.js';
-import { sendingDatabase } from './support/notification-email.js';
-
-const HARBOR = {
-  organizationId: 'f1000000-0000-4000-8000-000000000001',
-  operationId: 'f1000000-0000-4000-8000-000000000006',
-};
+import {
+  lapseSeatHold,
+  sendingDatabase,
+} from './support/notification-email.js';
 
 void test(
   'an adult finds a free program, applies, writes with the registrar, is admitted, defers, waits for a seat and starts class',
@@ -25,9 +28,8 @@ void test(
       app: mailbox.options,
     });
     try {
-      const { client, signIn } = api;
+      const { client } = api;
       const read = api.database.read;
-      const { organizationId, operationId } = HARBOR;
       const as = (session: { credential?: string | null }) =>
         api.credentials.replace(session.credential ?? '');
       const anyone = () => api.credentials.replace('');
@@ -41,41 +43,59 @@ void test(
       const maya = await account('maya@example.test', 'Maya');
       const noor = await account('noor@example.test', 'Noor');
       const omar = await account('omar@example.test', 'Omar');
-      const personOf = (givenName: string) =>
-        read(
-          `SELECT person_id FROM accounts a JOIN persons p ON p.id=a.person_id
-           WHERE p.given_name='${givenName}' AND p.family_name='Rivera'`,
-        );
-      const mayaId = personOf('Maya');
-      const noorId = personOf('Noor');
-      const omarId = personOf('Omar');
+      const mayaId = maya.personId;
+      const noorId = noor.personId;
+      const omarId = omar.personId;
 
-      // A noncredit program that takes applications. The program setup that
-      // records these answers is proven in program-configuration.test.ts.
-      await signIn('staff-a');
-      const { deploymentId } = await offerProgram(api, {
-        operationId,
+      // A community learning site with an administrator and a registrar.
+      const founder = await foundSite(api, mailbox, {
+        email: 'founder@example.test',
+        siteName: 'Hayward Learning',
+      });
+      const { organizationId, operationId, siteId } = founder;
+      const registrar = await account('rosa@example.test', 'Rosa');
+      await approveLaunch(api, founder, await platformOperator(api));
+      for (const person of [
+        { credential: founder.credential, personId: founder.personId },
+        {
+          credential: registrar.credential ?? '',
+          personId: registrar.personId,
+        },
+      ])
+        await giveOrganizationRole(api, {
+          organizationId,
+          roleCode: 'registrar',
+          administrator: founder,
+          person,
+        });
+
+      // A free program for adults that takes applications.
+      as(founder);
+      const program = await publishAdultProgram(api, {
+        organizationId,
+        siteId,
         title: 'Diabetes Management',
         key: 'diabetes',
       });
-      const [programId, staffId] = read(
-        `SELECT v.program_id || ',' || (SELECT person_id FROM external_identities
-             WHERE subject='staff-a')
-           FROM deployments d JOIN offering_versions v0 ON v0.id=d.offering_version_id
-           JOIN program_versions v ON v.id=v0.program_version_id
-          WHERE d.id='${deploymentId}'`,
-      ).split(',') as [string, string];
-      api.database.admin(
-        `INSERT INTO program_version_settings(program_version_id,organization_id,audience,min_age,admission,created_by,updated_by)
-         SELECT v.id,p.publisher_id,'adults',18,'application','${staffId}','${staffId}'
-           FROM program_versions v JOIN programs p ON p.id=v.program_id WHERE p.id='${programId}';
-         INSERT INTO program_version_releases(program_version_id,organization_id,offering_id,offering_version_id,
-           published_at,published_by,registration_open,registration_changed_at,registration_changed_by,
-           page_live,page_changed_at,page_changed_by)
-         SELECT v.program_version_id,p.publisher_id,v.offering_id,v.id,now(),'${staffId}',true,now(),'${staffId}',true,now(),'${staffId}'
-           FROM offering_versions v JOIN program_versions pv ON pv.id=v.program_version_id
-           JOIN programs p ON p.id=pv.program_id WHERE p.id='${programId}';`,
+      const { programId } = program;
+      const headers = contextHeaders(organizationId);
+      const deployed = await client.POST('/api/v1/deployments', {
+        headers,
+        body: {
+          operationId,
+          offeringVersionId: program.offeringVersionId,
+          name: 'Diabetes Management',
+          startsAt: new Date(Date.now() - 86_400_000).toISOString(),
+          endsAt: new Date(Date.now() + 60 * 86_400_000).toISOString(),
+          idempotencyKey: 'diabetes-deployment',
+        },
+      });
+      assert.equal(
+        deployed.response.status,
+        200,
+        JSON.stringify(deployed.error),
       );
+      const deploymentId = deployed.data?.deploymentId ?? '';
       const placed = await client.POST('/api/v1/classes', {
         body: {
           deploymentId,
@@ -111,13 +131,13 @@ void test(
       assert.equal(page.data?.offerings[0]?.deploymentId, deploymentId);
       assert.equal(page.data?.offerings[0]?.takesApplications, true);
 
-      const program = () =>
+      const readProgram = () =>
         client.GET('/api/v1/deployments/{deploymentId}', {
           params: { path: { deploymentId } },
         });
-      assert.equal((await program()).response.status, 401);
+      assert.equal((await readProgram()).response.status, 401);
       as(maya);
-      const found = await program();
+      const found = await readProgram();
       assert.equal(found.response.status, 200, JSON.stringify(found.error));
       assert.equal(found.data?.creditEligible, false);
       assert.equal(found.data?.takesApplications, true);
@@ -202,7 +222,7 @@ void test(
             idempotencyKey: key,
           },
         });
-      await signIn('staff-a');
+      as(registrar);
       // A draft is not with the school yet.
       assert.equal(
         (await write(mayaId, 'too-early', mayaApplication)).response.status,
@@ -210,7 +230,7 @@ void test(
       );
       as(maya);
       await submit(mayaApplication);
-      await signIn('staff-a');
+      as(registrar);
       const reachable = await people(mayaApplication);
       assert.deepEqual(
         reachable.data?.people.map((item) => [
@@ -234,7 +254,7 @@ void test(
         },
       );
       assert.equal(reply.response.status, 200, JSON.stringify(reply.error));
-      await signIn('staff-a');
+      as(registrar);
       const kept = await conversations(mayaApplication);
       assert.equal(kept.data?.items.length, 1);
       assert.equal(kept.data?.items[0]?.messageCount, 2);
@@ -255,7 +275,7 @@ void test(
       const omarApplication = await apply(omar, omarId);
 
       // Decisions, and an offer with a condition.
-      await signIn('staff-a');
+      as(registrar);
       const admit = async (applicationId: string) => {
         const decided = await client.POST(
           '/api/v1/applications/{applicationId}/decisions',
@@ -301,7 +321,7 @@ void test(
         (await enroll(mayaId, 'maya-around', mayaOffer)).response.status,
         422,
       );
-      await signIn('staff-a');
+      as(registrar);
       const met = await client.POST(
         '/api/v1/admission-offer-conditions/{conditionId}/transitions',
         {
@@ -312,10 +332,8 @@ void test(
       assert.equal(met.response.status, 200, JSON.stringify(met.error));
 
       // Applications close; people already admitted still choose a class.
-      api.database.admin(
-        `UPDATE program_version_releases SET registration_open=false
-          WHERE program_version_id IN (SELECT id FROM program_versions WHERE program_id='${programId}')`,
-      );
+      as(founder);
+      await program.setRegistration(false);
       const accept = (offerId: string) =>
         client.POST('/api/v1/admission-offers/{offerId}/responses', {
           params: { path: { offerId } },
@@ -354,7 +372,7 @@ void test(
       assert.equal(waiting.response.status, 200, JSON.stringify(waiting.error));
       as(omar);
       await submit(omarApplication);
-      await signIn('staff-a');
+      as(registrar);
       const omarOffer = await admit(omarApplication);
       as(omar);
       assert.equal((await accept(omarOffer)).response.status, 200);
@@ -371,7 +389,7 @@ void test(
         });
       assert.equal((await waitlists()).response.status, 404);
       assert.equal((await offerSeat('omar-offers')).response.status, 404);
-      await signIn('staff-a');
+      as(registrar);
       const line = await waitlists();
       assert.deepEqual(
         line.data?.items.map((item) => [
@@ -465,10 +483,7 @@ void test(
       assert.ok(told[0]?.context?.endsAt);
 
       // Noor lets it lapse; the regular pass offers it to Omar, once.
-      api.database.admin(
-        `UPDATE seat_reservations r SET expires_at=now()-interval '1 minute'
-           FROM waitlist_entries e WHERE e.id=r.waitlist_id AND e.person_id='${noorId}' AND r.state='held'`,
-      );
+      lapseSeatHold(read, noorId);
       const sender = sendingDatabase(api.database);
       try {
         assert.deepEqual((await runReminderPass(sender)).failures, []);
@@ -507,7 +522,7 @@ void test(
           body: { clientId: randomUUID(), idempotencyKey: 'omar-starts' },
         },
       );
-      assert.equal(study.response.status, 200, JSON.stringify(study.error));
+      assert.equal(study.response.status, 201, JSON.stringify(study.error));
 
       // How far everyone came: each person once.
       const progress = (id = operationId) =>
@@ -515,7 +530,7 @@ void test(
           params: { path: { operationId: id }, query: { deploymentId } },
         });
       assert.equal((await progress()).response.status, 404);
-      await signIn('staff-a');
+      as(registrar);
       const counted = await progress();
       assert.equal(counted.response.status, 200, JSON.stringify(counted.error));
       assert.deepEqual(counted.data?.reached, [3, 3, 3, 3, 2, 1]);
@@ -548,7 +563,7 @@ void test(
       assert.equal((await listPeople()).response.status, 404);
 
       // Maya is back early.
-      await signIn('staff-a');
+      as(registrar);
       const end = () =>
         client.POST('/api/v1/enrollment-deferrals/{deferralId}/end', {
           params: { path: { deferralId: later.data?.deferralId ?? '' } },

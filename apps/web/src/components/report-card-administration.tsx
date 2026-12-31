@@ -21,12 +21,14 @@ import { schoolCalendarRange } from '../lib/school-calendar.js';
 import { useSession } from '../lib/session.js';
 import { formatDateTime } from '../lib/format.js';
 import {
+  gradeBandsText,
   gradingSettingsFields,
   gradingSettingsFrom,
   gradingSettingsText,
   type GradingSettingsView,
   parseGradeBands,
 } from '../lib/grading.js';
+import { useClassPlannedWork } from '../lib/planned-work.js';
 import { siteIsPartOfProgram } from '../lib/workspace-reach.js';
 
 type Period =
@@ -312,6 +314,9 @@ function ClassGradingPolicies({
         { maxPages: 20, signal },
       ),
   );
+  const planned = useClassPlannedWork(classId);
+  const grading = planned.data?.grading;
+  const settings = grading?.settings ?? strictSettings;
   return (
     <Panel
       title="Class grading policies"
@@ -374,7 +379,14 @@ function ClassGradingPolicies({
         A grade uses scored, released work. Excused work is always left out. The
         policy interval must cover each entire grading checkpoint.
       </Notice>
+      {grading ? (
+        <Notice tone="info">
+          The thresholds and rules below start from what the class’s course
+          plans. Change them where your institution’s rules differ.
+        </Notice>
+      ) : null}
       <OperationForm
+        key={grading ? 'planned' : 'blank'}
         fields={[
           { name: 'name', label: 'Institutional policy name', required: true },
           {
@@ -396,6 +408,9 @@ function ClassGradingPolicies({
               'One label and minimum percentage per line, separated by a colon. Include a zero-percent threshold. Use your institution’s approved scale.',
             type: 'textarea',
             required: true,
+            ...(grading?.bands.length
+              ? { initialValue: gradeBandsText(grading.bands) }
+              : {}),
           },
           {
             name: 'rules',
@@ -409,12 +424,12 @@ function ClassGradingPolicies({
               },
               { value: 'own', label: 'Use the choices below' },
             ],
-            initialValue: 'default',
+            initialValue: grading ? 'own' : 'default',
             description:
               'The remaining choices only count with "Use the choices below".',
           },
-          ...gradingSettingsFields(strictSettings),
-          ...gradeCategoryFields(strictSettings),
+          ...gradingSettingsFields(settings),
+          ...gradeCategoryFields(settings),
         ]}
         submitLabel="Publish Class grading policy"
         onSubmit={async (values) => {
@@ -442,7 +457,9 @@ function ClassGradingPolicies({
             ),
           );
         }}
-        onSuccess={() => policies.refetch()}
+        onSuccess={async () => {
+          await Promise.all([policies.refetch(), planned.refetch()]);
+        }}
         renderResult={() => <p>Institutional grading policy published.</p>}
       />
     </Panel>

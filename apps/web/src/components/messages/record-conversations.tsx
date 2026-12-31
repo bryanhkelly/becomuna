@@ -40,7 +40,10 @@ export function RecordConversations({
   const conversations = useRecordConversations(record);
   const people = about.data?.people ?? [];
   const items = conversations.data?.items ?? [];
-  if (conversations.error || about.error)
+  if (
+    (conversations.error && !conversations.data) ||
+    (about.error && !about.data)
+  )
     return (
       <Notice tone="attention">
         Messages about this could not be loaded. Reload the page to try again.

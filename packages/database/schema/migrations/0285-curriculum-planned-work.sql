@@ -1,4 +1,4 @@
-\echo 'Becomuna forward migration 0285-admission-to-class'
+\echo 'Becomuna forward migration 0285-curriculum-planned-work'
 \set ON_ERROR_STOP on
 
 BEGIN;
@@ -11,19 +11,19 @@ BEGIN
       AND model_sha256='89cb14f23449e7561eff2e7c2def796ccd583189a056fccfc86216cb6c6c328d'
       AND schema_sha256='411b3a411e37e3625b1ac371be344fa8fb6077fb44b24be00bbe9d61a5b2d707'
   ) THEN
-    RAISE EXCEPTION '0285-admission-to-class requires the 0284-curriculum-plan-revisions ledger row';
+    RAISE EXCEPTION '0285-curriculum-planned-work requires the 0284-curriculum-plan-revisions ledger row';
   END IF;
   IF EXISTS (
-    SELECT 1 FROM public.becomuna_migration_history WHERE version='0285-admission-to-class'
+    SELECT 1 FROM public.becomuna_migration_history WHERE version='0285-curriculum-planned-work'
   ) THEN
-    RAISE EXCEPTION '0285-admission-to-class is already recorded; refusing to execute it again';
+    RAISE EXCEPTION '0285-curriculum-planned-work is already recorded; refusing to execute it again';
   END IF;
 END
 $$;
 
-\ir ../forward/0285-admission-to-class.sql
+\ir ../forward/0285-curriculum-planned-work.sql
 
 INSERT INTO public.becomuna_migration_history(version,model_sha256,schema_sha256)
-VALUES ('0285-admission-to-class',:'model_sha256',:'schema_sha256');
+VALUES ('0285-curriculum-planned-work',:'model_sha256',:'schema_sha256');
 
 COMMIT;

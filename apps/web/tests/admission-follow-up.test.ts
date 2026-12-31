@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { classesWithSeatToOffer } from '../src/components/class-waitlists.js';
+import { classesWithSeatToOffer } from '../src/lib/class-waitlists.js';
 import type { WaitingPerson } from '../src/lib/admission-follow-up.js';
 import { availableQueues } from '../src/lib/enrollment-queues.js';
 import { presentNotification } from '../src/lib/notification-presentation.js';
@@ -45,7 +45,7 @@ void test('waitlists, deferrals and progress are for enrollment staff', () => {
 void test('a held seat names the class, the learner and the time, and opens registration', () => {
   const notice = {
     id: 'n',
-    state: 'unread',
+    state: 'unread' as const,
     createdAt: '2027-01-17T18:00:00Z',
     snoozedUntil: null,
     muted: false,

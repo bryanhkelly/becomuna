@@ -7,12 +7,14 @@ import {
   StatusBadge,
   type DirectoryColumn,
 } from '@becomuna/brentwood';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   useClassWaitlists,
   type WaitingPerson,
 } from '../lib/admission-follow-up.js';
 import { unwrap } from '../lib/api.js';
+import { classesWithSeatToOffer } from '../lib/class-waitlists.js';
 import { formatDateTime } from '../lib/format.js';
 import { recordPath } from '../lib/record-routes.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
@@ -60,22 +62,14 @@ const columns: DirectoryColumn<WaitingPerson>[] = [
   },
 ];
 
-/** Classes on this page with a free seat and someone waiting for it. */
-export function classesWithSeatToOffer(items: readonly WaitingPerson[]) {
-  const found = new Map<string, string>();
-  for (const item of items)
-    if (
-      item.state === 'waiting' &&
-      item.registrationOpen &&
-      item.openSeats !== 0
-    )
-      found.set(item.classId, item.classTitle);
-  return [...found].map(([value, label]) => ({ value, label }));
-}
-
 /** Who waits for a seat, and offering the next one. */
 export function ClassWaitlists({ operationId }: { operationId: string }) {
   const { client, headers } = useScopedSdk();
+  // Kept here: the form goes away with the last seat it can offer.
+  const [held, setHeld] = useState<{
+    personName: string;
+    heldUntil: string;
+  } | null>(null);
   const pages = useCursorPages();
   const query = useClassWaitlists(operationId, pages.cursor);
   const items = query.error ? [] : (query.data?.items ?? []);
@@ -133,16 +127,9 @@ export function ClassWaitlists({ operationId }: { operationId: string }) {
             ]}
             submitLabel="Offer the seat to the next person"
             refresh={[query.refetch]}
-            renderResult={(result: {
-              personName: string;
-              heldUntil: string;
-            }) => (
-              <Notice tone="success">
-                {`A seat is held for ${result.personName} until ${formatDateTime(result.heldUntil)}. They have been told.`}
-              </Notice>
-            )}
-            onSubmit={async (values) =>
-              unwrap(
+            renderResult={() => null}
+            onSubmit={async (values) => {
+              const offered = unwrap(
                 await client.POST('/api/v1/classes/{classId}/seat-offers', {
                   headers,
                   params: { path: { classId: formText(values.classId) } },
@@ -151,9 +138,16 @@ export function ClassWaitlists({ operationId }: { operationId: string }) {
                     idempotencyKey: values.idempotencyKey,
                   },
                 }),
-              )
-            }
+              );
+              setHeld(offered);
+              return offered;
+            }}
           />
+        ) : null}
+        {held ? (
+          <Notice tone="success">
+            {`A seat is held for ${held.personName} until ${formatDateTime(held.heldUntil)}. They have been told.`}
+          </Notice>
         ) : null}
       </Stack>
     </Panel>

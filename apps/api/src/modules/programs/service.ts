@@ -2212,6 +2212,12 @@ export function createProgramsService(database: Database) {
               ),
             }),
           );
+          await repository.publishCurriculumAssessments(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            operationId: body.operationId,
+            courseVersionId: body.courseVersionId,
+          });
           return {
             courseVersionId: published['course_version_id'],
             state: published['state'],

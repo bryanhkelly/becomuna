@@ -63,6 +63,8 @@ const importSchema = recordSchemaOf({
       unitCount: count,
       lessonCount: count,
       activityCount: count,
+      assignmentCount: count,
+      assessmentCount: count,
       release: recordSchemaOf({
         contentDigest: digest,
         ready: flag,

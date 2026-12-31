@@ -23,10 +23,11 @@ INSERT INTO entity_refs(id,organization_id,operation_id,kind) VALUES
 INSERT INTO persons(id,given_name,family_name,status) VALUES (pg_temp.k(10),'Admissions','Officer','active'),
   (pg_temp.k(11),'Ada','Applicant','active'),(pg_temp.k(12),'Grace','Guardian','active'),(pg_temp.k(13),'Young','Applicant','active');
 INSERT INTO person_contacts(id,person_id,kind,value) VALUES (pg_temp.k(19),pg_temp.k(11),'email','Ada@example.test');
-INSERT INTO roles(id,code,name) VALUES (pg_temp.k(40),'deferral_test_officer','Admissions officer');
+INSERT INTO roles(id,code,name) VALUES (pg_temp.k(40),'registrar','Registrar') ON CONFLICT (code) DO NOTHING;
+SELECT id AS registrar FROM roles WHERE code='registrar' \gset
 INSERT INTO permissions(id,code) VALUES (pg_temp.k(42),'write_enrollment') ON CONFLICT (code) DO NOTHING;
-INSERT INTO role_permissions(id,role_id,permission_id) SELECT gen_random_uuid(),pg_temp.k(40),id FROM permissions WHERE code='write_enrollment';
-INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from) VALUES (pg_temp.k(44),pg_temp.k(10),pg_temp.k(40),pg_temp.k(103),now()-interval '1 hour');
+INSERT INTO role_permissions(id,role_id,permission_id) SELECT gen_random_uuid(),:'registrar',id FROM permissions WHERE code='write_enrollment' ON CONFLICT DO NOTHING;
+INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from) VALUES (pg_temp.k(44),pg_temp.k(10),:'registrar',pg_temp.k(103),now()-interval '1 hour');
 INSERT INTO accounts(id,status) SELECT pg_temp.k(50+n),'active' FROM generate_series(0,3) n;
 INSERT INTO account_person_grants(id,account_id,person_id,grant_kind,valid_from)
   SELECT pg_temp.k(60+n),pg_temp.k(50+n),pg_temp.k(10+n),'self',now()-interval '1 hour' FROM generate_series(0,3) n;
@@ -67,8 +68,8 @@ SET LOCAL ROLE becomuna_app;
 SELECT pg_temp.act(2);
 SELECT pg_temp.expect(NOT EXISTS (SELECT 1 FROM becomuna_auth.deployment_admission(pg_temp.k(114)) a WHERE a.takes_applications),'a program without the setting takes no applications');
 RESET ROLE;
-INSERT INTO program_version_settings(program_version_id,organization_id,audience,min_age,admission,created_by,updated_by)
-  VALUES (pg_temp.k(111),pg_temp.k(1),'adults',18,'application',pg_temp.k(10),pg_temp.k(10));
+INSERT INTO program_version_settings(program_version_id,organization_id,audience,adult_bands,min_age,admission,created_by,updated_by)
+  VALUES (pg_temp.k(111),pg_temp.k(1),'adults','{adult_core}',18,'application',pg_temp.k(10),pg_temp.k(10));
 SELECT pg_temp.expect(NOT becomuna_auth.deployment_applications_open(pg_temp.k(114)),'an unreleased program is closed');
 INSERT INTO program_version_releases(program_version_id,organization_id,offering_id,offering_version_id,published_at,published_by,
     registration_open,registration_changed_at,registration_changed_by,page_live,page_changed_at,page_changed_by)
@@ -79,15 +80,23 @@ SELECT pg_temp.expect(becomuna_auth.deployment_applications_open(pg_temp.k(114))
 SELECT pg_temp.expect(pg_temp.writes(10,11) AND pg_temp.writes(11,10),'staff and an adult applicant write to each other');
 SELECT pg_temp.expect(NOT pg_temp.writes(10,13) AND NOT pg_temp.writes(13,10),'staff and a child do not');
 SELECT pg_temp.expect(NOT pg_temp.writes(10,12),'nor a guardian without enrollment authority');
-UPDATE guardian_authorities SET scope='{"enrollment":true}' WHERE id=pg_temp.k(117);
+INSERT INTO guardian_authorities(id,guardian_id,dependent_id,scope,verified_by,valid_from) VALUES
+  (pg_temp.k(118),pg_temp.k(12),pg_temp.k(13),'{"enrollment":true}',pg_temp.k(10),now()-interval '1 day');
 SELECT pg_temp.expect(pg_temp.writes(10,12) AND pg_temp.writes(12,10) AND NOT pg_temp.writes(10,13),'the enrollment guardian is the one written to');
 SELECT pg_temp.expect(NOT pg_temp.writes(11,12) AND NOT pg_temp.writes(12,11),'applicants do not reach each other');
-DELETE FROM role_permissions WHERE role_id=pg_temp.k(40);
+DELETE FROM role_permissions WHERE role_id=:'registrar';
 SELECT pg_temp.expect(NOT pg_temp.writes(10,11),'staff who do not work on enrollment write to no applicant');
-INSERT INTO role_permissions(id,role_id,permission_id) SELECT gen_random_uuid(),pg_temp.k(40),id FROM permissions WHERE code='write_enrollment';
+INSERT INTO role_permissions(id,role_id,permission_id) SELECT gen_random_uuid(),:'registrar',id FROM permissions WHERE code='write_enrollment' ON CONFLICT DO NOTHING;
 UPDATE applications SET state='withdrawn' WHERE id=pg_temp.k(120);
 SELECT pg_temp.expect(NOT pg_temp.writes(10,11),'a withdrawn application ends it');
 UPDATE applications SET state='submitted' WHERE id=pg_temp.k(120);
+
+INSERT INTO roles(id,code,name) VALUES (pg_temp.k(41),'guardian','Guardian') ON CONFLICT (code) DO NOTHING;
+INSERT INTO permissions(id,code) VALUES (pg_temp.k(43),'guardian_relationship') ON CONFLICT (code) DO NOTHING;
+INSERT INTO role_permissions(id,role_id,permission_id) SELECT gen_random_uuid(),r.id,p.id FROM roles r, permissions p
+  WHERE r.code='guardian' AND p.code='guardian_relationship' ON CONFLICT DO NOTHING;
+INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from)
+  SELECT pg_temp.k(45),pg_temp.k(12),id,pg_temp.k(103),now()-interval '1 hour' FROM roles WHERE code='guardian';
 
 -- One seat, two waiting: the first in line, once, and nobody else until it is free.
 INSERT INTO waitlist_entries(id,window_id,person_id,state,queued_at) VALUES

@@ -1,7 +1,21 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
-import { accountMailbox } from './support/builders.js';
+import {
+  accountMailbox,
+  appointTeacher,
+  approveLaunch,
+  approveProgram,
+  createAccount,
+  createTeenager,
+  foundSite,
+  giveOrganizationRole,
+  joinClass,
+  offerProgram,
+  openClass,
+  platformOperator,
+  revokeRoles,
+} from './support/builders.js';
 import {
   disposableRun,
   startDisposableApi,
@@ -24,86 +38,65 @@ void test(
         app: mailbox.options,
       });
       const { client, credentials, database } = api;
-      const psql = api.database.read;
-      const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
 
-      /** A new person signs up and creates a site in a new organization. */
-      const signUp = async (email: string, siteName: string) => {
-        const sent = await client.POST('/api/v1/site-signups', {
-          body: {
-            email,
-            givenName: 'Ada',
-            familyName: 'Lovelace',
-            siteName,
-            timezone: 'America/New_York',
-            siteKind: 'physical',
-          },
-        });
-        assert.equal(sent.response.status, 202);
-        const challengeId = sent.data?.challengeId ?? '';
-        await settle();
-        const created = await client.POST(
-          '/api/v1/site-signups/{challengeId}/completion',
-          {
-            params: { path: { challengeId } },
-            body: {
-              email,
-              code: mailbox.codes.get(challengeId) ?? '',
-              accessCode: 'Curriculum-Reads-2026!',
-            },
-          },
-        );
-        assert.equal(created.response.status, 201);
-        assert.ok(created.data);
-        return created.data;
+      const admin1 = await foundSite(api, mailbox, {
+        email: 'admin@example.test',
+        siteName: 'Message Site',
+      });
+      await approveLaunch(api, admin1, await platformOperator(api));
+      const { organizationId, operationId } = admin1;
+      const theo = await createAccount(api, mailbox, {
+        email: 'teacher@example.test',
+        purpose: 'personal',
+        givenName: 'Theo',
+        familyName: 'Lovelace',
+      });
+      const teacher = {
+        credential: theo.credential ?? '',
+        personId: theo.personId,
       };
-      const admin1 = await signUp('admin@example.test', 'Message Site');
-      const teacher = await signUp('teacher@example.test', 'Teacher Site');
-      const learner = await signUp('learner@example.test', 'Learner Site');
-      const guardian = await signUp('guardian@example.test', 'Guardian Site');
-      const organizationId = admin1.site.organizationId;
+      // Conversations with someone under 18 are open to their guardian.
+      const family = await createTeenager(api, mailbox, {
+        familyName: 'Lovelace',
+        teenager: { email: 'learner@example.test', givenName: 'Lena' },
+        parent: { email: 'guardian@example.test', givenName: 'Gwen' },
+      });
+      const { teenager: learner, parent: guardian } = family;
+      const teacherId = teacher.personId;
+      const learnerId = learner.personId;
       const headers = { 'X-Becomuna-Organization': organizationId };
       const path = { organizationId };
-      const personOf = (id: string) =>
-        psql(
-          `SELECT DISTINCT ra.person_id FROM role_assignments ra
-           WHERE becomuna_auth.organization_of_ref(ra.scope_id)='${id}'`,
-        );
-      const teacherId = personOf(teacher.site.organizationId);
-      const learnerId = personOf(learner.site.organizationId);
-      const guardianId = personOf(guardian.site.organizationId);
-      const [operation, program, version, offering, offeringVersion] =
-        Array.from({ length: 5 }, () => randomUUID());
-      const [deployment, classId, enrollment] = Array.from({ length: 3 }, () =>
-        randomUUID(),
-      );
-      psql(
-        `UPDATE organizations SET status='active';
-         UPDATE sites SET status='active';
-         -- The two hold no role besides the ones given here.
-         UPDATE role_assignments SET revoked_at=now() WHERE person_id IN ('${teacherId}','${learnerId}','${guardianId}');
-         INSERT INTO guardian_authorities(id,guardian_id,dependent_id,scope,verified_by,valid_from)
-           VALUES(gen_random_uuid(),'${guardianId}','${learnerId}','{"learning":true}','${teacherId}',now()-interval '1 day');
-         UPDATE persons SET given_name='Theo' WHERE id='${teacherId}';
-         UPDATE persons SET given_name='Lena' WHERE id='${learnerId}';
-         INSERT INTO operations(id,operator_id,name,kind,status) VALUES('${operation}','${organizationId}','Messages','school','active');
-         INSERT INTO entity_refs(id,operation_id,kind) VALUES(gen_random_uuid(),'${operation}','operation') ON CONFLICT DO NOTHING;
-         INSERT INTO programs(id,publisher_id,title,status) VALUES('${program}','${organizationId}','Program','active');
-         INSERT INTO program_versions(id,program_id,revision,description,configuration,state) VALUES('${version}','${program}',1,'Fixture','{}','published');
-         INSERT INTO offerings(id,program_id,title,status) VALUES('${offering}','${program}','Offering','available');
-         INSERT INTO offering_versions(id,offering_id,program_version_id,revision,configuration,state) VALUES('${offeringVersion}','${offering}','${version}',1,'{}','published');
-         INSERT INTO deployments(id,operation_id,offering_version_id,name,state) VALUES('${deployment}','${operation}','${offeringVersion}','Now','active');
-         INSERT INTO classes(id,deployment_id,title,state,delivery_mode,capacity) VALUES('${classId}','${deployment}','Clay','active','onsite',10);
-         INSERT INTO class_staff_assignments(id,class_id,person_id,role,valid_from) VALUES(gen_random_uuid(),'${classId}','${teacherId}','teacher',now()-interval '1 day');
-         INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from)
-           SELECT gen_random_uuid(),'${teacherId}',becomuna_auth.ensure_role('teacher','Teacher'),e.id,now()-interval '1 day'
-           FROM entity_refs e WHERE e.operation_id='${operation}' AND e.kind='operation';
-         SELECT becomuna_auth.ensure_role_permission(becomuna_auth.ensure_role('teacher','Teacher'),'read_learner');
-         SELECT becomuna_auth.ensure_role_permission(becomuna_auth.ensure_role('teacher','Teacher'),'manage_delivery');
-         INSERT INTO enrollments(id,person_id,deployment_id,state,starts_at) VALUES('${enrollment}','${learnerId}','${deployment}','active',now()-interval '1 day');
-         INSERT INTO class_enrollments(id,class_id,enrollment_id,person_id,state,credit_mode,starts_at,deployment_id,operation_id)
-           VALUES(gen_random_uuid(),'${classId}','${enrollment}','${learnerId}','active','noncredit',now()-interval '1 day','${deployment}','${operation}');`,
-      );
+      await giveOrganizationRole(api, {
+        organizationId,
+        roleCode: 'registrar',
+        administrator: admin1,
+        person: admin1,
+      });
+      credentials.replace(admin1.credential);
+      const { deploymentId } = await offerProgram(api, {
+        operationId,
+        title: 'Pottery',
+        key: 'messages',
+      });
+      const { classId } = await openClass(api, {
+        deploymentId,
+        title: 'Clay',
+        key: 'messages',
+      });
+      await appointTeacher(api, {
+        organizationId,
+        operationId,
+        classId,
+        administrator: admin1,
+        teacher,
+      });
+      await approveProgram(api, family, deploymentId);
+      credentials.replace(learner.credential);
+      const { classEnrollmentId } = await joinClass(api, {
+        classId,
+        personId: learnerId,
+        key: 'messages',
+      });
       const as = (session: { credential?: string | null }) =>
         credentials.replace(session.credential ?? '');
       const sendEmail = () => sendNotificationEmail(database);
@@ -414,7 +407,7 @@ void test(
       // Class staff are named to their class without a site display name.
       const post = await client.POST('/api/v1/classes/{classId}/discussions', {
         headers,
-        params: { path: { classId: classId ?? '' } },
+        params: { path: { classId } },
         body: {
           subject: 'Boots',
           body: 'The yard is muddy',
@@ -435,7 +428,7 @@ void test(
       // through the generated API, including persisted lock and moderation.
       const discussionId = post.data?.threadId ?? '';
       assert.ok(discussionId);
-      const classPath = { classId: classId ?? '' };
+      const classPath = { classId };
       const listDiscussions = () =>
         client.GET('/api/v1/classes/{classId}/discussions', {
           headers,
@@ -564,7 +557,7 @@ void test(
           '/api/v1/classes/{classId}/assignments',
           {
             headers,
-            params: { path: { classId: classId ?? '' } },
+            params: { path: { classId } },
             body: {
               title,
               instructions: 'Mix two glazes',
@@ -591,11 +584,7 @@ void test(
           body: {
             revisionId,
             maxPoints: '10',
-            recipientEnrollmentIds: [
-              psql(
-                `SELECT id FROM class_enrollments WHERE enrollment_id='${enrollment}'`,
-              ),
-            ],
+            recipientEnrollmentIds: [classEnrollmentId],
             idempotencyKey: randomUUID(),
           },
         },
@@ -626,7 +615,7 @@ void test(
         side: 'own',
         organizationId,
         classId,
-        deploymentId: deployment,
+        deploymentId,
         personId: learnerId,
       });
       assert.deepEqual(
@@ -663,7 +652,7 @@ void test(
       const startInClass = (record: { kind: 'assignment'; id: string }) =>
         client.POST('/api/v1/classes/{classId}/private-threads', {
           headers,
-          params: { path: { classId: classId ?? '' } },
+          params: { path: { classId } },
           body: {
             recipientId: teacherId,
             subject: 'Glaze in class',
@@ -814,23 +803,65 @@ void test(
       );
 
       // Safety alerts stay off until a manager records a review.
-      psql(
-        `INSERT INTO operation_capabilities(id,operation_id,capability_id,capability_code,enabled)
-           SELECT gen_random_uuid(),'${operation}',id,code,true FROM capabilities WHERE code='safeguarding_intake';
-         SELECT becomuna_auth.ensure_role_permission(role_id,'write_safeguarding') FROM role_assignments
-           WHERE revoked_at IS NULL AND person_id IN ('${teacherId}','${
-             personOf(organizationId)
-               .split('\n')
-               .find((id) => id !== teacherId) ?? ''
-           }');`,
+      // The team is for adults, so the office first records when they were born.
+      for (const [person, displayName] of [
+        [admin1, 'Ada'],
+        [teacher, 'Theo'],
+      ] as const) {
+        as(admin1);
+        const profileId = randomUUID();
+        const profile = await client.PUT(
+          '/api/v1/organizations/{organizationId}/operations/{operationId}/profiles/{profileId}',
+          {
+            headers,
+            params: { path: { organizationId, operationId, profileId } },
+            body: {
+              personId: person.personId,
+              displayName,
+              birthDate: '1990-05-04',
+            },
+          },
+        );
+        assert.equal(
+          profile.response.status,
+          200,
+          JSON.stringify(profile.error),
+        );
+        await giveOrganizationRole(api, {
+          organizationId,
+          roleCode: 'safeguarding_team',
+          administrator: admin1,
+          person,
+        });
+      }
+      as(admin1);
+      const reporting = await client.PUT(
+        '/api/v1/organizations/{organizationId}/safety-reporting/{operationId}',
+        {
+          headers,
+          params: { path: { organizationId, operationId } },
+          body: {
+            enabled: true,
+            reviewerName: 'Dr Lee',
+            reviewerRole: 'Counsel',
+            reviewedOn: '2026-01-15',
+            idempotencyKey: randomUUID(),
+          },
+        },
       );
+      assert.equal(
+        reporting.response.status,
+        200,
+        JSON.stringify(reporting.error),
+      );
+      as(learner);
       const places = async () =>
         (await client.GET('/api/v1/me/safety-alert-places', { headers })).data
           ?.items ?? [];
       const alert = (body: string, idempotencyKey: string) =>
         client.POST('/api/v1/safety-alerts', {
           headers,
-          body: { operationId: operation ?? '', body, idempotencyKey },
+          body: { operationId, body, idempotencyKey },
         });
       assert.deepEqual(await places(), []);
       assert.equal((await alert('Help', randomUUID())).response.status, 404);
@@ -895,7 +926,7 @@ void test(
       assert.match((await alertNotice())?.learnerName ?? '', /^Lena/);
       const team = await client.GET('/api/v1/safety-alerts', {
         headers,
-        params: { query: { operationId: operation ?? '' } },
+        params: { query: { operationId } },
       });
       assert.equal(team.data?.items.length, 1, JSON.stringify(team.error));
       const answer = await client.POST(
@@ -955,9 +986,8 @@ void test(
         'only the ordinary conversations',
       );
       // Someone who has left the team finds nothing.
-      psql(
-        `UPDATE role_assignments SET revoked_at=now() WHERE person_id='${teacherId}'`,
-      );
+      as(admin1);
+      await revokeRoles(api, { organizationId, personId: teacherId });
       as(teacher);
       const former = await client.GET(
         '/api/v1/safety-alerts/{reportId}/messages',

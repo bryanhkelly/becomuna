@@ -49,7 +49,85 @@
           "instructions": "Fill in the worksheet for the place where you live."
         }
       ],
-      "teacherGuide": "60 minutes. Welcome and introductions (10). Read together (15). Pairs look up their own ZIP code and fill in the worksheet (25). Share one thing each person will tell a neighbor (10). Bring printed worksheets in case phones are not available."
+      "teacherGuide": "60 minutes. Welcome and introductions (10). Read together (15). Pairs look up their own ZIP code and fill in the worksheet (25). Share one thing each person will tell a neighbor (10). Bring printed worksheets in case phones are not available.",
+      "assessments": [
+        {
+          "key": "index-check",
+          "title": "Quiz: Read the index",
+          "purpose": "assessed",
+          "questions": [
+            {
+              "key": "hazardous-from",
+              "kind": "numeric",
+              "prompt": "At what index number does the hazardous range start?",
+              "answer": 301,
+              "points": 2
+            },
+            {
+              "key": "color-120",
+              "kind": "single_choice",
+              "prompt": "The index is 120. Which color is that?",
+              "choices": [
+                {
+                  "key": "green",
+                  "text": "Green"
+                },
+                {
+                  "key": "yellow",
+                  "text": "Yellow"
+                },
+                {
+                  "key": "orange",
+                  "text": "Orange"
+                },
+                {
+                  "key": "red",
+                  "text": "Red"
+                }
+              ],
+              "answer": "orange",
+              "points": 2
+            },
+            {
+              "key": "who-first",
+              "kind": "multiple_choice",
+              "prompt": "Who should be careful first when the index is orange?",
+              "instructions": "Choose every correct answer.",
+              "choices": [
+                {
+                  "key": "asthma",
+                  "text": "People with asthma"
+                },
+                {
+                  "key": "older",
+                  "text": "Older adults"
+                },
+                {
+                  "key": "nobody",
+                  "text": "Nobody"
+                }
+              ],
+              "answer": ["asthma", "older"],
+              "points": 2
+            },
+            {
+              "key": "higher-is-worse",
+              "kind": "true_false",
+              "prompt": "A higher number means dirtier air.",
+              "answer": true,
+              "points": 1
+            },
+            {
+              "key": "tell-a-neighbor",
+              "kind": "long_text",
+              "prompt": "The index is 160 today. What would you tell a neighbor who has asthma?",
+              "answer": "Stay indoors, close the windows, and follow their care plan.",
+              "criteria": "3 points: names one thing to do and why. 1 to 2 points: names one thing to do. 0 points: no action.",
+              "points": 3
+            }
+          ]
+        }
+      ]
     },
     {
       "key": "m1-l2-smoke-day-plan",
@@ -72,7 +150,33 @@
           "instructions": "Fill in the plan with the people you live with."
         }
       ],
-      "teacherGuide": "60 minutes. Discussion (15). Each person fills in the plan (30). Two volunteers share theirs (10). Close (5). Do not ask anyone to share health details."
+      "teacherGuide": "60 minutes. Discussion (15). Each person fills in the plan (30). Two volunteers share theirs (10). Close (5). Do not ask anyone to share health details.",
+      "assignments": [
+        {
+          "key": "household-plan",
+          "title": "Hand in your smoke-day plan",
+          "instructions": "Finish the smoke-day plan for your home. Write it here or attach a photo of the page. Leave out names and health details.",
+          "points": 20,
+          "gradeCategory": "plan",
+          "rubric": [
+            {
+              "title": "Where we get the index",
+              "description": "Names one place to check the air and when to check it.",
+              "points": 5
+            },
+            {
+              "title": "What we do on a smoky day",
+              "description": "Lists at least three steps, in order.",
+              "points": 10
+            },
+            {
+              "title": "Who may need help",
+              "description": "Says who to check on first, without health details.",
+              "points": 5
+            }
+          ]
+        }
+      ]
     }
   ],
   "assets": [
@@ -102,6 +206,34 @@
       "key": "air-quality-basics",
       "title": "Example: Air quality basics",
       "moduleKeys": ["m1-know-your-air"],
+      "grading": {
+        "method": "weighted_categories",
+        "categories": [
+          {
+            "key": "quizzes",
+            "name": "Quizzes",
+            "weight": 40,
+            "kinds": ["assessment"]
+          },
+          {
+            "key": "plan",
+            "name": "Smoke-day plan",
+            "weight": 60
+          }
+        ],
+        "missing": "zero",
+        "missingGraceDays": 7,
+        "bands": [
+          {
+            "label": "Complete",
+            "minPercent": 70
+          },
+          {
+            "label": "Not yet",
+            "minPercent": 0
+          }
+        ]
+      },
       "deliveryPlans": [
         {
           "key": "onsite",

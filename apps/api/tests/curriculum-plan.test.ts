@@ -208,6 +208,7 @@ void test('supports a full portfolio of shared lessons and course-specific asset
       lessonKeys: index
         ? modules.map((module) => module.lessonKeys[0]!)
         : lessons.map((lesson) => lesson.key),
+      grading: example.courses[0]!.grading,
       assetKeys: [`${key}-guide`],
       deliveryPlans: [
         {
@@ -786,16 +787,22 @@ void test('carries instructions and teacher guides, and keeps the digest of plan
     lessons: example.lessons.map((lesson) => ({
       ...lesson,
       teacherGuide: undefined,
+      assignments: undefined,
+      assessments: undefined,
       activities: lesson.activities!.map((activity) => ({
         ...activity,
         instructions: undefined,
         link: undefined,
       })),
     })),
+    courses: example.courses.map((course) => ({
+      ...course,
+      grading: undefined,
+    })),
   };
   assert.doesNotMatch(
     JSON.stringify(compileCurriculumScaffold(plain, ORGANIZATION)),
-    /"instructions"|"teacherGuide"|"link"/,
+    /"instructions"|"teacherGuide"|"link"|"assignments"|"assessments"|"grading"|"itemBank"/,
   );
   assert.throws(() =>
     validateCurriculumPlan({

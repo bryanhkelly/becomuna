@@ -69,3 +69,12 @@ export function ageReferenceEmail(
       WHERE reference_id='${referenceId}'`,
   );
 }
+
+/** Stands in for waiting: the seat held for this person was not taken in time. */
+export function lapseSeatHold(run: (sql: string) => string, personId: string) {
+  run(
+    `UPDATE seat_reservations r SET expires_at=now()-interval '1 minute'
+       FROM waitlist_entries e
+      WHERE e.id=r.waitlist_id AND e.person_id='${personId}' AND r.state='held'`,
+  );
+}

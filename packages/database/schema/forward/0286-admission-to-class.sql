@@ -1,4 +1,4 @@
--- 0285-admission-to-class: what stood between an adult applicant and the first
+-- 0286-admission-to-class: what stood between an adult applicant and the first
 -- day of class.
 -- 1. A program that takes applications can be found and applied to, also when
 --    it carries no credit and its classes are open to admitted people only.

@@ -105,7 +105,17 @@ export function ImportedPlanSummary({
             key={course.courseVersionId}
             title={course.title}
             href={courseHref(course.courseId)}
-            detail={`${course.unitCount} units · ${course.lessonCount} lessons · ${course.activityCount} activities`}
+            detail={[
+              `${course.unitCount} units`,
+              `${course.lessonCount} lessons`,
+              `${course.activityCount} activities`,
+              ...(course.assignmentCount
+                ? [`${course.assignmentCount} assignments`]
+                : []),
+              ...(course.assessmentCount
+                ? [`${course.assessmentCount} assessments`]
+                : []),
+            ].join(' · ')}
           >
             {course.deliveryPlans.map((delivery) =>
               delivery.requiredCount > 0 ? (

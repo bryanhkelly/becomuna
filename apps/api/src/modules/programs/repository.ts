@@ -1326,6 +1326,17 @@ export function publishCurriculum(
   );
 }
 
+/** Publish the assessments an imported course plans, once each. */
+export function publishCurriculumAssessments(
+  sql: Sql,
+  input: Command & { operationId: string; courseVersionId: string },
+) {
+  return sql.query<{ published: number }>(
+    'SELECT becomuna_auth.publish_curriculum_assessments($1,$2,$3,$4) AS published',
+    [input.sessionId, input.digest, input.operationId, input.courseVersionId],
+  );
+}
+
 export function adoptCurriculum(
   sql: Sql,
   input: Command & {

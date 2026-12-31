@@ -2904,15 +2904,25 @@
       "skippedMessage": "skipped 0284-curriculum-plan-revisions; recorded checksum matches the forward artifact"
     },
     {
-      "version": "0285-admission-to-class",
-      "sql": "0285-admission-to-class.sql",
-      "modelSha256": "e5ee8b5f49032114202c343383cdfce0cb175e93ab3ff1a7e49765d44dd6bf18",
-      "schemaSha256": "31cfee371f2885a20061950955ad4cdcd771f811b4b1bfd1a9f452b556a16d59",
-      "artifact": "../forward/0285-admission-to-class.sql",
+      "version": "0285-curriculum-planned-work",
+      "sql": "0285-curriculum-planned-work.sql",
+      "modelSha256": "89cb14f23449e7561eff2e7c2def796ccd583189a056fccfc86216cb6c6c328d",
+      "schemaSha256": "66045e28fc39824c7c40020196ad9f6fb03e224dff6a7a3e3539b52b697edc10",
+      "artifact": "../forward/0285-curriculum-planned-work.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0285-curriculum-planned-work and recorded its artifact checksum",
+      "skippedMessage": "skipped 0285-curriculum-planned-work; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0286-admission-to-class",
+      "sql": "0286-admission-to-class.sql",
+      "modelSha256": "59cef7d762f18972253ea9c45dd58fe4b74c4e8333ba1e22079ed0b813019027",
+      "schemaSha256": "c8f959e5400b82ca322699aeb1ccf22504ebfac523a476aa31d4027bcc8ec2e6",
+      "artifact": "../forward/0286-admission-to-class.sql",
       "recordChecksums": true,
       "releaseFirst": true,
-      "appliedMessage": "applied 0285-admission-to-class and recorded its artifact checksum",
-      "skippedMessage": "skipped 0285-admission-to-class; recorded checksum matches the forward artifact"
+      "appliedMessage": "applied 0286-admission-to-class and recorded its artifact checksum",
+      "skippedMessage": "skipped 0286-admission-to-class; recorded checksum matches the forward artifact"
     }
   ]
 }
