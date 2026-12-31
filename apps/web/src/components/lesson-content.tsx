@@ -17,6 +17,7 @@ import { queryView } from '../lib/page-state.js';
 import { useSdkQuery } from '../lib/query.js';
 import { openInNewTab } from '../lib/open-in-new-tab.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { CourseAbout } from './course-about.js';
 import { CoursePlannedWorkPanels } from './course-planned-work.js';
 import { SessionPlans } from './lesson-session-plans.js';
 import { OperationForm, formText } from './operation-form.js';
@@ -209,6 +210,7 @@ function Lessons({
             plan.
           </Notice>
         ) : null}
+        {query.data ? <CourseAbout course={query.data.course} /> : null}
         {query.data ? <SessionPlans content={query.data} /> : null}
         {writing ? (
           <CoursePlannedWorkPanels courseVersionId={courseVersionId} />
@@ -217,7 +219,7 @@ function Lessons({
           <Panel
             key={lesson.lessonId}
             title={lesson.title}
-            description={lesson.unitTitle}
+            description={`${lesson.unitTitle}${lesson.required ? '' : ' · Optional'}`}
           >
             {editable && open === lesson.lessonId ? (
               <LessonForm

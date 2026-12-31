@@ -162171,7 +162171,7 @@
         "tags": [
           "Programs"
         ],
-        "description": "The lessons of a course version with their instructions, links, guides and staff files, and, when the course was imported from a plan, the objectives of each lesson and the sessions planned for each way of delivering the course. For its authors and for current staff of a class that uses it. Learners never receive the guides, staff files, objectives or session plans.",
+        "description": "What a course version says about itself and its lessons with their instructions, links, guides and staff files, and, when the course was imported from a plan, the objectives of each lesson and the sessions planned for each way of delivering the course. For its authors and for current staff of a class that uses it. Language is a tag such as en or es. A lesson that is not required may be left out by a class. Learners never receive the guides, staff files, objectives or session plans.",
         "parameters": [
           {
             "schema": {
@@ -162225,12 +162225,68 @@
                   "additionalProperties": false,
                   "required": [
                     "editable",
+                    "course",
                     "deliveryPlans",
                     "items"
                   ],
                   "properties": {
                     "editable": {
                       "type": "boolean"
+                    },
+                    "course": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "language",
+                        "description",
+                        "audience",
+                        "prerequisites",
+                        "minutes",
+                        "recommendedCredits",
+                        "aiAssisted"
+                      ],
+                      "properties": {
+                        "language": {
+                          "type": "string"
+                        },
+                        "description": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "audience": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "prerequisites": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "minutes": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "minimum": 1
+                        },
+                        "recommendedCredits": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "aiAssisted": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        }
+                      }
                     },
                     "deliveryPlans": {
                       "type": "array",
@@ -162239,11 +162295,19 @@
                         "additionalProperties": false,
                         "required": [
                           "mode",
+                          "minutes",
                           "sessions"
                         ],
                         "properties": {
                           "mode": {
                             "type": "string"
+                          },
+                          "minutes": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "minimum": 1
                           },
                           "sessions": {
                             "type": "array",
@@ -162253,6 +162317,7 @@
                               "required": [
                                 "title",
                                 "minutes",
+                                "place",
                                 "lessonIds"
                               ],
                               "properties": {
@@ -162262,6 +162327,17 @@
                                 "minutes": {
                                   "type": "integer",
                                   "minimum": 1
+                                },
+                                "place": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "enum": [
+                                    "online",
+                                    "room",
+                                    null
+                                  ]
                                 },
                                 "lessonIds": {
                                   "type": "array",
@@ -162285,6 +162361,7 @@
                           "lessonId",
                           "unitTitle",
                           "title",
+                          "required",
                           "objectives",
                           "teacherGuide",
                           "facilitatorGuide",
@@ -162302,6 +162379,9 @@
                           },
                           "title": {
                             "type": "string"
+                          },
+                          "required": {
+                            "type": "boolean"
                           },
                           "objectives": {
                             "type": "array",
@@ -163372,6 +163452,8 @@
                                       "options",
                                       "answers",
                                       "criteria",
+                                      "explanation",
+                                      "objectives",
                                       "points"
                                     ],
                                     "properties": {
@@ -163404,6 +163486,19 @@
                                           "string",
                                           "null"
                                         ]
+                                      },
+                                      "explanation": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      },
+                                      "objectives": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "integer",
+                                          "minimum": 1
+                                        }
                                       },
                                       "points": {
                                         "type": "string"
@@ -164414,6 +164509,238 @@
             }
           },
           "422": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "correlationId"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "correlationId": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/classes/{classId}/my-assessment-results": {
+      "get": {
+        "operationId": "listMyAssessmentResults",
+        "summary": "The learner's released assessment results in a class",
+        "tags": [
+          "Learning"
+        ],
+        "description": "The caller's own results, newest first, at most 100, with each question, the answer that was scored, its points and its explanation. A graded assessment appears when its grade is released. A practice one appears when its result is final and, if it asks for a review, accepted. Answer keys and scoring criteria are never included. Someone without results here gets an empty list.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+            },
+            "in": "path",
+            "name": "classId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+            },
+            "in": "header",
+            "name": "x-becomuna-organization",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+            },
+            "in": "header",
+            "name": "x-becomuna-operation",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+            },
+            "in": "header",
+            "name": "x-becomuna-site",
+            "required": false
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "items"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "attemptId",
+                          "title",
+                          "purpose",
+                          "points",
+                          "maxPoints",
+                          "releasedAt",
+                          "questions"
+                        ],
+                        "properties": {
+                          "attemptId": {
+                            "type": "string",
+                            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "purpose": {
+                            "type": "string",
+                            "enum": [
+                              "formative",
+                              "assessed"
+                            ]
+                          },
+                          "points": {
+                            "type": "string"
+                          },
+                          "maxPoints": {
+                            "type": "string"
+                          },
+                          "releasedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "questions": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "position",
+                                "prompt",
+                                "response",
+                                "points",
+                                "maxPoints",
+                                "explanation"
+                              ],
+                              "properties": {
+                                "position": {
+                                  "type": "integer",
+                                  "minimum": 1
+                                },
+                                "prompt": {},
+                                "response": {},
+                                "points": {
+                                  "type": "string"
+                                },
+                                "maxPoints": {
+                                  "type": "string"
+                                },
+                                "explanation": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "correlationId"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "correlationId": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
             "description": "Default Response",
             "content": {
               "application/json": {
@@ -331392,6 +331719,7 @@
                     "adoptionId",
                     "classAdoptionId",
                     "courseTitle",
+                    "language",
                     "pinned",
                     "withdrawn"
                   ],
@@ -331426,6 +331754,9 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "language": {
+                      "type": "string"
                     },
                     "pinned": {
                       "type": "boolean"

@@ -1,7 +1,10 @@
 import type { QueryResultRow } from 'pg';
 import type { Sql } from '../../foundation/database.js';
 import { hasDatabaseFunction } from '../../foundation/installed-function.js';
-import { writeLessonFacilitatorGuide } from './lesson-details.js';
+import {
+  hasCourseDetails,
+  writeLessonFacilitatorGuide,
+} from './lesson-details.js';
 
 export interface ProgramRow extends QueryResultRow {
   id: string;
@@ -264,6 +267,16 @@ export function curriculum(sql: Sql, classId: string) {
      FROM becomuna_auth.class_curriculum($1)`,
     [classId],
   );
+}
+
+/** The language of a class; English until migration 0295 records it. */
+export async function classLanguage(sql: Sql, classId: string) {
+  if (!(await hasCourseDetails(sql))) return 'en';
+  const { rows } = await sql.query<{ language: string | null }>(
+    'SELECT becomuna_auth.class_language($1) AS language',
+    [classId],
+  );
+  return rows[0]?.language ?? 'en';
 }
 
 export function placements(sql: Sql, limit: number, after: string | null) {

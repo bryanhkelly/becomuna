@@ -14,6 +14,7 @@ import { bearerCredential } from '../../foundation/identity.js';
 import type { SchemaTypes } from '../../foundation/schema-types.js';
 import { activityLinkMaximum, activityLinkPattern } from './curriculum-plan.js';
 import {
+  hasCourseDetails,
   hasLessonDetails,
   hasLessonStaffContent,
   writeLessonFacilitatorGuide,
@@ -31,6 +32,11 @@ const errors = {
 } as const;
 const security = [{ bearerAuth: [] }];
 const nullableText = { type: 'string', nullable: true } as const;
+const nullableMinutes = {
+  type: 'integer',
+  minimum: 1,
+  nullable: true,
+} as const;
 const longText = { type: 'string', maxLength: 20000, nullable: true } as const;
 
 interface ContentRow {
@@ -60,8 +66,34 @@ interface StaffContentRow {
 }
 interface PlannedDelivery {
   mode: string;
-  sessions: { title: string; minutes: number; lessonIds: string[] }[];
+  minutes?: number | null;
+  sessions: {
+    title: string;
+    minutes: number;
+    place?: 'online' | 'room' | null;
+    lessonIds: string[];
+  }[];
 }
+interface CourseAbout {
+  language: string;
+  description: string | null;
+  audience: string | null;
+  prerequisites: string | null;
+  minutes: number | null;
+  recommendedCredits: string | null;
+  aiAssisted: boolean | null;
+  optionalLessonIds: string[];
+}
+const nothingSaid: CourseAbout = {
+  language: 'en',
+  description: null,
+  audience: null,
+  prerequisites: null,
+  minutes: null,
+  recommendedCredits: null,
+  aiAssisted: null,
+  optionalLessonIds: [],
+};
 
 export function registerLessonContentRoutes(
   server: FastifyInstance,
@@ -76,21 +108,36 @@ export function registerLessonContentRoutes(
         operationId: 'listCourseLessonContent',
         tags: ['Programs'],
         description:
-          'The lessons of a course version with their instructions, links, guides and staff files, and, when the course was imported from a plan, the objectives of each lesson and the sessions planned for each way of delivering the course. For its authors and for current staff of a class that uses it. Learners never receive the guides, staff files, objectives or session plans.',
+          'What a course version says about itself and its lessons with their instructions, links, guides and staff files, and, when the course was imported from a plan, the objectives of each lesson and the sessions planned for each way of delivering the course. For its authors and for current staff of a class that uses it. Language is a tag such as en or es. A lesson that is not required may be left out by a class. Learners never receive the guides, staff files, objectives or session plans.',
         security,
         params: recordSchemaOf({ courseVersionId: uuidSchema }),
         response: {
           200: recordSchemaOf({
             editable: { type: 'boolean' },
+            course: recordSchemaOf({
+              language: { type: 'string' },
+              description: nullableText,
+              audience: nullableText,
+              prerequisites: nullableText,
+              minutes: nullableMinutes,
+              recommendedCredits: nullableText,
+              aiAssisted: { type: 'boolean', nullable: true },
+            }),
             deliveryPlans: {
               type: 'array',
               items: recordSchemaOf({
                 mode: { type: 'string' },
+                minutes: nullableMinutes,
                 sessions: {
                   type: 'array',
                   items: recordSchemaOf({
                     title: { type: 'string' },
                     minutes: { type: 'integer', minimum: 1 },
+                    place: {
+                      type: 'string',
+                      enum: ['online', 'room', null],
+                      nullable: true,
+                    },
                     lessonIds: { type: 'array', items: uuidSchema },
                   }),
                 },
@@ -102,6 +149,7 @@ export function registerLessonContentRoutes(
                 lessonId: uuidSchema,
                 unitTitle: { type: 'string' },
                 title: { type: 'string' },
+                required: { type: 'boolean' },
                 objectives: { type: 'array', items: { type: 'string' } },
                 teacherGuide: nullableText,
                 facilitatorGuide: nullableText,
@@ -133,7 +181,7 @@ export function registerLessonContentRoutes(
       },
     },
     async (request) => {
-      const { rows, deliveryPlans, staffContent } = await withSessionSql(
+      const { rows, deliveryPlans, staffContent, about } = await withSessionSql(
         database,
         bearerCredential(request.headers.authorization),
         true,
@@ -148,6 +196,15 @@ export function registerLessonContentRoutes(
                 )
               ).rows
             : [];
+          // Migration 0295 follows the release that reads it.
+          const about = (await hasCourseDetails(sql))
+            ? ((
+                await sql.query<{ about: CourseAbout | null }>(
+                  'SELECT becomuna_auth.course_version_about($1) AS about',
+                  version,
+                )
+              ).rows[0]?.about ?? nothingSaid)
+            : nothingSaid;
           // Migration 0283 follows the release that reads it.
           if (await hasLessonDetails(sql)) {
             const { rows } = await sql.query<ContentRow>(
@@ -162,13 +219,14 @@ export function registerLessonContentRoutes(
               rows,
               deliveryPlans: planned.rows[0]?.plans ?? [],
               staffContent,
+              about,
             };
           }
           const { rows } = await sql.query<ContentRow>(
             'SELECT * FROM becomuna_auth.course_lesson_content_with_revision($1)',
             version,
           );
-          return { rows, deliveryPlans: [], staffContent };
+          return { rows, deliveryPlans: [], staffContent, about };
         },
       );
       if (!rows.length)
@@ -180,6 +238,7 @@ export function registerLessonContentRoutes(
           lessonId: string;
           unitTitle: string;
           title: string;
+          required: boolean;
           objectives: string[];
           teacherGuide: string | null;
           facilitatorGuide: string | null;
@@ -199,6 +258,7 @@ export function registerLessonContentRoutes(
           lessonId: row.lesson_id,
           unitTitle: row.unit_title,
           title: row.lesson_title,
+          required: !about.optionalLessonIds.includes(row.lesson_id),
           objectives: row.objectives ?? [],
           teacherGuide: row.teacher_guide,
           facilitatorGuide:
@@ -217,9 +277,18 @@ export function registerLessonContentRoutes(
             link: row.link ?? null,
           });
       }
+      const { optionalLessonIds, ...course } = about;
       return {
         editable: rows[0]?.editable === true,
-        deliveryPlans,
+        course,
+        deliveryPlans: deliveryPlans.map((delivery) => ({
+          mode: delivery.mode,
+          minutes: delivery.minutes ?? null,
+          sessions: delivery.sessions.map((session) => ({
+            ...session,
+            place: session.place ?? null,
+          })),
+        })),
         items: [...lessons.values()],
       };
     },

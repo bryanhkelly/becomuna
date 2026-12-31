@@ -32,6 +32,22 @@ function Question({
           ...(asked.criteria
             ? [{ label: 'How to score it', value: asked.criteria }]
             : []),
+          ...(asked.explanation
+            ? [
+                {
+                  label: 'Explanation, shown with a released result',
+                  value: asked.explanation,
+                },
+              ]
+            : []),
+          ...(asked.objectives.length
+            ? [
+                {
+                  label: 'Checks objectives',
+                  value: asked.objectives.join(', '),
+                },
+              ]
+            : []),
         ]}
       />
     </li>

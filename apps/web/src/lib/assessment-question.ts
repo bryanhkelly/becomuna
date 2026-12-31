@@ -131,5 +131,8 @@ export function scoringKeyFacts(
     ...(words(stored['criteria'])
       ? [{ label: 'What to look for', value: words(stored['criteria']) }]
       : []),
+    ...(words(stored['explanation'])
+      ? [{ label: 'Explanation', value: words(stored['explanation']) }]
+      : []),
   ];
 }

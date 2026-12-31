@@ -8,6 +8,7 @@ import { previewCurriculumImport } from './curriculum-import-preview.js';
 import {
   CurriculumPlanProblems,
   type CurriculumPlanProblem,
+  describesCourse,
   reviewCurriculumPlan,
   staffAssetKeys,
   validateCurriculumPlan,
@@ -17,7 +18,11 @@ import {
   prepareManagedCurriculumScaffold,
   verifyManagedCurriculumBatch,
 } from './curriculum-managed-import.js';
-import { hasLessonDetails, hasLessonStaffContent } from './lesson-details.js';
+import {
+  hasCourseDetails,
+  hasLessonDetails,
+  hasLessonStaffContent,
+} from './lesson-details.js';
 import * as repository from './repository.js';
 
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
@@ -638,6 +643,16 @@ export function createCurriculumCommandService(
               503,
               'unavailable',
               'Plans with staff files or facilitator guides cannot be imported yet. Try again later.',
+            );
+          }
+          if (
+            describesCourse(prepared.plan) &&
+            !(await hasCourseDetails(sql))
+          ) {
+            throw new ApiError(
+              503,
+              'unavailable',
+              'Plans with course details, optional lessons, explanations or question goals cannot be imported yet. Try again later.',
             );
           }
           const scaffolded = writeReceipt.parse(

@@ -17,6 +17,11 @@ export async function hasLessonDetails(sql: Sql) {
   );
 }
 
+/** Whether the database has course details and languages (migration 0295). */
+export async function hasCourseDetails(sql: Sql) {
+  return hasDatabaseFunction(sql, 'becomuna_auth.course_version_about(uuid)');
+}
+
 /** The guide for whoever runs the room; empty text removes it (migration 0294). */
 export function writeLessonFacilitatorGuide(
   sql: Sql,

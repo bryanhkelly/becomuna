@@ -57,6 +57,10 @@ const question = {
   points,
   // How a person scores an answer. Learners never receive it.
   criteria: text(4000).optional(),
+  // Why the answer is right. A learner reads it once the result is released.
+  explanation: text(4000).optional(),
+  // The goals of the lesson it checks: 1 is the first of its objectives.
+  objectives: z.array(z.number().int().positive()).min(1).max(50).optional(),
 };
 const choices = z
   .array(z.strictObject({ key, text: text(1000) }))
@@ -340,6 +344,20 @@ export function plannedWorkProblems(
         );
       }
       item.questions.forEach((asked, position) => {
+        const goals = asked.objectives ?? [];
+        goals.forEach((goal, index) => {
+          if (goal > lesson.objectives.length) {
+            report(
+              `${at}.questions.${position}.objectives.${index}`,
+              `Lesson ${lesson.key} has ${lesson.objectives.length} objectives, so there is no objective ${goal}`,
+            );
+          } else if (goals.indexOf(goal) !== index) {
+            report(
+              `${at}.questions.${position}.objectives.${index}`,
+              `Objective ${goal} is named twice`,
+            );
+          }
+        });
         for (const [where, message] of questionProblems(asked)) {
           report(`${at}.questions.${position}.${where}`, message);
         }
@@ -428,6 +446,7 @@ function bankItem(asked: PlannedQuestion) {
     scoringKey: {
       answer: [asked.answer].flat().map(String).join('\n'),
       criteria: asked.criteria,
+      explanation: asked.explanation,
     },
   };
 }
@@ -465,6 +484,8 @@ export function compilePlannedWork(
             itemId: deterministicId([...itemScope, 'item']),
             itemVersionId: deterministicId([...itemScope, 'version']),
             keyId: deterministicId([...itemScope, 'key']),
+            // The lesson's, not the question's: they do not make it a new one.
+            objectives: asked.objectives?.toSorted((a, b) => a - b),
             ...content,
           };
         });

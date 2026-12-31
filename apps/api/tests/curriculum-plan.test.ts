@@ -17,6 +17,7 @@ import {
   type CurriculumContentVerifier,
 } from '../src/modules/programs/curriculum-managed-import.js';
 import {
+  describesCourse,
   reviewCurriculumPlan,
   unloadableRequiredContent,
   validateCurriculumPlan,
@@ -864,5 +865,94 @@ void test('carries instructions and teacher guides, and keeps the digest of plan
         ...example.lessons.slice(1),
       ],
     }),
+  );
+});
+
+void test('a course says whom it is for, which lessons are optional and what each question checks', () => {
+  const [first, second] = example.lessons;
+  const [course] = example.courses;
+  const quiz = first!.assessments![0]!;
+  const described = (
+    objectives: number[],
+    {
+      mode = 'blended' as const,
+      language = 'es',
+    }: {
+      mode?: 'blended' | 'onsite';
+      language?: string;
+    } = {},
+  ) => ({
+    ...example,
+    lessons: [
+      {
+        ...first!,
+        assessments: [
+          {
+            ...quiz,
+            questions: quiz.questions.map((asked, index) =>
+              index ? asked : { ...asked, explanation: 'Why.', objectives },
+            ),
+          },
+        ],
+      },
+      { ...second!, required: false },
+    ],
+    courses: [
+      {
+        ...course!,
+        language,
+        details: { audience: 'Adults', minutes: 600, aiAssisted: false },
+        deliveryPlans: [
+          {
+            ...course!.deliveryPlans[0]!,
+            mode,
+            minutes: 600,
+            sessions: course!.deliveryPlans[0]!.sessions.map((session) => ({
+              ...session,
+              place: 'room' as const,
+            })),
+          },
+        ],
+      },
+    ],
+  });
+  const good = reviewCurriculumPlan(described([1]));
+  assert.deepEqual(good.problems, []);
+  assert.ok(describesCourse(good.plan!));
+  assert.ok(!describesCourse(validateCurriculumPlan(example)));
+
+  const compile = (plan: unknown) =>
+    compileCurriculumScaffold(plan, ORGANIZATION).candidates[0]!;
+  const compiled = compile(described([1]));
+  const lessons = compiled.units.flatMap((unit) => unit.lessons);
+  assert.equal(compiled.language, 'es');
+  assert.deepEqual(
+    lessons.map((lesson) => lesson.required),
+    [undefined, false],
+  );
+  const asked = lessons[0]!.assessments![0]!.items[0]!;
+  assert.deepEqual(asked.objectives, [1]);
+  assert.equal(asked.scoringKey.explanation, 'Why.');
+  // Learners get the prompt while they answer, so it says nothing of either.
+  assert.ok(!JSON.stringify(asked.prompt).includes('Why.'));
+  // English is what a course is without a language, so saying it is no change.
+  assert.equal(compile(described([1], { language: 'en' })).language, undefined);
+  // Goals belong to the lesson. Naming others does not make a new question.
+  const moved = described([1]);
+  moved.lessons[0]!.assessments![0]!.questions[0]!.objectives = undefined;
+  const [unnamed] = compile(moved).units[0]!.lessons[0]!.assessments![0]!.items;
+  assert.equal(unnamed!.itemVersionId, asked.itemVersionId);
+
+  const paths = (plan: unknown) =>
+    reviewCurriculumPlan(plan).problems.map((problem) => problem.path);
+  const at = 'lessons.0.assessments.0.questions.0.objectives';
+  assert.deepEqual(paths(described([1, 1, 51])), [`${at}.1`, `${at}.2`]);
+  assert.deepEqual(paths(described([1], { language: 'Spanish' })), [
+    'courses.0.language',
+  ]);
+  assert.ok(
+    paths(described([1], { mode: 'onsite' })).includes(
+      'courses.0.deliveryPlans.0.sessions.0.place',
+    ),
   );
 });

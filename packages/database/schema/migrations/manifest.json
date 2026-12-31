@@ -3006,6 +3006,17 @@
       "releaseFirst": true,
       "appliedMessage": "applied 0294-course-staff-files and recorded its artifact checksum",
       "skippedMessage": "skipped 0294-course-staff-files; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0295-course-details",
+      "sql": "0295-course-details.sql",
+      "modelSha256": "7c432cad879e6e47240b5bb81f1d647aaf27013e20639b64f9aa785630ad8796",
+      "schemaSha256": "d809a4be6076f038e0685ac02f1c95076a8b0a18c8f5814b4dffc374d9d9f28f",
+      "artifact": "../forward/0295-course-details.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0295-course-details and recorded its artifact checksum",
+      "skippedMessage": "skipped 0295-course-details; recorded checksum matches the forward artifact"
     }
   ]
 }
