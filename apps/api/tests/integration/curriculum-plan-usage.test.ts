@@ -532,6 +532,9 @@ void test(
         body: { operationId, plan: { ...plan } },
       });
       assert.equal(refused.response.status, 404);
+      // Nor may a learner discard an import. The refusal says nothing of its
+      // state, unlike the author's above.
+      assert.equal((await discard(importId)).response.status, 404);
       // Learners never receive the teacher guide.
       assert.equal((await lessons()).response.status, 404);
 
