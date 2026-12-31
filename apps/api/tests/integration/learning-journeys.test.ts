@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
 import {
+  createBecomunaClient,
   loadDependentGrades,
   loadLearnerClasswork,
   loadMyLearning,
@@ -1128,18 +1129,12 @@ void test(
         },
       );
       assert.equal(unknownRecord.response.status, 404);
-      const signedOutHeaders = { headers: { authorization: 'Bearer none' } };
+      const signedOut = createBecomunaClient({ baseUrl: api.baseUrl });
       for (const refused of [
-        await client.GET('/api/v1/me/saved-views', signedOutHeaders),
-        await client.GET('/api/v1/me/favorites', signedOutHeaders),
-        await client.GET('/api/v1/me/record-names', {
-          ...nameQuery,
-          ...signedOutHeaders,
-        }),
-        await client.DELETE('/api/v1/me/saved-views/{viewId}', {
-          ...viewPath,
-          ...signedOutHeaders,
-        }),
+        await signedOut.GET('/api/v1/me/saved-views'),
+        await signedOut.GET('/api/v1/me/favorites'),
+        await signedOut.GET('/api/v1/me/record-names', nameQuery),
+        await signedOut.DELETE('/api/v1/me/saved-views/{viewId}', viewPath),
       ])
         assert.equal(refused.response.status, 401);
       await signIn('learner-a');
