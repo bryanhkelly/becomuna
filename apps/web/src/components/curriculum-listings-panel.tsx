@@ -53,6 +53,7 @@ export function CurriculumListingsPanel({
       render: (row) => {
         const supplier = row.supplierId === organizationId;
         const partner = supplier ? row.distributorId : row.supplierId;
+        if (partner === organizationId) return 'Offered by your organization';
         return (
           <>
             {supplier ? 'Distributed by ' : 'Supplied by '}
@@ -86,13 +87,13 @@ export function CurriculumListingsPanel({
   return (
     <Panel
       title="Curriculum listings"
-      description="Curriculum your organization supplies to distributors, or distributes for its suppliers. A listing reaches buyers once the distributor accepts it. Open one for its terms and distribution rights."
+      description="Courses your organization offers itself, supplies to a partner that sells them, or sells for a supplier. One that goes through a partner reaches buyers once the partner accepts it. Open one for its terms."
       actions={actions}
     >
       {decision.view}
       <DirectoryTable
         label="Curriculum listings"
-        caption="Listings this organization supplies or distributes"
+        caption="Listings this organization offers, supplies or sells"
         rows={listings.data?.items ?? []}
         rowKey={(row) => row.listingId}
         rowLabel={(row) => row.title}

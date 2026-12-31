@@ -1,6 +1,9 @@
 -- What a certificate or badge says, when it ends, who may show the learner's
 -- name, and what anyone checking its code is told (0261). Rolled back.
 BEGIN;
+-- These awards were published before 0313, so publishing does not issue them.
+-- after_the_last_day.sql covers publication since 0313.
+ALTER TABLE credential_versions DISABLE TRIGGER award_publication_issues_earned;
 DO $$ BEGIN
   IF current_database() NOT LIKE 'becomuna_test_%' THEN
     RAISE EXCEPTION 'disposable database required';

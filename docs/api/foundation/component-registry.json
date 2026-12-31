@@ -1235,6 +1235,8 @@
         "unsubscribeFromNotificationEmail",
         "getPublicEventInvitation",
         "answerPublicEventInvitation",
+        "getPublicProgramInvitation",
+        "declinePublicProgramInvitation",
         "getPublicApplicationReference",
         "answerPublicApplicationReference",
         "stopEventInvitationEmail"
@@ -1246,6 +1248,7 @@
         "apps/api/src/modules/communications/routes.ts"
       ],
       "test_refs": [
+        "apps/api/tests/integration/registration-policies.test.ts",
         "apps/api/tests/integration/application-references.test.ts",
         "apps/api/tests/integration/communications-journeys.test.ts",
         "apps/api/tests/integration/resend-receipt-http.test.ts",
@@ -1265,6 +1268,8 @@
           "unsubscribeFromNotificationEmail",
           "getPublicEventInvitation",
           "answerPublicEventInvitation",
+          "getPublicProgramInvitation",
+          "declinePublicProgramInvitation",
           "getPublicApplicationReference",
           "answerPublicApplicationReference",
           "stopEventInvitationEmail"
@@ -1326,6 +1331,28 @@
           "test_ref": "apps/api/tests/integration/communications-journeys.test.ts",
           "positive": "assert.equal(guestAnswer.response.status, 200)",
           "negative": "assert.equal(unknownAnswer.response.status, 404)"
+        },
+        {
+          "operation_id": "getPublicProgramInvitation",
+          "mode": "public",
+          "workstream": "WS-07",
+          "path": "/api/v1/public/program-invitations/{token}",
+          "method": "get",
+          "policy": "The token is a random identifier carried by the email to the invited address and shown to the program's enrollment staff. It discloses that one invitation: the program, its organization, and the name and address invited. Never other invited people; unknown tokens are concealed. It lets nobody in: accepting takes a signed-in person who verified that address.",
+          "test_ref": "apps/api/tests/integration/registration-policies.test.ts",
+          "positive": "assert.equal(invitationView.response.status, 200)",
+          "negative": "assert.equal(unknownInvitation.response.status, 404)"
+        },
+        {
+          "operation_id": "declinePublicProgramInvitation",
+          "mode": "public",
+          "workstream": "WS-07",
+          "path": "/api/v1/public/program-invitations/{token}/decline",
+          "method": "post",
+          "policy": "The emailed token declines only that open invitation and changes nothing else; unknown tokens are concealed.",
+          "test_ref": "apps/api/tests/integration/registration-policies.test.ts",
+          "positive": "assert.equal(declinedInvitation.response.status, 200)",
+          "negative": "assert.equal(unknownDecline.response.status, 404)"
         },
         {
           "operation_id": "getPublicApplicationReference",
@@ -1393,7 +1420,12 @@
         "reserveRecognitionFile",
         "finishRecognitionFile",
         "downloadRecognitionFile",
-        "removeRecognitionFile"
+        "removeRecognitionFile",
+        "downloadIssuedCredential",
+        "listMessageFiles",
+        "reserveMessageFile",
+        "finishMessageFile",
+        "downloadMessageFile"
       ],
       "dependency_ids": ["AUTH-01", "AUTH-05", "REL-01"],
       "consumers": [
@@ -1447,7 +1479,12 @@
           "reserveRecognitionFile",
           "finishRecognitionFile",
           "downloadRecognitionFile",
-          "removeRecognitionFile"
+          "removeRecognitionFile",
+          "downloadIssuedCredential",
+          "listMessageFiles",
+          "reserveMessageFile",
+          "finishMessageFile",
+          "downloadMessageFile"
         ]
       }
     },

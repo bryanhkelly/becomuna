@@ -22,7 +22,7 @@ Every signed-in adult can ask from any page, beside their work or on a page of i
 - The approved Brentwood pin is unchanged. Until a Brentwood revision with these conversation controls is promoted, this revision does not typecheck from a clean install.
 - The screens have not run against the real API in a browser, and no live provider has been called.
 - `browser-regression` has not run. It has no Ask journey yet.
-- The register entry for `0313`, `STATE.json` and the merge wait for the integration owner.
+- The register entry for `0316`, `STATE.json` and the merge wait for the integration owner.
 
 ## References
 

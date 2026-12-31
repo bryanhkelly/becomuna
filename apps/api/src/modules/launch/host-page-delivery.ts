@@ -66,6 +66,12 @@ export type HostRenderInput = Definition & {
   searchQuery?: string;
   hostBindings?: HostBindings;
 };
+/** What a page can do for a visitor, whatever kind of page it is called. */
+export type PageAbilities = {
+  search: boolean;
+  inquiry: boolean;
+  schedule: boolean;
+};
 type Dependencies = {
   resolvePublic: (hostname: string) => Promise<HostPageSource>;
   resolvePreview: (token: string) => Promise<HostPageSource>;
@@ -75,6 +81,10 @@ type Dependencies = {
   bindSnapshot: (snapshot: Snapshot) => Definition;
   bindOfferings: (input: SiteOfferingsInput) => Item[];
   render: (input: HostRenderInput) => { html: string };
+  /** Read from the parts a page is made of, by a renderer that accepts the
+   * values for such a page. The pinned renderer accepts them only by the
+   * page's intent, so without this the intent decides. */
+  pageAbilities?: (definition: Definition, pageId: string) => PageAbilities;
   inquiry: Pick<ReturnType<typeof createHostInquiryBridge>, 'issue'>;
   // Geometry comes from verified bytes and the place from the published
   // revision, never from the visitor's request.
@@ -122,6 +132,12 @@ function checkedOrigin(origin: string) {
   if (url.protocol !== 'https:' || url.origin !== origin) throw unavailable();
   return url.origin;
 }
+
+const abilitiesOf = ({ intent }: Page): PageAbilities => ({
+  search: intent === 'search',
+  inquiry: intent === 'form',
+  schedule: intent === 'schedule',
+});
 
 /** Operational offering data is never persisted into the authored revision.
  * Preserve authored identities and bounded inventories. Keep a governed
@@ -231,11 +247,13 @@ export function createHostPageDelivery(dependencies: Dependencies) {
       (candidate) => candidate.id === pageId,
     );
     if (!page) throw unavailable();
+    const abilities =
+      dependencies.pageAbilities?.(definition, pageId) ?? abilitiesOf(page);
     const hostBindings: HostBindings = {};
     if (source.visibility === 'published' && publicRequest) {
-      if (page.intent === 'schedule') {
+      if (abilities.schedule) {
         const projection = projectHostSchedule(
-          [page],
+          [pageId],
           definition.website.items ?? [],
           source.events,
         );
@@ -245,7 +263,7 @@ export function createHostPageDelivery(dependencies: Dependencies) {
         };
         hostBindings.schedules = projection.schedules;
       }
-      if (page.intent === 'form') {
+      if (abilities.inquiry) {
         const inquiry = await dependencies.inquiry.issue(
           publicRequest.hostname,
           source.publicationId,
@@ -281,7 +299,7 @@ export function createHostPageDelivery(dependencies: Dependencies) {
       pageId,
       pageBase,
       ...(publicRequest ? { hostOrigin: publicRequest.origin } : {}),
-      ...(page.intent === 'search' && searchQuery ? { searchQuery } : {}),
+      ...(abilities.search && searchQuery ? { searchQuery } : {}),
       ...(Object.keys(hostBindings).length ? { hostBindings } : {}),
     });
     return {

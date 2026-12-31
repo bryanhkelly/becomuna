@@ -45,8 +45,8 @@ EXCEPTION WHEN insufficient_privilege OR serialization_failure OR check_violatio
 
 SELECT pg_temp.same(pg_temp.ask(11,700,800,true,'Hello'),'Ask is for adults','a child');
 SELECT pg_temp.same(pg_temp.ask(12,700,800,true,'Hello'),'Ask needs a birth date','no birth date');
-SELECT pg_temp.same(pg_temp.ask(10,700,800,true,'What is next?'),'t gloo t','an adult with no organization');
-SELECT pg_temp.same(pg_temp.ask(10,700,800,true,'What is next?'),'f gloo t','the same question again');
+SELECT pg_temp.same(pg_temp.ask(10,700,800,true,'What is next?'),'t gloo f','an adult with no organization');
+SELECT pg_temp.same(pg_temp.ask(10,700,800,true,'What is next?'),'f gloo f','the same question again');
 SELECT pg_temp.same(pg_temp.ask(10,700,800,true,'Another'),'payload conflict','the same request, other words');
 SELECT pg_temp.same(pg_temp.ask(10,701,800,false,'And then?'),'Ask is already answering','a second at the same time');
 SELECT pg_temp.same(pg_temp.ask(14,701,800,false,'Mine?'),'conversation not found','someone else''s conversation');
@@ -81,6 +81,7 @@ SELECT pg_temp.same((SELECT string_agg(s.provider||coalesce(s.changed_by,''),','
 
 -- The next question uses them, and an earlier turn that may hold a child's details is not history.
 SELECT pg_temp.same(pg_temp.ask(10,701,800,false,'And then?'),'t gemini f','the next question');
+UPDATE ask_turns SET child_details=true WHERE id=pg_temp.k(700);
 SELECT pg_temp.same((SELECT count(*)::text FROM becomuna_auth.ask_history(pg_temp.k(610),'fixture-ask-10',pg_temp.k(701))),'0','history without children');
 UPDATE ask_turns SET child_details=true WHERE id=pg_temp.k(701);
 SELECT pg_temp.same((SELECT count(*)::text FROM becomuna_auth.ask_history(pg_temp.k(610),'fixture-ask-10',pg_temp.k(701))),'1','history with children');

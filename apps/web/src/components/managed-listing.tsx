@@ -50,6 +50,8 @@ export function ManagedListingRecord({
   const stage = listingStage(listing, organizationId);
   const supplier = stage.role === 'supplier';
   const partner = supplier ? listing.distributorId : listing.supplierId;
+  /** Offered by the organization that made it, with no partner between. */
+  const own = partner === organizationId;
   const agreed = attachableShares(
     shares.data?.items ?? [],
     listing.supplierId,
@@ -60,9 +62,11 @@ export function ManagedListingRecord({
       <Panel
         title="Your listing"
         description={
-          supplier
-            ? 'Your organization supplies this curriculum; the distributor offers it to buyers.'
-            : 'Your organization offers this curriculum to buyers for its supplier.'
+          own
+            ? 'Your organization offers this course itself. Withdrawing it stops new requests; licenses already issued stay.'
+            : supplier
+              ? 'Your organization supplies this curriculum; the distributor offers it to buyers.'
+              : 'Your organization offers this curriculum to buyers for its supplier.'
         }
         actions={
           access.manage && stage.canAccept ? (
@@ -93,15 +97,19 @@ export function ManagedListingRecord({
                   <StatusBadge tone={stage.tone}>{stage.label}</StatusBadge>
                 ),
               },
-              {
-                label: supplier ? 'Distributor' : 'Supplier',
-                value: (
-                  <Link to={organizationRecordLink(partner).href}>
-                    {organizationLabel(partner, names)}
-                  </Link>
-                ),
-              },
-              ...(access.manage || access.readFinance
+              ...(own
+                ? []
+                : [
+                    {
+                      label: supplier ? 'Distributor' : 'Supplier',
+                      value: (
+                        <Link to={organizationRecordLink(partner).href}>
+                          {organizationLabel(partner, names)}
+                        </Link>
+                      ),
+                    },
+                  ]),
+              ...(!own && (access.manage || access.readFinance)
                 ? [
                     {
                       label: 'Revenue share in effect with this partner',
@@ -127,10 +135,10 @@ export function ManagedListingRecord({
           />
         </Stack>
       </Panel>
-      {access.readFinance && !supplier ? (
+      {access.readFinance && (own || !supplier) ? (
         <ListingOrders organizationId={organizationId} listing={listing} />
       ) : null}
-      {supplier && access.manage ? (
+      {supplier && !own && access.manage ? (
         <CurriculumDistributionRightsPanel
           organizationId={organizationId}
           distributorId={listing.distributorId}

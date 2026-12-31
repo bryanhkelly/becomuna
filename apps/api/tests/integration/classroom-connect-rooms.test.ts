@@ -421,12 +421,15 @@ void test(
       as(learner);
       assert.equal((await read()).response.status, 404);
       assert.equal((await measures()).response.status, 404);
+      assert.deepEqual((await choices()).data?.items ?? [], []);
       assert.equal(
         (await report({ spaceId: south, note: 'Hello' })).response.status,
         404,
       );
       await api.signIn('outsider');
       assert.ok([403, 404].includes((await read()).response.status));
+      as({});
+      assert.equal((await choices()).response.status, 401);
     } finally {
       await api.close();
     }

@@ -8,11 +8,14 @@ import {
   PageHeader,
   QueryState,
   RecordFacts,
+  RecordList,
+  RecordRow,
 } from '@becomuna/brentwood';
 import { decodeUuidPathParam } from '@becomuna/sdk';
 import { useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { publicApi, unwrap } from '../lib/api.js';
+import { meetingLine } from '../lib/class-meetings.js';
 import { formatClockTime, formatDate } from '../lib/format.js';
 import { offeringDates } from '../lib/registration-dates.js';
 import { useSdkQuery } from '../lib/query.js';
@@ -40,6 +43,16 @@ function price(amount: string | null, currency: string | null) {
   } catch {
     return `${amount} ${currency}`;
   }
+}
+
+/** What someone does first here, in the words of the button. */
+function joinLabel(offering: {
+  takesApplications: boolean;
+  nextStep: string | null;
+}) {
+  if (offering.nextStep === 'ask_for_place') return 'Ask for a place';
+  if (offering.nextStep === 'join_waitlist') return 'Join the waitlist';
+  return offering.takesApplications ? 'Apply' : 'Join';
 }
 
 /** The page an organization put live for one program, readable by anyone. */
@@ -142,6 +155,9 @@ export function PublicProgramPage() {
       ]
     : [];
 
+  const invited =
+    Boolean(program?.offerings.length) &&
+    program?.offerings.every((item) => item.nextStep === 'needs_invitation');
   // Open as a whole, and somewhere it can be joined today.
   const open =
     program?.registrationOpen === true &&
@@ -167,7 +183,11 @@ export function PublicProgramPage() {
             />
             <section className="page-stack">
               <Notice tone={open ? 'success' : 'info'}>
-                {open ? 'Registration is open.' : 'Registration is not open.'}
+                {open
+                  ? 'Registration is open.'
+                  : invited
+                    ? 'People join this program by invitation. If you were invited, open the link in your invitation email.'
+                    : 'Registration is not open.'}
               </Notice>
               {program.offerings.map((offering) => (
                 <section key={offering.deploymentId}>
@@ -197,16 +217,35 @@ export function PublicProgramPage() {
                       ...offeringDates(offering),
                     ]}
                   />
+                  {offering.classes.length ? (
+                    <RecordList
+                      label={`Classes at ${offering.organizationName}`}
+                      presentation="plain"
+                    >
+                      {offering.classes.map((item) => (
+                        <RecordRow
+                          key={item.classId}
+                          title={item.title}
+                          detail={meetingLine(item.deliveryMode, item.meetings)}
+                        />
+                      ))}
+                    </RecordList>
+                  ) : null}
+                  {offering.classesComplete ? null : (
+                    <p>More classes are listed once you join.</p>
+                  )}
                   {offering.applicationsOpen || offering.registrationOpen ? (
                     <Button asChild>
                       <Link
                         to={`/discover/${offering.deploymentId}`}
                         state={signInRequest}
-                        aria-label={`${offering.takesApplications ? 'Apply' : 'Join'} at ${offering.organizationName}`}
+                        aria-label={`${joinLabel(offering)} at ${offering.organizationName}`}
                       >
-                        {offering.takesApplications ? 'Apply' : 'Join'}
+                        {joinLabel(offering)}
                       </Link>
                     </Button>
+                  ) : offering.nextStep === 'needs_invitation' && !invited ? (
+                    <p>By invitation.</p>
                   ) : null}
                 </section>
               ))}

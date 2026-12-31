@@ -78,6 +78,7 @@ Staff who may schedule a class set up, move and cancel its dates on the Class da
 - **In person or online.** An on-site class is in person and a live online class is online. In a blended class each time says which. Online sessions take no room. A facilitated class says neither.
 - **Move the rest.** Chosen sessions that have not begun move to new days and times in their order, with their lessons, room and length. Everyone gets one notice for all of them.
 - **Cancel the rest.** Chosen sessions that have not begun are cancelled together, and their room is free again. The lessons of the plan move along to the sessions that remain only when somebody asks for it, also after a closure. The order is shown first. A planned session that began or passed keeps its place, and one without a date left can be given a new one.
+- Cancelling a session, one or several, asks first and says that it cannot be undone.
 - **Limits.** 200 sessions and one year for one request. Each date keeps its clock time at the school when clocks change.
 
 `class_session_plans` links a dated session to its delivery plan and planned session by their keys. The lessons of a session are its `session_activities`, as before. Because of them, a class cannot move to a newer course version once a session holds lessons.

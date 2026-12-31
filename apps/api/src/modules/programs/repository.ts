@@ -243,6 +243,93 @@ export async function registrationDates(sql: Sql, classId: string) {
   return rows[0];
 }
 
+/** When and where a class meets, as the database answers it. */
+export interface ClassMeetings {
+  timeZone: string;
+  startsAt: string | null;
+  endsAt: string | null;
+  nextStartsAt: string | null;
+  sessions: number;
+  times: {
+    weekday: number;
+    startTime: string;
+    endTime: string;
+    sessions: number;
+  }[];
+  timesComplete: boolean;
+  places: { name: string; town: string | null; address: string | null }[];
+}
+
+const moment = (at: string | null) => (at ? new Date(at).toISOString() : null);
+const meetingMoments = <T extends ClassMeetings>(meetings: T): T => ({
+  ...meetings,
+  startsAt: moment(meetings.startsAt),
+  endsAt: moment(meetings.endsAt),
+  nextStartsAt: moment(meetings.nextStartsAt),
+});
+
+/** When and where a class meets. Undefined on a database without the
+ * first-program migration. */
+export async function classMeetings(sql: Sql, classId: string) {
+  if (!(await hasDatabaseFunction(sql, 'becomuna_auth.class_meetings(uuid)')))
+    return undefined;
+  const { rows } = await sql.query<{
+    meetings: (ClassMeetings & { finishBy: string | null }) | null;
+  }>('SELECT becomuna_auth.class_meetings($1) AS meetings', [classId]);
+  const meetings = rows[0]?.meetings;
+  return meetings
+    ? { ...meetingMoments(meetings), finishBy: moment(meetings.finishBy) }
+    : undefined;
+}
+
+/** The same for every class an offering lists. */
+export async function deploymentClassMeetings(sql: Sql, deploymentId: string) {
+  if (
+    !(await hasDatabaseFunction(
+      sql,
+      'becomuna_auth.deployment_class_meetings(uuid)',
+    ))
+  )
+    return new Map<string, ClassMeetings>();
+  const { rows } = await sql.query<{
+    class_id: string;
+    meetings: ClassMeetings;
+  }>(
+    'SELECT class_id, meetings FROM becomuna_auth.deployment_class_meetings($1)',
+    [deploymentId],
+  );
+  return new Map(
+    rows.map((row) => [row.class_id, meetingMoments(row.meetings)]),
+  );
+}
+
+/** The classes people can join from a program's live public page. */
+export async function publicProgramClasses(sql: Sql, programId: string) {
+  if (
+    !(await hasDatabaseFunction(
+      sql,
+      'becomuna_auth.public_program_classes(uuid)',
+    ))
+  )
+    return [];
+  const { rows } = await sql.query<{
+    deployment_id: string;
+    class_id: string;
+    title: string;
+    delivery_mode: string;
+    meetings: ClassMeetings;
+    total: number;
+  }>(
+    `SELECT deployment_id, class_id, title, delivery_mode, meetings, total
+     FROM becomuna_auth.public_program_classes($1)`,
+    [programId],
+  );
+  return rows.map((row) => ({
+    ...row,
+    meetings: meetingMoments(row.meetings),
+  }));
+}
+
 export function deploymentClasses(sql: Sql, deploymentId: string) {
   return sql.query<DeploymentClassRow>(
     `SELECT id, title, state, delivery_mode, capacity, session_count
@@ -491,6 +578,17 @@ export function deployOffering(
       input.startsAt,
       input.endsAt,
     ],
+  );
+}
+
+/** The first registration policy of a program that was just offered. */
+export function chooseRegistrationPolicy(
+  sql: Sql,
+  input: Command & { deploymentId: string; policy: string },
+) {
+  return sql.query(
+    'SELECT becomuna_auth.set_registration_policy($1,$2,$3,0,$4,NULL)',
+    [input.sessionId, input.digest, input.deploymentId, input.policy],
   );
 }
 
@@ -984,7 +1082,7 @@ export function revokeEnrollmentConsent(
   );
 }
 
-export function enrollClass(
+export async function enrollClass(
   sql: Sql,
   input: Command & {
     personId: string;
@@ -994,8 +1092,18 @@ export function enrollClass(
     creditMode: string;
     offerId: string | null;
     repeatId: string | null;
+    /** Why staff place someone past the program's registration policy. */
+    placementReason?: string | null;
   },
 ) {
+  // The reason has nowhere to go on a database without registration policies,
+  // which has no rule to place anyone past.
+  const placing =
+    input.placementReason != null &&
+    (await hasDatabaseFunction(
+      sql,
+      'becomuna_auth.place_in_class(uuid,text,uuid,uuid,uuid,uuid,text,uuid,uuid,text)',
+    ));
   return sql.query<{
     enrollment_id: string;
     class_enrollment_id: string;
@@ -1006,7 +1114,11 @@ export function enrollClass(
     previous_id: string | null;
   }>(
     `SELECT enrollment_id, class_enrollment_id, class_id, person_id, state, credit_mode, previous_id
-     FROM becomuna_auth.enroll_class($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+     FROM becomuna_auth.${
+       placing
+         ? 'place_in_class($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)'
+         : 'enroll_class($1,$2,$3,$4,$5,$6,$7,$8,$9)'
+     }`,
     [
       input.sessionId,
       input.digest,
@@ -1017,6 +1129,7 @@ export function enrollClass(
       input.creditMode,
       input.offerId,
       input.repeatId,
+      ...(placing ? [input.placementReason] : []),
     ],
   );
 }

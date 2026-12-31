@@ -5,6 +5,7 @@ import { urlForLog } from '../src/app.js';
 import {
   guestEmail,
   inquiryEmail,
+  programInvitationEmail,
   referenceEmail,
   type GuestEmailContent,
 } from '../src/modules/communications/guest-invitation-dispatch.js';
@@ -98,11 +99,41 @@ void test('a reference email names the applicant and cannot be given extra lines
   assert.ok(email.text.includes(`${origin}/unsubscribe/invitations/${token}`));
 });
 
+void test('a program invitation carries the note, its last day and no extra lines', () => {
+  const invite = (message: string | null) =>
+    programInvitationEmail(
+      'program_invitation',
+      {
+        programName: 'Leadership\r\nBcc: x@example.test',
+        organizationName: 'Harbor College',
+        inviteeName: 'Ana Rivera',
+        message,
+        timezone: 'America/New_York',
+        expiresAt: '2027-01-16T05:00:00Z',
+      },
+      token,
+      origin,
+    );
+  const email = invite('Come and see.');
+  assert.equal(
+    email.subject,
+    'You are invited to Leadership Bcc: x@example.test',
+  );
+  assert.ok(!email.text.includes('\nBcc:'));
+  assert.match(email.text, /^Hello Ana Rivera,\n/);
+  assert.ok(email.text.includes('\n\nCome and see.\n\n'));
+  assert.match(email.text, /open through Friday, January 15, 2027\./);
+  assert.ok(email.text.includes(`${origin}/program-invitations/${token}`));
+  assert.ok(email.text.includes(`${origin}/unsubscribe/invitations/${token}`));
+  assert.doesNotMatch(invite(null).text, /null/);
+});
+
 void test('the log never keeps an invitation token', () => {
   for (const path of [
     'event-invitations',
     'event-invitation-email-stops',
     'application-references',
+    'program-invitations',
   ])
     assert.ok(!urlForLog(`/api/v1/public/${path}/${token}`).includes(token));
   assert.equal(

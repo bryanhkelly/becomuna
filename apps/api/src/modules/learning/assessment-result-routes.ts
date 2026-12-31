@@ -47,7 +47,7 @@ export function registerAssessmentResultRoutes(
         tags: ['Learning'],
         summary: "The learner's released assessment results in a class",
         description:
-          "The caller's own results, newest first, at most 100, with each question, the answer that was scored, its points and its explanation. A graded assessment appears when its grade is released. A practice one appears when its result is final and, if it asks for a review, accepted. Answer keys and scoring criteria are never included. Someone without results here gets an empty list.",
+          "The caller's own results, newest first, at most 100, with each question, the answer that was scored, its points and its explanation. A graded assessment appears when its grade is released. A practice one whose questions all have an answer key appears as soon as it is submitted; any other when its result is final and, if it asks for a review, accepted. Answer keys and scoring criteria are never included. Someone without results here gets an empty list.",
         security: [{ bearerAuth: [] }],
         params: recordSchemaOf({ classId: uuidSchema }),
         response: {

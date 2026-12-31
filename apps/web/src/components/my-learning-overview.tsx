@@ -1,3 +1,4 @@
+import { awardDate } from '../lib/credential-sharing.js';
 import {
   EmptyState,
   Notice,
@@ -13,7 +14,7 @@ import {
 } from '@becomuna/brentwood';
 import { Link as RouterLink } from 'react-router-dom';
 import { timeThere } from '../lib/calendar-span.js';
-import { formatDate, formatDateTimeRange } from '../lib/format.js';
+import { formatDateTimeRange } from '../lib/format.js';
 import {
   classToResume,
   dueLine,
@@ -219,7 +220,7 @@ function Earned({ summary }: { summary: MyLearning }) {
             }
             href="/learning/credentials"
             context={item.issuerName}
-            detail={`Earned ${formatDate(item.issuedAt)}${item.expiresAt ? `. Valid until ${formatDate(item.expiresAt)}` : ''}`}
+            detail={`Earned ${awardDate(item.issuedAt, item.timeZone)}${item.expiresAt ? `. Valid until ${awardDate(item.expiresAt, item.timeZone)}` : ''}`}
           />
         ))}
         {finished.map((item) => (

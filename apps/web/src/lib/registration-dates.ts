@@ -4,7 +4,7 @@ import {
   sameClock,
   timeZoneLabel,
 } from './calendar-time.js';
-import { formatDateTime, viewerTimeZone } from './format.js';
+import { formatDate, formatDateTime, viewerTimeZone } from './format.js';
 
 /** When a program takes applications or a class takes registrations. */
 export interface OpenDates {
@@ -137,4 +137,15 @@ export function offeringDates(
         offering.registrationOpen ? null : offering.registrationOpensAt,
         offering.registrationClosesAt,
       );
+}
+
+/** The last whole day before something ends at the start of the next one. */
+export function lastDayText(
+  endsAt: string,
+  timeZone: string | null | undefined,
+): string {
+  return formatDate(new Date(Date.parse(endsAt) - 1).toISOString(), {
+    dateStyle: 'long',
+    ...(timeZone ? { timeZone } : {}),
+  });
 }

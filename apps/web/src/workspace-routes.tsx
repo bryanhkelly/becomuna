@@ -77,6 +77,7 @@ import {
   CredentialWalletPage,
   LearnerRecordsPage,
   SurveyInvitationPage,
+  ProgramInvitationPage,
   LearnerWorkPage,
   FamilyClassGradesPage,
   InternalMessagesPage,
@@ -616,6 +617,10 @@ export const workspaceRoutes: readonly WorkspaceRouteDefinition[] = [
     ),
   },
   { path: '/surveys/:invitationId', element: <SurveyInvitationPage /> },
+  {
+    path: '/program-invitations/:token',
+    element: <ProgramInvitationPage />,
+  },
   { path: '/website-templates', element: <WebsiteTemplatesPage /> },
   {
     path: '/organizations/:organizationId/operations/:operationId/sites/:siteId/website',

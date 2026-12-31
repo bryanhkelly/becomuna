@@ -1,3 +1,4 @@
+import { awardTimeZones } from '../../foundation/award-time-zones.js';
 import type { Database, Sql } from '../../foundation/database.js';
 import {
   type RequestSelection,
@@ -2489,6 +2490,11 @@ export function createOrganizationService(
           );
           const section = (items: PersonRecordItem[] | null) =>
             items === null ? null : detailItems(items);
+          const awards = section(row.credentials);
+          const zones = await awardTimeZones(
+            sql,
+            (awards ?? []).map((item) => item['issuanceId'] as string),
+          );
           return {
             adult: row.adult,
             teachingLoad: detailItems(row.teaching_load),
@@ -2500,7 +2506,11 @@ export function createOrganizationService(
             admissions: section(row.admissions),
             purchases: section(row.purchases),
             invoices: section(row.invoices),
-            credentials: section(row.credentials),
+            credentials:
+              awards?.map((item) => ({
+                ...item,
+                timeZone: zones.get(item['issuanceId'] as string) ?? null,
+              })) ?? null,
             qualifications: section(row.qualifications),
             canOffboard: row.can_offboard,
             canRecordQualifications: row.can_record_qualifications,

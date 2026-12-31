@@ -722,6 +722,7 @@ const personDetails = recordSchemaOf({
       issuedAt: personRecordInstant,
       expiresAt: nullableRecordInstant,
       revokedAt: nullableRecordInstant,
+      timeZone: nullableText,
       verificationCode: text,
     }),
   ),

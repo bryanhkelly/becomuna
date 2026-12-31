@@ -1,18 +1,22 @@
+import { awardTimeZones } from '../../foundation/award-time-zones.js';
 import { verifiedChild } from '../../foundation/child-records.js';
 import { createHash, randomUUID } from 'node:crypto';
 import type { QueryResultRow } from 'pg';
 import {
   classInWorkspace,
+  withCommandAttributionBoundary,
   withSessionPrincipal,
   type Principal,
 } from '../../foundation/context.js';
 import type { Database, Sql } from '../../foundation/database.js';
 import { ApiError, requireVisibleResult } from '../../foundation/errors.js';
+import { hasDatabaseFunction } from '../../foundation/installed-function.js';
 import {
   badgeDocument,
   certificateMarkup,
   verificationUrl,
   type AwardDocument,
+  type EmbeddedImage,
 } from './award-document.js';
 import type { RenderedDocument } from './document-renderer.js';
 import {
@@ -150,7 +154,7 @@ export function createPrivateAwardArtifactService(
          WHERE status='current' AND award_kind IN ('completion_certificate','digital_badge')`,
           [issuerId, issuanceId, args[4], args[5]],
         );
-        return requireVisibleResult(
+        const award = requireVisibleResult(
           result.rows,
           new ApiError(
             404,
@@ -158,8 +162,44 @@ export function createPrivateAwardArtifactService(
             'The current credential was not found.',
           ),
         );
+        const zones = await awardTimeZones(sql, [issuanceId]);
+        return { ...award, time_zone: zones.get(issuanceId) ?? null };
       },
     );
+  }
+
+  async function readLogo(from: FileStorage, row: ArtifactRow | undefined) {
+    const bytes = row
+      ? await retrieveObject(from, storedObject(row), maxArtifactBytes).catch(
+          () => undefined,
+        )
+      : undefined;
+    const image = bytes && logoImage(bytes);
+    if (!image)
+      throw new ApiError(
+        503,
+        'unavailable',
+        "The issuer's logo could not be read. Try again.",
+      );
+    return image;
+  }
+
+  async function render(
+    award: AwardSnapshot,
+    logo: EmbeddedImage | null,
+  ): Promise<RenderedDocument> {
+    try {
+      const url = verificationUrl(publicOrigin, award.verification_code);
+      return award.award_kind === 'completion_certificate'
+        ? await renderer.renderSheet(certificateMarkup(award, url, logo))
+        : badgeDocument(award, url);
+    } catch {
+      throw new ApiError(
+        503,
+        'unavailable',
+        'The credential artifact could not be rendered.',
+      );
+    }
   }
 
   /** The stored file is kept for good, so a logo that cannot be read now stops
@@ -187,19 +227,7 @@ export function createPrivateAwardArtifactService(
           )
         ).rows[0],
     );
-    const bytes = row
-      ? await retrieveObject(from, storedObject(row), maxArtifactBytes).catch(
-          () => undefined,
-        )
-      : undefined;
-    const image = bytes && logoImage(bytes);
-    if (!image)
-      throw new ApiError(
-        503,
-        'unavailable',
-        "The issuer's logo could not be read. Try again.",
-      );
-    return image;
+    return readLogo(from, row);
   }
 
   /** The stored image with the signed credential in it. Signed at each
@@ -284,6 +312,86 @@ export function createPrivateAwardArtifactService(
   }
 
   return {
+    /**
+     * The same file for staff who may list the award (migration 0315). Before
+     * the learner first opens it there is none, so it is made and not kept. A
+     * badge comes without the credential signed for its learner.
+     */
+    async downloadIssued(credential: string, issuanceId: string) {
+      const { award, files } = await withCommandAttributionBoundary(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          if (
+            !(await hasDatabaseFunction(
+              sql,
+              'becomuna_auth.staff_award(uuid,text,uuid)',
+            ))
+          )
+            throw new ApiError(
+              503,
+              'unavailable',
+              'Certificates cannot be opened here yet. Try again later.',
+            );
+          const args = [principal.sessionId, principal.digest, issuanceId];
+          const award = requireVisibleResult(
+            (
+              await sql.query<AwardSnapshot>(
+                'SELECT * FROM becomuna_auth.staff_award($1,$2,$3)',
+                args,
+              )
+            ).rows,
+          );
+          const { rows } = await sql.query<
+            ArtifactRow & { kind: 'file' | 'logo' }
+          >('SELECT * FROM becomuna_auth.staff_award_files($1,$2,$3)', args);
+          return { award, files: rows };
+        },
+      );
+      const certificate = award.award_kind === 'completion_certificate';
+      const stored = files.find(({ kind }) => kind === 'file');
+      if (!storage && (stored || award.has_logo))
+        throw new ApiError(
+          503,
+          'unavailable',
+          'Credential artifact storage is unavailable.',
+        );
+      let file: { bytes: Uint8Array; contentType: string };
+      if (stored && storage) {
+        const bytes = await retrieveObject(
+          storage,
+          storedObject(stored),
+          maxArtifactBytes,
+        ).catch(() => {
+          throw new ApiError(
+            503,
+            'unavailable',
+            'Credential artifact integrity could not be verified.',
+          );
+        });
+        file = { bytes, contentType: stored.content_type };
+      } else {
+        file = await render(
+          award,
+          certificate && award.has_logo && storage
+            ? await readLogo(
+                storage,
+                files.find(({ kind }) => kind === 'logo'),
+              )
+            : null,
+        );
+      }
+      return {
+        issuanceId,
+        filename: certificate
+          ? `certificate-${issuanceId}.pdf`
+          : `badge-${issuanceId}.svg`,
+        contentType: file.contentType,
+        sha256: createHash('sha256').update(file.bytes).digest('hex'),
+        contentBase64: Buffer.from(file.bytes).toString('base64'),
+      };
+    },
     async download(
       credential: string,
       issuerId: string,
@@ -329,20 +437,7 @@ export function createPrivateAwardArtifactService(
                 learnerId,
               )
             : null;
-        let rendered: RenderedDocument;
-        try {
-          const url = verificationUrl(publicOrigin, award.verification_code);
-          rendered =
-            award.award_kind === 'completion_certificate'
-              ? await renderer.renderSheet(certificateMarkup(award, url, logo))
-              : badgeDocument(award, url);
-        } catch {
-          throw new ApiError(
-            503,
-            'unavailable',
-            'The credential artifact could not be rendered.',
-          );
-        }
+        const rendered = await render(award, logo);
         const object: StoredObject = {
           organizationId: issuerId,
           assetId: randomUUID(),

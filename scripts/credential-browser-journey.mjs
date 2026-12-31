@@ -9,7 +9,7 @@ const title = 'Foundations of listening';
 
 /**
  * A teacher writes an award that says what it shows and how long it lasts, the
- * registrar approves and issues it, and Ada holds a certificate anyone can
+ * registrar approves it, and Ada, who had already finished, holds a certificate anyone can
  * check. She decides that it names her, or her guardian does while she is a
  * minor. Once the registrar withdraws
  * it, the same link says so and drops the name.
@@ -86,7 +86,8 @@ export async function runCredentialJourney({
   await draft.getByRole('button', { name: 'Create draft' }).click();
   await teacher.getByText(/^Draft created\./).waitFor();
 
-  // The approver reads what the award will say, then publishes and issues it.
+  // The approver reads what the award will say, then publishes it. Ada already
+  // finished, so publishing issues it to her.
   const registrar = await openPage('registrar');
   await visit(registrar, administration);
   const office = registrar.getByRole('main');
@@ -100,11 +101,6 @@ export async function runCredentialJourney({
   await office.getByRole('button', { name: 'Approve and publish' }).click();
   await office.getByText('Certificate published.').waitFor();
   await responsibility.selectOption({ label: 'Issue and replace awards' });
-  const issue = office.getByRole('form', { name: 'Issue credential' });
-  const choices = issue.getByRole('combobox');
-  await choices.nth(0).selectOption({ index: 1 });
-  await choices.nth(1).selectOption({ index: 1 });
-  await issue.getByRole('button', { name: 'Issue credential' }).click();
   await office.getByRole('cell', { name: 'Issued', exact: true }).waitFor();
 
   // Ada holds it, and her name is off its public page until she says so.

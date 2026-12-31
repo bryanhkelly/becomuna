@@ -13,15 +13,17 @@
 //     SHCU_ORGANIZATION_EMAIL=... node scripts/shcu-production-setup.mjs --apply
 //   # An SHCU administrator, who may be the owner:
 //   BECOMUNA_API_BASE_URL=... BECOMUNA_SESSION_TOKEN=<administrator> \
-//     SHCU_WEBSITE_ID=... SHCU_REVISION_ID=... \
-//     SHCU_REVIEW_EVIDENCE_VERSION_ID=... \
 //     node scripts/shcu-production-setup.mjs --approve
+//   # It approves the revision that holds exactly this content. To name another,
+//   # add SHCU_WEBSITE_ID and SHCU_REVISION_ID; to cite a document of the
+//   # review, add SHCU_REVIEW_EVIDENCE_VERSION_ID.
 //   # Owner again: --apply publishes the approved revision.
 import { Buffer } from 'node:buffer';
 import console from 'node:console';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import process from 'node:process';
+import { isDeepStrictEqual } from 'node:util';
 import { fileURLToPath, URL } from 'node:url';
 
 /**
@@ -617,10 +619,26 @@ export async function runShcuSetup({
   return { ...result, status: 'published', publicationId: publication.id };
 }
 
+/** Reads a paged list until an item matches. */
+async function findListed(name, read, matches) {
+  let cursor;
+  do {
+    const page = expectOk(
+      name,
+      await read({ limit: 50, ...(cursor ? { cursor } : {}) }),
+    );
+    const found = page.items.find(matches);
+    if (found) return found;
+    cursor = page.nextCursor;
+  } while (cursor);
+  return undefined;
+}
+
 /**
- * Independent review. Runs with a different SHCU administrator's session
- * than the one that created the revision, citing a review evidence document
- * version already uploaded to the SHCU organization.
+ * The review. Runs with the session of any SHCU administrator, the one who
+ * made the revision included. Without ids it finds the SHCU website and its
+ * newest revision with exactly the content of this script, so nobody needs an
+ * id no screen shows. A document of the review may be cited.
  */
 export async function approveShcuRevision({
   client,
@@ -638,7 +656,48 @@ export async function approveShcuRevision({
     revisionId,
     evidenceVersionId,
   })) {
-    if (!uuid.test(value ?? '')) throw new Error(`${name} must be a UUID.`);
+    if (value && !uuid.test(value)) throw new Error(`${name} must be a UUID.`);
+  }
+  if (revisionId && !websiteId)
+    throw new Error('Name the website of that revision too.');
+  const headers = { 'X-Becomuna-Organization': ids.organization.id };
+  const scope = {
+    organizationId: ids.organization.id,
+    operationId: ids.operation.id,
+    siteId: ids.site.id,
+  };
+  if (!websiteId) {
+    const website = await findListed(
+      'listSiteWebsites',
+      (query) =>
+        client.GET(`${launchPath}/websites`, {
+          headers,
+          params: { path: scope, query },
+        }),
+      (item) => item.name === ids.websiteName,
+    );
+    if (!website)
+      throw new Error('There is no website yet. Run --apply first.');
+    websiteId = website.id;
+  }
+  if (!revisionId) {
+    const revision = await findListed(
+      'listWebsiteRevisions',
+      (query) =>
+        client.GET(`${launchPath}/websites/{websiteId}/revisions`, {
+          headers,
+          params: { path: { ...scope, websiteId }, query },
+        }),
+      (item) => isDeepStrictEqual(item.content, document.content),
+    );
+    if (!revision)
+      throw new Error(
+        'No revision of the website has this content. Run --apply first.',
+      );
+    revisionId = revision.id;
+    log(
+      `[run]  listWebsiteRevisions — revision ${revision.revision}, ${revision.state}`,
+    );
   }
   const key = `${revisionKeyFor(ids, document)}-approval`;
   const approval = expectOk(
@@ -646,17 +705,9 @@ export async function approveShcuRevision({
     await client.POST(
       `${launchPath}/websites/{websiteId}/revisions/{revisionId}/approval`,
       {
-        headers: { 'X-Becomuna-Organization': ids.organization.id },
-        params: {
-          path: {
-            organizationId: ids.organization.id,
-            operationId: ids.operation.id,
-            siteId: ids.site.id,
-            websiteId,
-            revisionId,
-          },
-        },
-        body: { evidenceId: evidenceVersionId, idempotencyKey: key },
+        headers,
+        params: { path: { ...scope, websiteId, revisionId } },
+        body: { evidenceId: evidenceVersionId || null, idempotencyKey: key },
       },
     ),
   );

@@ -303,6 +303,18 @@ void test(
       );
 
       // -- Class registration ----------------------------------------------------
+      // From here on everyone may register, without applying first.
+      as(registrar);
+      ok(
+        'open to everyone',
+        await client.PUT(
+          '/api/v1/deployments/{deploymentId}/registration-policy',
+          {
+            params: { path: { deploymentId } },
+            body: { policy: 'open', expectedRevision: 0 },
+          },
+        ),
+      );
       let step = 0;
       const setRegistration = (
         classId: string,

@@ -244,6 +244,61 @@ export function inquiryEmail(
   };
 }
 
+export type ProgramInvitationEmailKind =
+  'program_invitation' | 'program_invitation_reminder';
+
+/** The program and the invitation as the first attempt fixed them. */
+export interface ProgramInvitationEmailContent {
+  programName: string;
+  organizationName: string;
+  inviteeName: string;
+  message: string | null;
+  timezone: string;
+  expiresAt: string;
+}
+
+export function programInvitationUrl(origin: string, token: string): string {
+  return `${origin}/program-invitations/${encodeURIComponent(token)}`;
+}
+
+/** Subject and text of one email inviting someone to a program. */
+export function programInvitationEmail(
+  kind: ProgramInvitationEmailKind,
+  content: ProgramInvitationEmailContent,
+  token: string,
+  origin: string,
+) {
+  const program = oneLine(content.programName);
+  const school = oneLine(content.organizationName);
+  // The invitation ends as its last day does, so that day is the one before.
+  const lastDay = new Intl.DateTimeFormat('en-US', {
+    dateStyle: 'full',
+    timeZone: content.timezone,
+  }).format(new Date(new Date(content.expiresAt).getTime() - 1));
+  const note = content.message?.trim();
+  return {
+    subject: `${kind === 'program_invitation_reminder' ? 'Reminder: you are invited' : 'You are invited'} to ${program}`,
+    text: [
+      `Hello ${oneLine(content.inviteeName)},`,
+      '',
+      `${school} invites you to join ${program}.`,
+      ...(note ? ['', note] : []),
+      '',
+      `See the program and accept: ${programInvitationUrl(origin, token)}`,
+      '',
+      `The invitation is open through ${lastDay}. To accept, sign in or create a free account with this email address.`,
+      '',
+      `You received this because someone at ${school} entered your email address.`,
+      `Stop invitation email from Becomuna: ${guestEmailStopUrl(origin, token)}`,
+    ].join('\n'),
+  };
+}
+
+const programInvitationKinds: readonly string[] = [
+  'program_invitation',
+  'program_invitation_reminder',
+] satisfies ProgramInvitationEmailKind[];
+
 const inquiryKinds: readonly string[] = [
   'inquiry_received',
   'program_opened',
@@ -255,8 +310,8 @@ const referenceKinds: readonly string[] = [
   'reference_reminder',
 ] satisfies ReferenceEmailKind[];
 
-/** One claimed email: an event invitation, a request for a reference, or news
- * for someone who asked about a program. */
+/** One claimed email: an event invitation, a request for a reference, news
+ * for someone who asked about a program, or an invitation to one. */
 interface ClaimedEmail {
   attempt_id: string;
   provider: string;
@@ -270,6 +325,10 @@ type ClaimedMessage = ClaimedEmail &
     | { kind: GuestEmailKind; content: GuestEmailContent }
     | { kind: ReferenceEmailKind; content: ReferenceEmailContent }
     | { kind: InquiryEmailKind; content: InquiryEmailContent }
+    | {
+        kind: ProgramInvitationEmailKind;
+        content: ProgramInvitationEmailContent;
+      }
   );
 
 function isReference(
@@ -284,12 +343,25 @@ function isInquiry(
   return inquiryKinds.includes(row.kind);
 }
 
+function isProgramInvitation(
+  row: ClaimedMessage,
+): row is Extract<ClaimedMessage, { kind: ProgramInvitationEmailKind }> {
+  return programInvitationKinds.includes(row.kind);
+}
+
 /** Subject, text and any file of a claimed email, and its stop page. */
 function messageOf(row: ClaimedMessage, origin: string) {
   if (isReference(row))
     return referenceEmail(row.kind, row.content, row.access_token, origin);
   if (isInquiry(row))
     return inquiryEmail(row.kind, row.content, row.access_token, origin);
+  if (isProgramInvitation(row))
+    return programInvitationEmail(
+      row.kind,
+      row.content,
+      row.access_token,
+      origin,
+    );
   return guestEmail(
     row.kind,
     row.content,

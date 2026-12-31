@@ -16,7 +16,24 @@ Offering and curriculum publication, deployment, native Class placement, admissi
 
 ## Business rules
 
-Publication is not deployment or open registration. Credit requires eligible school operation, admission and profile; noncredit uses the same Class and enrollment mechanisms. Paid enrollment requires valid entitlement. Capacity and consent are enforced by restricted commands.
+Publication is not deployment or open registration. Credit requires eligible school operation and profile; noncredit uses the same Class and enrollment mechanisms. Paid enrollment requires valid entitlement. Capacity and consent are enforced by restricted commands.
+
+**How people get in (0314, December 31, 2026).** Whoever writes the catalog or enrollment chooses one registration policy for each offered program, in Program Studio, when offering it, or later on the program under How people join. Every choice is kept with who made it and why. Credit or noncredit does not decide it.
+
+| Policy             | Who may join a class                          |
+| ------------------ | --------------------------------------------- |
+| Open registration  | Anyone, while registration is open            |
+| Admission required | People who applied and accepted an offer      |
+| Approval required  | The same, worded as asking for a place        |
+| Invitation only    | People invited by name and email who accepted |
+
+`becomuna_auth.program_entry_refusal` is the one judge. Joining a class, holding a seat, the waitlist, claiming or being offered a seat, a class moved to and a purchase all ask it, for learners, guardians and staff. A scenario fails when a new function enrolls anyone without it. Whoever is already in the program stays in, and people who were in line for a class before the choice keep their turn. A program nobody chose for works as it did before: credit asks for an accepted offer, and other programs follow the audience of each class.
+
+Staff who place someone the policy would not let in must write why. The reason, the policy and who did it are kept in the audit record and shown on the program. Sponsored cohort in Program Studio has no policy of its own yet.
+
+**Invitations.** Enrollment staff invite one person or a list of up to 200, each with a name, an email address, a last day and an optional message. Each gets an email with a private link, sent again up to ten times. Accepting takes an account whose verified address is the invited one; a parent may accept for their child. It opens registration and enrolls nobody. Declining needs no account. Staff see who was invited, who has not answered, who accepted for whom and who joined, and can withdraw an invitation until the person joins. An invited person is not a prospect or a person record until they create an account. A program by invitation is not listed publicly; its own page says that it is by invitation and never who was invited.
+
+**What comes next.** `becomuna_auth.program_next_step` says what a visitor or a signed-in person does next: register, join the waitlist, buy, apply, ask for a place, answer an offer, accept an invitation, or wait. The program page, registration, the public page and the offering contract for websites use its answer.
 
 An application carries its answers, a typed signature and private documents. Answers change only while it is a draft, any change removes the signature, and only the applicant or their guardian signs. Enrollment staff review each document, may start a draft for someone without an account, and end an enrollment once, as withdrawn or transferred: that ends its class places and offers the seats to the waitlist. An unsigned application can still be submitted and is shown as not signed.
 
@@ -39,6 +56,8 @@ A learner, or a guardian with enrollment authority, may record a program require
 A program that takes applications is found and applied to whether or not it carries credit, as long as its organization keeps registration open; its classes may stay for invited people only. Once staff close registration, the database accepts no new or unsent application from an applicant or guardian; one sent back with a question can still be answered, and enrollment staff can still send one for somebody, which is recorded. Someone already admitted still opens the program and chooses a class. The accepted offer travels with the registration, so an admitted learner is not refused. An offer with an open condition cannot be accepted, not even by joining a class.
 
 **Dates.** Enrollment staff may set when a running program takes applications and when a class takes registrations, on the institution's clock. A date only counts there: dates saved in Program Studio refuse nothing. Without dates nothing is limited. Outside them the database refuses a new application, registration or place in line and says why; learners read the closing time before they start. After closing, an offered or held seat keeps its own deadline, a sent application goes on, one sent back with a question can still be answered, and an unsent one is closed unless staff send it. Enrollment staff can still enroll somebody directly, and the class history shows that it was after closing, without a name. Before opening nobody is enrolled, staff included. The same holds for a class closed by its switch.
+
+**When and where a class meets** (migration `0313-first-program`). The registration page, the program's page and the public page show the first and last day, the weekly times on the clock of the place, the number of sessions and the site. The street address shows only to people who joined the class; everybody else reads the town, because a site can be somebody's home.
 
 Enrollment staff and an applicant write to each other from the application, once it is submitted, and the conversation is listed there. The rules for private messages stay as they are: an applicant under 18 is reached through a guardian who may handle enrollment.
 
@@ -84,7 +103,7 @@ Identity, commerce, learning and SIS.
 
 ## Acceptance
 
-Start with [programs-enrollment integration scenarios](../../apps/api/tests/integration/programs-enrollment.test.ts), the [program pathway chain](../../apps/api/tests/integration/program-pathways.test.ts), the [earlier learning chain](../../apps/api/tests/integration/prior-learning.test.ts), the [business scenario index](../scenarios/README.md) and relevant canonical database scenarios. Verify actual business outcomes, denied operations, persisted readback, replay/corrections and applicable browser workflows. Use the existing capability registry for evidence status.
+Start with [programs-enrollment integration scenarios](../../apps/api/tests/integration/programs-enrollment.test.ts), the [program pathway chain](../../apps/api/tests/integration/program-pathways.test.ts), the [earlier learning chain](../../apps/api/tests/integration/prior-learning.test.ts), the [registration policy and invitation chain](../../apps/api/tests/integration/registration-policies.test.ts), the [business scenario index](../scenarios/README.md) and relevant canonical database scenarios. Verify actual business outcomes, denied operations, persisted readback, replay/corrections and applicable browser workflows. Use the existing capability registry for evidence status.
 
 ## Limitations
 

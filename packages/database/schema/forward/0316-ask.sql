@@ -1,4 +1,4 @@
--- 0313-ask: questions a signed-in adult asks about their own Becomuna.
+-- 0316-ask: questions a signed-in adult asks about their own Becomuna.
 --
 -- 1. ask_settings holds what platform administrators choose for Ask: the
 --    provider, the model of each provider and whether children's details may be
@@ -111,9 +111,10 @@ ALTER TABLE public.ask_turns ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.ask_dispatches ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.ask_settings, public.ask_conversations, public.ask_turns, public.ask_dispatches FROM PUBLIC, becomuna_app;
 
+-- Children's details stay in Becomuna until a platform administrator allows them.
 -- Gloo, with the model its own documentation names. Nobody has asked it anything yet.
 INSERT INTO public.ask_settings(id, version, provider, models, child_details)
-VALUES ('a5c00000-0000-4000-8000-000000000001', 1, 'gloo', '{"gloo":"gloo-anthropic-claude-sonnet-5.5"}', true);
+VALUES ('a5c00000-0000-4000-8000-000000000001', 1, 'gloo', '{"gloo":"gloo-anthropic-claude-sonnet-5.5"}', false);
 
 DO $$
 BEGIN
@@ -207,8 +208,10 @@ END $$;
 
 -- For each text, whether it names someone not known to be an adult: a child of
 -- the person, someone on their People page, or a learner or applicant, or their
--- family, of the organization they work in or a class they teach. Their own
--- children are also found by first name alone.
+-- family, of the organization they work in or a class they teach. Full
+-- names are found however they are typed, and so are the first names of the
+-- person's own children. Anyone else's first name is found where it starts with a
+-- capital, except a few that are also months or common words.
 CREATE FUNCTION becomuna_auth.ask_texts_naming_a_child(p_session uuid, p_digest text, p_texts text[])
 RETURNS boolean[] LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
 DECLARE v_actor uuid := becomuna_auth.require_command_actor(p_session, p_digest);
@@ -239,10 +242,19 @@ BEGIN
       (CASE WHEN f.person_id IN (SELECT o.person_id FROM own o) THEN p.given_name END),
       (CASE WHEN f.person_id IN (SELECT o.person_id FROM own o) THEN p.preferred_name END)) n(name)
     WHERE f.person_id <> v_actor AND NOT becomuna_auth.known_adult(f.person_id)
+  ), first_names AS MATERIALIZED (
+    SELECT DISTINCT becomuna_auth.plain_words(n.name) AS name
+    FROM people f JOIN persons p ON p.id = f.person_id CROSS JOIN LATERAL (VALUES (p.given_name), (p.preferred_name)) n(name)
+    WHERE f.person_id <> v_actor AND NOT becomuna_auth.known_adult(f.person_id)
+      AND lower(btrim(n.name)) <> ALL (ARRAY['april','may','june','august','will'])
   ), texts AS MATERIALIZED (
-    SELECT t.position, becomuna_auth.plain_words(t.text) AS text FROM unnest(p_texts) WITH ORDINALITY t(text, position)
+    SELECT t.position, becomuna_auth.plain_words(t.text) AS text,
+      -- Only the words that start with a capital, with the others marked.
+      becomuna_auth.plain_words(regexp_replace(t.text, '\m[[:lower:]][[:alnum:]]*', '0', 'g')) AS capitals
+    FROM unnest(p_texts) WITH ORDINALITY t(text, position)
   )
   SELECT coalesce(array_agg(EXISTS (SELECT 1 FROM names n WHERE btrim(n.name) <> '' AND strpos(t.text, n.name) > 0)
+    OR EXISTS (SELECT 1 FROM first_names n WHERE btrim(n.name) <> '' AND strpos(t.capitals, n.name) > 0)
     ORDER BY t.position), '{}') FROM texts t);
 END $$;
 

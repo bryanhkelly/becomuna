@@ -1,13 +1,18 @@
 import { useState } from 'react';
 import { unwrap } from './api.js';
+import { dayOf } from './calendar-time.js';
 import { formatDate } from './format.js';
 import type { LearnerCredential } from './learner-record-queries.js';
 import { applicationUrl } from './share.js';
 import { useScopedSdk } from './use-scoped-sdk.js';
 
-/** An award's day, the same for everyone and the same as on its certificate. */
-export function awardDate(value: string | null) {
-  return formatDate(value, { empty: 'Not recorded', timeZone: 'UTC' });
+/** An award's day at the school that gave it: the same for everyone, and the
+ * same as on its certificate. */
+export function awardDate(value: string | null, timeZone: string | null) {
+  return formatDate(value, {
+    empty: 'Not recorded',
+    timeZone: timeZone ?? 'UTC',
+  });
 }
 
 /** The public page that says what an award is and whether it still counts. */
@@ -20,7 +25,7 @@ export function credentialUrl(code: string, origin?: string) {
 export function linkedInUrl(
   award: Pick<
     LearnerCredential,
-    'title' | 'issuerName' | 'issuedAt' | 'expiresAt'
+    'title' | 'issuerName' | 'issuedAt' | 'expiresAt' | 'timeZone'
   >,
   url: string,
   code: string,
@@ -34,9 +39,9 @@ export function linkedInUrl(
   });
   const day = (prefix: string, value: string | null) => {
     if (!value) return;
-    const date = new Date(value);
-    query.set(`${prefix}Year`, String(date.getUTCFullYear()));
-    query.set(`${prefix}Month`, String(date.getUTCMonth() + 1));
+    const [year, month] = dayOf(value, award.timeZone ?? 'UTC').split('-');
+    query.set(`${prefix}Year`, String(Number(year)));
+    query.set(`${prefix}Month`, String(Number(month)));
   };
   day('issue', award.issuedAt);
   day('expiration', award.expiresAt);

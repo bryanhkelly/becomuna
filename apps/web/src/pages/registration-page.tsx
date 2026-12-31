@@ -33,7 +33,10 @@ import {
 } from '../lib/registration-state.js';
 import { useSession } from '../lib/session.js';
 import { useEnrollmentApplicants } from '../lib/use-enrollment-applicants.js';
-import { codeLabel, formatDateTime } from '../lib/format.js';
+import { meetingFacts } from '../lib/class-meetings.js';
+import { formatDateTime } from '../lib/format.js';
+import { entryWaits, useProgramAccess } from '../lib/program-access.js';
+import { ProgramEntryNotice } from '../components/program-entry-notice.js';
 import {
   deadlineText,
   openDatesText,
@@ -44,6 +47,13 @@ type CreditMode = 'credit' | 'noncredit' | 'audit';
 type Readback =
   paths['/api/v1/classes/{classId}/registration/people/{personId}']['get']['responses'][200]['content']['application/json'];
 type WaitlistEntry = Readback['waitlistEntries'][number];
+
+/** Who may join where the program chose something other than open registration. */
+const joiners: Readonly<Partial<Record<string, string>>> = {
+  admission: 'People with an accepted offer',
+  approval: 'People the organization approved',
+  invitation: 'Invited people',
+};
 
 function isCreditMode(value: string | null): value is CreditMode {
   return value === 'credit' || value === 'noncredit' || value === 'audit';
@@ -159,14 +169,21 @@ function RegistrationJourney({ classId }: { classId: string }) {
   );
   const admission = data?.admission;
   // Credit, and a class for admitted people, need the accepted offer.
-  const offer = admission?.acceptedOfferId
-    ? { admissionOfferId: admission.acceptedOfferId }
-    : {};
-  const applyFirst = Boolean(
-    admission?.takesApplications &&
-    !admission.acceptedOfferId &&
-    (registration.data?.audience === 'invited' || creditMode === 'credit'),
+  const access = useProgramAccess(
+    admission?.deploymentId,
+    authorizedSelection ? personId : undefined,
   );
+  // Nobody is held back by a failed read: the server decides when they register.
+  const waits = entryWaits(access.data);
+  const acceptedOfferId = admission?.acceptedOfferId ?? access.data?.offerId;
+  const offer = acceptedOfferId ? { admissionOfferId: acceptedOfferId } : {};
+  const applyFirst =
+    waits ||
+    Boolean(
+      admission?.takesApplications &&
+      !admission.acceptedOfferId &&
+      (registration.data?.audience === 'invited' || creditMode === 'credit'),
+    );
   const liveEntry = data?.waitlistEntries.find(
     (item) =>
       item.windowId === currentWindow &&
@@ -227,6 +244,7 @@ function RegistrationJourney({ classId }: { classId: string }) {
         refresh: [
           readback.refetch,
           registration.refetch,
+          access.refetch,
           // A first enrollment adds the learner pages to the session.
           ...((action === 'enroll' || action === 'claim') &&
           !selectedPerson &&
@@ -634,7 +652,13 @@ function RegistrationJourney({ classId }: { classId: string }) {
             <option value="audit">Audit</option>
           </Select>
         </Field>
-        {applyFirst && admission ? (
+        {waits && admission && personId ? (
+          <ProgramEntryNotice
+            access={access.data}
+            deploymentId={admission.deploymentId}
+            personId={personId}
+          />
+        ) : applyFirst && admission ? (
           <Notice tone="info">
             This class is for admitted people. Apply first, then accept your
             offer.{' '}
@@ -700,7 +724,11 @@ function RegistrationJourney({ classId }: { classId: string }) {
                 data: {
                   title: summary.title || 'Check registration',
                   subtitle:
-                    'Choose who is attending, review requirements, and confirm participation.',
+                    'Check when and where it meets, choose who is attending, and register.',
+                  metadata: meetingFacts(
+                    summary.deliveryMode,
+                    summary.meetings,
+                  ),
                   status: activePlacement
                     ? { label: 'Enrolled', tone: 'success' }
                     : pendingPlacement
@@ -709,37 +737,31 @@ function RegistrationJourney({ classId }: { classId: string }) {
                         ? { label: 'Registration open', tone: 'info' }
                         : { label: 'Registration not open', tone: 'neutral' },
                   availability: [
-                    { label: 'Class state', value: codeLabel(summary.state) },
                     {
                       label: 'Registration',
                       value: registrationOpen ? 'Open' : 'Not open',
                     },
                     {
-                      label: 'Audience',
+                      label: 'Who can join',
                       value:
-                        summary.audience === 'open'
+                        joiners[access.data?.policy ?? ''] ??
+                        (summary.audience === 'open'
                           ? 'Anyone'
                           : summary.audience === 'invited'
                             ? 'People with an accepted offer'
                             : summary.audience === 'enrolled'
                               ? 'People already enrolled in the program'
-                              : 'Not set',
+                              : 'Not set'),
                     },
                     {
-                      label: 'Remaining',
+                      label: 'Places left',
                       value: summary.remaining ?? 'Not limited',
                     },
-                    { label: 'Occupied', value: summary.occupied },
-                    { label: 'Held', value: summary.held },
                     {
-                      label: 'Credit eligibility',
-                      value: summary.creditEligible ? 'Eligible' : 'Noncredit',
-                    },
-                    {
-                      label: 'Entitlement',
-                      value: summary.entitlementRequired
-                        ? 'Required'
-                        : 'Not required',
+                      label: 'Credit',
+                      value: summary.creditEligible
+                        ? 'You can earn credit'
+                        : 'No credit',
                     },
                   ],
                   participant,

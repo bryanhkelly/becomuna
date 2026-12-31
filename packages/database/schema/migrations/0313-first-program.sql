@@ -1,4 +1,4 @@
-\echo 'Becomuna forward migration 0313-ask'
+\echo 'Becomuna forward migration 0313-first-program'
 \set ON_ERROR_STOP on
 
 BEGIN;
@@ -11,19 +11,19 @@ BEGIN
       AND model_sha256='cf680ae98f519ada003fab7af056bf62cabb7819ad72a38c44c16e96769a3186'
       AND schema_sha256='777fdd2271b3a70163b7059b12ba63ef995f0a76a436de81bdd0cc906cdc464b'
   ) THEN
-    RAISE EXCEPTION '0313-ask requires the 0312-prior-learning ledger row';
+    RAISE EXCEPTION '0313-first-program requires the 0312-prior-learning ledger row';
   END IF;
   IF EXISTS (
-    SELECT 1 FROM public.becomuna_migration_history WHERE version='0313-ask'
+    SELECT 1 FROM public.becomuna_migration_history WHERE version='0313-first-program'
   ) THEN
-    RAISE EXCEPTION '0313-ask is already recorded; refusing to execute it again';
+    RAISE EXCEPTION '0313-first-program is already recorded; refusing to execute it again';
   END IF;
 END
 $$;
 
-\ir ../forward/0313-ask.sql
+\ir ../forward/0313-first-program.sql
 
 INSERT INTO public.becomuna_migration_history(version,model_sha256,schema_sha256)
-VALUES ('0313-ask',:'model_sha256',:'schema_sha256');
+VALUES ('0313-first-program',:'model_sha256',:'schema_sha256');
 
 COMMIT;

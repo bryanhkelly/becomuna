@@ -773,6 +773,15 @@ function GroupWorkspace({
                       { name: 'reason', label: 'Reason', required: true },
                     ]}
                     submitLabel="Apply session change"
+                    confirm={(values) =>
+                      values['action'] === 'cancel'
+                        ? {
+                            title: 'Cancel this session?',
+                            description:
+                              'A cancelled session cannot be brought back; you would plan a new one.',
+                          }
+                        : undefined
+                    }
                     onSubmit={async (values) => {
                       const action =
                         values['action'] === 'reschedule'

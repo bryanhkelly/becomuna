@@ -1,4 +1,5 @@
 import {
+  ActionDialog,
   ActionFooter,
   Button,
   Grid,
@@ -43,6 +44,11 @@ interface OperationFormProps<TName extends string, TResult> {
   recover?: { key: string | undefined; fields: readonly NoInfer<TName>[] };
   successLabel?: string;
   submitTone?: 'primary' | 'danger';
+  /** Asks before sending, for a change that is hard to undo. Return undefined
+   * when these values need no question. */
+  confirm?: (
+    values: Readonly<Record<string, unknown>>,
+  ) => { title: string; description: ReactNode } | undefined;
   compact?: boolean;
   /** Where people usually go after this change succeeds. */
   nextActions?: (result: TResult) => readonly NextAction[];
@@ -84,6 +90,7 @@ function OperationFormInstance<TName extends string, TResult>({
   refresh,
   successLabel = 'Changes saved.',
   submitTone = 'primary',
+  confirm,
   compact = false,
   nextActions,
   recover,
@@ -109,6 +116,10 @@ function OperationFormInstance<TName extends string, TResult>({
   const mutation = useSdkMutation<TResult>();
   const { pending, accepted, result, error, refreshError } = mutation;
   const [owner] = useState(() => Symbol('operation-form'));
+  const [question, setQuestion] = useState<{
+    title: string;
+    description: ReactNode;
+  }>();
   // Accepted input is no longer at risk; failed or unsent edits still are.
   const dirty = !accepted && draft.edited;
   useUnsavedChangesRegistration(owner, dirty);
@@ -127,6 +138,12 @@ function OperationFormInstance<TName extends string, TResult>({
     event.preventDefault();
     if (pending) return;
     if (!draft.validate()) return;
+    const asked = confirm?.(draft.values);
+    if (asked) setQuestion(asked);
+    else await send();
+  }
+
+  async function send() {
     await mutation.execute(
       (idempotencyKey) =>
         onSubmit({ ...draft.values, idempotencyKey } as OperationValues<TName>),
@@ -146,7 +163,7 @@ function OperationFormInstance<TName extends string, TResult>({
     mutation.reset();
   }
 
-  return (
+  const form = (
     <form onSubmit={(event) => void submit(event)}>
       <Stack>
         {before?.({ values: draft.values, update, pending })}
@@ -220,6 +237,26 @@ function OperationFormInstance<TName extends string, TResult>({
         </ActionFooter>
       </Stack>
     </form>
+  );
+  if (!confirm) return form;
+  return (
+    <>
+      {form}
+      <ActionDialog
+        open={Boolean(question)}
+        title={question?.title ?? ''}
+        description={question?.description ?? ''}
+        confirmLabel={submitLabel}
+        pending={pending}
+        destructive={submitTone === 'danger'}
+        onConfirm={() => {
+          // The form shows the outcome, so the question goes first.
+          setQuestion(undefined);
+          void send();
+        }}
+        onClose={() => setQuestion(undefined)}
+      />
+    </>
   );
 }
 

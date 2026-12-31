@@ -3193,14 +3193,47 @@
       "releaseFirst": true
     },
     {
-      "version": "0313-ask",
-      "sql": "0313-ask.sql",
-      "modelSha256": "2b461ac76de8fceeb6ae4e4a2765addecb98a0d97133a20cab2946e22aa63e48",
-      "schemaSha256": "736cfd5467f706354b3be7c2eaeefc040a5f4ae313abc06ecd752c0b9ef2596c",
-      "artifact": "../forward/0313-ask.sql",
+      "version": "0313-first-program",
+      "sql": "0313-first-program.sql",
+      "modelSha256": "cf680ae98f519ada003fab7af056bf62cabb7819ad72a38c44c16e96769a3186",
+      "schemaSha256": "f38f8b92d0f6de250b19bec704e5c59882fef6584cbce9117c09f5a9cc3be026",
+      "artifact": "../forward/0313-first-program.sql",
       "recordChecksums": true,
-      "appliedMessage": "applied 0313-ask and recorded its artifact checksum",
-      "skippedMessage": "skipped 0313-ask; recorded checksum matches the forward artifact"
+      "releaseFirst": true,
+      "appliedMessage": "applied 0313-first-program and recorded its artifact checksum",
+      "skippedMessage": "skipped 0313-first-program; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0314-registration-policies",
+      "sql": "0314-registration-policies.sql",
+      "modelSha256": "e48e92ec54bf577d4d496c10381856be2183def87f051890cc96d0edc32c41dc",
+      "schemaSha256": "f6696f12cdd57f8a873d807779212114ebbf712fa5bc9b2e292ce46f2500cc47",
+      "artifact": "../forward/0314-registration-policies.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0314-registration-policies and recorded its artifact checksum",
+      "skippedMessage": "skipped 0314-registration-policies; recorded checksum matches the forward artifact",
+      "releaseFirst": true
+    },
+    {
+      "version": "0315-documents-and-course-versions",
+      "sql": "0315-documents-and-course-versions.sql",
+      "modelSha256": "dc9719cdc5059ec4eeeb7e4fd96e29d505b6308ecdea27006584fc0234defa94",
+      "schemaSha256": "8138a759f4ae5bac9a77f82704b222d24ffc869ab399e8ce8b7da542ef27674f",
+      "artifact": "../forward/0315-documents-and-course-versions.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0315-documents-and-course-versions and recorded its artifact checksum",
+      "skippedMessage": "skipped 0315-documents-and-course-versions; recorded checksum matches the forward artifact",
+      "releaseFirst": true
+    },
+    {
+      "version": "0316-ask",
+      "sql": "0316-ask.sql",
+      "modelSha256": "4ab3717da7cc2a6186b627c6b6c0938411db4005a68f061643946b2529048a48",
+      "schemaSha256": "1d244502adae8d5715532b19ed92e6d7319bb90e54b9c099d1e483bbcbfcad0e",
+      "artifact": "../forward/0316-ask.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0316-ask and recorded its artifact checksum",
+      "skippedMessage": "skipped 0316-ask; recorded checksum matches the forward artifact"
     }
   ]
 }

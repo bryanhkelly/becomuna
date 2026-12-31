@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Database } from '../../foundation/database.js';
+import { classMeetingsSchema } from './contracts.js';
 import { readRequestSelection } from '../../foundation/context.js';
 import { ApiError } from '../../foundation/errors.js';
 import { bearerCredential } from '../../foundation/identity.js';
@@ -10,6 +11,10 @@ import {
   recordSchemaOf,
   uuidSchema,
 } from '../../foundation/http.js';
+import {
+  nextStepSchema,
+  registrationPolicySchema,
+} from '../../foundation/registration-policy.js';
 import { createProgramConfigurationService } from './program-configuration-service.js';
 import type { SchemaTypes } from '../../foundation/schema-types.js';
 import { organizationCredential } from '../../foundation/organization-credential.js';
@@ -273,7 +278,7 @@ const calendarOutput = recordSchemaOf({
 
 const admissionEnum = {
   type: 'string',
-  enum: ['direct', 'application', 'invitation', 'sponsored_cohort'],
+  enum: ['direct', 'application', 'approval', 'invitation', 'sponsored_cohort'],
 } as const;
 const commitmentEnum = {
   type: 'string',
@@ -1428,7 +1433,24 @@ export function registerProgramConfigurationRoutes(
                 applicationsOpen: { type: 'boolean' },
                 applicationsOpenAt: { ...instantSchema, nullable: true },
                 applicationsCloseAt: { ...instantSchema, nullable: true },
+                registrationPolicy: {
+                  ...registrationPolicySchema,
+                  nullable: true,
+                },
+                nextStep: { ...nextStepSchema, nullable: true },
                 timeZone: { ...text, nullable: true },
+                classes: {
+                  type: 'array',
+                  description:
+                    'The first classes people can join here, with when and where they meet; at most ten.',
+                  items: recordSchemaOf({
+                    classId: uuidSchema,
+                    title: text,
+                    deliveryMode: text,
+                    meetings: classMeetingsSchema,
+                  }),
+                },
+                classesComplete: { type: 'boolean' },
               }),
             },
             settings: {

@@ -292,7 +292,7 @@ BEGIN
 END $$;
 
 INSERT INTO currencies (id, code, minor_units) VALUES
-  ('00000000-0000-4000-8000-000000000013', 'USD', 2);
+  ('00000000-0000-4000-8000-000000000013', 'USD', 2) ON CONFLICT DO NOTHING;
 
 INSERT INTO invoices (
   id, issuer_id, payer_person_id, payer_key, currency, state, issued_at

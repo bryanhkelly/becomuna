@@ -17,6 +17,8 @@ export interface AwardDocument {
   recipient_name: string;
   issued_at: Date;
   expires_at?: Date | null;
+  /** The clock its dates are read on, the school's own. */
+  time_zone?: string | null;
   award_source:
     'class_completion' | 'program_completion' | 'verified_activity_time';
   verified_minutes: string | null;
@@ -42,10 +44,13 @@ function text(value: string): string {
   );
 }
 
-function day(value: Date): string {
+function day(
+  value: Date,
+  { time_zone }: Pick<AwardDocument, 'time_zone'>,
+): string {
   return value.toLocaleDateString('en-US', {
     dateStyle: 'long',
-    timeZone: 'UTC',
+    timeZone: time_zone ?? 'UTC',
   });
 }
 
@@ -117,7 +122,7 @@ export function badgeDocument(
   const markup =
     '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600" viewBox="0 0 600 600" role="img" aria-labelledby="title desc">' +
     `<title id="title">${text(award.title)}</title>` +
-    `<desc id="desc">Digital badge issued by ${text(award.issuer_name)} on ${day(award.issued_at)}</desc>` +
+    `<desc id="desc">Digital badge issued by ${text(award.issuer_name)} on ${day(award.issued_at, award)}</desc>` +
     `<path d="M300 14l248 143v286L300 586 52 443V157z" fill="#fff" stroke="${ink}" stroke-width="14" stroke-linejoin="round"/>` +
     `<path d="M300 44l222 128v256L300 556 78 428V172z" fill="none" stroke="${ink}" stroke-width="2"/>` +
     `<g text-anchor="middle" font-family="Arial,Helvetica,sans-serif" fill="${ink}">` +
@@ -137,9 +142,9 @@ export function badgeDocument(
           `<text x="300" y="${388 + index * 22}">${text(line)}</text>`,
       )
       .join('') +
-    `</g><g font-size="14" fill="${muted}"><text x="300" y="434">Issued ${day(award.issued_at)}</text>` +
+    `</g><g font-size="14" fill="${muted}"><text x="300" y="434">Issued ${day(award.issued_at, award)}</text>` +
     (award.expires_at
-      ? `<text x="300" y="453">Valid until ${day(award.expires_at)}</text>`
+      ? `<text x="300" y="453">Valid until ${day(award.expires_at, award)}</text>`
       : '') +
     '</g></g>' +
     (qr
@@ -204,7 +209,7 @@ export function certificateMarkup(
       ? `<img class="logo" alt="" src="data:${logo.type};base64,${Buffer.from(logo.bytes).toString('base64')}">`
       : '') +
     `<p class="issuer">${text(award.issuer_name)}</p>` +
-    `<p class="small" style="margin-top:.32in">${day(award.issued_at)}</p>` +
+    `<p class="small" style="margin-top:.32in">${day(award.issued_at, award)}</p>` +
     `<h2 class="name">${text(award.recipient_name)}</h2>` +
     `<p class="small">${time ? 'has completed verified learning time in' : 'has successfully completed'}</p>` +
     `<h2 class="title" style="font-size:${titleSize(award.title.length)}pt">${text(award.title)}</h2>` +
@@ -219,7 +224,7 @@ export function certificateMarkup(
         )}</p></div>`
       : '') +
     (award.expires_at
-      ? `<p class="small">Valid until ${day(award.expires_at)}</p>`
+      ? `<p class="small">Valid until ${day(award.expires_at, award)}</p>`
       : '') +
     '</div></div><div class="band">' +
     `<h1>${heading}</h1>` +

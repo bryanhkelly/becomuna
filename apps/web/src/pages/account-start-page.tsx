@@ -10,7 +10,13 @@ import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { AddChild } from '../components/family/add-child.js';
 import { MinorAccountRequests } from '../components/family/minor-accounts.js';
 import { publicDocumentLinks } from '../content/public-documents.js';
-import { accountStartHref, programPath } from '../lib/account-start.js';
+import {
+  accountStartHref,
+  invitationToken,
+  programPath,
+} from '../lib/account-start.js';
+import { publicApi, unwrap } from '../lib/api.js';
+import { useSdkQuery } from '../lib/query.js';
 import { problemText } from '../lib/api-error.js';
 import {
   confirmationChecklist,
@@ -106,7 +112,26 @@ function AccountSignupForm({ purpose }: { purpose: Purpose }) {
   const [askedGuardian, setAskedGuardian] = useState(false);
   const [givenName, setGivenName] = useState('');
   const [familyName, setFamilyName] = useState('');
-  const [email, setEmail] = useState('');
+  const [typedEmail, setEmail] = useState<string>();
+  // Someone who was invited keeps the address the invitation was sent to.
+  const invited = invitationToken(next);
+  const invitation = useSdkQuery(
+    `sign-up-invitation:${invited ?? ''}`,
+    async (signal) =>
+      invited
+        ? unwrap(
+            await publicApi().GET(
+              '/api/v1/public/program-invitations/{token}',
+              {
+                params: { path: { token: invited } },
+                signal,
+                cache: 'no-store',
+              },
+            ),
+          )
+        : null,
+  );
+  const email = typedEmail ?? invitation.data?.email ?? '';
   const [challengeId, setChallengeId] = useState('');
   const [code, setCode] = useState('');
   const [accessCode, setAccessCode] = useState('');
@@ -224,7 +249,9 @@ function AccountSignupForm({ purpose }: { purpose: Purpose }) {
     id: 'sign-in',
     prompt: 'Already have an account?',
     label: 'Sign in',
-    href: next ?? (purpose === 'family' ? '/family' : '/'),
+    href: invited
+      ? `${next}?sign-in`
+      : (next ?? (purpose === 'family' ? '/family' : '/')),
   };
 
   if (!age)

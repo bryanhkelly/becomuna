@@ -52,6 +52,12 @@ const attendanceStates = [
   'partial',
 ] as const;
 
+/** How somebody's attendance stands, with the reason when they were away. */
+const attendanceNote = (
+  mark: { state: string; reason: string | null } | undefined,
+) =>
+  mark?.reason ? `${mark.state}: ${mark.reason}` : (mark?.state ?? 'Unmarked');
+
 export function FacilitatorSessionPage() {
   const { occurrenceId = '' } = useParams();
   const { scopeKey } = useSession();
@@ -271,11 +277,19 @@ function FacilitatorSession({
           .filter((item) => item.isCurrent)
           .map((item) => [
             item.participantId,
-            { revisionId: item.revisionId, state: item.state },
+            {
+              revisionId: item.revisionId,
+              state: item.state,
+              reason: item.reason,
+            },
           ]),
       ),
     [attendanceHistory.data],
   );
+  const reasonFor = (participantId: string) =>
+    explanations[participantId] ??
+    currentAttendance.get(participantId)?.reason ??
+    '';
   // The server decides whether this person can record attendance now, until
   // when, and whether the session needs its exact run.
   const verification = useSdkQuery(
@@ -738,7 +752,7 @@ function FacilitatorSession({
     if (!state || !attendanceHistory.data) return;
     // Somebody who was there needs no reason; an absence does.
     const explanation = needsAbsenceReason(state)
-      ? (explanations[participantId] ?? '').trim()
+      ? reasonFor(participantId).trim()
       : null;
     const runId = verification.data?.requiresVerification
       ? verification.data.runId
@@ -1075,7 +1089,7 @@ function FacilitatorSession({
           name: participant
             ? `${participant.givenName} ${participant.familyName}`
             : item.participantId,
-          state: item.state,
+          state: item.reason ? `${item.state}: ${item.reason}` : item.state,
           revision: `Revision ${item.revisionId}`,
           observed: dateTime(item.observedAt),
           current: item.isCurrent,
@@ -1147,10 +1161,11 @@ function FacilitatorSession({
                 })),
                 supportHref: `/sessions/${occurrenceId}/support/${participant.personId}`,
                 attendanceStatus: attendanceHistory.data
-                  ? (currentAttendance.get(participant.id)?.state ?? 'Unmarked')
+                  ? attendanceNote(currentAttendance.get(participant.id))
                   : 'Attendance not loaded',
                 attendance: attendance[participant.id] ?? '',
-                explanation: explanations[participant.id] ?? '',
+                // A correction starts from the reason already on record.
+                explanation: reasonFor(participant.id),
                 attendancePending: attendanceBusy === participant.id,
                 participationPending:
                   pending === `participation:${participant.id}`,
@@ -1164,7 +1179,7 @@ function FacilitatorSession({
                     (verification.data.requiresVerification &&
                       !verification.data.runId) ||
                     (needsAbsenceReason(attendance[participant.id]) &&
-                      !explanations[participant.id]?.trim())
+                      !reasonFor(participant.id).trim())
                   ),
                 canRecordParticipation: Boolean(activeRunId) && !pending,
                 canDisconnect: running && !pending,

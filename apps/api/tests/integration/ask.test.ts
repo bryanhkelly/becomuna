@@ -17,94 +17,8 @@ import {
   openClass,
   platformOperator,
 } from './support/builders.js';
+import { scriptedProviders } from './support/ask-providers.js';
 import { disposableRun, startDisposableApi } from './support/disposable-api.js';
-
-interface Sent {
-  taskDigest: string;
-  schema: string;
-  question: string;
-  earlier: { question: string; answer: string }[];
-  read?: {
-    source: string;
-    state: string;
-    facts?: Record<string, string>;
-    partial?: boolean;
-    records?: { key: string; title: string }[];
-  }[];
-}
-
-/** Stands in for the providers' servers: plans what the test says to read. */
-function scriptedProviders() {
-  const calls: { host: string; model: string; raw: string; sent: Sent }[] = [];
-  const script: { read: unknown[]; status: number; text?: string } = {
-    read: [],
-    status: 200,
-  };
-  const request: typeof fetch = (url, init) => {
-    assert.ok(typeof url === 'string' && typeof init?.body === 'string');
-    const body = JSON.parse(init.body) as {
-      model?: string;
-      input?: string;
-      contents?: { parts: { text: string }[] }[];
-    };
-    const gemini = body.contents !== undefined;
-    const raw = gemini
-      ? (body.contents?.[0]?.parts[0]?.text ?? '')
-      : (body.input ?? '');
-    const sent = JSON.parse(raw) as Sent;
-    const model = gemini
-      ? decodeURIComponent(/models\/([^:]+):/.exec(url)?.[1] ?? '')
-      : (body.model ?? '');
-    calls.push({ host: new URL(url).host, model, raw, sent });
-    if (script.status !== 200)
-      return Promise.resolve(new Response('no', { status: script.status }));
-    const { schema, taskDigest } = sent;
-    const text = JSON.stringify(
-      schema === 'ask-plan/v1'
-        ? { schema, taskDigest, read: script.read }
-        : {
-            schema,
-            taskDigest,
-            blocks: [
-              {
-                kind: 'paragraph',
-                text: script.text ?? 'Here is what I found.',
-                records: (sent.read ?? [])
-                  .flatMap((item) => (item.records ?? []).map(({ key }) => key))
-                  .slice(0, 20),
-              },
-            ],
-          },
-    );
-    return Promise.resolve(
-      Response.json(
-        gemini
-          ? {
-              responseId: 'fixture',
-              modelVersion: model,
-              candidates: [
-                { finishReason: 'STOP', content: { parts: [{ text }] } },
-              ],
-              usageMetadata: {
-                promptTokenCount: 90,
-                candidatesTokenCount: 10,
-                totalTokenCount: 100,
-              },
-            }
-          : {
-              id: 'fixture',
-              model,
-              status: 'completed',
-              output: [
-                { type: 'message', content: [{ type: 'output_text', text }] },
-              ],
-              usage: { input_tokens: 90, output_tokens: 10, total_tokens: 100 },
-            },
-      ),
-    );
-  };
-  return { calls, script, request };
-}
 
 void test(
   'adults ask about what they can see; settings apply at once and children stay out when switched off',
@@ -207,6 +121,21 @@ void test(
         available: true,
       });
       assert.equal(calls.length, 0);
+
+      // It starts without children's details; an administrator allows them.
+      const initial = await client.GET(settings);
+      assert.deepEqual(
+        [
+          initial.data?.version,
+          initial.data?.provider,
+          initial.data?.childDetails,
+        ],
+        [1, 'gloo', false],
+      );
+      const allowed = await client.PUT(settings, {
+        body: { expectedVersion: 1, provider: 'gloo', childDetails: true },
+      });
+      assert.equal(allowed.data?.childDetails, true);
 
       // A parent with no organization asks; the answer names what was read.
       as(parent);
@@ -359,7 +288,7 @@ void test(
       const start = await client.GET(settings);
       assert.deepEqual(
         [start.data?.version, start.data?.provider, start.data?.childDetails],
-        [1, 'gloo', true],
+        [2, 'gloo', true],
       );
       assert.ok(!JSON.stringify(start.data).includes('fixture-'));
       assert.deepEqual(
@@ -374,7 +303,7 @@ void test(
         ],
       );
       const gemini = { provider: 'gemini', model: 'fixture-gemini' };
-      const base = { expectedVersion: 1, childDetails: true };
+      const base = { expectedVersion: 2, childDetails: true };
       const refusals: [Parameters<typeof change>[0], number, string][] = [
         [
           {
@@ -388,7 +317,7 @@ void test(
         [{ ...base, provider: 'gemini' }, 422, 'provider_without_model'],
         [{ ...base, provider: 'other' }, 400, 'invalid_request'],
         [
-          { ...base, expectedVersion: 2, provider: 'gloo' },
+          { ...base, expectedVersion: 3, provider: 'gloo' },
           409,
           'conflict_revision',
         ],
@@ -402,10 +331,10 @@ void test(
       const chosen = { ...base, provider: 'gemini', models: [gemini] };
       const saved = await change(chosen);
       assert.equal(saved.response.status, 200, JSON.stringify(saved.error));
-      assert.equal(saved.data?.version, 2);
+      assert.equal(saved.data?.version, 3);
       assert.equal(saved.data?.changes[0]?.changedBy !== null, true);
       assert.equal(saved.data?.changes[1]?.provider, 'gloo');
-      assert.equal((await change(chosen)).data?.version, 2);
+      assert.equal((await change(chosen)).data?.version, 3);
       const stale = await change({ ...base, provider: 'gloo' });
       assert.equal(stale.response.status, 409);
       as(parent);
@@ -425,7 +354,7 @@ void test(
       // conversation so far, and the answer is told that something is missing.
       as(administrator);
       const off = await change({
-        expectedVersion: 2,
+        expectedVersion: 3,
         provider: 'gemini',
         childDetails: false,
       });
@@ -458,7 +387,7 @@ void test(
       // And back on, both earlier turns are there again.
       as(administrator);
       await change({
-        expectedVersion: 3,
+        expectedVersion: 4,
         provider: 'gemini',
         childDetails: true,
       });

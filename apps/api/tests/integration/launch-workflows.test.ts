@@ -1814,6 +1814,13 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
       (item) => item.deploymentId === harborDeployment,
     );
     assert.equal(harborOffering?.action.path, `/discover/${harborDeployment}`);
+    assert.deepEqual(harborOffering?.entry, {
+      policy: null,
+      step: 'register',
+      label: 'Register',
+      opensAt: null,
+      closesAt: null,
+    });
     // Registration opened by a school stays open until the school closes it.
     assert.equal(harborOffering?.registrationClosesAt, null);
     assert.deepEqual(Object.keys(harborOffering ?? {}).sort(), [
@@ -1822,6 +1829,7 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
       'deploymentId',
       'description',
       'endsAt',
+      'entry',
       'prices',
       'registrationClosesAt',
       'startsAt',

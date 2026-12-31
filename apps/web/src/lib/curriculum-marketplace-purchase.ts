@@ -1,4 +1,5 @@
 import type { paths } from '@becomuna/sdk';
+import { formatPrice } from './learner-purchase.js';
 
 export type MarketplaceListing =
   paths['/api/v1/organizations/{organizationId}/curriculum-marketplace']['get']['responses'][200]['content']['application/json']['items'][number];
@@ -22,11 +23,10 @@ export function marketplacePurchaseBody(
 
 export function curriculumPurchaseFacts(order: MarketplaceOrder) {
   return [
-    { label: 'Order status', value: order.state },
-    { label: 'Unit price', value: order.currency + ' ' + order.unitAmount },
+    {
+      label: 'Price',
+      value: formatPrice(order.unitAmount, order.currency),
+    },
     { label: 'Order reference', value: order.orderId },
-    { label: 'Order line', value: order.lineId },
-    { label: 'Course version', value: order.courseVersionId },
-    { label: 'Price reference', value: order.priceId },
   ];
 }

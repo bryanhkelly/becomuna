@@ -15,6 +15,7 @@ import {
 } from '../../foundation/http.js';
 import { createProgramsService } from './service.js';
 import { programResponses } from './contracts.js';
+import { registrationPolicySchema } from '../../foundation/registration-policy.js';
 import type { SchemaTypes } from '../../foundation/schema-types.js';
 
 const text = { type: 'string', minLength: 1, maxLength: 200 } as const;
@@ -684,6 +685,11 @@ export function registerProgramsRoutes(
               maxItems: 50,
               description:
                 'The sites that deliver it. An operation with one site may omit them.',
+            },
+            registrationPolicy: {
+              ...registrationPolicySchema,
+              description:
+                'How people get in. Left out, the program follows what Program Studio chose.',
             },
             idempotencyKey: key,
           },
@@ -1717,6 +1723,13 @@ export function registerProgramsRoutes(
             },
             admissionOfferId: { ...uuidSchema, nullable: true },
             repeatAuthorizationId: { ...uuidSchema, nullable: true },
+            placementReason: {
+              type: 'string',
+              minLength: 1,
+              maxLength: 500,
+              description:
+                'Needed when staff place someone past the registration policy of the program. It is kept in the audit record.',
+            },
             idempotencyKey: key,
           },
         },

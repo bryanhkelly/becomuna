@@ -97,6 +97,22 @@ const curriculumImportRefusals: [string, string][] = [
     'A later revision of this course is imported. Publish that one instead.',
   ],
   [
+    'this course comes from an imported plan',
+    'This course was imported from a plan. Import the next revision of its plan to make a new version.',
+  ],
+  [
+    'this course already has a draft',
+    'This course already has a draft. Finish that one first.',
+  ],
+  [
+    'this course has a later version',
+    'This course has a later version. Start the new one from that.',
+  ],
+  [
+    'this course has no code',
+    'This course has no course code, so it cannot get a new version.',
+  ],
+  [
     'this class has started its curriculum',
     'This class has already started its curriculum, so it keeps the version it uses.',
   ],
@@ -543,7 +559,7 @@ const siteSetupRefusals: readonly (readonly [string, string])[] = [
 ];
 
 /** What finance can act on when an organization's refund is refused. */
-const curriculumRefundRefusals: readonly (readonly [string, string])[] = [
+const curriculumSaleRefusals: readonly (readonly [string, string])[] = [
   [
     'no online payment to refund',
     'This order has no online payment to refund.',
@@ -551,6 +567,14 @@ const curriculumRefundRefusals: readonly (readonly [string, string])[] = [
   [
     'payment is disputed',
     'The buyer disputed this payment with their bank. Wait for the decision before refunding it.',
+  ],
+  [
+    'an own listing must be free',
+    'Your organization can offer its own course only free of charge. Choose a price of zero, or a partner that sells it.',
+  ],
+  [
+    'asset distribution rights unavailable',
+    'Your organization may not pass on every file of this course.',
   ],
   [
     'license not issued for a part refund',
@@ -563,6 +587,63 @@ const curriculumRefundRefusals: readonly (readonly [string, string])[] = [
 ];
 
 const programRefusals: readonly (readonly [string, string])[] = [
+  [
+    'this program admits people first',
+    'This program admits people first. Apply, and choose a class once you accept an offer.',
+  ],
+  [
+    'this program approves people first',
+    'Someone at the school approves each person first. Ask for a place, and choose a class once you are approved.',
+  ],
+  [
+    'this program is by invitation',
+    'This program is by invitation. Use the link in your invitation, or contact the school.',
+  ],
+  [
+    'this program needs no application',
+    'This program needs no application. Choose a class to join it.',
+  ],
+  [
+    'a reason is needed to place this person',
+    'This person has not been let in under the rule of this program. Invite or admit them, or open the program and place them under How people join, with your reason.',
+  ],
+  ['placement reason is not valid', 'Write a reason of up to 500 characters.'],
+  [
+    'this program does not use invitations',
+    'Choose “Invitation only” for this program first, then invite people.',
+  ],
+  [
+    'inviting needs a running program',
+    'This program has ended, so nobody can be invited to it.',
+  ],
+  [
+    'invitations are not valid',
+    'Add between 1 and 200 people, and a note of up to 1,000 characters.',
+  ],
+  [
+    'invitation limit reached',
+    'You invited 500 people in the last day. Invite the others tomorrow.',
+  ],
+  [
+    'choose the last day of the invitation',
+    'Choose a last day from today up to 180 days ahead.',
+  ],
+  [
+    'this invitation was just sent',
+    'This invitation was just sent, or was already sent ten times. Wait a minute, or share its link yourself.',
+  ],
+  [
+    'this invitation is for another email address',
+    'This invitation was sent to another email address. Sign in with the account that uses that address, or ask the school to invite the address you use.',
+  ],
+  [
+    'this invitation is closed',
+    'This invitation can no longer be used. It was answered, taken back or ran out. Ask the school for a new one.',
+  ],
+  [
+    'this person already joined',
+    'This person already joined the program. End their enrollment instead.',
+  ],
   [
     'repeat authorization required',
     'This person was in this class before. The school has to allow them to take it again.',
@@ -630,6 +711,22 @@ const programRefusals: readonly (readonly [string, string])[] = [
     'Choose a PDF, PNG, JPEG or WebP file up to 25 MB.',
   ],
   ['too many recognition files', 'Add up to 10 files.'],
+  [
+    'this conversation takes no files',
+    'Files can be sent only in an open private conversation between two adults.',
+  ],
+  [
+    'message file is not valid',
+    'Choose a PDF, PNG, JPEG or WebP file up to 25 MB.',
+  ],
+  [
+    'message files are not valid',
+    'A file is no longer ready to send. Choose it again.',
+  ],
+  [
+    'too many unsent message files',
+    'You added many files today without sending them. Try again tomorrow.',
+  ],
   [
     'plan is not valid',
     'Choose days from today on, for requirements still to do.',
@@ -1045,7 +1142,7 @@ function translateKnownDatabaseError(error: unknown): ApiError {
       ...minorRefusals,
       ...schoolOfficeRefusals,
       ...siteSetupRefusals,
-      ...curriculumRefundRefusals,
+      ...curriculumSaleRefusals,
       ...announcementRefusals,
       ...familySaleRefusals,
     ].find(([text]) => message.includes(text));

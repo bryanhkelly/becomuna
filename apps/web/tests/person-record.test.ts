@@ -461,6 +461,7 @@ void test('applicant-only and credential-only records retain Learning without an
             issuedAt: instant,
             expiresAt: null,
             revokedAt: null,
+            timeZone: null,
             verificationCode: 'verification-1',
           },
         ],

@@ -13,6 +13,7 @@ import {
   pageInput,
   parseInstant,
 } from '../../foundation/http.js';
+import type { RegistrationPolicy } from '../../foundation/registration-policy.js';
 import * as repository from './repository.js';
 import { idFor } from './command-id.js';
 
@@ -115,6 +116,10 @@ export function createProgramsService(database: Database) {
           deploymentId,
         );
         const dates = await repository.applicationDates(sql, deploymentId);
+        const meetings = await repository.deploymentClassMeetings(
+          sql,
+          deploymentId,
+        );
         return {
           id: detail.id,
           name: detail.name,
@@ -148,6 +153,7 @@ export function createProgramsService(database: Database) {
             deliveryMode: item.delivery_mode,
             capacity: item.capacity,
             sessionCount: item.session_count,
+            meetings: meetings.get(item.id) ?? null,
           })),
         };
       });
@@ -159,7 +165,9 @@ export function createProgramsService(database: Database) {
           throw new ApiError(404, 'not_found', 'The resource was not found.');
         }
         const dates = await repository.registrationDates(sql, classId);
+        const meetings = await repository.classMeetings(sql, classId);
         return {
+          meetings: meetings ?? null,
           dates: dates
             ? {
                 opensAt: instant(dates.opens_at),
@@ -989,6 +997,7 @@ export function createProgramsService(database: Database) {
         startsAt: string;
         endsAt: string;
         siteIds?: string[];
+        registrationPolicy?: RegistrationPolicy;
         idempotencyKey: string;
       },
     ) {
@@ -1023,6 +1032,13 @@ export function createProgramsService(database: Database) {
               operationId: body.operationId,
               deploymentId: String(deployed['deployment_id']),
               siteIds: body.siteIds,
+            });
+          if (body.registrationPolicy)
+            await repository.chooseRegistrationPolicy(sql, {
+              sessionId: principal.sessionId,
+              digest: principal.digest,
+              deploymentId: String(deployed['deployment_id']),
+              policy: body.registrationPolicy,
             });
           return {
             deploymentId: deployed['deployment_id'],
@@ -1650,6 +1666,7 @@ export function createProgramsService(database: Database) {
         creditMode: string;
         admissionOfferId?: string | null;
         repeatAuthorizationId?: string | null;
+        placementReason?: string;
         idempotencyKey: string;
       },
     ) {
@@ -1679,6 +1696,7 @@ export function createProgramsService(database: Database) {
               creditMode: body.creditMode,
               offerId: body.admissionOfferId ?? null,
               repeatId: body.repeatAuthorizationId ?? null,
+              placementReason: body.placementReason ?? null,
             }),
           );
           return {

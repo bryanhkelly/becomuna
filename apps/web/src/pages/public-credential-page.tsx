@@ -39,7 +39,7 @@ function standing(award: Award) {
     case 'expired':
       return {
         tone: 'attention',
-        text: `Expired. It was valid until ${awardDate(award.expiresAt)}.`,
+        text: `Expired. It was valid until ${awardDate(award.expiresAt, award.timeZone)}.`,
       } as const;
     case 'superseded':
       return {
@@ -66,10 +66,12 @@ function facts(award: Award) {
     ...(award.deliveredBy
       ? [{ label: 'Delivered by', value: award.deliveredBy }]
       : []),
-    { label: 'Issued', value: awardDate(award.issuedAt) },
+    { label: 'Issued', value: awardDate(award.issuedAt, award.timeZone) },
     {
       label: 'Valid until',
-      value: award.expiresAt ? awardDate(award.expiresAt) : 'No end date',
+      value: award.expiresAt
+        ? awardDate(award.expiresAt, award.timeZone)
+        : 'No end date',
     },
     ...(signatory ? [{ label: 'Signed by', value: signatory }] : []),
   ];

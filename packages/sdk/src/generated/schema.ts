@@ -5409,6 +5409,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/credential-issuances/{issuanceId}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Open the file of an issued certificate or badge
+         * @description The certificate or badge as its learner gets it, for staff who may list it: those who issue or revoke credentials of the class or program and hold a grant for the learner. One that was revoked, replaced or has expired is not found. A badge comes without the credential signed for its learner.
+         */
+        get: operations["downloadIssuedCredential"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/files/uploads": {
         parameters: {
             query?: never;
@@ -6251,6 +6271,176 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/deployments/{deploymentId}/registration-policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How people get into a program, for the staff who choose it
+         * @description The policy is null while nobody chose one; the program then follows the rules it had before. chosenHere tells whether it was chosen for this offered program or came from Program Studio.
+         */
+        get: operations["getRegistrationPolicy"];
+        /**
+         * Choose how people get into a program
+         * @description Applies to everyone who has not joined yet, whichever way they come in. Whoever is already in, or was in line for a class before, keeps their place. Every choice is kept.
+         */
+        put: operations["setRegistrationPolicy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/deployments/{deploymentId}/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What someone can do next to get into a program
+         * @description For the signed-in person, or a child whose enrollment they handle. offerId is the offer that lets them in, invitationToken an open invitation sent to an address they verified.
+         */
+        get: operations["getProgramAccess"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/deployments/{deploymentId}/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Everyone invited to a program, newest first */
+        get: operations["listProgramInvitations"];
+        put?: never;
+        /**
+         * Invite people to a program by name and email
+         * @description Each person gets an email with a link of their own. Every line is answered on its own, so one wrong address does not stop the others. The program must be by invitation.
+         */
+        post: operations["inviteToProgram"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/deployments/{deploymentId}/invitations/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How many people are invited to a program, by state */
+        get: operations["getProgramInvitationSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/program-invitations/{invitationId}/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send an invitation again, open until the day given */
+        post: operations["resendProgramInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/program-invitations/{invitationId}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Take an invitation back until the person has joined */
+        post: operations["withdrawProgramInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/program-invitations/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept an invitation for yourself or your child
+         * @description The signed-in person must have verified the email address the invitation was sent to. Accepting opens registration; choosing a class is the next step.
+         */
+        post: operations["acceptProgramInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/program-invitations/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read an emailed invitation to a program */
+        get: operations["getPublicProgramInvitation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/program-invitations/{token}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Say no to an invitation to a program */
+        post: operations["declinePublicProgramInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/program-pathways": {
         parameters: {
             query?: never;
@@ -6701,6 +6891,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/curriculum/versions/{courseVersionId}/outline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read what a course version is made of
+         * @description The units, lessons and activities of a course version in order, for its authors, and whether its next version can be started from it. blockedBy says why not: the course was imported from a plan, already has a draft, has a later version, or has no code.
+         */
+        get: operations["getCourseVersionOutline"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/curriculum/versions/{courseVersionId}/revisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start the next version of a course written by hand
+         * @description Makes a draft from the newest published version. A lesson or activity that names the one it was keeps its guides, instructions, links, files, objectives, planned assignments and quizzes; the sessions planned for each way of delivering the course keep the lessons that stay. Published versions and the classes that use them do not change. An imported course gets its next version from its plan.
+         */
+        post: operations["reviseCurriculum"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/curriculum/versions/{courseVersionId}/planned-work": {
         parameters: {
             query?: never;
@@ -6770,7 +7000,7 @@ export interface paths {
         };
         /**
          * The learner's released assessment results in a class
-         * @description The caller's own results, newest first, at most 100, with each question, the answer that was scored, its points and its explanation. A graded assessment appears when its grade is released. A practice one appears when its result is final and, if it asks for a review, accepted. Answer keys and scoring criteria are never included. Someone without results here gets an empty list.
+         * @description The caller's own results, newest first, at most 100, with each question, the answer that was scored, its points and its explanation. A graded assessment appears when its grade is released. A practice one whose questions all have an answer key appears as soon as it is submitted; any other when its result is final and, if it asks for a review, accepted. Answer keys and scoring criteria are never included. Someone without results here gets an empty list.
          */
         get: operations["listMyAssessmentResults"];
         put?: never;
@@ -7065,6 +7295,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/communication-threads/{threadId}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the files of a private conversation
+         * @description The files sent in a conversation, newest first, and whether files can be sent in it. Only a private conversation between two people known to be adults takes files, and never one about a child. The files of a hidden message are not listed.
+         */
+        get: operations["listMessageFiles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/communication-threads/{threadId}/files/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a file for a message
+         * @description Starts one file for a message in a private conversation between two adults. Nobody else sees it until the message is sent with it.
+         */
+        post: operations["reserveMessageFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/communication-threads/{threadId}/files/{fileId}/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check an uploaded message file
+         * @description Checks the uploaded bytes and scans them. The file can be sent after this.
+         */
+        post: operations["finishMessageFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/communication-threads/{threadId}/files/{fileId}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Open a file sent in a conversation
+         * @description A short-lived link to one file, for the two people in the conversation, until its message is hidden.
+         */
+        get: operations["downloadMessageFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/documents": {
         parameters: {
             query?: never;
@@ -7074,7 +7384,7 @@ export interface paths {
         };
         /**
          * The documents the signed-in person may open
-         * @description The person’s own documents, those of a child they are guardian of or released to them, files of the classes they are in or teach, and those of the organization they are working in. Each is listed only while its own download would give it to this person. Newest first. Guardianship and custody papers, and anything from health, safeguarding or support, are never listed.
+         * @description The person’s own documents, those of a child they are guardian of or released to them, files of the classes they are in or teach, and those of the organization they are working in. Each is listed only while its own download would give it to this person. The certificates staff may open are listed only for one person or class. Newest first. Guardianship and custody papers, and anything from health, safeguarding or support, are never listed.
          */
         get: operations["listMyDocuments"];
         put?: never;
@@ -16879,7 +17189,7 @@ export interface paths {
         };
         /**
          * Offerings a published website may present
-         * @description Public offering contract for website rendering. Lists deployments of the website operation that have an open, open-audience registration window, with current prices. The action path is a Becomuna application route where a signed-in person buys or registers; listing is not availability, eligibility or enrollment.
+         * @description Public offering contract for website rendering. Lists deployments of the website operation that anyone can register or apply for today, with current prices. A program by invitation is not listed. The action path is a Becomuna application route where a signed-in person buys or registers; listing is not availability, eligibility or enrollment.
          */
         get: operations["listPublicWebsiteOfferings"];
         put?: never;
@@ -33680,6 +33990,7 @@ export interface operations {
                             expiresAt: string | null;
                             /** Format: date-time */
                             revokedAt: string | null;
+                            timeZone: string | null;
                             verificationCode: string;
                         }[] | null;
                         qualifications: {
@@ -41366,6 +41677,8 @@ export interface operations {
                             sessionState: string;
                             revisionId: string | null;
                             attendanceState: string | null;
+                            /** @description Why the learner was away, for staff who may read or correct this attendance. Null for learners and families. */
+                            reason: string | null;
                             runId: string | null;
                             /** Format: date-time */
                             verificationClosesAt: string | null;
@@ -41494,6 +41807,8 @@ export interface operations {
                             /** Format: date-time */
                             observedAt: string;
                             isCurrent: boolean;
+                            /** @description Why the learner was away, for staff who may read or correct this attendance. Null for learners and families. */
+                            reason: string | null;
                             supersedesId: string | null;
                         }[];
                         nextCursor: string | null;
@@ -59875,6 +60190,8 @@ export interface operations {
                             issuedAt: string | null;
                             /** Format: date-time */
                             revokedAt: string | null;
+                            /** @description The time zone the dates of the award are read in: that of the school that gave it. Null while the database does not record it. */
+                            timeZone: string | null;
                             supersedesId: string | null;
                             replaced: boolean;
                         }[];
@@ -61087,6 +61404,8 @@ export interface operations {
                             issuedAt: string | null;
                             /** Format: date-time */
                             revokedAt: string | null;
+                            /** @description The time zone the dates of the award are read in: that of the school that gave it. Null while the database does not record it. */
+                            timeZone: string | null;
                             supersedesId: string | null;
                             replaced: boolean;
                         }[];
@@ -61685,6 +62004,8 @@ export interface operations {
                             issuedAt: string | null;
                             /** Format: date-time */
                             expiresAt: string | null;
+                            /** @description The time zone the dates of the award are read in: that of the school that gave it. Null while the database does not record it. */
+                            timeZone: string | null;
                             /** Format: date-time */
                             revokedAt: string | null;
                             supersedesId: string | null;
@@ -61921,6 +62242,8 @@ export interface operations {
                         issuedAt: string;
                         /** Format: date-time */
                         expiresAt: string | null;
+                        /** @description The time zone the dates of the award are read in: that of the school that gave it. Null while the database does not record it. */
+                        timeZone: string | null;
                         /** @enum {string} */
                         status: "current" | "expired" | "revoked" | "superseded" | "source_invalid";
                         summary: string | null;
@@ -72988,6 +73311,165 @@ export interface operations {
             };
         };
     };
+    downloadIssuedCredential: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                issuanceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        issuanceId: string;
+                        filename: string;
+                        /** @enum {string} */
+                        contentType: "application/pdf" | "image/svg+xml";
+                        sha256: string;
+                        contentBase64: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
     beginFileUpload: {
         parameters: {
             query?: never;
@@ -80984,6 +81466,1540 @@ export interface operations {
             };
         };
     };
+    getRegistrationPolicy: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                deploymentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string|null} */
+                        policy: "open" | "admission" | "approval" | "invitation" | null;
+                        chosenHere: boolean;
+                        revision: number;
+                        /** @description The latest 50 choices, newest first. */
+                        history: {
+                            revision: number;
+                            /** @enum {string} */
+                            policy: "open" | "admission" | "approval" | "invitation";
+                            reason: string | null;
+                            /** Format: date-time */
+                            chosenAt: string;
+                            chosenBy: string;
+                        }[];
+                        seesPlacements: boolean;
+                        /** @description The latest 50 people staff placed past the rule, newest first. Empty for staff who do not work on enrollment. */
+                        placements: {
+                            name: string;
+                            /** @enum {string} */
+                            policy: "open" | "admission" | "approval" | "invitation";
+                            reason: string;
+                            /** Format: date-time */
+                            placedAt: string;
+                            placedBy: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    setRegistrationPolicy: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                deploymentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    policy: "open" | "admission" | "approval" | "invitation";
+                    reason?: string;
+                    expectedRevision: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        revision: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getProgramAccess: {
+        parameters: {
+            query: {
+                personId: string;
+            };
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                deploymentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string|null} */
+                        policy: "open" | "admission" | "approval" | "invitation" | null;
+                        /** @enum {string} */
+                        step: "register" | "join_waitlist" | "purchase" | "apply" | "ask_for_place" | "answer_offer" | "wait_for_decision" | "accept_invitation" | "needs_invitation" | "wait_until_open" | "wait_for_class" | "closed";
+                        /** Format: date-time */
+                        opensAt: string | null;
+                        /** Format: date-time */
+                        closesAt: string | null;
+                        timeZone: string | null;
+                        offerId: string | null;
+                        invitationToken: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    listProgramInvitations: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+                status?: "sent" | "expired" | "accepted" | "joined" | "declined" | "withdrawn";
+                search?: string;
+            };
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                deploymentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            invitationId: string;
+                            name: string;
+                            email: string;
+                            /** @enum {string} */
+                            status: "sent" | "expired" | "accepted" | "joined" | "declined" | "withdrawn";
+                            /** Format: date-time */
+                            invitedAt: string;
+                            invitedBy: string;
+                            /** Format: date-time */
+                            expiresAt: string;
+                            /** Format: date-time */
+                            answeredAt: string | null;
+                            acceptedBy: string | null;
+                            personId: string | null;
+                            personName: string | null;
+                            /** @enum {string} */
+                            emailState: "queued" | "sent" | "not_delivered";
+                            mayResend: boolean;
+                            mayWithdraw: boolean;
+                            /** @description The token of the emailed link while it is open. Only someone signed in with the invited address can accept with it. */
+                            linkToken: string | null;
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    inviteToProgram: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                deploymentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    people: {
+                        name: string;
+                        email: string;
+                    }[];
+                    message?: string;
+                    /**
+                     * Format: date
+                     * @description The last day of the invitation, where the program runs.
+                     */
+                    expiresOn: string;
+                    idempotencyKey: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        results: {
+                            line: number;
+                            name: string;
+                            email: string;
+                            /** @enum {string} */
+                            outcome: "invited" | "already_invited" | "already_accepted" | "not_valid";
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getProgramInvitationSummary: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                deploymentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        sent: number;
+                        expired: number;
+                        accepted: number;
+                        joined: number;
+                        declined: number;
+                        withdrawn: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    resendProgramInvitation: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                invitationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: date */
+                    expiresOn: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        invitationId: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    withdrawProgramInvitation: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                invitationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        invitationId: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    acceptProgramInvitation: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    token: string;
+                    personId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        invitationId: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getPublicProgramInvitation: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        deploymentId: string;
+                        programId: string | null;
+                        programName: string;
+                        organizationName: string;
+                        summary: string | null;
+                        name: string;
+                        email: string;
+                        message: string | null;
+                        /** @enum {string} */
+                        status: "sent" | "expired" | "accepted" | "joined" | "declined" | "withdrawn";
+                        /** Format: date-time */
+                        expiresAt: string;
+                        /** Format: date-time */
+                        startsAt: string | null;
+                        /** Format: date-time */
+                        endsAt: string | null;
+                        timeZone: string | null;
+                        siteNames: string[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    declinePublicProgramInvitation: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        deploymentId: string;
+                        programId: string | null;
+                        programName: string;
+                        organizationName: string;
+                        summary: string | null;
+                        name: string;
+                        email: string;
+                        message: string | null;
+                        /** @enum {string} */
+                        status: "sent" | "expired" | "accepted" | "joined" | "declined" | "withdrawn";
+                        /** Format: date-time */
+                        expiresAt: string;
+                        /** Format: date-time */
+                        startsAt: string | null;
+                        /** Format: date-time */
+                        endsAt: string | null;
+                        timeZone: string | null;
+                        siteNames: string[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
     listMyProgramPathways: {
         parameters: {
             query?: {
@@ -85756,6 +87772,354 @@ export interface operations {
             };
         };
     };
+    getCourseVersionOutline: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                courseVersionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        title: string;
+                        revision: number;
+                        /** @enum {string|null} */
+                        blockedBy: "imported" | "no_code" | "draft" | "later_version" | null;
+                        units: {
+                            title: string;
+                            lessons: {
+                                lessonId: string;
+                                title: string;
+                                activities: {
+                                    activityId: string;
+                                    title: string;
+                                    kind: string;
+                                }[];
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    reviseCurriculum: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                courseVersionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    operationId: string;
+                    title: string;
+                    units: {
+                        title: string;
+                        lessons: {
+                            fromLessonId?: string;
+                            title: string;
+                            activities: {
+                                fromActivityId?: string;
+                                title: string;
+                                /** @enum {string} */
+                                kind: "reading" | "video" | "exercise" | "discussion" | "project" | "practice" | "other";
+                            }[];
+                        }[];
+                    }[];
+                    idempotencyKey: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        courseId: string;
+                        courseVersionId: string;
+                        revision: number;
+                        state: string;
+                        unitCount: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
     getCoursePlannedWork: {
         parameters: {
             query?: never;
@@ -87171,6 +89535,8 @@ export interface operations {
                             issuedAt: string;
                             /** Format: date-time */
                             expiresAt: string | null;
+                            /** @description The time zone the dates of the award are read in: that of the school that gave it. Null while the database does not record it. */
+                            timeZone: string | null;
                         }[];
                     };
                 };
@@ -88908,6 +91274,657 @@ export interface operations {
             };
         };
     };
+    listMessageFiles: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                threadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        canSend: boolean;
+                        /** @description False when there are older files not listed. */
+                        complete: boolean;
+                        items: {
+                            fileId: string;
+                            messageId: string;
+                            name: string;
+                            contentType: string;
+                            size: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    reserveMessageFile: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                threadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    idempotencyKey: string;
+                    fileName: string;
+                    /** @enum {string} */
+                    contentType: "application/pdf" | "image/png" | "image/jpeg" | "image/webp";
+                    size: number;
+                    sha256: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        uploadId: string;
+                        /** @enum {string} */
+                        state: "pending" | "verified" | "cancelled" | "expired";
+                        upload: {
+                            url: string;
+                            headers: {
+                                [key: string]: string;
+                            };
+                            expiresInSeconds: number;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    finishMessageFile: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                threadId: string;
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        fileId: string;
+                        name: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    downloadMessageFile: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                threadId: string;
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        name: string;
+                        contentType: string;
+                        url: string;
+                        expiresInSeconds: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
     listMyDocuments: {
         parameters: {
             query?: {
@@ -88947,7 +91964,7 @@ export interface operations {
                              * @description The kind of record the file belongs to. It decides which download route to call.
                              * @enum {string}
                              */
-                            source: "application-document" | "submission" | "official-record" | "released-record" | "credential" | "material" | "assignment-file" | "assignment-attachment" | "class-material" | "class-curriculum" | "student-work" | "site-document" | "uploaded-document";
+                            source: "application-document" | "submission" | "official-record" | "released-record" | "credential" | "material" | "assignment-file" | "assignment-attachment" | "class-material" | "class-curriculum" | "student-work" | "site-document" | "uploaded-document" | "issued-credential" | "course-plan-file";
                             title: string;
                             /** @description The name it was sent with, where one was kept. */
                             fileName: string | null;
@@ -88962,7 +91979,7 @@ export interface operations {
                             versions: number | null;
                             /** @description The id its download route takes for the file. */
                             documentId: string;
-                            /** @description The record it belongs to: the application, assignment, activity, material or launch; otherwise the document itself. */
+                            /** @description The record it belongs to: the application, assignment, activity, material or launch; the import a course plan’s file was loaded with; otherwise the document itself. */
                             recordId: string;
                             /** @description Whose document it is, when it is not the reader’s own. */
                             personId: string | null;
@@ -88972,6 +91989,8 @@ export interface operations {
                             deploymentId: string | null;
                             classId: string | null;
                             siteId: string | null;
+                            /** @description What a course plan calls the file. Its download takes this. */
+                            assetKey: string | null;
                             /** @description The version of a learner’s work the file was sent with. */
                             revisionId: string | null;
                         }[];
@@ -150669,6 +153688,8 @@ export interface operations {
                 "application/json": {
                     body: string;
                     replyToId?: string;
+                    /** @description Files to send with it, each uploaded and checked for this conversation. */
+                    fileIds?: string[];
                     idempotencyKey: string;
                 };
             };
@@ -156713,6 +159734,11 @@ export interface operations {
                     endsAt: string;
                     /** @description The sites that deliver it. An operation with one site may omit them. */
                     siteIds?: string[];
+                    /**
+                     * @description How people get in. Left out, the program follows what Program Studio chose.
+                     * @enum {string}
+                     */
+                    registrationPolicy?: "open" | "admission" | "approval" | "invitation";
                     idempotencyKey: string;
                 };
             };
@@ -156874,6 +159900,26 @@ export interface operations {
                             deliveryMode: string;
                             capacity: number | null;
                             sessionCount: number;
+                            meetings: {
+                                timeZone: string;
+                                startsAt: string | null;
+                                endsAt: string | null;
+                                nextStartsAt: string | null;
+                                sessions: number;
+                                /** @description The weekly times it meets, at most seven. */
+                                times: {
+                                    weekday: number;
+                                    startTime: string;
+                                    endTime: string;
+                                    sessions: number;
+                                }[];
+                                timesComplete: boolean;
+                                places: {
+                                    name: string;
+                                    town: string | null;
+                                    address: string | null;
+                                }[];
+                            } | null;
                         }[];
                     };
                 };
@@ -156956,6 +160002,28 @@ export interface operations {
                             opensAt: string | null;
                             closesAt: string | null;
                             timeZone: string;
+                        } | null;
+                        meetings: {
+                            timeZone: string;
+                            startsAt: string | null;
+                            endsAt: string | null;
+                            nextStartsAt: string | null;
+                            sessions: number;
+                            /** @description The weekly times it meets, at most seven. */
+                            times: {
+                                weekday: number;
+                                startTime: string;
+                                endTime: string;
+                                sessions: number;
+                            }[];
+                            timesComplete: boolean;
+                            places: {
+                                name: string;
+                                town: string | null;
+                                address: string | null;
+                            }[];
+                            /** @description Until when its learners can study, hand in work and take open quizzes: some days after the class ends. Null for a class without an end. */
+                            finishBy: string | null;
                         } | null;
                     };
                 };
@@ -160750,6 +163818,8 @@ export interface operations {
                     creditMode: "credit" | "noncredit" | "audit";
                     admissionOfferId?: string | null;
                     repeatAuthorizationId?: string | null;
+                    /** @description Needed when staff place someone past the registration policy of the program. It is kept in the audit record. */
+                    placementReason?: string;
                     idempotencyKey: string;
                 };
             };
@@ -164779,7 +167849,7 @@ export interface operations {
                         }[];
                         admissions: {
                             /** @enum {string} */
-                            key: "direct" | "application" | "invitation" | "sponsored_cohort";
+                            key: "direct" | "application" | "approval" | "invitation" | "sponsored_cohort";
                             label: string;
                             description: string;
                         }[];
@@ -165509,7 +168579,7 @@ export interface operations {
                             };
                             admission: {
                                 /** @enum {string|null} */
-                                admission: "direct" | "application" | "invitation" | "sponsored_cohort" | null;
+                                admission: "direct" | "application" | "approval" | "invitation" | "sponsored_cohort" | null;
                                 /** @enum {string|null} */
                                 commitment: "full_program" | "drop_in" | null;
                                 capacity: number | null;
@@ -166007,7 +169077,7 @@ export interface operations {
                             };
                             admission: {
                                 /** @enum {string|null} */
-                                admission: "direct" | "application" | "invitation" | "sponsored_cohort" | null;
+                                admission: "direct" | "application" | "approval" | "invitation" | "sponsored_cohort" | null;
                                 /** @enum {string|null} */
                                 commitment: "full_program" | "drop_in" | null;
                                 capacity: number | null;
@@ -166302,7 +169372,7 @@ export interface operations {
                         };
                         admission: {
                             /** @enum {string|null} */
-                            admission: "direct" | "application" | "invitation" | "sponsored_cohort" | null;
+                            admission: "direct" | "application" | "approval" | "invitation" | "sponsored_cohort" | null;
                             /** @enum {string|null} */
                             commitment: "full_program" | "drop_in" | null;
                             capacity: number | null;
@@ -167162,7 +170232,7 @@ export interface operations {
                         };
                         admission: {
                             /** @enum {string|null} */
-                            admission: "direct" | "application" | "invitation" | "sponsored_cohort" | null;
+                            admission: "direct" | "application" | "approval" | "invitation" | "sponsored_cohort" | null;
                             /** @enum {string|null} */
                             commitment: "full_program" | "drop_in" | null;
                             capacity: number | null;
@@ -167469,7 +170539,7 @@ export interface operations {
                         };
                         admission: {
                             /** @enum {string|null} */
-                            admission: "direct" | "application" | "invitation" | "sponsored_cohort" | null;
+                            admission: "direct" | "application" | "approval" | "invitation" | "sponsored_cohort" | null;
                             /** @enum {string|null} */
                             commitment: "full_program" | "drop_in" | null;
                             capacity: number | null;
@@ -167908,7 +170978,7 @@ export interface operations {
                         };
                         admission: {
                             /** @enum {string|null} */
-                            admission: "direct" | "application" | "invitation" | "sponsored_cohort" | null;
+                            admission: "direct" | "application" | "approval" | "invitation" | "sponsored_cohort" | null;
                             /** @enum {string|null} */
                             commitment: "full_program" | "drop_in" | null;
                             capacity: number | null;
@@ -168090,7 +171160,7 @@ export interface operations {
                 "application/json": {
                     expectedRevision: number;
                     /** @enum {string} */
-                    admission: "direct" | "application" | "invitation" | "sponsored_cohort";
+                    admission: "direct" | "application" | "approval" | "invitation" | "sponsored_cohort";
                     /** @enum {string} */
                     commitment: "full_program" | "drop_in";
                     capacity: number | null;
@@ -168217,7 +171287,7 @@ export interface operations {
                         };
                         admission: {
                             /** @enum {string|null} */
-                            admission: "direct" | "application" | "invitation" | "sponsored_cohort" | null;
+                            admission: "direct" | "application" | "approval" | "invitation" | "sponsored_cohort" | null;
                             /** @enum {string|null} */
                             commitment: "full_program" | "drop_in" | null;
                             capacity: number | null;
@@ -168520,7 +171590,7 @@ export interface operations {
                         };
                         admission: {
                             /** @enum {string|null} */
-                            admission: "direct" | "application" | "invitation" | "sponsored_cohort" | null;
+                            admission: "direct" | "application" | "approval" | "invitation" | "sponsored_cohort" | null;
                             /** @enum {string|null} */
                             commitment: "full_program" | "drop_in" | null;
                             capacity: number | null;
@@ -168824,7 +171894,7 @@ export interface operations {
                         };
                         admission: {
                             /** @enum {string|null} */
-                            admission: "direct" | "application" | "invitation" | "sponsored_cohort" | null;
+                            admission: "direct" | "application" | "approval" | "invitation" | "sponsored_cohort" | null;
                             /** @enum {string|null} */
                             commitment: "full_program" | "drop_in" | null;
                             capacity: number | null;
@@ -169259,7 +172329,7 @@ export interface operations {
                         };
                         admission: {
                             /** @enum {string|null} */
-                            admission: "direct" | "application" | "invitation" | "sponsored_cohort" | null;
+                            admission: "direct" | "application" | "approval" | "invitation" | "sponsored_cohort" | null;
                             /** @enum {string|null} */
                             commitment: "full_program" | "drop_in" | null;
                             capacity: number | null;
@@ -169935,7 +173005,38 @@ export interface operations {
                             applicationsOpenAt: string | null;
                             /** Format: date-time */
                             applicationsCloseAt: string | null;
+                            /** @enum {string|null} */
+                            registrationPolicy: "open" | "admission" | "approval" | "invitation" | null;
+                            /** @enum {string|null} */
+                            nextStep: "register" | "join_waitlist" | "purchase" | "apply" | "ask_for_place" | "answer_offer" | "wait_for_decision" | "accept_invitation" | "needs_invitation" | "wait_until_open" | "wait_for_class" | "closed" | null;
                             timeZone: string | null;
+                            /** @description The first classes people can join here, with when and where they meet; at most ten. */
+                            classes: {
+                                classId: string;
+                                title: string;
+                                deliveryMode: string;
+                                meetings: {
+                                    timeZone: string;
+                                    startsAt: string | null;
+                                    endsAt: string | null;
+                                    nextStartsAt: string | null;
+                                    sessions: number;
+                                    /** @description The weekly times it meets, at most seven. */
+                                    times: {
+                                        weekday: number;
+                                        startTime: string;
+                                        endTime: string;
+                                        sessions: number;
+                                    }[];
+                                    timesComplete: boolean;
+                                    places: {
+                                        name: string;
+                                        town: string | null;
+                                        address: string | null;
+                                    }[];
+                                };
+                            }[];
+                            classesComplete: boolean;
                         }[];
                         settings: {
                             programVersionId: string;
@@ -170036,7 +173137,7 @@ export interface operations {
                             };
                             admission: {
                                 /** @enum {string|null} */
-                                admission: "direct" | "application" | "invitation" | "sponsored_cohort" | null;
+                                admission: "direct" | "application" | "approval" | "invitation" | "sponsored_cohort" | null;
                                 /** @enum {string|null} */
                                 commitment: "full_program" | "drop_in" | null;
                                 capacity: number | null;
@@ -187978,6 +191079,18 @@ export interface operations {
                                 /** @enum {string} */
                                 kind: "purchase" | "register";
                                 path: string;
+                            };
+                            /** @description How a visitor gets in under the registration policy, decided here. Show the label on a link to the action path. action.kind stays purchase or register for renderers that know no other step. */
+                            entry: {
+                                /** @enum {string|null} */
+                                policy: "open" | "admission" | "approval" | "invitation" | null;
+                                /** @enum {string} */
+                                step: "register" | "join_waitlist" | "purchase" | "apply" | "ask_for_place";
+                                label: string;
+                                /** Format: date-time */
+                                opensAt: string | null;
+                                /** Format: date-time */
+                                closesAt: string | null;
                             };
                         }[];
                     };

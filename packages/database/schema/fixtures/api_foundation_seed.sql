@@ -5,7 +5,7 @@
 BEGIN;
 
 INSERT INTO currencies (id, code, minor_units) VALUES
-  ('f1000000-0000-4000-8000-000000000090', 'USD', 2);
+  ('f1000000-0000-4000-8000-000000000090', 'USD', 2) ON CONFLICT DO NOTHING;
 
 INSERT INTO organizations (id, name, legal_name, status) VALUES
   ('f1000000-0000-4000-8000-000000000001', 'Harbor Learning Center', 'Harbor Learning Center', 'active'),

@@ -45351,6 +45351,11 @@
           "name": "reviewed_by",
           "type": "uuid",
           "nullable": true
+        },
+        {
+          "name": "registration_policy",
+          "type": "text",
+          "nullable": true
         }
       ],
       "structured_constraints": [
@@ -45539,7 +45544,7 @@
         {
           "name": "program_version_settings_admission_check",
           "kind": "check",
-          "expression": "(admission IS NULL OR admission IN ('direct','application','invitation','sponsored_cohort')) AND (commitment IS NULL OR commitment IN ('full_program','drop_in')) AND (capacity IS NULL OR capacity BETWEEN 1 AND 10000) AND (NOT waitlist OR capacity IS NOT NULL)"
+          "expression": "(admission IS NULL OR admission IN ('direct', 'application', 'approval', 'invitation', 'sponsored_cohort')) AND (commitment IS NULL OR commitment IN ('full_program', 'drop_in')) AND (capacity IS NULL OR capacity BETWEEN 1 AND 10000) AND (NOT waitlist OR capacity IS NOT NULL)"
         },
         {
           "name": "program_version_settings_price_check",
@@ -45587,6 +45592,11 @@
           "name": "program_version_settings_review_check",
           "kind": "check",
           "expression": "(reviewed_revision IS NULL) = (reviewed_at IS NULL) AND (reviewed_revision IS NULL) = (reviewed_by IS NULL) AND (reviewed_revision IS NULL OR reviewed_revision BETWEEN 1 AND revision)"
+        },
+        {
+          "name": "program_version_settings_registration_policy_check",
+          "kind": "check",
+          "expression": "registration_policy IN ('open', 'admission', 'approval', 'invitation')"
         }
       ],
       "constraints": [
@@ -48402,7 +48412,7 @@
     },
     "calendar_guest_deliveries": {
       "domain": "04 SIS and operations",
-      "meaning": "One email to a calendar guest, a person asked for a reference, or someone who asked about a program",
+      "meaning": "One email to a calendar guest, a person asked for a reference, someone who asked about a program, or someone invited to one",
       "introduced_by_forward": "0197-calendar-guests.sql",
       "columns": [
         {
@@ -48464,6 +48474,12 @@
           "type": "uuid",
           "nullable": true,
           "references": "prospect_inquiries.id"
+        },
+        {
+          "name": "program_invitation_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "program_invitations.id"
         }
       ],
       "unique": [
@@ -48478,13 +48494,17 @@
         [
           "inquiry_id",
           "sequence"
+        ],
+        [
+          "program_invitation_id",
+          "sequence"
         ]
       ],
       "structured_constraints": [
         {
           "name": "calendar_guest_deliveries_kind_allowed",
           "kind": "check",
-          "expression": "kind IN ('invitation', 'update', 'cancellation', 'removal', 'reference_request', 'reference_reminder', 'inquiry_received', 'program_opened', 'program_closing') AND (kind IN ('reference_request', 'reference_reminder')) = (reference_id IS NOT NULL) AND (kind IN ('inquiry_received', 'program_opened', 'program_closing')) = (inquiry_id IS NOT NULL)"
+          "expression": "kind IN ('invitation', 'update', 'cancellation', 'removal', 'reference_request', 'reference_reminder', 'inquiry_received', 'program_opened', 'program_closing', 'program_invitation', 'program_invitation_reminder') AND (kind IN ('reference_request', 'reference_reminder')) = (reference_id IS NOT NULL) AND (kind IN ('inquiry_received', 'program_opened', 'program_closing')) = (inquiry_id IS NOT NULL) AND (kind IN ('program_invitation', 'program_invitation_reminder')) = (program_invitation_id IS NOT NULL)"
         },
         {
           "name": "calendar_guest_deliveries_state_allowed",
@@ -48494,7 +48514,7 @@
         {
           "name": "calendar_guest_deliveries_recipient_check",
           "kind": "check",
-          "expression": "num_nonnulls(guest_id, reference_id, inquiry_id) = 1"
+          "expression": "num_nonnulls(guest_id, reference_id, inquiry_id, program_invitation_id) = 1"
         }
       ],
       "constraints": [
@@ -57582,6 +57602,97 @@
       "history": "Current plan only",
       "security": "No direct table access; the learner, whoever enrolls for them and enrollment staff through functions"
     },
+    "communication_message_files": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "A file sent in a private conversation between adults",
+      "introduced_by_forward": "0315-documents-and-course-versions.sql",
+      "columns": [
+        {
+          "name": "upload_id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true,
+          "references": "file_upload_intents.id"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "thread_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "communication_threads.id"
+        },
+        {
+          "name": "message_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "communication_messages.id"
+        },
+        {
+          "name": "file_name",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "scan_provider",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "scan_reference",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "scanned_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "unique": [],
+      "structured_constraints": [
+        {
+          "name": "communication_message_files_name_check",
+          "kind": "check",
+          "expression": "btrim(file_name) <> '' AND char_length(file_name) <= 255"
+        },
+        {
+          "name": "communication_message_files_scan_check",
+          "kind": "check",
+          "expression": "num_nonnulls(scan_provider, scan_reference, scanned_at) IN (0, 3)"
+        },
+        {
+          "name": "communication_message_files_sent_check",
+          "kind": "check",
+          "expression": "message_id IS NULL OR scanned_at IS NOT NULL"
+        }
+      ],
+      "constraints": [
+        "Only between two known adults, never about a child, and never a shared asset"
+      ],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "name": "communication_message_files_thread_idx",
+          "columns": [
+            "thread_id"
+          ]
+        },
+        {
+          "name": "communication_message_files_message_idx",
+          "columns": [
+            "message_id"
+          ]
+        }
+      ],
+      "verbs": "Add, send and open",
+      "history": "A sent file stays with its message",
+      "security": "No direct table access; read by those in the conversation"
+    },
     "lesson_objectives": {
       "domain": "02 Distribution and curriculum",
       "meaning": "What a learner can do after a lesson, one goal per row",
@@ -58431,10 +58542,273 @@
       "history": "Fixed once the course version is approved",
       "security": "No direct table access; read and written only by governed functions"
     },
+    "registration_policies": {
+      "domain": "03 LMS and participation",
+      "meaning": "How people get into an offered program; the highest revision counts",
+      "introduced_by_forward": "0314-registration-policies.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "deployment_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "deployments.id"
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "policy",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "reason",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "chosen_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        }
+      ],
+      "unique": [
+        [
+          "deployment_id",
+          "revision"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "registration_policies_policy_check",
+          "kind": "check",
+          "expression": "policy IN ('open', 'admission', 'approval', 'invitation')"
+        },
+        {
+          "name": "registration_policies_revision_check",
+          "kind": "check",
+          "expression": "revision > 0"
+        },
+        {
+          "name": "registration_policies_reason_check",
+          "kind": "check",
+          "expression": "char_length(reason) BETWEEN 1 AND 500"
+        }
+      ],
+      "constraints": [
+        "Without a row, the program follows what it was published with, or no rule"
+      ],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "name": "registration_policies_chosen_by_idx",
+          "columns": [
+            "chosen_by"
+          ]
+        }
+      ],
+      "verbs": "Choose; choose again",
+      "history": "Every choice is kept",
+      "security": "No direct table access; staff who write the catalog or enrollment choose through functions"
+    },
+    "program_invitations": {
+      "domain": "03 LMS and participation",
+      "meaning": "One person invited to one offered program, by name and email address",
+      "introduced_by_forward": "0314-registration-policies.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "deployment_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "deployments.id"
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "email",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "message",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "access_token",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "default": "'sent'"
+        },
+        {
+          "name": "expires_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "invited_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "invited_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "answered_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "accepted_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "withdrawn_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "withdrawn_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "unique": [
+        [
+          "access_token"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "program_invitations_state_check",
+          "kind": "check",
+          "expression": "state IN ('sent', 'accepted', 'declined', 'withdrawn')"
+        },
+        {
+          "name": "program_invitations_text_check",
+          "kind": "check",
+          "expression": "char_length(name) BETWEEN 1 AND 160 AND char_length(message) BETWEEN 1 AND 1000 AND char_length(email) BETWEEN 3 AND 254 AND email = lower(btrim(email))"
+        },
+        {
+          "name": "program_invitations_accepted_check",
+          "kind": "check",
+          "expression": "num_nonnulls(accepted_by, person_id) IN (0, 2) AND (state <> 'accepted' OR accepted_by IS NOT NULL) AND (state <> 'sent' OR answered_at IS NULL)"
+        },
+        {
+          "name": "program_invitations_withdrawn_check",
+          "kind": "check",
+          "expression": "(state = 'withdrawn') = (withdrawn_at IS NOT NULL) AND (withdrawn_at IS NULL) = (withdrawn_by IS NULL)"
+        },
+        {
+          "name": "program_invitations_open",
+          "kind": "partial_unique",
+          "columns": [
+            "deployment_id",
+            "email",
+            "name"
+          ],
+          "predicate": "state = 'sent'"
+        }
+      ],
+      "constraints": [
+        "One open invitation for a name and address in a program"
+      ],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "name": "program_invitations_deployment_idx",
+          "columns": [
+            "deployment_id",
+            "invited_at"
+          ]
+        },
+        {
+          "name": "program_invitations_email_idx",
+          "columns": [
+            "email"
+          ]
+        },
+        {
+          "name": "program_invitations_person_idx",
+          "columns": [
+            "person_id"
+          ]
+        },
+        {
+          "name": "program_invitations_accepted_by_idx",
+          "columns": [
+            "accepted_by"
+          ]
+        },
+        {
+          "name": "program_invitations_invited_by_idx",
+          "columns": [
+            "invited_by",
+            "invited_at"
+          ]
+        },
+        {
+          "name": "program_invitations_withdrawn_by_idx",
+          "columns": [
+            "withdrawn_by"
+          ]
+        }
+      ],
+      "verbs": "Invite, send again, accept, decline, withdraw",
+      "history": "The row keeps who invited, who accepted and who withdrew; each step is in the audit record",
+      "security": "No direct table access; enrollment staff and whoever holds the emailed link through functions"
+    },
     "ask_settings": {
       "domain": "01 Foundation",
       "meaning": "What platform administrators chose for Ask, one row per change; the highest version applies",
-      "introduced_by_forward": "0313-ask.sql",
+      "introduced_by_forward": "0316-ask.sql",
       "columns": [
         {
           "name": "id",
@@ -58510,7 +58884,7 @@
     "ask_conversations": {
       "domain": "01 Foundation",
       "meaning": "A conversation a person had with Ask, kept until they delete it",
-      "introduced_by_forward": "0313-ask.sql",
+      "introduced_by_forward": "0316-ask.sql",
       "columns": [
         {
           "name": "id",
@@ -58568,7 +58942,7 @@
     "ask_turns": {
       "domain": "01 Foundation",
       "meaning": "One question to Ask, the settings it was asked under and what came back",
-      "introduced_by_forward": "0313-ask.sql",
+      "introduced_by_forward": "0316-ask.sql",
       "columns": [
         {
           "name": "id",
@@ -58719,7 +59093,7 @@
     "ask_dispatches": {
       "domain": "01 Foundation",
       "meaning": "One request Ask sent to a provider: which, how long, how many tokens and what went wrong",
-      "introduced_by_forward": "0313-ask.sql",
+      "introduced_by_forward": "0316-ask.sql",
       "columns": [
         {
           "name": "id",
@@ -59341,6 +59715,8 @@
     "session_staff_substitutions": "module",
     "requirement_recognitions": "module",
     "requirement_recognition_files": "module",
-    "enrollment_plan_steps": "module"
+    "enrollment_plan_steps": "module",
+    "registration_policies": "module",
+    "program_invitations": "module"
   }
 }

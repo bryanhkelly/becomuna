@@ -392,6 +392,43 @@ void test(
       );
 
       await context.test(
+        'the files of an imported course plan are found by those who write the catalog',
+        async () => {
+          const planned = (person: { credential: string }, staff = true) =>
+            documents(person, { group: 'organization' }, staff).then((items) =>
+              items.filter((item) => item.source === 'course-plan-file'),
+            );
+          const found = await planned(founder);
+          assert.deepEqual(
+            found.map((item) => item.assetKey).sort(),
+            exampleFiles()
+              .map((file) => file.assetKey)
+              .sort(),
+          );
+          const file = found[0]!;
+          assert.equal(file.context, plan.title);
+          assert.equal(file.recordId, importId);
+          const open = (person: { credential: string }, staff = true) => {
+            as(person);
+            return client.POST(
+              '/api/v1/curriculum/plan-imports/{importId}/content/{assetKey}/download',
+              {
+                ...(staff ? { headers } : {}),
+                params: {
+                  path: { importId, assetKey: file.assetKey ?? '' },
+                },
+                body: { operationId: file.operationId ?? '' },
+              },
+            );
+          };
+          assert.ok(store.open(accepted(await open(founder)).url));
+          assert.deepEqual(await planned(teacher), []);
+          assert.deepEqual(await planned(stranger, false), []);
+          assert.equal((await open(teacher)).response.status, 404);
+        },
+      );
+
+      await context.test(
         'an uploaded document is found, opened and versioned by its owner',
         async () => {
           as(founder);

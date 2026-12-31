@@ -1,6 +1,6 @@
 -- Becomuna PostgreSQL schema V0.4.7
 -- Source: model-v0.4.7/logical-model.json
--- SHA256: 2b461ac76de8fceeb6ae4e4a2765addecb98a0d97133a20cab2946e22aa63e48
+-- SHA256: 4ab3717da7cc2a6186b627c6b6c0938411db4005a68f061643946b2529048a48
 -- Compiled by schema/compile_schema.py. Do not edit by hand.
 --
 -- Scoped row-level security is partial; see security.sql.
@@ -143193,8 +143193,2795 @@ GRANT EXECUTE ON FUNCTION
   becomuna_auth.deployment_learner_standing(uuid,text,integer,uuid)
 TO becomuna_app;
 
--- forward/0313-ask.sql
--- 0313-ask: questions a signed-in adult asks about their own Becomuna.
+-- forward/0313-first-program.sql
+-- 0313-first-program: what the first program needs from registration to certificate.
+--
+-- 1. When and where a class meets, for registration and program pages.
+-- 2. The clock an award's date is read on: the school's.
+-- 3. The score of a practice quiz that needs nobody to mark it.
+-- 4. A certificate published after somebody finished reaches them.
+-- 5. Fourteen days after the last day of a class for its learners to finish.
+-- 6. The reason given for an absence, for staff who keep that attendance.
+-- 7. A publisher licenses its own course without a second organization.
+-- 8. The dollar, which every price needs.
+-- Adds functions, one trigger and that one row, and replaces functions with
+-- the same signature. No stored row changes.
+
+-- 1. When and where a class meets ---------------------------------------------------
+
+-- The days and times a class meets, on the clock of the place, and the places.
+-- A street address is only for people who joined; others see the town, because
+-- a site can be somebody's home.
+CREATE FUNCTION becomuna_auth.class_meeting_facts(p_class uuid, p_joined boolean) RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  WITH class AS MATERIALIZED (
+    SELECT c.id, c.delivery_mode, c.deployment_id, c.starts_at, c.ends_at, d.operation_id
+    FROM classes c JOIN deployments d ON d.id = c.deployment_id WHERE c.id = p_class
+  ), meeting AS MATERIALIZED (
+    SELECT e.id, e.starts_at, e.ends_at FROM class_sessions s JOIN calendar_events e ON e.id = s.event_id
+    WHERE s.class_id = p_class AND s.state <> 'cancelled' AND e.state <> 'cancelled'
+  ), zone AS MATERIALIZED (
+    SELECT coalesce((SELECT becomuna_auth.event_time_zone(m.id) FROM meeting m ORDER BY m.starts_at, m.id LIMIT 1),
+      becomuna_auth.school_office_timezone(c.operation_id)) AS name FROM class c
+  ), weekly AS (
+    SELECT extract(isodow FROM m.starts_at AT TIME ZONE z.name)::integer AS weekday,
+      to_char(m.starts_at AT TIME ZONE z.name, 'HH24:MI') AS starts, to_char(m.ends_at AT TIME ZONE z.name, 'HH24:MI') AS ends,
+      count(*)::integer AS sessions, count(*) OVER ()::integer AS total
+    FROM meeting m CROSS JOIN zone z GROUP BY 1, 2, 3 ORDER BY 1, 2, 3 LIMIT 7
+  ), booked AS MATERIALIZED (
+    SELECT DISTINCT sp.site_id FROM meeting m
+    JOIN resource_reservations rr ON rr.event_id = m.id AND rr.state IN ('held', 'confirmed', 'released')
+    JOIN spaces sp ON sp.id = rr.space_id AND sp.kind <> 'virtual'
+  ), place AS (
+    SELECT s.name, s.address FROM class c JOIN sites s ON s.kind = 'physical' AND s.status = 'active'
+      AND CASE WHEN EXISTS (SELECT 1 FROM booked) THEN s.id IN (SELECT b.site_id FROM booked b)
+        ELSE s.id IN (SELECT becomuna_auth.delivery_sites(c.deployment_id)) END
+    WHERE c.delivery_mode NOT IN ('online_live', 'self_paced')
+  )
+  SELECT jsonb_build_object(
+    'timeZone', z.name,
+    'startsAt', coalesce((SELECT min(m.starts_at) FROM meeting m), c.starts_at),
+    'endsAt', coalesce((SELECT max(m.ends_at) FROM meeting m), c.ends_at),
+    'nextStartsAt', (SELECT min(m.starts_at) FROM meeting m WHERE m.ends_at > now()),
+    'sessions', (SELECT count(*) FROM meeting),
+    'times', coalesce((SELECT jsonb_agg(jsonb_build_object('weekday', w.weekday, 'startTime', w.starts, 'endTime', w.ends, 'sessions', w.sessions)
+      ORDER BY w.weekday, w.starts, w.ends) FROM weekly w), '[]'::jsonb),
+    'timesComplete', coalesce((SELECT max(w.total) <= 7 FROM weekly w), true),
+    'places', coalesce((SELECT jsonb_agg(jsonb_build_object('name', p.name,
+        'town', nullif(concat_ws(', ', nullif(btrim(p.address->>'city'), ''), nullif(btrim(p.address->>'region'), '')), ''),
+        'address', CASE WHEN p_joined THEN nullif(concat_ws(', ', nullif(btrim(p.address->>'line1'), ''), nullif(btrim(p.address->>'line2'), ''),
+          nullif(btrim(p.address->>'city'), ''), nullif(concat_ws(' ', nullif(btrim(p.address->>'region'), ''), nullif(btrim(p.address->>'postalCode'), '')), '')), '') END)
+      ORDER BY p.name) FROM place p), '[]'::jsonb))
+  FROM class c CROSS JOIN zone z
+$$;
+
+-- For whoever may open the registration of the class. Its learners can study and
+-- hand in work until finishBy, see 5.
+CREATE FUNCTION becomuna_auth.class_meetings(p_class uuid) RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  SELECT becomuna_auth.class_meeting_facts(r.class_id, EXISTS (SELECT 1 FROM class_enrollments ce
+      WHERE ce.class_id = r.class_id AND ce.person_id = becomuna_auth.actor() AND ce.state IN ('pending', 'active')))
+    || jsonb_build_object('finishBy', (SELECT least(c.ends_at, d.ends_at) + interval '14 days'
+      FROM classes c JOIN deployments d ON d.id = c.deployment_id WHERE c.id = r.class_id))
+  FROM becomuna_auth.class_registration(p_class) r WHERE becomuna_auth.actor() IS NOT NULL
+$$;
+
+-- For whoever may open the offering, for the classes listed there.
+CREATE FUNCTION becomuna_auth.deployment_class_meetings(p_deployment uuid) RETURNS TABLE (class_id uuid, meetings jsonb)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  SELECT c.id, becomuna_auth.class_meeting_facts(c.id, false)
+  FROM becomuna_auth.deployment_classes(p_deployment) c WHERE becomuna_auth.actor() IS NOT NULL
+$$;
+
+-- For anyone: the classes people can join, or apply for, from a program's live
+-- public page. No person, seat count or street address.
+CREATE FUNCTION becomuna_auth.public_program_classes(p_program uuid)
+RETURNS TABLE (deployment_id uuid, class_id uuid, title text, delivery_mode text, meetings jsonb, total integer)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  WITH listed AS MATERIALIZED (
+    SELECT p.deployment_id, c.id, c.title, c.delivery_mode, c.starts_at,
+      row_number() OVER (PARTITION BY p.deployment_id ORDER BY c.starts_at NULLS LAST, c.title, c.id) AS place,
+      count(*) OVER (PARTITION BY p.deployment_id)::integer AS total
+    FROM becomuna_auth.program_public_deployments(p_program) p
+    JOIN classes c ON c.deployment_id = p.deployment_id AND c.state = 'active' AND (c.ends_at IS NULL OR c.ends_at > now())
+    WHERE EXISTS (SELECT 1 FROM registration_windows w WHERE w.class_id = c.id AND w.state = 'open'
+      AND (w.audience = 'open' OR (w.audience = 'invited' AND EXISTS (SELECT 1 FROM deployments d
+        JOIN offering_versions ov ON ov.id = d.offering_version_id
+        JOIN program_version_settings s ON s.program_version_id = ov.program_version_id AND s.admission = 'application'
+        WHERE d.id = p.deployment_id))))
+  )
+  SELECT l.deployment_id, l.id, l.title, l.delivery_mode, becomuna_auth.class_meeting_facts(l.id, false), l.total
+  FROM listed l WHERE l.place <= 10 ORDER BY l.deployment_id, l.place
+$$;
+
+-- 2. The clock an award's date is read on -------------------------------------------
+
+-- The place of the class or program, or else the organization that gave it.
+CREATE FUNCTION becomuna_auth.award_version_time_zone(p_version uuid) RETURNS text
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  SELECT coalesce(becomuna_auth.school_office_timezone(d.operation_id), org.settings_timezone, 'UTC')
+  FROM credential_versions v JOIN credential_definitions f ON f.id = v.definition_id
+  LEFT JOIN organizations org ON org.id = f.issuer_id
+  LEFT JOIN classes c ON c.id = v.award_class_id
+  LEFT JOIN deployments d ON d.id = coalesce(v.award_deployment_id, c.deployment_id)
+  WHERE v.id = p_version
+$$;
+
+-- A time zone and nothing else: for signed-in people, or for whoever holds the
+-- award's own code.
+CREATE FUNCTION becomuna_auth.award_time_zones(p_issuances uuid[], p_code text DEFAULT NULL)
+RETURNS TABLE (issuance_id uuid, time_zone text)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  SELECT i.id, becomuna_auth.award_version_time_zone(i.credential_version_id) FROM credential_issuances i
+  WHERE CASE WHEN p_code IS NULL THEN becomuna_auth.actor() IS NOT NULL AND i.id = ANY (p_issuances[1:500])
+    ELSE i.verification_code = p_code END
+$$;
+
+-- An award with an end date is good until that day ends at the school.
+CREATE OR REPLACE FUNCTION becomuna_auth.set_award_expiry()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+DECLARE ver public.credential_versions%ROWTYPE; zone text:=becomuna_auth.award_version_time_zone(NEW.credential_version_id);
+BEGIN
+  SELECT * INTO ver FROM public.credential_versions WHERE id=NEW.credential_version_id;
+  IF ver.valid_months IS NOT NULL THEN
+    NEW.expires_at:=((NEW.issued_at AT TIME ZONE zone)+make_interval(months=>ver.valid_months)) AT TIME ZONE zone;
+  ELSIF ver.expires_on IS NOT NULL THEN
+    NEW.expires_at:=(ver.expires_on+time '23:59:59') AT TIME ZONE zone;
+    IF NEW.expires_at<=NEW.issued_at THEN
+      RAISE EXCEPTION 'award end date has passed' USING ERRCODE='check_violation';
+    END IF;
+  END IF;
+  RETURN NEW;
+END $function$;
+
+-- 3. Practice quizzes ----------------------------------------------------------------
+
+-- A practice quiz whose questions all have an answer key shows its score as soon
+-- as it is handed in. Nothing is stored: a result a teacher finalizes replaces it.
+CREATE OR REPLACE FUNCTION becomuna_auth.my_assessment_results(p_class uuid)
+ RETURNS TABLE(attempt_id uuid, title text, purpose text, points numeric, max_points numeric, released_at timestamp with time zone, questions jsonb)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+  WITH released AS (
+    SELECT graded.assessment_result_id AS result_id,graded.released_at
+      FROM class_enrollments ce
+      JOIN evaluations e ON e.class_enrollment_id=ce.id
+      JOIN gradebook_items i ON i.id=e.item_id AND i.removed_at IS NULL
+      CROSS JOIN LATERAL (SELECT x.assessment_result_id,x.released_at FROM evaluation_revisions x
+        WHERE x.evaluation_id=e.id AND x.released_at<=now() ORDER BY x.revision DESC LIMIT 1) graded
+     WHERE ce.class_id=p_class AND ce.person_id=becomuna_auth.actor() AND graded.assessment_result_id IS NOT NULL
+    UNION ALL
+    SELECT latest.id,coalesce(review.decided_at,latest.finalized_at)
+      FROM class_enrollments ce
+      JOIN assessment_attempts a ON a.class_enrollment_id=ce.id AND a.purpose='formative' AND a.state='evaluated'
+      JOIN assessment_administrations ad ON ad.id=a.administration_id
+      CROSS JOIN LATERAL (SELECT r.id,r.finalized_at FROM assessment_results r
+        WHERE r.attempt_id=a.id ORDER BY r.revision DESC LIMIT 1) latest
+      LEFT JOIN LATERAL (SELECT w.decision,w.decided_at FROM assessment_result_reviews w
+        WHERE w.result_id=latest.id ORDER BY w.decided_at DESC,w.id DESC LIMIT 1) review ON true
+     WHERE ce.class_id=p_class AND ce.person_id=becomuna_auth.actor()
+       AND CASE WHEN review.decision IS NULL THEN NOT ad.requires_result_review ELSE review.decision='accepted' END
+  ), practice AS MATERIALIZED (
+    -- Handed in, and every question has an answer key: nobody has to mark it.
+    SELECT a.id,a.administration_id,a.submitted_at
+      FROM class_enrollments ce
+      JOIN assessment_attempts a ON a.class_enrollment_id=ce.id AND a.purpose='formative' AND a.state='submitted'
+      JOIN assessment_administrations ad ON ad.id=a.administration_id AND NOT ad.requires_result_review
+     WHERE ce.class_id=p_class AND ce.person_id=becomuna_auth.actor()
+     ORDER BY a.submitted_at DESC,a.id LIMIT 100
+  ), marked AS (
+    SELECT p.id AS attempt_id,ai.position,iv.prompt,answered.response,ai.max_points,k.scoring_key,
+           CASE WHEN coalesce(btrim(k.scoring_key->>'answer'),'')<>'' AND question.kind IN ('numeric','single_choice','multiple_choice')
+                  AND coalesce(answered.response->'value','null'::jsonb) IN ('null'::jsonb,'""'::jsonb,'[]'::jsonb) THEN 0
+                ELSE becomuna_auth.keyed_points(question.kind,iv.prompt,k.scoring_key,answered.response,ai.max_points) END AS points
+      FROM practice p
+      JOIN assessment_attempt_items ai ON ai.attempt_id=p.id
+      JOIN item_versions iv ON iv.id=ai.item_version_id
+      JOIN assessment_items question ON question.id=iv.item_id
+      LEFT JOIN item_secure_keys k ON k.item_version_id=iv.id
+      LEFT JOIN LATERAL (SELECT r.response FROM assessment_responses r
+        WHERE r.attempt_item_id=ai.id AND r.attempt_id=p.id ORDER BY r.revision DESC LIMIT 1) answered ON true
+  )
+  SELECT * FROM (
+  SELECT a.id,s.title,a.purpose,r.points,r.max_points,released.released_at,
+         (SELECT jsonb_agg(jsonb_build_object('position',ai.position,'prompt',iv.prompt,
+              'response',answered.response,'points',scored.points::text,'maxPoints',ai.max_points::text,
+              'explanation',k.scoring_key->>'explanation') ORDER BY ai.position)
+            FROM assessment_result_score_pins pin
+            JOIN assessment_attempt_items ai ON ai.id=pin.attempt_item_id
+            JOIN item_versions iv ON iv.id=ai.item_version_id
+            JOIN assessment_item_scores scored ON scored.id=pin.item_score_id
+            JOIN assessment_responses answered ON answered.id=scored.response_id
+            LEFT JOIN item_secure_keys k ON k.item_version_id=iv.id
+           WHERE pin.result_id=r.id)
+    FROM released
+    JOIN assessment_results r ON r.id=released.result_id
+    JOIN assessment_attempts a ON a.id=r.attempt_id AND a.state<>'voided'
+    JOIN assessment_administrations ad ON ad.id=a.administration_id
+    JOIN assessment_versions v ON v.id=ad.assessment_version_id
+    JOIN assessments s ON s.id=v.assessment_id
+  UNION ALL
+  SELECT p.id,s.title,'formative'::text,sum(m.points),sum(m.max_points),p.submitted_at,
+         jsonb_agg(jsonb_build_object('position',m.position,'prompt',m.prompt,'response',m.response,
+           'points',m.points::text,'maxPoints',m.max_points::text,'explanation',m.scoring_key->>'explanation') ORDER BY m.position)
+    FROM practice p JOIN marked m ON m.attempt_id=p.id
+    JOIN assessment_administrations ad ON ad.id=p.administration_id
+    JOIN assessment_versions v ON v.id=ad.assessment_version_id
+    JOIN assessments s ON s.id=v.assessment_id
+   GROUP BY p.id,s.title,p.submitted_at HAVING count(*)=count(m.points)
+  ) shown(attempt_id,title,purpose,points,max_points,released_at,questions)
+   ORDER BY shown.released_at DESC,shown.attempt_id LIMIT 100
+$function$;
+
+-- 4. A certificate published after somebody finished -------------------------------
+
+-- Everyone who already completed what the award asks for gets it when it is
+-- published, by the same rules as those who complete it later. Who has it, or
+-- had it taken back, is left alone.
+CREATE FUNCTION becomuna_auth.issue_awards_when_published() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog, public, pg_temp AS $$
+DECLARE placement uuid;
+BEGIN
+  FOR placement IN
+    SELECT DISTINCT ON (CASE WHEN NEW.award_deployment_id IS NULL THEN ce.id ELSE ce.enrollment_id END) ce.id
+    FROM public.class_enrollments ce
+    WHERE (ce.class_id=NEW.award_class_id OR ce.deployment_id=NEW.award_deployment_id)
+      AND CASE WHEN NEW.requires_completion THEN EXISTS (SELECT 1 FROM public.class_outcomes o
+          WHERE o.class_enrollment_id=ce.id AND o.kind='completion' AND o.is_current AND o.completion_policy_version_id IS NOT NULL)
+        ELSE EXISTS (SELECT 1 FROM public.verified_learning_time t
+          WHERE t.class_enrollment_id=ce.id AND t.is_current AND t.decision='verified') END
+    ORDER BY CASE WHEN NEW.award_deployment_id IS NULL THEN ce.id ELSE ce.enrollment_id END,ce.id
+  LOOP
+    BEGIN
+      PERFORM becomuna_auth.issue_earned_award(NEW.id,placement);
+    EXCEPTION WHEN check_violation THEN
+      INSERT INTO public.audit_events(id,actor_id,action,object_type,object_id,occurred_at,details)
+      VALUES(gen_random_uuid(),NEW.award_approver_id,'credential.issue_skipped','credential_version',NEW.id,now(),
+        jsonb_build_object('reason',SQLERRM,'classEnrollmentId',placement));
+    END;
+  END LOOP;
+  RETURN NULL;
+END $$;
+CREATE TRIGGER award_publication_issues_earned AFTER UPDATE OF state ON public.credential_versions
+FOR EACH ROW WHEN (OLD.state='draft' AND NEW.state='published' AND NEW.issues_automatically AND NEW.award_kind IS NOT NULL)
+EXECUTE FUNCTION becomuna_auth.issue_awards_when_published();
+
+-- 5. Days to finish after the last one ----------------------------------------------
+
+-- Learners study, take quizzes that are still open and write for fourteen days
+-- after a class ends, as long as staff have not closed it.
+CREATE FUNCTION becomuna_auth.class_open_to_finish(p_class uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  SELECT EXISTS (SELECT 1 FROM classes c JOIN deployments d ON d.id = c.deployment_id
+    WHERE c.id = p_class AND c.state = 'active' AND d.state = 'active'
+      AND (c.starts_at IS NULL OR c.starts_at <= now()) AND (c.ends_at IS NULL OR c.ends_at + interval '14 days' > now())
+      AND (d.starts_at IS NULL OR d.starts_at <= now()) AND (d.ends_at IS NULL OR d.ends_at + interval '14 days' > now()))
+$$;
+
+-- Messages and discussions stay open for those days in classes of adults. With a
+-- learner under 18 they close on the last day, as before.
+CREATE FUNCTION becomuna_auth.class_open_to_write(p_class uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  SELECT CASE
+    WHEN NOT becomuna_auth.class_open_to_finish(p_class) THEN false
+    WHEN EXISTS (SELECT 1 FROM classes c JOIN deployments d ON d.id = c.deployment_id WHERE c.id = p_class
+      AND (c.ends_at IS NULL OR c.ends_at > now()) AND (d.ends_at IS NULL OR d.ends_at > now())) THEN true
+    ELSE NOT EXISTS (SELECT 1 FROM class_enrollments ce WHERE ce.class_id = p_class
+      AND ce.state IN ('pending', 'active', 'completed') AND becomuna_auth.credential_recipient_minor(ce.person_id))
+  END
+$$;
+CREATE OR REPLACE FUNCTION becomuna_auth.require_active_study_enrollment(p_session uuid, p_digest text, p_enrollment uuid)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+DECLARE actor_id uuid;
+BEGIN
+ actor_id:=becomuna_auth.require_command_actor(p_session,p_digest);
+ IF NOT EXISTS(
+   SELECT 1 FROM class_enrollments ce
+   JOIN classes c ON c.id=ce.class_id JOIN deployments d ON d.id=ce.deployment_id
+   JOIN enrollments e ON e.id=ce.enrollment_id
+   WHERE ce.id=p_enrollment AND ce.person_id=actor_id AND ce.state='active'
+     AND ce.starts_at<=now() AND (ce.ends_at IS NULL OR ce.ends_at>now())
+     AND c.state='active' AND d.state='active' AND e.state='active'
+     AND becomuna_auth.class_open_to_finish(c.id)
+     AND e.starts_at<=now() AND (e.ends_at IS NULL OR e.ends_at>now())
+ ) THEN RAISE EXCEPTION 'study enrollment not authorized' USING ERRCODE='insufficient_privilege'; END IF;
+ RETURN actor_id;
+END $function$;
+CREATE OR REPLACE FUNCTION becomuna_auth.start_fixed_assessment(p_session uuid, p_digest text, p_admin uuid, p_enrollment uuid, p_attempt uuid, p_grant uuid DEFAULT NULL::uuid)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+DECLARE actor_id uuid; ce class_enrollments%ROWTYPE; ad assessment_administrations%ROWTYPE; av assessment_versions%ROWTYPE; next_attempt integer;
+BEGIN
+ actor_id:=becomuna_auth.require_command_actor(p_session,p_digest);
+ SELECT * INTO ce FROM class_enrollments WHERE id=p_enrollment FOR UPDATE;
+ SELECT * INTO ad FROM assessment_administrations WHERE id=p_admin FOR SHARE;
+ SELECT * INTO av FROM assessment_versions WHERE id=ad.assessment_version_id;
+ IF ce.person_id IS DISTINCT FROM actor_id OR ce.state<>'active' OR ce.class_id IS DISTINCT FROM ad.class_id
+ THEN RAISE EXCEPTION 'assessment enrollment not authorized' USING ERRCODE='insufficient_privilege'; END IF;
+ IF EXISTS(SELECT 1 FROM assessment_attempts WHERE id=p_attempt AND administration_id=ad.id AND class_enrollment_id=ce.id AND access_grant_id IS NOT DISTINCT FROM p_grant) THEN RETURN p_attempt; END IF;
+ IF NOT EXISTS(SELECT 1 FROM classes c JOIN deployments d ON d.id=c.deployment_id JOIN enrollments e ON e.id=ce.enrollment_id
+ WHERE c.id=ce.class_id AND c.state='active' AND d.state='active' AND e.state='active'
+ AND becomuna_auth.class_open_to_finish(c.id)
+ AND e.starts_at<=now() AND (e.ends_at IS NULL OR e.ends_at>now()))
+ OR ad.state<>'open' OR ad.opens_at>now() OR (ad.closes_at IS NOT NULL AND ad.closes_at<=now()) OR av.state<>'published'
+ OR ad.track_policy_id IS NOT NULL OR ad.course_unit_id IS NOT NULL
+ OR EXISTS(SELECT 1 FROM assessment_form_groups WHERE assessment_version_id=av.id)
+ OR NOT EXISTS(SELECT 1 FROM assessment_version_items WHERE assessment_version_id=av.id)
+ OR EXISTS(SELECT 1 FROM assessment_version_items vi JOIN item_versions iv ON iv.id=vi.item_version_id WHERE vi.assessment_version_id=av.id AND (iv.state<>'published' OR iv.max_points<0))
+ THEN RAISE EXCEPTION 'fixed-form assessment unavailable' USING ERRCODE='check_violation'; END IF;
+ IF ad.requires_access_grant<>(p_grant IS NOT NULL) OR (p_grant IS NOT NULL AND NOT EXISTS(
+ SELECT 1 FROM assessment_access_grants ag WHERE ag.id=p_grant AND ag.administration_id=ad.id AND ag.class_enrollment_id=ce.id
+ AND ag.revoked_at IS NULL AND ag.valid_from<=now() AND ag.valid_to>now()))
+ THEN RAISE EXCEPTION 'assessment access grant required' USING ERRCODE='insufficient_privilege'; END IF;
+ SELECT COALESCE(max(attempt_no),0)+1 INTO next_attempt FROM assessment_attempts WHERE administration_id=ad.id AND class_enrollment_id=ce.id;
+ IF av.configuration ? 'max_attempts' AND next_attempt>(av.configuration->>'max_attempts')::integer
+ THEN RAISE EXCEPTION 'assessment attempt limit reached' USING ERRCODE='check_violation'; END IF;
+ INSERT INTO assessment_attempts(id,administration_id,class_enrollment_id,attempt_no,state,started_at,class_id,purpose,requires_access_grant,access_grant_id)
+ VALUES(p_attempt,ad.id,ce.id,next_attempt,'started',clock_timestamp(),ce.class_id,ad.purpose,ad.requires_access_grant,p_grant);
+ INSERT INTO assessment_attempt_items(id,attempt_id,item_version_id,position,max_points,version_item_id)
+ SELECT gen_random_uuid(),p_attempt,iv.id,vi.position,iv.max_points,vi.id FROM assessment_version_items vi
+ JOIN item_versions iv ON iv.id=vi.item_version_id WHERE vi.assessment_version_id=av.id;
+ RETURN p_attempt;
+END $function$;
+CREATE OR REPLACE FUNCTION becomuna_auth.my_fixed_assessment_items(p_session uuid, p_digest text, p_attempt uuid, p_limit integer DEFAULT 50, p_after uuid DEFAULT NULL::uuid)
+ RETURNS TABLE(item_id uuid, item_position integer, max_points numeric, prompt jsonb, response_revision integer, response jsonb)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+DECLARE actor_id uuid; after_position integer;
+BEGIN
+ actor_id:=becomuna_auth.require_command_actor(p_session,p_digest);
+ IF NOT EXISTS(
+  SELECT 1 FROM assessment_attempts a
+  JOIN class_enrollments ce ON ce.id=a.class_enrollment_id
+  JOIN assessment_administrations ad ON ad.id=a.administration_id
+  JOIN classes c ON c.id=ce.class_id
+  JOIN deployments d ON d.id=ce.deployment_id
+  JOIN enrollments e ON e.id=ce.enrollment_id
+  WHERE a.id=p_attempt AND ce.person_id=actor_id AND ce.state='active'
+    AND a.state='started' AND c.state='active' AND d.state='active' AND e.state='active'
+    AND becomuna_auth.class_open_to_finish(c.id)
+    AND e.starts_at<=now() AND (e.ends_at IS NULL OR e.ends_at>now())
+    AND ad.state='open' AND ad.opens_at<=now() AND (ad.closes_at IS NULL OR ad.closes_at>now())
+    AND (NOT a.requires_access_grant OR EXISTS(
+      SELECT 1 FROM assessment_access_grants g
+      WHERE g.id=a.access_grant_id AND g.administration_id=ad.id
+        AND g.class_enrollment_id=ce.id AND g.revoked_at IS NULL
+        AND g.valid_from<=now() AND g.valid_to>now()
+    ))
+ ) THEN RAISE EXCEPTION 'assessment attempt not authorized' USING ERRCODE='insufficient_privilege'; END IF;
+ IF p_after IS NOT NULL THEN
+  SELECT ai.position INTO after_position FROM assessment_attempt_items ai
+  WHERE ai.attempt_id=p_attempt AND ai.id=p_after;
+  IF NOT FOUND THEN RAISE EXCEPTION 'assessment cursor not found' USING ERRCODE='no_data_found'; END IF;
+ END IF;
+ RETURN QUERY
+  SELECT ai.id,ai.position,ai.max_points,iv.prompt,COALESCE(r.revision,0),r.response
+  FROM assessment_attempt_items ai
+  JOIN item_versions iv ON iv.id=ai.item_version_id
+  LEFT JOIN LATERAL(
+    SELECT ar.revision,ar.response FROM assessment_responses ar
+    WHERE ar.attempt_id=p_attempt AND ar.attempt_item_id=ai.id
+    ORDER BY ar.revision DESC LIMIT 1
+  ) r ON true
+  WHERE ai.attempt_id=p_attempt AND (p_after IS NULL OR ai.position>after_position)
+  ORDER BY ai.position LIMIT LEAST(GREATEST(COALESCE(p_limit,50),1),101);
+END $function$;
+CREATE OR REPLACE FUNCTION becomuna_auth.class_message_active(p_class uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+ SELECT EXISTS(SELECT 1 FROM classes c JOIN deployments d ON d.id=c.deployment_id
+  JOIN operations o ON o.id=d.operation_id WHERE c.id=p_class AND c.state='active'
+  AND d.state='active' AND o.status='active'
+  AND becomuna_auth.class_open_to_write(c.id))
+$function$;
+CREATE OR REPLACE FUNCTION becomuna_auth.class_discussion_actor(p_session uuid, p_digest text, p_class uuid)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+DECLARE actor_id uuid:=becomuna_auth.class_message_actor(p_session,p_digest,p_class);
+BEGIN
+ IF NOT becomuna_auth.class_discussion_teacher(p_class,actor_id) AND NOT EXISTS(
+  SELECT 1 FROM class_enrollments ce JOIN enrollments e ON e.id=ce.enrollment_id
+  WHERE ce.class_id=p_class AND ce.person_id=actor_id AND ce.state='active'
+   AND ce.starts_at<=now() AND (ce.ends_at IS NULL OR ce.ends_at>now())
+   AND e.state='active' AND e.starts_at<=now() AND (e.ends_at IS NULL OR e.ends_at>now())
+ ) THEN RAISE EXCEPTION 'class discussion unavailable' USING ERRCODE='insufficient_privilege'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM classes c JOIN deployments d ON d.id=c.deployment_id WHERE c.id=p_class
+  AND c.state='active' AND d.state='active'
+  AND becomuna_auth.class_open_to_write(c.id))
+ THEN RAISE EXCEPTION 'class discussion unavailable' USING ERRCODE='insufficient_privilege'; END IF;
+ RETURN actor_id;
+END $function$;
+
+-- 6. Reasons for an absence -----------------------------------------------------------
+
+-- The reason is kept with the audit record. Only staff who may read or correct
+-- the attendance of that learner in that session get it, not the learner or
+-- family: it was written for the office.
+CREATE FUNCTION becomuna_auth.session_absence_reasons(p_revisions uuid[]) RETURNS TABLE (revision_id uuid, reason text)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  WITH named AS MATERIALIZED (
+    SELECT a.id, sp.session_id, s.event_id, ce.id AS enrollment_id, ce.person_id, ce.operation_id, ce.deployment_id, ce.class_id
+    FROM session_attendance a JOIN session_participants sp ON sp.id = a.participant_id
+    JOIN class_sessions s ON s.id = sp.session_id JOIN class_enrollments ce ON ce.id = sp.class_enrollment_id
+    WHERE a.id = ANY (p_revisions[1:200]) AND a.state IN ('absent', 'excused')
+  )
+  SELECT n.id, e.details->>'explanation' FROM named n
+  JOIN audit_events e ON e.id = md5('session-attendance-verification:' || n.id::text)::uuid AND e.object_id = n.id
+  WHERE becomuna_auth.require_workspace_operation(n.operation_id) = n.operation_id
+    AND n.person_id <> becomuna_auth.actor() AND nullif(btrim(e.details->>'explanation'), '') IS NOT NULL
+    AND (becomuna_auth.takes_session_attendance(n.session_id, n.enrollment_id)
+      OR becomuna_auth.effective_grant(n.person_id, n.operation_id, n.deployment_id, n.class_id, 'read_attendance')
+      OR becomuna_auth.has_role_permission(n.operation_id, n.deployment_id, n.class_id, 'write_attendance')
+      OR EXISTS (SELECT 1 FROM resource_reservations rr JOIN spaces sp ON sp.id = rr.space_id
+        WHERE rr.event_id = n.event_id AND rr.state IN ('confirmed', 'released')
+          AND becomuna_auth.site_attendance_authorized(n.operation_id, sp.site_id, n.deployment_id, n.class_id, n.person_id, 'read_attendance')))
+$$;
+
+-- 7. A publisher offers its own course --------------------------------------------
+
+-- An organization that owns a course can license it to others itself, for free.
+-- It needed another organization to distribute it. A paid listing still does,
+-- because the payouts divide each sale between a supplier and a distributor.
+CREATE OR REPLACE FUNCTION becomuna_auth.propose_curriculum_distribution(p_session uuid, p_digest text, p_supplier uuid, p_distributor uuid, p_course_version uuid, p_offering_version uuid, p_price uuid, p_agreement uuid, p_mandate_end timestamp with time zone, p_license_end timestamp with time zone, p_revenue_agreement uuid)
+ RETURNS TABLE(agreement_id uuid, state text)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+#variable_conflict use_column
+DECLARE
+  actor_id uuid;
+  da distribution_agreements%ROWTYPE;
+  pr prices%ROWTYPE; terms_new jsonb; share_bps integer; manifest uuid;
+  own boolean:=p_supplier=p_distributor;
+BEGIN
+  actor_id:=becomuna_auth.require_command_actor(p_session,p_digest);
+  PERFORM becomuna_auth.require_marketplace_workspace(p_supplier);
+  PERFORM becomuna_auth.require_curriculum_seller(p_supplier);
+  IF p_supplier IS NULL OR p_distributor IS NULL
+    OR p_agreement IS NULL THEN
+    RAISE EXCEPTION 'invalid supplier or distributor' USING ERRCODE='check_violation';
+  END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended('curriculum-mandate/'||p_agreement::text,0));
+  SELECT * INTO da FROM distribution_agreements WHERE id=p_agreement FOR UPDATE;
+  IF FOUND THEN
+    IF da.offering_version_id IS DISTINCT FROM p_offering_version
+      OR da.distributor_id IS DISTINCT FROM p_distributor OR da.valid_to IS DISTINCT FROM p_mandate_end
+      OR da.curriculum_proposed_by IS DISTINCT FROM actor_id OR NOT da.terms @> jsonb_build_object(
+        'supplierId',p_supplier,'courseVersionId',p_course_version,'priceId',p_price,
+        'licenseValidTo',p_license_end,'revenueShareAgreementId',p_revenue_agreement) THEN
+      RAISE EXCEPTION 'mandate payload conflict' USING ERRCODE='unique_violation';
+    END IF;
+    RETURN QUERY SELECT da.id,da.state;
+    RETURN;
+  END IF;
+  IF (p_mandate_end IS NOT NULL AND p_mandate_end<=now())
+    OR (p_license_end IS NOT NULL AND p_license_end<=now())
+    OR (p_mandate_end IS NOT NULL AND (p_license_end IS NULL OR p_license_end>p_mandate_end))
+    OR NOT EXISTS (SELECT 1 FROM organizations WHERE id=p_distributor AND status='active') THEN
+    RAISE EXCEPTION 'invalid mandate validity' USING ERRCODE='check_violation';
+  END IF;
+  PERFORM cv.id FROM course_versions cv WHERE cv.id=p_course_version FOR SHARE;
+  PERFORM ov.id FROM offering_versions ov WHERE ov.id=p_offering_version FOR SHARE;
+  SELECT * INTO pr FROM prices WHERE id=p_price FOR SHARE;
+  IF NOT becomuna_auth.curriculum_wholesale_product(p_course_version,p_offering_version,p_price,p_supplier) THEN
+    RAISE EXCEPTION 'supplier product unavailable' USING ERRCODE='check_violation';
+  END IF;
+  IF own AND (pr.amount<>0 OR p_revenue_agreement IS NOT NULL) THEN
+    RAISE EXCEPTION 'an own listing must be free' USING ERRCODE='check_violation';
+  END IF;
+  IF p_revenue_agreement IS NOT NULL THEN
+    PERFORM r.id FROM revenue_share_agreements r JOIN relationships rel ON rel.id=r.relationship_id WHERE r.id=p_revenue_agreement FOR SHARE OF r,rel;
+    share_bps:=becomuna_auth.curriculum_revenue_share_rate(p_revenue_agreement,p_supplier,p_distributor);
+  END IF;
+  IF (pr.amount>0 AND share_bps IS NULL) OR (p_revenue_agreement IS NOT NULL AND share_bps IS NULL) THEN
+    RAISE EXCEPTION 'explicit supplier revenue-share terms required' USING ERRCODE='check_violation';
+  END IF;
+  terms_new:=jsonb_build_object('kind','curriculum_distribution_v1',
+    'offeringVersionId',p_offering_version,'courseVersionId',p_course_version,
+    'supplierId',p_supplier,'distributorId',p_distributor,'usage','organization_instruction',
+    'audience','all_active_organizations','licenseValidTo',p_license_end,
+    'priceId',pr.id,'unitAmount',pr.amount,'currency',pr.currency,
+    'revenueShareAgreementId',p_revenue_agreement,'supplierShareBps',share_bps);
+  INSERT INTO distribution_agreements(id,offering_version_id,distributor_id,valid_from,valid_to,terms,state,curriculum_proposed_by)
+    VALUES(p_agreement,p_offering_version,p_distributor,now(),p_mandate_end,terms_new,'draft',actor_id);
+  IF NOT own THEN
+    RETURN QUERY SELECT p_agreement,'draft'::text;
+    RETURN;
+  END IF;
+  -- Nobody else has to agree. By offering the course the publisher lets its
+  -- files go with the license, which it may still end for each file.
+  SELECT m.id INTO manifest FROM content_manifests m WHERE m.course_version_id=p_course_version AND m.published_at<=now()
+    ORDER BY m.published_at DESC,m.id DESC LIMIT 1;
+  IF EXISTS(SELECT 1 FROM content_manifest_items i JOIN assets a ON a.id=i.asset_id WHERE i.manifest_id=manifest AND (
+    a.owner_id<>p_supplier OR NOT EXISTS(SELECT 1 FROM asset_rights_grants g WHERE g.asset_id=a.id AND g.grantee_id=p_supplier
+      AND g.purpose='instruction' AND g.revoked_at IS NULL AND g.valid_from<=now() AND (g.valid_to IS NULL OR g.valid_to>now())))) THEN
+    RAISE EXCEPTION 'asset distribution rights unavailable' USING ERRCODE='check_violation';
+  END IF;
+  INSERT INTO asset_rights_grants(id,asset_id,grantee_id,purpose,valid_from)
+  SELECT gen_random_uuid(),x.asset_id,p_supplier,'distribution',now()
+  FROM (SELECT DISTINCT i.asset_id FROM content_manifest_items i WHERE i.manifest_id=manifest) x
+  WHERE NOT EXISTS(SELECT 1 FROM asset_rights_grants g WHERE g.asset_id=x.asset_id AND g.grantee_id=p_supplier
+    AND g.purpose='distribution' AND g.revoked_at IS NULL AND (g.valid_to IS NULL OR g.valid_to>now()));
+  UPDATE distribution_agreements SET state='active',curriculum_accepted_by=actor_id,curriculum_accepted_at=now()
+    WHERE id=p_agreement;
+  RETURN QUERY SELECT p_agreement,'active'::text;
+END $function$;
+
+-- 8. Prices are in dollars -----------------------------------------------------------
+-- A price names a currency, and nothing that builds a database added one, so on
+-- a database without test data no price could be set, not even a free one.
+INSERT INTO currencies(id,code,minor_units)
+VALUES ('f1000000-0000-4000-8000-000000000090','USD',2)
+ON CONFLICT (code) DO NOTHING;
+
+-- Privileges ------------------------------------------------------------------------
+
+REVOKE ALL ON FUNCTION
+  becomuna_auth.class_meeting_facts(uuid, boolean),
+  becomuna_auth.award_version_time_zone(uuid),
+  becomuna_auth.issue_awards_when_published(),
+  becomuna_auth.class_open_to_finish(uuid),
+  becomuna_auth.class_open_to_write(uuid)
+FROM PUBLIC, becomuna_app;
+REVOKE ALL ON FUNCTION
+  becomuna_auth.class_meetings(uuid),
+  becomuna_auth.deployment_class_meetings(uuid),
+  becomuna_auth.public_program_classes(uuid),
+  becomuna_auth.award_time_zones(uuid[], text),
+  becomuna_auth.session_absence_reasons(uuid[])
+FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION
+  becomuna_auth.class_meetings(uuid),
+  becomuna_auth.deployment_class_meetings(uuid),
+  becomuna_auth.public_program_classes(uuid),
+  becomuna_auth.award_time_zones(uuid[], text),
+  becomuna_auth.session_absence_reasons(uuid[])
+TO becomuna_app;
+
+-- forward/0314-registration-policies.sql
+-- 0314-registration-policies: how people get into each program, held by the
+-- database whichever way they come in.
+--
+-- 1. An organization chooses one of four rules for a program it offers: open
+--    registration, admission required, approval required, or invitation only.
+--    Program Studio gives the rule a program starts with; each offered program
+--    can change it, and every change is kept with who, when and why.
+-- 2. program_entry_refusal is the one judge. Registering, holding a seat,
+--    joining a line, claiming a seat, a guardian doing any of these, staff
+--    placing someone, and buying a place all ask it. Whether a program carries
+--    credit no longer decides this once a rule is chosen.
+-- 3. Staff can still place someone past the rule, with a reason, and the audit
+--    record says so.
+-- 4. Staff invite people by name and email, one or a list. Only someone signed
+--    in with that address, verified, can accept, for themself or for a child
+--    whose enrollment they handle.
+-- 5. program_next_step says what somebody can do next, for the app, the public
+--    program page and published websites.
+-- Three additions to existing tables (two empty columns, wider checks), two new
+-- tables, and functions with the same signatures. No stored row changes: a
+-- program without a chosen rule behaves exactly as before.
+
+CREATE TABLE public.registration_policies (
+  id uuid PRIMARY KEY,
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  deployment_id uuid NOT NULL REFERENCES public.deployments(id),
+  revision integer NOT NULL,
+  policy text NOT NULL,
+  reason text,
+  chosen_by uuid NOT NULL REFERENCES public.persons(id),
+  CONSTRAINT registration_policies_deployment_id_revision_key UNIQUE (deployment_id, revision),
+  CONSTRAINT registration_policies_policy_check CHECK (policy IN ('open', 'admission', 'approval', 'invitation')),
+  CONSTRAINT registration_policies_revision_check CHECK (revision > 0),
+  CONSTRAINT registration_policies_reason_check CHECK (char_length(reason) BETWEEN 1 AND 500)
+);
+COMMENT ON TABLE public.registration_policies IS 'How people get into an offered program; the highest revision counts';
+CREATE INDEX registration_policies_chosen_by_idx ON public.registration_policies (chosen_by);
+
+CREATE TABLE public.program_invitations (
+  id uuid PRIMARY KEY,
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  deployment_id uuid NOT NULL REFERENCES public.deployments(id),
+  name text NOT NULL,
+  email text NOT NULL,
+  message text,
+  access_token uuid NOT NULL,
+  state text NOT NULL DEFAULT 'sent',
+  expires_at timestamptz NOT NULL,
+  invited_by uuid NOT NULL REFERENCES public.persons(id),
+  invited_at timestamptz NOT NULL,
+  answered_at timestamptz,
+  accepted_by uuid REFERENCES public.persons(id),
+  person_id uuid REFERENCES public.persons(id),
+  withdrawn_by uuid REFERENCES public.persons(id),
+  withdrawn_at timestamptz,
+  CONSTRAINT program_invitations_access_token_key UNIQUE (access_token),
+  CONSTRAINT program_invitations_state_check CHECK (state IN ('sent', 'accepted', 'declined', 'withdrawn')),
+  CONSTRAINT program_invitations_text_check CHECK (char_length(name) BETWEEN 1 AND 160 AND char_length(message) BETWEEN 1 AND 1000
+    AND char_length(email) BETWEEN 3 AND 254 AND email = lower(btrim(email))),
+  CONSTRAINT program_invitations_accepted_check CHECK (num_nonnulls(accepted_by, person_id) IN (0, 2)
+    AND (state <> 'accepted' OR accepted_by IS NOT NULL) AND (state <> 'sent' OR answered_at IS NULL)),
+  CONSTRAINT program_invitations_withdrawn_check CHECK ((state = 'withdrawn') = (withdrawn_at IS NOT NULL)
+    AND (withdrawn_at IS NULL) = (withdrawn_by IS NULL))
+);
+COMMENT ON TABLE public.program_invitations IS 'One person invited to one offered program, by name and email address';
+CREATE UNIQUE INDEX program_invitations_open ON public.program_invitations (deployment_id, email, name) WHERE (state = 'sent');
+CREATE INDEX program_invitations_deployment_idx ON public.program_invitations (deployment_id, invited_at);
+CREATE INDEX program_invitations_email_idx ON public.program_invitations (email);
+CREATE INDEX program_invitations_person_idx ON public.program_invitations (person_id);
+CREATE INDEX program_invitations_accepted_by_idx ON public.program_invitations (accepted_by);
+CREATE INDEX program_invitations_invited_by_idx ON public.program_invitations (invited_by, invited_at);
+CREATE INDEX program_invitations_withdrawn_by_idx ON public.program_invitations (withdrawn_by);
+
+ALTER TABLE public.registration_policies ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.program_invitations ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.registration_policies, public.program_invitations FROM PUBLIC, becomuna_app;
+
+-- What Program Studio saved before this stays without a rule, as it had none.
+ALTER TABLE public.program_version_settings
+  ADD COLUMN registration_policy text,
+  ADD CONSTRAINT program_version_settings_registration_policy_check
+    CHECK (registration_policy IN ('open', 'admission', 'approval', 'invitation')),
+  DROP CONSTRAINT program_version_settings_admission_check,
+  ADD CONSTRAINT program_version_settings_admission_check
+    CHECK ((admission IS NULL OR admission IN ('direct', 'application', 'approval', 'invitation', 'sponsored_cohort'))
+      AND (commitment IS NULL OR commitment IN ('full_program', 'drop_in'))
+      AND (capacity IS NULL OR capacity BETWEEN 1 AND 10000)
+      AND (NOT waitlist OR capacity IS NOT NULL));
+
+ALTER TABLE public.calendar_guest_deliveries
+  ADD COLUMN program_invitation_id uuid REFERENCES public.program_invitations(id),
+  DROP CONSTRAINT calendar_guest_deliveries_recipient_check,
+  ADD CONSTRAINT calendar_guest_deliveries_recipient_check CHECK (num_nonnulls(guest_id, reference_id, inquiry_id, program_invitation_id) = 1),
+  ADD CONSTRAINT calendar_guest_deliveries_program_invitation_id_sequence_key UNIQUE (program_invitation_id, sequence),
+  DROP CONSTRAINT calendar_guest_deliveries_kind_allowed,
+  ADD CONSTRAINT calendar_guest_deliveries_kind_allowed CHECK (
+    kind IN ('invitation', 'update', 'cancellation', 'removal', 'reference_request', 'reference_reminder', 'inquiry_received', 'program_opened', 'program_closing', 'program_invitation', 'program_invitation_reminder')
+    AND (kind IN ('reference_request', 'reference_reminder')) = (reference_id IS NOT NULL)
+    AND (kind IN ('inquiry_received', 'program_opened', 'program_closing')) = (inquiry_id IS NOT NULL)
+    AND (kind IN ('program_invitation', 'program_invitation_reminder')) = (program_invitation_id IS NOT NULL));
+
+-- 1. The rule and the judge ----------------------------------------------------
+
+-- The rule of an offered program: what was chosen for it, else what its program
+-- was published with, else none.
+CREATE FUNCTION becomuna_auth.registration_policy(p_deployment uuid) RETURNS text
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  SELECT coalesce(
+    (SELECT x.policy FROM registration_policies x WHERE x.deployment_id = p_deployment ORDER BY x.revision DESC LIMIT 1),
+    (SELECT s.registration_policy FROM deployments d JOIN offering_versions ov ON ov.id = d.offering_version_id
+      JOIN program_version_settings s ON s.program_version_id = ov.program_version_id WHERE d.id = p_deployment))
+$$;
+
+-- Whether staff decide about people before they join.
+CREATE FUNCTION becomuna_auth.deployment_takes_applications(p_deployment uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  SELECT CASE WHEN rule.policy IS NOT NULL THEN rule.policy IN ('admission', 'approval')
+    ELSE EXISTS (SELECT 1 FROM deployments d JOIN offering_versions ov ON ov.id = d.offering_version_id
+      JOIN program_version_settings s ON s.program_version_id = ov.program_version_id AND s.admission = 'application'
+      WHERE d.id = p_deployment) END
+  FROM (SELECT becomuna_auth.registration_policy(p_deployment) AS policy) rule
+$$;
+
+-- When this person last left the program. What let them in before does not let
+-- them in again.
+CREATE FUNCTION becomuna_auth.left_program_at(p_person uuid, p_deployment uuid) RETURNS timestamptz
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  SELECT max(coalesce(e.ends_at, e.created_at)) FROM enrollments e
+  WHERE e.person_id = p_person AND e.deployment_id = p_deployment AND e.state NOT IN ('pending', 'active')
+$$;
+
+-- The offer that lets this person in: one they accepted; or, where staff only
+-- approve, one that waits for them.
+CREATE FUNCTION becomuna_auth.program_entry_offer(p_person uuid, p_deployment uuid) RETURNS uuid
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  SELECT f.id FROM applications a
+  JOIN admission_decisions y ON y.application_id = a.id AND y.decision = 'admit'
+  JOIN admission_offers f ON f.decision_id = y.id
+  WHERE a.person_id = p_person AND a.deployment_id = p_deployment
+    AND f.created_at > coalesce(becomuna_auth.left_program_at(p_person, p_deployment), '-infinity')
+    AND (f.state = 'accepted' OR (f.state = 'pending' AND (f.expires_at IS NULL OR f.expires_at > now()) AND a.state = 'decided'
+      AND becomuna_auth.registration_policy(p_deployment) = 'approval'
+      AND y.id = (SELECT l.id FROM admission_decisions l WHERE l.application_id = a.id ORDER BY l.decided_at DESC, l.id DESC LIMIT 1)))
+  ORDER BY f.state, f.created_at DESC, f.id DESC LIMIT 1
+$$;
+
+CREATE FUNCTION becomuna_auth.program_invitation_accepted(p_person uuid, p_deployment uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  SELECT EXISTS (SELECT 1 FROM program_invitations i WHERE i.person_id = p_person AND i.deployment_id = p_deployment
+    AND i.state = 'accepted' AND i.answered_at > coalesce(becomuna_auth.left_program_at(p_person, p_deployment), '-infinity'))
+$$;
+
+CREATE FUNCTION becomuna_auth.in_program(p_person uuid, p_deployment uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  SELECT EXISTS (SELECT 1 FROM enrollments e WHERE e.person_id = p_person AND e.deployment_id = p_deployment
+    AND e.state IN ('pending', 'active') AND (e.ends_at IS NULL OR e.ends_at > now()))
+$$;
+
+-- The judge: why this person may not enter this program now, or null when they
+-- may. p_offer is an offer they answer by joining; the caller checks that it is
+-- theirs and current. An offer is a decision by staff, so it also opens a
+-- program that has since become invitation only.
+CREATE FUNCTION becomuna_auth.program_entry_refusal(p_person uuid, p_deployment uuid, p_offer uuid) RETURNS text
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  SELECT CASE
+    WHEN rule.policy IS NULL OR rule.policy = 'open' THEN NULL
+    WHEN becomuna_auth.in_program(p_person, p_deployment) THEN NULL
+    WHEN becomuna_auth.program_entry_offer(p_person, p_deployment) IS NOT NULL THEN NULL
+    WHEN p_offer IS NOT NULL AND EXISTS (SELECT 1 FROM admission_offers f JOIN admission_decisions y ON y.id = f.decision_id
+      JOIN applications a ON a.id = y.application_id
+      WHERE f.id = p_offer AND f.state = 'pending' AND a.person_id = p_person AND a.deployment_id = p_deployment) THEN NULL
+    WHEN rule.policy IN ('approval', 'invitation') AND becomuna_auth.program_invitation_accepted(p_person, p_deployment) THEN NULL
+    WHEN rule.policy = 'admission' THEN 'this program admits people first'
+    WHEN rule.policy = 'approval' THEN 'this program approves people first'
+    ELSE 'this program is by invitation'
+  END
+  FROM (SELECT becomuna_auth.registration_policy(p_deployment) AS policy) rule
+$$;
+
+-- Whoever joined the line before the present rule was chosen keeps their place:
+-- they are offered a seat in turn, and may take the seat held for them.
+CREATE FUNCTION becomuna_auth.in_line_before_policy(p_person uuid, p_class uuid, p_held boolean) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  SELECT EXISTS (SELECT 1 FROM waitlist_entries e JOIN registration_windows w ON w.id = e.window_id
+    WHERE w.class_id = p_class AND e.person_id = p_person
+      AND CASE WHEN p_held THEN e.state = 'offered' AND EXISTS (SELECT 1 FROM seat_reservations r
+          WHERE r.waitlist_id = e.id AND r.state = 'held' AND r.expires_at > now())
+        ELSE e.state = 'waiting' END
+      AND e.queued_at < (SELECT x.created_at FROM registration_policies x WHERE x.deployment_id = w.deployment_id
+        ORDER BY x.revision DESC LIMIT 1))
+$$;
+
+-- The reason staff gave for placing someone past the rule, for this command.
+CREATE FUNCTION becomuna_auth.placement_reason() RETURNS text
+LANGUAGE sql STABLE SET search_path=pg_catalog, pg_temp AS $$
+  SELECT nullif(btrim(current_setting('becomuna.placement_reason', true)), '')
+$$;
+
+-- Buying a place asks the judge, whoever buys it for a person.
+CREATE FUNCTION becomuna_auth.purchase_follows_registration_policy() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE v_refusal text;
+BEGIN
+  v_refusal := becomuna_auth.program_entry_refusal(NEW.beneficiary_person_id, NEW.requested_deployment_id, NULL);
+  IF v_refusal IS NOT NULL THEN RAISE EXCEPTION '%', v_refusal USING ERRCODE = 'check_violation'; END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER purchase_order_lines_registration_policy BEFORE INSERT ON public.purchase_order_lines
+  FOR EACH ROW WHEN (NEW.requested_deployment_id IS NOT NULL AND NEW.beneficiary_person_id IS NOT NULL)
+  EXECUTE FUNCTION becomuna_auth.purchase_follows_registration_policy();
+
+-- 2. Choosing the rule -----------------------------------------------------------
+
+-- Those who write the catalog offer programs; those who write enrollment decide
+-- who gets in. Either may choose.
+CREATE FUNCTION becomuna_auth.may_choose_registration_policy(p_deployment uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  SELECT EXISTS (SELECT 1 FROM deployments d JOIN operations o ON o.id = d.operation_id AND o.status = 'active'
+    JOIN entity_refs scope ON scope.kind = 'operation' AND scope.operation_id = o.id
+    CROSS JOIN (VALUES ('write_enrollment'), ('write_catalog')) needed(permission)
+    WHERE d.id = p_deployment AND becomuna_auth.actor() IS NOT NULL AND (
+      becomuna_auth.actor_covers(scope.id, needed.permission)
+      OR becomuna_auth.has_role_permission(o.id, d.id, NULL, needed.permission)
+      OR becomuna_auth.actor_has_organization_permission(o.operator_id, needed.permission)))
+$$;
+
+CREATE FUNCTION becomuna_auth.may_write_enrollment(p_deployment uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  SELECT EXISTS (SELECT 1 FROM deployments d JOIN operations o ON o.id = d.operation_id AND o.status = 'active'
+    JOIN entity_refs scope ON scope.kind = 'operation' AND scope.operation_id = o.id
+    WHERE d.id = p_deployment AND becomuna_auth.actor() IS NOT NULL AND (
+      becomuna_auth.actor_covers(scope.id, 'write_enrollment')
+      OR becomuna_auth.has_role_permission(o.id, d.id, NULL, 'write_enrollment')
+      OR becomuna_auth.actor_has_organization_permission(o.operator_id, 'write_enrollment')))
+$$;
+
+CREATE FUNCTION becomuna_auth.set_registration_policy(
+  p_session uuid, p_digest text, p_deployment uuid, p_expected integer, p_policy text, p_reason text
+) RETURNS integer
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE v_actor uuid; dep deployments%ROWTYPE; prior registration_policies%ROWTYPE; v_reason text := nullif(btrim(p_reason), '');
+BEGIN
+  SELECT * INTO dep FROM deployments WHERE id = p_deployment FOR UPDATE;
+  IF dep.id IS NULL THEN RAISE EXCEPTION 'enrollment access denied' USING ERRCODE='insufficient_privilege'; END IF;
+  v_actor := becomuna_auth.require_operation_actor(p_session, p_digest, dep.operation_id, dep.id, NULL,
+    CASE WHEN becomuna_auth.may_write_enrollment(dep.id) THEN 'write_enrollment' ELSE 'write_catalog' END);
+  IF p_policy IS NULL OR p_policy NOT IN ('open', 'admission', 'approval', 'invitation') OR char_length(v_reason) > 500 THEN
+    RAISE EXCEPTION 'registration policy is not valid' USING ERRCODE='check_violation';
+  END IF;
+  SELECT * INTO prior FROM registration_policies x WHERE x.deployment_id = dep.id ORDER BY x.revision DESC LIMIT 1;
+  -- The same choice again is the same request.
+  IF prior.policy = p_policy AND prior.reason IS NOT DISTINCT FROM v_reason AND p_expected IN (prior.revision, prior.revision - 1) THEN
+    RETURN prior.revision;
+  END IF;
+  IF coalesce(prior.revision, 0) IS DISTINCT FROM p_expected THEN
+    RAISE EXCEPTION 'registration policy revision conflict' USING ERRCODE='40001';
+  END IF;
+  INSERT INTO registration_policies(id, deployment_id, revision, policy, reason, chosen_by)
+  VALUES (gen_random_uuid(), dep.id, p_expected + 1, p_policy, v_reason, v_actor);
+  PERFORM becomuna_auth.office_audit(p_session, v_actor, 'registration_policy.chosen', 'deployment', dep.id,
+    jsonb_build_object('policy', p_policy, 'reason', v_reason));
+  RETURN p_expected + 1;
+END $$;
+
+-- The rule with its history, and who staff placed past it, for those who may
+-- choose it. Names of learners only for enrollment staff.
+CREATE FUNCTION becomuna_auth.registration_policy_record(p_deployment uuid)
+RETURNS TABLE (policy text, chosen_here boolean, revision integer, history jsonb, placements jsonb, sees_placements boolean)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  SELECT becomuna_auth.registration_policy(p_deployment),
+    EXISTS (SELECT 1 FROM registration_policies x WHERE x.deployment_id = p_deployment),
+    coalesce((SELECT max(x.revision) FROM registration_policies x WHERE x.deployment_id = p_deployment), 0),
+    coalesce((SELECT jsonb_agg(jsonb_build_object('revision', h.revision, 'policy', h.policy, 'reason', h.reason,
+        'chosenAt', h.created_at, 'chosenBy', concat_ws(' ', p.given_name, p.family_name)) ORDER BY h.revision DESC)
+      FROM (SELECT * FROM registration_policies x WHERE x.deployment_id = p_deployment ORDER BY x.revision DESC LIMIT 50) h
+      JOIN persons p ON p.id = h.chosen_by), '[]'::jsonb),
+    CASE WHEN staff.writes THEN coalesce((SELECT jsonb_agg(jsonb_build_object('name', concat_ws(' ', l.given_name, l.family_name),
+        'policy', a.details->>'policy', 'reason', a.details->>'reason', 'placedAt', a.occurred_at,
+        'placedBy', concat_ws(' ', p.given_name, p.family_name)) ORDER BY a.occurred_at DESC)
+      FROM (SELECT * FROM audit_events e WHERE e.object_id = p_deployment AND e.object_type = 'deployment'
+          AND e.action = 'registration.placed_by_staff' AND e.details->>'outsidePolicy' = 'true'
+        ORDER BY e.occurred_at DESC LIMIT 50) a
+      JOIN persons p ON p.id = a.actor_id JOIN persons l ON l.id = (a.details->>'personId')::uuid), '[]'::jsonb) ELSE '[]'::jsonb END,
+    staff.writes
+  FROM (SELECT becomuna_auth.may_write_enrollment(p_deployment) AS writes) staff
+  WHERE becomuna_auth.may_choose_registration_policy(p_deployment)
+$$;
+
+-- Staff place someone directly and say why. Where the rule is met no reason is
+-- needed; enroll_class asks for one where it is not.
+CREATE FUNCTION becomuna_auth.place_in_class(
+  p_session uuid, p_digest text, p_person uuid, p_class uuid, p_enrollment uuid, p_class_enrollment uuid,
+  p_credit_mode text, p_offer uuid, p_repeat uuid, p_reason text
+) RETURNS TABLE (
+  enrollment_id uuid, class_enrollment_id uuid, class_id uuid, person_id uuid, state text,
+  credit_mode text, previous_id uuid
+)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+#variable_conflict use_column
+BEGIN
+  IF char_length(btrim(p_reason)) > 500 THEN
+    RAISE EXCEPTION 'placement reason is not valid' USING ERRCODE = 'check_violation';
+  END IF;
+  PERFORM set_config('becomuna.placement_reason', coalesce(p_reason, ''), true);
+  RETURN QUERY SELECT * FROM becomuna_auth.enroll_class(p_session, p_digest, p_person, p_class, p_enrollment,
+    p_class_enrollment, p_credit_mode, p_offer, p_repeat);
+  PERFORM set_config('becomuna.placement_reason', '', true);
+END $$;
+
+-- 3. Invitations -----------------------------------------------------------------
+
+-- An invitation someone can still accept: not answered, not past its day, and
+-- the program still runs.
+CREATE FUNCTION becomuna_auth.program_invitation_open(p_invitation uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  SELECT EXISTS (SELECT 1 FROM program_invitations i JOIN deployments d ON d.id = i.deployment_id AND d.state = 'active'
+      AND (d.ends_at IS NULL OR d.ends_at > now())
+    JOIN operations o ON o.id = d.operation_id AND o.status = 'active'
+    WHERE i.id = p_invitation AND i.state = 'sent' AND i.expires_at > now())
+$$;
+
+CREATE FUNCTION becomuna_auth.queue_program_invitation_email(p_invitation uuid, p_kind text) RETURNS void
+LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  INSERT INTO calendar_guest_deliveries(id, program_invitation_id, kind, sequence, state)
+  SELECT gen_random_uuid(), p_invitation, p_kind, coalesce(max(d.sequence) + 1, 0), 'queued'
+  FROM calendar_guest_deliveries d WHERE d.program_invitation_id = p_invitation
+$$;
+
+-- Until the end of this day where the program runs.
+CREATE FUNCTION becomuna_auth.program_invitation_expiry(p_operation uuid, p_day date) RETURNS timestamptz
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE v_zone text := becomuna_auth.school_office_timezone(p_operation); v_today date := (now() AT TIME ZONE v_zone)::date;
+BEGIN
+  IF p_day IS NULL OR p_day < v_today OR p_day > v_today + 180 THEN
+    RAISE EXCEPTION 'choose the last day of the invitation' USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN (p_day + 1)::timestamp AT TIME ZONE v_zone;
+END $$;
+
+-- Invites a list of people. Each line is answered on its own, so one wrong
+-- address does not stop the others. The same command again changes nothing.
+CREATE FUNCTION becomuna_auth.invite_to_program(
+  p_session uuid, p_digest text, p_deployment uuid, p_command uuid, p_people jsonb, p_message text, p_expires_on date
+) RETURNS TABLE (line integer, name text, email text, outcome text, invitation_id uuid)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+#variable_conflict use_column
+DECLARE
+  v_actor uuid; dep deployments%ROWTYPE; v_expires timestamptz; v_message text := nullif(btrim(p_message), '');
+  item record; v_name text; v_email text; v_id uuid; v_existing program_invitations%ROWTYPE;
+BEGIN
+  SELECT * INTO dep FROM deployments WHERE id = p_deployment FOR UPDATE;
+  IF dep.id IS NULL THEN RAISE EXCEPTION 'enrollment access denied' USING ERRCODE='insufficient_privilege'; END IF;
+  v_actor := becomuna_auth.require_operation_actor(p_session, p_digest, dep.operation_id, dep.id, NULL, 'write_enrollment');
+  IF becomuna_auth.registration_policy(dep.id) IS DISTINCT FROM 'invitation' THEN
+    RAISE EXCEPTION 'this program does not use invitations' USING ERRCODE='check_violation';
+  END IF;
+  IF dep.state <> 'active' OR dep.ends_at <= now() THEN
+    RAISE EXCEPTION 'inviting needs a running program' USING ERRCODE='check_violation';
+  END IF;
+  IF p_command IS NULL OR jsonb_typeof(p_people) IS DISTINCT FROM 'array' OR jsonb_array_length(p_people) NOT BETWEEN 1 AND 200
+     OR char_length(v_message) > 1000 THEN
+    RAISE EXCEPTION 'invitations are not valid' USING ERRCODE='check_violation';
+  END IF;
+  v_expires := becomuna_auth.program_invitation_expiry(dep.operation_id, p_expires_on);
+  PERFORM pg_advisory_xact_lock(hashtextextended('program-invitations:' || v_actor::text, 0));
+  FOR item IN SELECT x.ordinality::integer AS place, x.value FROM jsonb_array_elements(p_people) WITH ORDINALITY x LOOP
+    v_name := left(regexp_replace(btrim(coalesce(item.value->>'name', '')), '\s+', ' ', 'g'), 161);
+    v_email := left(lower(btrim(coalesce(item.value->>'email', ''))), 255);
+    line := item.place; name := v_name; email := v_email; invitation_id := NULL;
+    v_id := md5(p_command::text || ':program-invitation:' || item.place)::uuid;
+    SELECT * INTO v_existing FROM program_invitations i WHERE i.id = v_id;
+    IF FOUND THEN
+      IF v_existing.deployment_id <> dep.id OR v_existing.email <> v_email OR v_existing.name <> v_name THEN
+        RAISE EXCEPTION 'payload conflict' USING ERRCODE='unique_violation';
+      END IF;
+      outcome := 'invited'; invitation_id := v_id;
+    ELSIF char_length(v_name) NOT BETWEEN 1 AND 160 OR char_length(v_email) > 254
+       OR v_email !~ '^[a-z0-9.!#$%&''*+/=?^_{|}~-]+@[a-z0-9-]+([.][a-z0-9-]+)*[.][a-z]{2,63}$' THEN
+      outcome := 'not_valid';
+    ELSE
+      SELECT * INTO v_existing FROM program_invitations i WHERE i.deployment_id = dep.id AND i.email = v_email
+        AND lower(i.name) = lower(v_name) AND i.state IN ('sent', 'accepted')
+        AND (i.state = 'accepted' OR i.expires_at > now()) ORDER BY i.invited_at DESC LIMIT 1;
+      IF FOUND AND (v_existing.state = 'sent' OR becomuna_auth.program_entry_refusal(v_existing.person_id, dep.id, NULL) IS NULL) THEN
+        outcome := CASE v_existing.state WHEN 'sent' THEN 'already_invited' ELSE 'already_accepted' END;
+        invitation_id := v_existing.id;
+      ELSE
+        IF (SELECT count(*) FROM program_invitations i WHERE i.invited_by = v_actor
+            AND i.invited_at > clock_timestamp() - interval '1 day') >= 500 THEN
+          RAISE EXCEPTION 'invitation limit reached' USING ERRCODE='check_violation';
+        END IF;
+        -- One that ran out gives way to the new one.
+        UPDATE program_invitations i SET state = 'withdrawn', withdrawn_at = clock_timestamp(), withdrawn_by = v_actor
+        WHERE i.deployment_id = dep.id AND i.email = v_email AND lower(i.name) = lower(v_name) AND i.state = 'sent';
+        INSERT INTO program_invitations(id, deployment_id, name, email, message, access_token, expires_at, invited_by, invited_at)
+        VALUES (v_id, dep.id, v_name, v_email, v_message, gen_random_uuid(), v_expires, v_actor, clock_timestamp());
+        PERFORM becomuna_auth.queue_program_invitation_email(v_id, 'program_invitation');
+        PERFORM becomuna_auth.office_audit(p_session, v_actor, 'program_invitation.sent', 'deployment', dep.id,
+          jsonb_build_object('invitationId', v_id));
+        outcome := 'invited'; invitation_id := v_id;
+      END IF;
+    END IF;
+    RETURN NEXT;
+  END LOOP;
+END $$;
+
+CREATE FUNCTION becomuna_auth.require_program_invitation(p_session uuid, p_digest text, p_invitation uuid) RETURNS uuid
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE dep deployments%ROWTYPE;
+BEGIN
+  SELECT d.* INTO dep FROM program_invitations i JOIN deployments d ON d.id = i.deployment_id WHERE i.id = p_invitation;
+  IF dep.id IS NULL THEN RAISE EXCEPTION 'enrollment access denied' USING ERRCODE='insufficient_privilege'; END IF;
+  -- Someone joining with it at this moment finishes first.
+  PERFORM 1 FROM deployments d WHERE d.id = dep.id FOR UPDATE;
+  PERFORM 1 FROM program_invitations i WHERE i.id = p_invitation FOR UPDATE;
+  RETURN becomuna_auth.require_operation_actor(p_session, p_digest, dep.operation_id, dep.id, NULL, 'write_enrollment');
+END $$;
+
+-- Sends the same link again, and may give it more time.
+CREATE FUNCTION becomuna_auth.resend_program_invitation(p_session uuid, p_digest text, p_invitation uuid, p_expires_on date)
+RETURNS uuid
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE v_actor uuid := becomuna_auth.require_program_invitation(p_session, p_digest, p_invitation); inv program_invitations%ROWTYPE;
+BEGIN
+  SELECT * INTO inv FROM program_invitations i WHERE i.id = p_invitation;
+  IF inv.state <> 'sent' OR becomuna_auth.registration_policy(inv.deployment_id) IS DISTINCT FROM 'invitation' THEN
+    RAISE EXCEPTION 'this invitation is closed' USING ERRCODE='check_violation';
+  END IF;
+  IF EXISTS (SELECT 1 FROM calendar_guest_deliveries d WHERE d.program_invitation_id = inv.id
+      AND (d.state = 'queued' OR d.created_at > clock_timestamp() - interval '1 minute' OR d.sequence >= 9)) THEN
+    RAISE EXCEPTION 'this invitation was just sent' USING ERRCODE='check_violation';
+  END IF;
+  UPDATE program_invitations i SET expires_at = becomuna_auth.program_invitation_expiry(
+      (SELECT d.operation_id FROM deployments d WHERE d.id = inv.deployment_id), p_expires_on) WHERE i.id = inv.id;
+  PERFORM becomuna_auth.queue_program_invitation_email(inv.id, 'program_invitation_reminder');
+  PERFORM becomuna_auth.office_audit(p_session, v_actor, 'program_invitation.sent_again', 'deployment', inv.deployment_id,
+    jsonb_build_object('invitationId', inv.id));
+  RETURN inv.id;
+END $$;
+
+-- Takes an invitation back, also an accepted one until the person has joined.
+CREATE FUNCTION becomuna_auth.withdraw_program_invitation(p_session uuid, p_digest text, p_invitation uuid) RETURNS uuid
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE v_actor uuid := becomuna_auth.require_program_invitation(p_session, p_digest, p_invitation); inv program_invitations%ROWTYPE;
+BEGIN
+  SELECT * INTO inv FROM program_invitations i WHERE i.id = p_invitation;
+  IF inv.state = 'withdrawn' THEN RETURN inv.id; END IF;
+  IF inv.state = 'declined' THEN RAISE EXCEPTION 'this invitation is closed' USING ERRCODE='check_violation'; END IF;
+  IF inv.state = 'accepted' AND becomuna_auth.in_program(inv.person_id, inv.deployment_id) THEN
+    RAISE EXCEPTION 'this person already joined' USING ERRCODE='check_violation';
+  END IF;
+  UPDATE program_invitations i SET state = 'withdrawn', withdrawn_at = clock_timestamp(), withdrawn_by = v_actor WHERE i.id = inv.id;
+  UPDATE calendar_guest_deliveries d SET state = 'suppressed' WHERE d.program_invitation_id = inv.id AND d.state = 'queued';
+  PERFORM becomuna_auth.office_audit(p_session, v_actor, 'program_invitation.withdrawn', 'deployment', inv.deployment_id,
+    jsonb_build_object('invitationId', inv.id));
+  RETURN inv.id;
+END $$;
+
+-- How it stands, in the word staff read.
+CREATE FUNCTION becomuna_auth.program_invitation_status(p_invitation uuid) RETURNS text
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  SELECT CASE WHEN i.state = 'accepted' AND EXISTS (SELECT 1 FROM enrollments e WHERE e.person_id = i.person_id
+      AND e.deployment_id = i.deployment_id AND (e.ends_at IS NULL OR e.ends_at > i.answered_at)) THEN 'joined'
+    WHEN i.state = 'sent' AND i.expires_at <= now() THEN 'expired' ELSE i.state END
+  FROM program_invitations i WHERE i.id = p_invitation
+$$;
+
+CREATE FUNCTION becomuna_auth.list_program_invitations(p_deployment uuid, p_status text, p_search text, p_limit integer, p_after uuid)
+RETURNS TABLE (invitation_id uuid, name text, email text, status text, invited_at timestamptz, invited_by text, expires_at timestamptz,
+  answered_at timestamptz, accepted_by text, person_id uuid, person_name text, email_state text, may_resend boolean, may_withdraw boolean, access_token uuid)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  WITH access AS MATERIALIZED (SELECT becomuna_auth.may_write_enrollment(p_deployment) AS ok),
+  listed AS MATERIALIZED (
+    SELECT i.*, becomuna_auth.program_invitation_status(i.id) AS status FROM access JOIN program_invitations i ON i.deployment_id = p_deployment
+    WHERE access.ok AND (nullif(btrim(p_search), '') IS NULL OR position(lower(btrim(p_search)) IN lower(i.name || ' ' || i.email)) > 0)),
+  page AS MATERIALIZED (
+    SELECT l.* FROM listed l
+    WHERE (p_status IS NULL OR l.status = p_status)
+      AND (p_after IS NULL OR (l.invited_at, l.id) < (SELECT x.invited_at, x.id FROM program_invitations x WHERE x.id = p_after AND x.deployment_id = p_deployment))
+    ORDER BY l.invited_at DESC, l.id DESC LIMIT greatest(1, least(coalesce(p_limit, 50), 101)))
+  SELECT page.id, page.name, page.email, page.status, page.invited_at, concat_ws(' ', inviter.given_name, inviter.family_name), page.expires_at,
+    page.answered_at, concat_ws(' ', accepter.given_name, accepter.family_name), page.person_id, concat_ws(' ', learner.given_name, learner.family_name),
+    CASE WHEN last_email.state = 'queued' AND becomuna_auth.calendar_guest_reachable(page.email) THEN 'queued'
+      WHEN last_email.state IN ('unconfirmed', 'accepted', 'sent', 'delivered') THEN 'sent' ELSE 'not_delivered' END,
+    page.status IN ('sent', 'expired') AND last_email.state <> 'queued' AND last_email.created_at <= now() - interval '1 minute'
+      AND last_email.sequence < 9 AND becomuna_auth.calendar_guest_reachable(page.email),
+    page.status IN ('sent', 'expired', 'accepted'), CASE WHEN page.status = 'sent' THEN page.access_token END
+  FROM page JOIN persons inviter ON inviter.id = page.invited_by
+  LEFT JOIN persons accepter ON accepter.id = page.accepted_by
+  LEFT JOIN persons learner ON learner.id = page.person_id
+  LEFT JOIN LATERAL (SELECT d.state, d.created_at, d.sequence FROM calendar_guest_deliveries d
+    WHERE d.program_invitation_id = page.id ORDER BY d.sequence DESC LIMIT 1) last_email ON true
+  ORDER BY page.invited_at DESC, page.id DESC
+$$;
+
+CREATE FUNCTION becomuna_auth.count_program_invitations(p_deployment uuid) RETURNS TABLE (status text, people integer)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  WITH access AS MATERIALIZED (SELECT becomuna_auth.may_write_enrollment(p_deployment) AS ok)
+  SELECT s.status, count(*)::integer FROM (SELECT becomuna_auth.program_invitation_status(i.id) AS status
+    FROM access JOIN program_invitations i ON i.deployment_id = p_deployment WHERE access.ok) s GROUP BY s.status
+$$;
+
+-- What the emailed link shows. It names nobody but the person invited.
+CREATE FUNCTION becomuna_auth.program_invitation_view(p_token uuid)
+RETURNS TABLE (deployment_id uuid, program_id uuid, program_name text, organization_name text, name text, email text, message text, status text,
+  expires_at timestamptz, starts_at timestamptz, ends_at timestamptz, time_zone text, site_names jsonb, summary text)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  SELECT d.id, (SELECT f.program_id FROM offerings f WHERE f.id = ov.offering_id AND becomuna_auth.public_deployment_program(d.id) = f.program_id),
+    d.name, org.name, i.name, i.email, i.message,
+    CASE WHEN i.state = 'sent' AND NOT becomuna_auth.program_invitation_open(i.id) THEN 'expired'
+      ELSE becomuna_auth.program_invitation_status(i.id) END,
+    i.expires_at, d.starts_at, d.ends_at, becomuna_auth.school_office_timezone(d.operation_id),
+    coalesce((SELECT jsonb_agg(s.name ORDER BY s.name) FROM becomuna_auth.delivery_sites(d.id) ds(site_id)
+      JOIN sites s ON s.id = ds.site_id AND s.status = 'active'), '[]'::jsonb),
+    (SELECT coalesce(nullif(btrim(st.page_summary), ''), nullif(btrim(v.description), '')) FROM program_versions v
+      LEFT JOIN program_version_settings st ON st.program_version_id = v.id WHERE v.id = ov.program_version_id)
+  FROM program_invitations i JOIN deployments d ON d.id = i.deployment_id
+  JOIN offering_versions ov ON ov.id = d.offering_version_id
+  JOIN operations o ON o.id = d.operation_id JOIN organizations org ON org.id = o.operator_id
+  WHERE i.access_token = p_token
+$$;
+
+CREATE FUNCTION becomuna_auth.actor_has_verified_email(p_email text) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  SELECT EXISTS (SELECT 1 FROM person_contacts c WHERE c.person_id = becomuna_auth.actor() AND c.kind = 'email'
+    AND c.verified_at IS NOT NULL AND lower(btrim(c.value)) = lower(btrim(p_email)))
+$$;
+
+CREATE FUNCTION becomuna_auth.accept_program_invitation(p_session uuid, p_digest text, p_token uuid, p_person uuid) RETURNS uuid
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE v_actor uuid := becomuna_auth.require_command_actor(p_session, p_digest); inv program_invitations%ROWTYPE;
+BEGIN
+  SELECT * INTO inv FROM program_invitations i WHERE i.access_token = p_token FOR UPDATE;
+  IF inv.id IS NULL THEN RAISE EXCEPTION 'invitation not found' USING ERRCODE='no_data_found'; END IF;
+  -- The link alone is not enough: it may have been passed on.
+  IF NOT becomuna_auth.actor_has_verified_email(inv.email) THEN
+    RAISE EXCEPTION 'this invitation is for another email address' USING ERRCODE='check_violation';
+  END IF;
+  IF NOT becomuna_auth.actor_is_self_or_enrollment_guardian(p_person) THEN
+    RAISE EXCEPTION 'enrollment access denied' USING ERRCODE='insufficient_privilege';
+  END IF;
+  IF inv.state = 'accepted' AND inv.person_id = p_person THEN RETURN inv.id; END IF;
+  IF NOT becomuna_auth.program_invitation_open(inv.id) THEN
+    RAISE EXCEPTION 'this invitation is closed' USING ERRCODE='check_violation';
+  END IF;
+  UPDATE program_invitations i SET state = 'accepted', answered_at = clock_timestamp(), accepted_by = v_actor, person_id = p_person
+  WHERE i.id = inv.id;
+  PERFORM becomuna_auth.office_audit(p_session, v_actor, 'program_invitation.accepted', 'deployment', inv.deployment_id,
+    jsonb_build_object('invitationId', inv.id, 'personId', p_person));
+  RETURN inv.id;
+END $$;
+
+-- Saying no needs no account.
+CREATE FUNCTION becomuna_auth.decline_program_invitation(p_token uuid) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE inv program_invitations%ROWTYPE;
+BEGIN
+  SELECT * INTO inv FROM program_invitations i WHERE i.access_token = p_token FOR UPDATE;
+  IF inv.id IS NULL THEN RETURN false; END IF;
+  IF inv.state = 'declined' THEN RETURN true; END IF;
+  IF NOT becomuna_auth.program_invitation_open(inv.id) THEN
+    RAISE EXCEPTION 'this invitation is closed' USING ERRCODE='check_violation';
+  END IF;
+  UPDATE program_invitations i SET state = 'declined', answered_at = clock_timestamp() WHERE i.id = inv.id;
+  UPDATE calendar_guest_deliveries d SET state = 'suppressed' WHERE d.program_invitation_id = inv.id AND d.state = 'queued';
+  RETURN true;
+END $$;
+
+-- An open invitation to this program sent to an address the actor verified.
+CREATE FUNCTION becomuna_auth.my_open_invitation(p_deployment uuid) RETURNS uuid
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  SELECT i.access_token FROM person_contacts c JOIN program_invitations i ON i.email = lower(btrim(c.value)) AND i.deployment_id = p_deployment
+  WHERE c.person_id = becomuna_auth.actor() AND c.kind = 'email' AND c.verified_at IS NOT NULL
+    AND becomuna_auth.program_invitation_open(i.id)
+  ORDER BY i.invited_at DESC LIMIT 1
+$$;
+
+-- 4. What can happen next --------------------------------------------------------
+
+-- What this person, or anyone when no person is named, can do next to get into
+-- the program, and the time it hangs on. It says what the commands above will
+-- accept; the commands still decide.
+CREATE FUNCTION becomuna_auth.program_next_step(p_deployment uuid, p_person uuid)
+RETURNS TABLE (policy text, step text, opens_at timestamptz, closes_at timestamptz)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+#variable_conflict use_column
+DECLARE
+  dep deployments%ROWTYPE; win record; aw application_windows%ROWTYPE;
+  v_may boolean; v_paid boolean; v_application text; v_offer boolean; v_applies boolean;
+BEGIN
+  SELECT d.* INTO dep FROM deployments d JOIN operations o ON o.id = d.operation_id AND o.status = 'active'
+  WHERE d.id = p_deployment AND d.state = 'active' AND (d.ends_at IS NULL OR d.ends_at > now());
+  policy := becomuna_auth.registration_policy(p_deployment);
+  IF dep.id IS NULL THEN step := 'closed'; RETURN NEXT; RETURN; END IF;
+  SELECT * INTO aw FROM application_windows w WHERE w.deployment_id = dep.id;
+  -- Classes open to this rule. Without a rule, only those open to anyone.
+  SELECT count(*) FILTER (WHERE w.opens_at <= now() AND (w.closes_at IS NULL OR w.closes_at > now())) > 0 AS open,
+    CASE WHEN bool_or(w.closes_at IS NULL) FILTER (WHERE w.opens_at <= now()) THEN NULL
+      ELSE max(w.closes_at) FILTER (WHERE w.opens_at <= now() AND w.closes_at > now()) END AS closes,
+    min(w.opens_at) FILTER (WHERE w.opens_at > now()) AS next,
+    max(w.closes_at) FILTER (WHERE w.closes_at <= now()) AS closed INTO win
+  FROM registration_windows w JOIN classes c ON c.id = w.class_id AND c.state = 'active' AND (c.ends_at IS NULL OR c.ends_at > now())
+  WHERE w.deployment_id = dep.id AND w.state = 'open' AND (w.audience = 'open' OR (w.audience = 'invited' AND policy IS NOT NULL AND policy <> 'open'));
+  -- Without a rule: whoever was admitted chooses a class, others apply where
+  -- applications are taken, and everyone else registers.
+  v_applies := becomuna_auth.deployment_applications_open(dep.id) OR (policy IS NULL
+    AND NOT becomuna_auth.deployment_applications_closed(dep.id) AND EXISTS (SELECT 1 FROM offering_versions ov
+      WHERE ov.id = dep.offering_version_id AND ov.configuration->>'creditEligible' = 'true'));
+  v_may := CASE WHEN policy IS NULL THEN NOT v_applies OR (p_person IS NOT NULL
+      AND (becomuna_auth.in_program(p_person, dep.id) OR becomuna_auth.program_entry_offer(p_person, dep.id) IS NOT NULL))
+    WHEN p_person IS NULL THEN policy = 'open'
+    ELSE becomuna_auth.program_entry_refusal(p_person, dep.id, NULL) IS NULL END;
+  IF v_may THEN
+    SELECT NOT EXISTS (SELECT 1 FROM prices pr WHERE pr.offering_version_id = dep.offering_version_id AND pr.amount > 0
+        AND pr.valid_from <= now() AND (pr.valid_to IS NULL OR pr.valid_to > now()))
+      OR (p_person IS NOT NULL AND EXISTS (SELECT 1 FROM entitlements e JOIN operations o ON o.id = dep.operation_id
+        WHERE e.offering_version_id = dep.offering_version_id AND e.state = 'active' AND e.valid_from <= now()
+          AND (e.valid_to IS NULL OR e.valid_to > now()) AND (e.person_id = p_person OR e.organization_id = o.operator_id))) INTO v_paid;
+    opens_at := win.next;
+    closes_at := CASE WHEN win.open THEN win.closes ELSE win.closed END;
+    step := CASE WHEN win.open AND NOT v_paid THEN 'purchase'
+      WHEN win.open AND NOT becomuna_auth.deployment_open_seat(dep.id) THEN 'join_waitlist'
+      WHEN win.open THEN 'register'
+      WHEN win.next IS NOT NULL THEN 'wait_until_open'
+      WHEN win.closed IS NOT NULL THEN 'closed'
+      ELSE 'wait_for_class' END;
+    RETURN NEXT; RETURN;
+  END IF;
+  IF p_person IS NOT NULL THEN
+    SELECT a.state INTO v_application FROM applications a WHERE a.deployment_id = dep.id AND a.person_id = p_person
+      AND a.state IN ('draft', 'submitted', 'under_review') ORDER BY a.created_at DESC, a.id DESC LIMIT 1;
+    SELECT EXISTS (SELECT 1 FROM applications a JOIN admission_decisions y ON y.application_id = a.id JOIN admission_offers f ON f.decision_id = y.id
+      WHERE a.deployment_id = dep.id AND a.person_id = p_person AND a.state = 'decided' AND f.state = 'pending'
+        AND (f.expires_at IS NULL OR f.expires_at > now())) INTO v_offer;
+    IF v_offer THEN step := 'answer_offer'; RETURN NEXT; RETURN; END IF;
+    IF v_application IN ('submitted', 'under_review') THEN step := 'wait_for_decision'; RETURN NEXT; RETURN; END IF;
+  END IF;
+  IF policy = 'invitation' THEN
+    step := CASE WHEN p_person IS NOT NULL AND becomuna_auth.my_open_invitation(dep.id) IS NOT NULL
+      THEN 'accept_invitation' ELSE 'needs_invitation' END;
+    RETURN NEXT; RETURN;
+  END IF;
+  opens_at := CASE WHEN aw.opens_at > now() THEN aw.opens_at END;
+  closes_at := aw.closes_at;
+  step := CASE WHEN v_applies OR v_application = 'draft'
+      THEN CASE WHEN policy = 'approval' THEN 'ask_for_place' ELSE 'apply' END
+    WHEN aw.opens_at > now() THEN 'wait_until_open' ELSE 'closed' END;
+  RETURN NEXT;
+END $$;
+
+-- The next step for the signed-in person or a child whose enrollment they
+-- handle. Whoever holds the address of the program may ask.
+CREATE FUNCTION becomuna_auth.program_access(p_deployment uuid, p_person uuid)
+RETURNS TABLE (policy text, step text, opens_at timestamptz, closes_at timestamptz, time_zone text, offer_id uuid, invitation_token uuid)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  WITH allowed AS MATERIALIZED (
+    SELECT d.id, d.operation_id FROM deployments d
+    WHERE d.id = p_deployment AND becomuna_auth.actor() IS NOT NULL AND becomuna_auth.actor_is_self_or_enrollment_guardian(p_person)
+      AND (becomuna_auth.can_see_deployment(d.id) OR becomuna_auth.follows_application(d.id)
+        OR becomuna_auth.deployment_announced(d.id) OR becomuna_auth.my_open_invitation(d.id) IS NOT NULL))
+  SELECT n.policy, n.step, n.opens_at, n.closes_at, becomuna_auth.school_office_timezone(allowed.operation_id),
+    CASE WHEN n.policy IS NOT NULL THEN becomuna_auth.program_entry_offer(p_person, allowed.id) END,
+    CASE WHEN n.step = 'accept_invitation' THEN becomuna_auth.my_open_invitation(allowed.id) END
+  FROM allowed CROSS JOIN LATERAL becomuna_auth.program_next_step(allowed.id, p_person) n
+$$;
+
+-- The same for anyone, for the offerings a website or program page lists.
+-- Nothing about an offering the public cannot already read.
+CREATE FUNCTION becomuna_auth.public_program_steps(p_deployments uuid[])
+RETURNS TABLE (deployment_id uuid, policy text, step text, opens_at timestamptz, closes_at timestamptz)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  WITH listed AS MATERIALIZED (SELECT DISTINCT x.id FROM unnest(p_deployments) x(id))
+  SELECT listed.id, n.policy, n.step, n.opens_at, n.closes_at
+  FROM listed CROSS JOIN LATERAL becomuna_auth.program_next_step(listed.id, NULL) n
+  WHERE becomuna_auth.deployment_announced(listed.id)
+$$;
+
+-- Whether the actor, or a child whose enrollment they handle, accepted one.
+CREATE FUNCTION becomuna_auth.invited_to_program(p_deployment uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  SELECT becomuna_auth.actor() IS NOT NULL AND EXISTS (SELECT 1 FROM program_invitations i
+    WHERE i.deployment_id = p_deployment AND i.state = 'accepted' AND becomuna_auth.actor_is_self_or_enrollment_guardian(i.person_id))
+$$;
+
+-- 5. Every way in asks the judge -------------------------------------------------
+-- Each function below starts from its latest definition.
+
+CREATE OR REPLACE FUNCTION becomuna_auth.assert_class_enrollment_eligible(
+  p_actor uuid, p_person uuid, p_class uuid, p_credit_mode text, p_offer uuid, p_repeat uuid,
+  p_class_enrollment uuid, p_purpose text
+) RETURNS TABLE (prior_enrollment_id uuid, local_identifier text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+DECLARE
+  cls classes%ROWTYPE;
+  dep deployments%ROWTYPE;
+  op operations%ROWTYPE;
+  win registration_windows%ROWTYPE;
+  credit_ok boolean;
+  price_amount numeric;
+  prior_id uuid;
+  authz class_repeat_authorizations%ROWTYPE;
+  offer_person uuid;
+  offer_application uuid;
+  offer_application_state text;
+  offer_decision_id uuid;
+  offer_deployment uuid;
+  offer_decision text;
+  offer_state text;
+  offer_expires timestamptz;
+  profile_identifier text;
+  v_policy text;
+  v_refusal text;
+BEGIN
+  SELECT * INTO cls FROM classes WHERE id = p_class;
+  -- A change of the rule, or of an invitation, waits for this or is seen here.
+  SELECT * INTO dep FROM deployments WHERE id = cls.deployment_id FOR KEY SHARE;
+  SELECT * INTO op FROM operations WHERE id = dep.operation_id;
+  IF cls.id IS NULL OR dep.state <> 'active' OR cls.state <> 'active' OR op.id IS NULL THEN
+    RAISE EXCEPTION 'enrollment not authorized' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF NOT becomuna_auth.enrollment_actor_may_represent(p_actor, p_person, dep.operation_id, dep.id, cls.id) THEN
+    RAISE EXCEPTION 'enrollment not authorized' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF op.status <> 'active' OR (cls.ends_at IS NOT NULL AND cls.ends_at <= now())
+     OR (dep.ends_at IS NOT NULL AND dep.ends_at <= now()) THEN
+    RAISE EXCEPTION 'class or enrollment is unavailable' USING ERRCODE = 'check_violation';
+  END IF;
+  IF p_credit_mode NOT IN ('credit', 'noncredit', 'audit') THEN
+    RAISE EXCEPTION 'credit mode is not eligible' USING ERRCODE = 'check_violation';
+  END IF;
+  SELECT (ov.configuration->>'creditEligible')::boolean INTO credit_ok
+  FROM offering_versions ov WHERE ov.id = dep.offering_version_id;
+  IF p_credit_mode = 'credit' AND (credit_ok IS DISTINCT FROM true OR op.kind <> 'school') THEN
+    RAISE EXCEPTION 'credit mode is not eligible' USING ERRCODE = 'check_violation';
+  END IF;
+  SELECT profile.local_identifier INTO profile_identifier
+  FROM person_operation_profiles profile
+  WHERE profile.person_id = p_person AND profile.operation_id = dep.operation_id;
+  IF p_credit_mode = 'credit' AND profile_identifier IS NULL AND NOT EXISTS (
+    SELECT 1 FROM person_operation_profiles profile
+    WHERE profile.person_id = p_person AND profile.operation_id = dep.operation_id
+  ) THEN
+    RAISE EXCEPTION 'learner profile is required' USING ERRCODE = 'check_violation';
+  END IF;
+  v_policy := becomuna_auth.registration_policy(dep.id);
+  IF p_purpose IS DISTINCT FROM 'transfer' THEN
+    v_refusal := becomuna_auth.program_entry_refusal(p_person, dep.id, p_offer);
+    IF v_refusal IS NOT NULL AND NOT becomuna_auth.in_line_before_policy(p_person, cls.id, true) THEN
+      IF becomuna_auth.actor() IS NULL OR becomuna_auth.actor_is_self_or_enrollment_guardian(p_person)
+         OR p_class_enrollment IS NULL THEN
+        RAISE EXCEPTION '%', v_refusal USING ERRCODE = 'check_violation';
+      ELSIF becomuna_auth.placement_reason() IS NULL THEN
+        RAISE EXCEPTION 'a reason is needed to place this person' USING ERRCODE = 'check_violation';
+      END IF;
+    END IF;
+    SELECT * INTO win FROM registration_windows
+    WHERE id = becomuna_auth.registration_window_for(cls.id, p_person);
+    IF win.id IS NULL AND EXISTS (SELECT 1 FROM registration_windows w
+        WHERE w.class_id = cls.id AND w.state = 'open' AND w.opens_at > now()) THEN
+      RAISE EXCEPTION 'registration has not opened yet' USING ERRCODE = 'check_violation';
+    END IF;
+    IF win.id IS NULL THEN
+      RAISE EXCEPTION 'registration is closed' USING ERRCODE = 'check_violation';
+    END IF;
+    IF win.audience = 'enrolled' AND NOT EXISTS (
+      SELECT 1 FROM enrollments enrolled
+      WHERE enrolled.person_id = p_person AND enrolled.deployment_id = dep.id
+        AND enrolled.state IN ('pending', 'active')
+        AND enrolled.starts_at <= now() AND (enrolled.ends_at IS NULL OR enrolled.ends_at > now())
+    ) THEN
+      RAISE EXCEPTION 'registration audience is not eligible' USING ERRCODE = 'check_violation';
+    END IF;
+    IF win.audience = 'invited' AND NOT EXISTS (
+      SELECT 1 FROM admission_offers ao
+      JOIN admission_decisions ad ON ad.id = ao.decision_id
+      JOIN applications ap ON ap.id = ad.application_id
+      WHERE ao.id = p_offer AND ap.person_id = p_person AND ap.deployment_id = dep.id
+        AND ad.decision = 'admit' AND ao.state IN ('pending','accepted')
+        AND (ao.state = 'accepted' OR ao.expires_at IS NULL OR ao.expires_at > now())
+    ) AND NOT (v_policy IS NOT NULL AND (becomuna_auth.in_program(p_person, dep.id)
+      OR becomuna_auth.program_entry_offer(p_person, dep.id) IS NOT NULL
+      OR becomuna_auth.program_invitation_accepted(p_person, dep.id)
+      OR (becomuna_auth.placement_reason() IS NOT NULL AND NOT becomuna_auth.actor_is_self_or_enrollment_guardian(p_person)))) THEN
+      RAISE EXCEPTION 'registration audience is not eligible' USING ERRCODE = 'check_violation';
+    END IF;
+  END IF;
+  -- Without a chosen rule, credit alone still asks for an offer.
+  IF p_credit_mode = 'credit' AND p_offer IS NULL AND v_policy IS NULL THEN
+    RAISE EXCEPTION 'admission offer is required' USING ERRCODE = 'check_violation';
+  END IF;
+  SELECT amount INTO price_amount FROM prices
+  WHERE offering_version_id = dep.offering_version_id
+    AND valid_from <= now() AND (valid_to IS NULL OR valid_to > now())
+  ORDER BY amount DESC LIMIT 1;
+  IF price_amount IS NOT NULL AND price_amount > 0 AND NOT EXISTS (
+    SELECT 1 FROM entitlements entitlement
+    WHERE entitlement.offering_version_id = dep.offering_version_id AND entitlement.state = 'active'
+      AND entitlement.valid_from <= now() AND (entitlement.valid_to IS NULL OR entitlement.valid_to > now())
+      AND (entitlement.person_id = p_person OR entitlement.organization_id = op.operator_id)
+  ) THEN
+    RAISE EXCEPTION 'entitlement required' USING ERRCODE = 'check_violation';
+  END IF;
+  IF p_offer IS NOT NULL THEN
+    SELECT ap.person_id, ap.deployment_id, ad.decision, ao.state, ao.expires_at,
+           ap.id, ap.state, ad.id
+      INTO offer_person, offer_deployment, offer_decision, offer_state, offer_expires,
+           offer_application, offer_application_state, offer_decision_id
+    FROM admission_offers ao
+    JOIN admission_decisions ad ON ad.id = ao.decision_id
+    JOIN applications ap ON ap.id = ad.application_id
+    WHERE ao.id = p_offer
+    FOR SHARE OF ap;
+    IF offer_person IS DISTINCT FROM p_person OR offer_deployment IS DISTINCT FROM dep.id
+       OR offer_decision <> 'admit' OR offer_state NOT IN ('pending', 'accepted') THEN
+      RAISE EXCEPTION 'admission offer is not available' USING ERRCODE = 'check_violation';
+    END IF;
+    -- Pending invitations must reflect the latest application decision. Lock
+    -- the application against decide_application's FOR UPDATE before checking.
+    -- Accepted admission is preserved; withdrawing it requires its lifecycle.
+    IF offer_state = 'pending' AND (
+      offer_application_state IS DISTINCT FROM 'decided'
+      OR offer_decision_id IS DISTINCT FROM (
+        SELECT d.id FROM admission_decisions d
+        WHERE d.application_id = offer_application
+        ORDER BY d.decided_at DESC, d.id DESC LIMIT 1
+      )
+    ) THEN
+      RAISE EXCEPTION 'admission offer is not current' USING ERRCODE = 'check_violation';
+    END IF;
+    IF offer_state = 'pending' AND offer_expires IS NOT NULL AND offer_expires <= now() THEN
+      RAISE EXCEPTION 'admission offer is expired' USING ERRCODE = 'check_violation';
+    END IF;
+  END IF;
+  IF p_purpose IS DISTINCT FROM 'transfer' THEN
+    SELECT id INTO prior_id FROM class_enrollments
+    WHERE class_id = cls.id AND person_id = p_person AND state NOT IN ('pending', 'active')
+    ORDER BY created_at DESC LIMIT 1;
+    IF prior_id IS NOT NULL THEN
+      IF p_repeat IS NULL THEN
+        RAISE EXCEPTION 'repeat authorization required' USING ERRCODE = 'check_violation';
+      END IF;
+      SELECT * INTO authz FROM class_repeat_authorizations WHERE id = p_repeat;
+      IF authz.id IS NULL OR authz.person_id <> p_person OR authz.prior_enrollment_id <> prior_id
+         OR authz.revoked_at IS NOT NULL OR (authz.expires_at IS NOT NULL AND authz.expires_at <= now())
+         OR (authz.consumed_by_enrollment_id IS NOT NULL AND authz.consumed_by_enrollment_id IS DISTINCT FROM p_class_enrollment) THEN
+        RAISE EXCEPTION 'repeat authorization belongs to another learner' USING ERRCODE = 'insufficient_privilege';
+      END IF;
+    ELSIF p_repeat IS NOT NULL THEN
+      RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
+    END IF;
+  END IF;
+  prior_enrollment_id := prior_id;
+  local_identifier := profile_identifier;
+  RETURN NEXT;
+END $$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.enroll_class(
+  p_session uuid, p_digest text, p_person uuid, p_class uuid, p_enrollment uuid, p_class_enrollment uuid,
+  p_credit_mode text, p_offer uuid, p_repeat uuid
+) RETURNS TABLE (
+  enrollment_id uuid, class_enrollment_id uuid, class_id uuid, person_id uuid, state text,
+  credit_mode text, previous_id uuid
+)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+DECLARE
+  actor_id uuid;
+  cls classes%ROWTYPE;
+  dep deployments%ROWTYPE;
+  live_enrollment uuid;
+  prior_id uuid;
+  authz class_repeat_authorizations%ROWTYPE;
+  existing class_enrollments%ROWTYPE;
+  request_data jsonb;
+  consent_id uuid;
+  v_policy text;
+  v_outside boolean;
+BEGIN
+  actor_id := becomuna_auth.require_command_actor(p_session, p_digest);
+  request_data := jsonb_build_object(
+    'person', p_person, 'class', p_class, 'enrollment', p_enrollment,
+    'credit', p_credit_mode, 'offer', p_offer, 'repeat', p_repeat
+  );
+  SELECT * INTO cls FROM classes WHERE id = p_class FOR UPDATE;
+  SELECT * INTO dep FROM deployments WHERE id = cls.deployment_id;
+  IF cls.id IS NULL OR NOT becomuna_auth.enrollment_actor_may_represent(
+    actor_id, p_person, dep.operation_id, dep.id, cls.id
+  ) THEN
+    RAISE EXCEPTION 'enrollment not authorized' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  SELECT * INTO existing FROM class_enrollments WHERE id = p_class_enrollment;
+  IF FOUND THEN
+    IF existing.class_id <> cls.id OR existing.person_id <> p_person
+       OR existing.credit_mode <> p_credit_mode THEN
+      RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
+    END IF;
+    PERFORM becomuna_auth.assert_program_replay(p_class_enrollment, 'enroll_class', request_data);
+    RETURN QUERY
+    SELECT existing.enrollment_id, existing.id, existing.class_id, existing.person_id,
+      existing.state, existing.credit_mode, existing.previous_id;
+    RETURN;
+  END IF;
+  v_policy := becomuna_auth.registration_policy(dep.id);
+  -- The offer that lets them in is used, whoever enrolls them.
+  IF p_offer IS NULL AND v_policy IS NOT NULL THEN
+    p_offer := becomuna_auth.program_entry_offer(p_person, dep.id);
+  END IF;
+  SELECT eligible.prior_enrollment_id INTO prior_id
+  FROM becomuna_auth.assert_class_enrollment_eligible(
+    actor_id, p_person, cls.id, p_credit_mode, p_offer, p_repeat, p_class_enrollment, 'enroll'
+  ) AS eligible;
+  v_outside := becomuna_auth.program_entry_refusal(p_person, dep.id, p_offer) IS NOT NULL;
+  consent_id := becomuna_auth.require_enrollment_consent(actor_id, p_person, cls.id, 'enroll');
+  IF p_offer IS NOT NULL THEN
+    UPDATE admission_offers SET state = 'accepted' WHERE id = p_offer AND state = 'pending';
+  END IF;
+  IF p_repeat IS NOT NULL THEN
+    SELECT * INTO authz FROM class_repeat_authorizations WHERE id = p_repeat FOR UPDATE;
+  END IF;
+  live_enrollment := becomuna_auth.ensure_program_enrollment(p_person, dep.id, p_enrollment, p_offer);
+  INSERT INTO class_enrollments (
+    id, class_id, enrollment_id, person_id, state, credit_mode, starts_at,
+    previous_id, deployment_id, operation_id, consent_id
+  ) VALUES (
+    p_class_enrollment, cls.id, live_enrollment, p_person, 'active', p_credit_mode, now(),
+    prior_id, dep.id, dep.operation_id, consent_id
+  );
+  IF authz.id IS NOT NULL AND authz.consumed_by_enrollment_id IS NULL THEN
+    UPDATE class_repeat_authorizations
+    SET consumed_by_enrollment_id = p_class_enrollment
+    WHERE id = authz.id;
+  END IF;
+  PERFORM becomuna_auth.record_program_receipt(
+    p_class_enrollment, p_session, 'enroll_class', request_data, '{}'::jsonb
+  );
+  IF v_policy IS NOT NULL AND NOT becomuna_auth.actor_is_self_or_enrollment_guardian(p_person) THEN
+    PERFORM becomuna_auth.office_audit(p_session, actor_id, 'registration.placed_by_staff', 'deployment', dep.id,
+      jsonb_build_object('policy', v_policy, 'outsidePolicy', v_outside, 'reason', becomuna_auth.placement_reason(),
+        'personId', p_person, 'classId', cls.id, 'classEnrollmentId', p_class_enrollment));
+  END IF;
+  IF NOT becomuna_auth.actor_is_self_or_enrollment_guardian(p_person)
+    AND NOT EXISTS (SELECT 1 FROM registration_windows w WHERE w.class_id = cls.id AND w.state = 'open'
+      AND w.opens_at <= now() AND (w.closes_at IS NULL OR w.closes_at > now())) THEN
+    PERFORM becomuna_auth.office_audit(p_session, actor_id, 'registration.placed_after_closing', 'class', cls.id,
+      jsonb_build_object('classEnrollmentId', p_class_enrollment, 'personId', p_person));
+  END IF;
+  RETURN QUERY
+  SELECT live_enrollment, p_class_enrollment, cls.id, p_person, 'active'::text, p_credit_mode, prior_id;
+END $$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.claim_reserved_seat(
+  p_session uuid, p_digest text, p_reservation uuid, p_person uuid, p_enrollment uuid,
+  p_class_enrollment uuid, p_credit_mode text, p_offer uuid, p_repeat uuid
+) RETURNS TABLE (class_enrollment_id uuid, enrollment_id uuid, reservation_state text, credit_mode text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+DECLARE
+  actor_id uuid;
+  hold seat_reservations%ROWTYPE;
+  entry waitlist_entries%ROWTYPE;
+  win registration_windows%ROWTYPE;
+  dep deployments%ROWTYPE;
+  live_enrollment uuid;
+  claimed uuid;
+  prior_id uuid;
+  existing class_enrollments%ROWTYPE;
+  request_data jsonb;
+  bound_consent_id uuid;
+BEGIN
+  actor_id := becomuna_auth.require_command_actor(p_session, p_digest);
+  request_data := jsonb_build_object(
+    'person', p_person, 'reservation', p_reservation, 'enrollment', p_enrollment,
+    'credit', p_credit_mode, 'offer', p_offer, 'repeat', p_repeat
+  );
+  SELECT * INTO hold FROM seat_reservations WHERE id = p_reservation;
+  SELECT * INTO entry FROM waitlist_entries WHERE id = hold.waitlist_id;
+  SELECT * INTO win FROM registration_windows WHERE id = entry.window_id;
+  SELECT * INTO dep FROM deployments WHERE id = win.deployment_id;
+  PERFORM id FROM classes WHERE id = win.class_id FOR UPDATE;
+  SELECT * INTO hold FROM seat_reservations WHERE id = p_reservation FOR UPDATE;
+  IF hold.id IS NULL OR entry.person_id <> p_person OR win.class_id IS NULL
+     OR NOT becomuna_auth.enrollment_actor_may_represent(
+       actor_id, p_person, dep.operation_id, dep.id, win.class_id
+     ) THEN
+    RAISE EXCEPTION 'reservation not authorized' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF hold.state = 'consumed' THEN
+    SELECT * INTO existing FROM class_enrollments WHERE id = hold.class_enrollment_id;
+    IF existing.id IS DISTINCT FROM p_class_enrollment OR existing.person_id IS DISTINCT FROM p_person
+       OR existing.credit_mode IS DISTINCT FROM p_credit_mode THEN
+      RAISE EXCEPTION 'reservation already consumed' USING ERRCODE = 'check_violation';
+    END IF;
+    PERFORM becomuna_auth.assert_program_replay(p_class_enrollment, 'claim_reserved_seat', request_data);
+    RETURN QUERY SELECT existing.id, existing.enrollment_id, 'consumed'::text, existing.credit_mode;
+    RETURN;
+  END IF;
+  IF p_offer IS NULL AND becomuna_auth.registration_policy(dep.id) IS NOT NULL THEN
+    p_offer := becomuna_auth.program_entry_offer(p_person, dep.id);
+  END IF;
+  SELECT eligible.prior_enrollment_id INTO prior_id
+  FROM becomuna_auth.assert_class_enrollment_eligible(
+    actor_id, p_person, win.class_id, p_credit_mode, p_offer, p_repeat, p_class_enrollment, 'enroll'
+  ) eligible;
+  bound_consent_id := becomuna_auth.require_enrollment_consent(
+    actor_id, p_person, win.class_id, 'enroll'
+  );
+  IF p_offer IS NOT NULL THEN
+    UPDATE admission_offers SET state = 'accepted' WHERE id = p_offer AND state = 'pending';
+  END IF;
+  live_enrollment := becomuna_auth.ensure_program_enrollment(p_person, dep.id, p_enrollment, p_offer);
+  claimed := claim_class_seat(p_reservation, p_person, live_enrollment, p_class_enrollment, p_credit_mode);
+  UPDATE class_enrollments AS enrollment
+  SET previous_id = COALESCE(prior_id, enrollment.previous_id),
+      consent_id = bound_consent_id
+  WHERE enrollment.id = claimed;
+  IF p_repeat IS NOT NULL THEN
+    UPDATE class_repeat_authorizations
+    SET consumed_by_enrollment_id = claimed
+    WHERE id = p_repeat AND consumed_by_enrollment_id IS NULL;
+  END IF;
+  PERFORM becomuna_auth.record_program_receipt(
+    p_class_enrollment, p_session, 'claim_reserved_seat', request_data, '{}'::jsonb
+  );
+  RETURN QUERY SELECT claimed, live_enrollment, 'consumed'::text, p_credit_mode;
+END $$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.offer_next_seat(p_window uuid, p_reservation uuid, p_hold interval) RETURNS uuid
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE win registration_windows%ROWTYPE; cls classes%ROWTYPE; v_entry uuid;
+BEGIN
+  IF p_window IS NULL OR p_reservation IS NULL THEN RETURN NULL; END IF;
+  SELECT * INTO win FROM registration_windows w WHERE w.id = p_window;
+  SELECT * INTO cls FROM classes c WHERE c.id = win.class_id FOR UPDATE;
+  IF EXISTS (SELECT 1 FROM seat_reservations r WHERE r.id = p_reservation) THEN RETURN p_reservation; END IF;
+  IF cls.id IS NULL OR cls.state <> 'active' OR (cls.ends_at IS NOT NULL AND cls.ends_at <= now())
+     OR win.state <> 'open' OR win.opens_at > now() OR (win.closes_at IS NOT NULL AND win.closes_at <= now()) THEN
+    RETURN NULL;
+  END IF;
+  -- A hold that ran out is over, and so is that place in line.
+  WITH lapsed AS (
+    UPDATE seat_reservations r SET state = 'expired' FROM waitlist_entries e
+    WHERE e.id = r.waitlist_id AND e.window_id = p_window AND r.state = 'held' AND r.expires_at <= now()
+    RETURNING r.waitlist_id)
+  UPDATE waitlist_entries e SET state = 'expired' FROM lapsed WHERE e.id = lapsed.waitlist_id AND e.state = 'offered';
+  IF cls.capacity IS NOT NULL AND cls.capacity <= held_seats(cls.id, transaction_timestamp())
+      + (SELECT count(*) FROM class_enrollments ce WHERE ce.class_id = cls.id AND ce.state IN ('pending', 'active')) THEN
+    RETURN NULL;
+  END IF;
+  SELECT e.id INTO v_entry FROM waitlist_entries e
+  WHERE e.window_id = p_window AND e.state = 'waiting'
+    AND NOT EXISTS (SELECT 1 FROM class_enrollments ce
+      WHERE ce.class_id = cls.id AND ce.person_id = e.person_id AND ce.state IN ('pending', 'active'))
+    -- They could not take the seat. They keep their place in line.
+    AND NOT becomuna_auth.class_waits_for_earlier(e.person_id, cls.id)
+    -- The rule changed after they joined the line, and they do not meet it.
+    AND (becomuna_auth.program_entry_refusal(e.person_id, cls.deployment_id, NULL) IS NULL
+      OR becomuna_auth.in_line_before_policy(e.person_id, cls.id, false))
+  ORDER BY e.queued_at, e.id LIMIT 1 FOR UPDATE;
+  IF v_entry IS NULL THEN RETURN NULL; END IF;
+  UPDATE waitlist_entries e SET state = 'offered' WHERE e.id = v_entry;
+  INSERT INTO seat_reservations(id, waitlist_id, expires_at, state) VALUES (p_reservation, v_entry, now() + p_hold, 'held');
+  PERFORM becomuna_auth.notify_seat_offered(p_reservation);
+  RETURN p_reservation;
+END $$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.deployment_applications_refusal(p_deployment uuid) RETURNS text
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  SELECT CASE
+    WHEN becomuna_auth.registration_policy(p_deployment) = 'open' THEN 'this program needs no application'
+    WHEN becomuna_auth.registration_policy(p_deployment) = 'invitation' THEN 'this program is by invitation'
+    WHEN EXISTS (SELECT 1 FROM deployments d JOIN offering_versions ov ON ov.id = d.offering_version_id
+      JOIN program_version_releases r ON r.program_version_id = ov.program_version_id AND NOT r.registration_open
+      WHERE d.id = p_deployment) THEN 'applications are closed'
+    WHEN EXISTS (SELECT 1 FROM application_windows w WHERE w.deployment_id = p_deployment AND w.opens_at > now())
+      THEN 'applications have not opened yet'
+    WHEN EXISTS (SELECT 1 FROM application_windows w WHERE w.deployment_id = p_deployment AND w.closes_at <= now())
+      THEN 'applications are closed'
+  END $$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.deployment_applications_open(p_deployment uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM deployments d
+    JOIN operations op ON op.id = d.operation_id AND op.status = 'active'
+    JOIN offering_versions ov ON ov.id = d.offering_version_id AND ov.state = 'published'
+    JOIN offerings f ON f.id = ov.offering_id AND f.status = 'available'
+    WHERE d.id = p_deployment AND d.state = 'active' AND (d.ends_at IS NULL OR d.ends_at > now())
+      AND becomuna_auth.deployment_takes_applications(d.id)
+      AND (EXISTS (SELECT 1 FROM program_version_releases r WHERE r.program_version_id = ov.program_version_id AND r.page_live AND r.registration_open)
+        OR (becomuna_auth.registration_policy(d.id) IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM program_version_releases r WHERE r.program_version_id = ov.program_version_id)))
+      AND NOT becomuna_auth.deployment_applications_closed(d.id))
+$$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.deployment_admission(p_deployment uuid)
+RETURNS TABLE(takes_applications boolean, applications_open boolean)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  SELECT rules.credit OR rules.chosen,
+    d.state = 'active' AND (
+      EXISTS (SELECT 1 FROM applications a WHERE a.deployment_id = d.id AND a.state = 'draft'
+        AND a.submitted_at IS NOT NULL AND becomuna_auth.actor_is_self_or_enrollment_guardian(a.person_id))
+      OR (NOT becomuna_auth.deployment_applications_closed(d.id) AND (rules.credit
+        OR becomuna_auth.deployment_applications_open(d.id)
+        OR (rules.chosen AND becomuna_auth.follows_application(d.id)))))
+  FROM deployments d
+  JOIN offering_versions ov ON ov.id = d.offering_version_id
+  CROSS JOIN LATERAL (SELECT
+    COALESCE((ov.configuration->>'creditEligible')::boolean, false) AND becomuna_auth.registration_policy(d.id) IS NULL AS credit,
+    becomuna_auth.deployment_takes_applications(d.id) AS chosen) rules
+  WHERE d.id = p_deployment
+    AND (becomuna_auth.can_see_deployment(d.id) OR becomuna_auth.follows_application(d.id)
+      OR becomuna_auth.deployment_announced(d.id))
+$$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.deployment_announced(p_deployment uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM deployments d
+    JOIN operations op ON op.id = d.operation_id AND op.status = 'active'
+    JOIN offering_versions ov ON ov.id = d.offering_version_id AND ov.state = 'published'
+    JOIN offerings f ON f.id = ov.offering_id AND f.status = 'available'
+    WHERE d.id = p_deployment AND d.state = 'active' AND (d.ends_at IS NULL OR d.ends_at > now())
+      AND (EXISTS (SELECT 1 FROM registration_windows w JOIN classes c ON c.id = w.class_id
+          WHERE w.deployment_id = d.id AND w.state = 'open' AND w.audience = 'open'
+            AND c.state = 'active' AND (c.ends_at IS NULL OR c.ends_at > now()))
+        OR (becomuna_auth.deployment_takes_applications(d.id)
+          AND (EXISTS (SELECT 1 FROM program_version_releases r WHERE r.program_version_id = ov.program_version_id AND r.page_live AND r.registration_open)
+            OR (becomuna_auth.registration_policy(d.id) IS NOT NULL
+              AND NOT EXISTS (SELECT 1 FROM program_version_releases r WHERE r.program_version_id = ov.program_version_id))))
+        -- Its page says that it is by invitation.
+        OR (becomuna_auth.registration_policy(d.id) = 'invitation' AND EXISTS (SELECT 1 FROM program_version_releases r
+          WHERE r.program_version_id = ov.program_version_id AND r.page_live AND r.registration_open))))
+$$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.can_see_deployment(p_deployment uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM deployments d
+    WHERE d.id = p_deployment AND (
+      becomuna_auth.has_role_permission(d.operation_id, d.id, NULL, 'read_catalog')
+      OR becomuna_auth.has_role_permission(d.operation_id, d.id, NULL, 'write_catalog')
+      OR becomuna_auth.has_role_permission(d.operation_id, d.id, NULL, 'write_enrollment')
+      OR EXISTS (
+        SELECT 1 FROM enrollments e
+        WHERE e.deployment_id = d.id AND e.person_id = becomuna_auth.actor()
+          AND e.state IN ('pending', 'active', 'completed', 'withdrawn', 'transferred')
+      )
+      OR EXISTS (
+        SELECT 1 FROM registration_windows w
+        WHERE w.deployment_id = d.id AND w.state = 'open' AND w.audience = 'open'
+          AND w.opens_at <= now() AND (w.closes_at IS NULL OR w.closes_at > now())
+          AND becomuna_auth.registration_policy(d.id) IS DISTINCT FROM 'invitation'
+      )
+      OR becomuna_auth.deployment_applications_open(d.id)
+      OR becomuna_auth.invited_to_program(d.id)
+    )
+  );
+$$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.set_application_window(
+  p_session uuid, p_digest text, p_deployment uuid, p_expected integer, p_opens timestamptz, p_closes timestamptz
+) RETURNS integer
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE v_actor uuid; dep deployments%ROWTYPE; prior application_windows%ROWTYPE;
+BEGIN
+  SELECT * INTO dep FROM deployments WHERE id = p_deployment FOR UPDATE;
+  IF dep.id IS NULL THEN RAISE EXCEPTION 'enrollment access denied' USING ERRCODE='insufficient_privilege'; END IF;
+  v_actor := becomuna_auth.require_operation_actor(p_session, p_digest, dep.operation_id, dep.id, NULL, 'write_enrollment');
+  IF p_closes <= p_opens THEN
+    RAISE EXCEPTION 'closing comes after opening' USING ERRCODE='check_violation';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM offering_versions ov
+      WHERE ov.id = dep.offering_version_id AND (becomuna_auth.deployment_takes_applications(dep.id)
+        OR (becomuna_auth.registration_policy(dep.id) IS NULL AND ov.configuration->>'creditEligible' = 'true'))) THEN
+    RAISE EXCEPTION 'program takes no applications' USING ERRCODE='check_violation';
+  END IF;
+  SELECT * INTO prior FROM application_windows w WHERE w.deployment_id = dep.id;
+  -- The same dates again are the same request.
+  IF prior.deployment_id IS NOT NULL AND prior.opens_at IS NOT DISTINCT FROM p_opens
+     AND prior.closes_at IS NOT DISTINCT FROM p_closes AND p_expected IN (prior.revision, prior.revision - 1) THEN
+    RETURN prior.revision;
+  END IF;
+  IF COALESCE(prior.revision, 0) IS DISTINCT FROM p_expected THEN
+    RAISE EXCEPTION 'application dates revision conflict' USING ERRCODE='40001';
+  END IF;
+  INSERT INTO application_windows(deployment_id, opens_at, closes_at, updated_by) VALUES (dep.id, p_opens, p_closes, v_actor)
+  ON CONFLICT (deployment_id) DO UPDATE SET opens_at = EXCLUDED.opens_at, closes_at = EXCLUDED.closes_at,
+    revision = application_windows.revision + 1, updated_at = clock_timestamp(), updated_by = v_actor;
+  PERFORM becomuna_auth.office_audit(p_session, v_actor, 'application_dates.set', 'deployment', dep.id,
+    jsonb_build_object('opensAt', p_opens, 'closesAt', p_closes));
+  RETURN p_expected + 1;
+END $$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.program_public_deployments(p_program uuid)
+RETURNS TABLE (deployment_id uuid, operation_id uuid, starts_at timestamptz, open_now boolean, closes_at timestamptz)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT d.id, d.operation_id, d.starts_at,
+    applying.open OR (coalesce(w.open_windows, 0) > 0
+      AND coalesce(becomuna_auth.registration_policy(d.id), 'open') = 'open'),
+    CASE WHEN applying.open THEN (SELECT aw.closes_at FROM application_windows aw WHERE aw.deployment_id = d.id) ELSE w.closes_at END
+  FROM (SELECT v.id FROM programs p
+      JOIN program_versions v ON v.program_id = p.id AND v.state = 'published'
+      JOIN program_version_releases r ON r.program_version_id = v.id AND r.page_live AND r.registration_open
+      WHERE p.id = p_program AND p.status = 'active' ORDER BY v.revision DESC LIMIT 1) version
+  JOIN offering_versions ov ON ov.program_version_id = version.id AND ov.state = 'published'
+  JOIN offerings f ON f.id = ov.offering_id AND f.status = 'available'
+  JOIN deployments d ON d.offering_version_id = ov.id AND d.state = 'active' AND (d.ends_at IS NULL OR d.ends_at > now())
+  JOIN operations op ON op.id = d.operation_id AND op.status = 'active'
+  JOIN organizations org ON org.id = op.operator_id AND org.status = 'active'
+  CROSS JOIN LATERAL (SELECT becomuna_auth.deployment_applications_open(d.id) AS open) applying
+  LEFT JOIN LATERAL (
+    SELECT count(*) AS open_windows, CASE WHEN bool_or(c.closes_at IS NULL) THEN NULL ELSE max(c.closes_at) END AS closes_at
+    FROM registration_windows c
+    WHERE c.deployment_id = d.id AND c.state = 'open' AND c.audience = 'open'
+      AND c.opens_at <= now() AND (c.closes_at IS NULL OR c.closes_at > now())
+  ) w ON true
+  WHERE coalesce(w.open_windows, 0) > 0 OR becomuna_auth.deployment_announced(d.id)
+$$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.public_programs(p_search text, p_limit integer, p_after uuid)
+RETURNS TABLE (program_id uuid, title text, organization_name text, summary text, next_starts_at timestamptz, open_now boolean, closes_at timestamptz, time_zone text)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  WITH live AS MATERIALIZED (
+    SELECT p.id, p.title, o.name AS organization_name, coalesce(nullif(btrim(s.page_summary), ''), nullif(btrim(s.page_headline), '')) AS summary
+    FROM programs p JOIN organizations o ON o.id = p.publisher_id
+    JOIN LATERAL (SELECT v.id FROM program_versions v JOIN program_version_releases r ON r.program_version_id = v.id AND r.page_live
+      WHERE v.program_id = p.id AND v.state = 'published' ORDER BY v.revision DESC LIMIT 1) version ON true
+    LEFT JOIN program_version_settings s ON s.program_version_id = version.id
+    WHERE p.status = 'active'
+      -- A program that is by invitation only is not listed. Its page still opens.
+      AND coalesce((SELECT bool_or(becomuna_auth.registration_policy(d.deployment_id) IS DISTINCT FROM 'invitation')
+        FROM becomuna_auth.program_public_deployments(p.id) d), s.registration_policy IS DISTINCT FROM 'invitation')
+      AND (nullif(btrim(p_search), '') IS NULL OR position(lower(btrim(p_search)) IN lower(concat_ws(' ', p.title, o.name, s.page_headline, s.page_summary))) > 0)
+  ), page AS MATERIALIZED (
+    SELECT l.* FROM live l
+    WHERE p_after IS NULL OR (lower(l.title), l.id) > (SELECT lower(x.title), x.id FROM programs x WHERE x.id = p_after)
+    ORDER BY lower(l.title), l.id LIMIT greatest(1, least(coalesce(p_limit, 25), 1001))
+  )
+  SELECT page.id, page.title, page.organization_name, page.summary, dates.next_starts_at, coalesce(dates.open_now, false), dates.closes_at,
+    becomuna_auth.school_office_timezone(dates.operation_id)
+  FROM page LEFT JOIN LATERAL (
+    SELECT (array_agg(d.starts_at ORDER BY d.starts_at, d.deployment_id) FILTER (WHERE d.starts_at > now()))[1] AS next_starts_at,
+      bool_or(d.open_now) AS open_now,
+      CASE WHEN NOT coalesce(bool_or(d.open_now AND d.closes_at IS NULL), false) THEN max(d.closes_at) FILTER (WHERE d.open_now) END AS closes_at,
+      (array_agg(d.operation_id ORDER BY d.starts_at, d.deployment_id))[1] AS operation_id
+    FROM becomuna_auth.program_public_deployments(page.id) d) dates ON true
+  ORDER BY lower(page.title), page.id
+$$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.website_open_offerings(
+  p_organization uuid, p_operation uuid, p_site uuid, p_limit integer
+) RETURNS TABLE(
+  deployment_id uuid, title text, description text, credit_eligible boolean,
+  starts_at timestamptz, ends_at timestamptz, registration_closes_at timestamptz,
+  prices jsonb
+)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+ SELECT d.id,o.title,pv.description,COALESCE((ov.configuration->>'creditEligible')::boolean,false),
+  d.starts_at,d.ends_at,
+  -- Applying comes first where a program takes applications.
+  CASE WHEN becomuna_auth.deployment_applications_open(d.id)
+    THEN (SELECT aw.closes_at FROM application_windows aw WHERE aw.deployment_id=d.id) ELSE rw.closes_at END,
+  COALESCE((SELECT jsonb_agg(jsonb_build_object('amount',pr.amount::text,'currency',pr.currency,'validTo',pr.valid_to)
+     ORDER BY pr.amount,pr.id)
+   FROM prices pr WHERE pr.offering_version_id=ov.id
+     AND pr.valid_from<=now() AND (pr.valid_to IS NULL OR pr.valid_to>now())),'[]'::jsonb)
+ FROM organizations org
+ JOIN operations op ON op.operator_id=org.id AND op.status='active'
+ JOIN deployments d ON d.operation_id=op.id AND d.state='active'
+ JOIN offering_versions ov ON ov.id=d.offering_version_id AND ov.state='published'
+ JOIN offerings o ON o.id=ov.offering_id AND o.status='available'
+ JOIN programs pg ON pg.id=o.program_id AND pg.status='active'
+ JOIN program_versions pv ON pv.id=ov.program_version_id
+ LEFT JOIN LATERAL (
+  SELECT count(*) AS open_windows, CASE WHEN bool_or(x.closes_at IS NULL) THEN NULL ELSE max(x.closes_at) END AS closes_at
+  FROM registration_windows x
+  WHERE x.deployment_id=d.id AND x.state='open' AND x.audience='open'
+    AND x.opens_at<=now() AND (x.closes_at IS NULL OR x.closes_at>now())
+  HAVING count(*)>0
+ ) rw ON true
+ WHERE org.id=p_organization AND org.status='active'
+   AND ((rw.open_windows>0 AND coalesce(becomuna_auth.registration_policy(d.id),'open')='open') OR becomuna_auth.deployment_applications_open(d.id))
+   AND (
+     (p_operation IS NOT NULL AND op.id=p_operation)
+     OR (p_operation IS NULL AND p_site IS NOT NULL AND EXISTS (
+       SELECT 1 FROM operation_sites os
+       WHERE os.site_id=p_site AND os.operation_id=op.id
+         AND os.valid_from<=now() AND (os.valid_to IS NULL OR os.valid_to>now())
+     ))
+   )
+ ORDER BY d.starts_at NULLS LAST,o.title,d.id
+ LIMIT least(greatest(coalesce(p_limit,24),1),48)
+$$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.set_program_admission(
+  p_session uuid, p_digest text, p_organization uuid, p_version uuid, p_expected integer,
+  p_admission jsonb, p_command uuid
+) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $fn$
+DECLARE
+  actor_id uuid := becomuna_auth.require_program_author(p_session, p_digest, p_organization);
+  s program_version_settings%ROWTYPE;
+  fields jsonb;
+  field text;
+  item jsonb;
+  ordinal integer := 0;
+  request_data jsonb := jsonb_build_object('organizationId', p_organization,
+    'programVersionId', p_version, 'expectedRevision', p_expected, 'admission', p_admission);
+BEGIN
+  IF EXISTS (SELECT 1 FROM audit_events a WHERE a.id = p_command) THEN
+    PERFORM becomuna_auth.assert_program_replay(p_command, 'set_program_admission', request_data);
+    RETURN becomuna_auth.program_settings_json(p_version);
+  END IF;
+  IF jsonb_typeof(p_admission) IS DISTINCT FROM 'object'
+     OR jsonb_typeof(p_admission->'admission') IS DISTINCT FROM 'string'
+     OR jsonb_typeof(p_admission->'commitment') IS DISTINCT FROM 'string'
+     OR jsonb_typeof(coalesce(p_admission->'registrationWindows','[]'::jsonb)) <> 'array'
+     OR jsonb_array_length(coalesce(p_admission->'registrationWindows','[]'::jsonb)) > 10 THEN
+    RAISE EXCEPTION 'program admission is invalid' USING ERRCODE = 'check_violation';
+  END IF;
+  s := becomuna_auth.lock_program_settings_for_change(p_organization, p_version, p_expected);
+  SELECT settings->'fields' INTO fields FROM program_blueprint_versions WHERE id = s.blueprint_version_id;
+  FOREACH field IN ARRAY ARRAY['admission','commitment','waitlist','familyEnrollment'] LOOP
+    IF becomuna_auth.program_field_locked_conflict(fields, field, coalesce(p_admission->field,
+         CASE WHEN field IN ('waitlist','familyEnrollment') THEN 'false'::jsonb ELSE 'null'::jsonb END)) THEN
+      RAISE EXCEPTION 'blueprint field % is locked', field USING ERRCODE = 'check_violation';
+    END IF;
+  END LOOP;
+  UPDATE program_version_settings SET
+    admission = p_admission->>'admission',
+    -- A sponsored cohort is enrolled by its partner; it has no rule of its own yet.
+    registration_policy = CASE p_admission->>'admission' WHEN 'direct' THEN 'open' WHEN 'application' THEN 'admission'
+      WHEN 'approval' THEN 'approval' WHEN 'invitation' THEN 'invitation' END,
+    commitment = p_admission->>'commitment',
+    capacity = (p_admission->>'capacity')::integer,
+    waitlist = coalesce((p_admission->>'waitlist')::boolean, false),
+    family_enrollment = coalesce((p_admission->>'familyEnrollment')::boolean, false),
+    revision = revision + 1, updated_at = clock_timestamp(), updated_by = actor_id
+  WHERE program_version_id = p_version;
+  DELETE FROM program_version_registration_windows WHERE program_version_id = p_version;
+  FOR item IN SELECT * FROM jsonb_array_elements(coalesce(p_admission->'registrationWindows','[]'::jsonb)) LOOP
+    ordinal := ordinal + 1;
+    IF jsonb_typeof(item) <> 'object' THEN
+      RAISE EXCEPTION 'program registration window is invalid' USING ERRCODE = 'check_violation';
+    END IF;
+    INSERT INTO program_version_registration_windows(id, program_version_id, label, opens_on, closes_on,
+      late_until, position)
+    VALUES (md5(p_version::text || ':registration-window:' || ordinal)::uuid, p_version,
+      btrim(coalesce(item->>'label','')), (item->>'opensOn')::date, (item->>'closesOn')::date,
+      nullif(item->>'lateUntil','')::date, ordinal);
+  END LOOP;
+  PERFORM becomuna_auth.record_program_receipt(p_command, p_session, 'set_program_admission',
+    request_data, jsonb_build_object('programVersionId', p_version, 'revision', s.revision + 1));
+  RETURN becomuna_auth.program_settings_json(p_version);
+END $fn$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.program_configuration_options()
+RETURNS jsonb
+LANGUAGE sql IMMUTABLE SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+  SELECT jsonb_build_object(
+    'bands', becomuna_auth.program_audience_bands(),
+    'credentialTypes', becomuna_auth.program_credential_types(),
+    'unitTypes', '["carnegie_unit","semester_hour","quarter_hour"]'::jsonb,
+    'ageMeasuredOn', '["program_start","cutoff_date","enrollment_date"]'::jsonb,
+    'familyParticipation', '["none","guardian_may_attend","guardian_must_attend"]'::jsonb,
+    'attendanceStyles', '["per_session","daily_sign_in_out"]'::jsonb,
+    'eligibilityKinds', '[
+      {"key":"residency","label":"Where they live"},
+      {"key":"membership","label":"Membership"},
+      {"key":"prerequisite","label":"A prerequisite"},
+      {"key":"placement","label":"A placement result"},
+      {"key":"school_status","label":"School enrollment"},
+      {"key":"income","label":"Household income"}]'::jsonb,
+    'eligibilityVerifications', '[
+      {"key":"self_attested","label":"The family or learner confirms it"},
+      {"key":"document","label":"A document is uploaded"},
+      {"key":"staff_review","label":"Staff review it"}]'::jsonb,
+    'calendarDateKinds', '[
+      {"key":"term","label":"Term"},
+      {"key":"holiday","label":"Holiday"},
+      {"key":"closure","label":"Closure"},
+      {"key":"special","label":"Special day"},
+      {"key":"makeup","label":"Makeup day"},
+      {"key":"orientation","label":"Orientation"},
+      {"key":"drop_deadline","label":"Drop deadline"},
+      {"key":"completion","label":"Completion"}]'::jsonb,
+    'meetingPatterns', '[
+      {"key":"weekly","label":"Weekly on set days"},
+      {"key":"daily","label":"Every open day"},
+      {"key":"intensive","label":"An intensive block"},
+      {"key":"one_time","label":"One meeting"},
+      {"key":"self_paced","label":"Self-paced, no meetings"}]'::jsonb,
+    'weekdays', '["monday","tuesday","wednesday","thursday","friday","saturday","sunday"]'::jsonb,
+    'deliveryModes', '[
+      {"key":"onsite","label":"On site"},
+      {"key":"online_live","label":"Online, live"},
+      {"key":"self_paced","label":"Online, self-paced"},
+      {"key":"blended","label":"Blended"},
+      {"key":"facilitated","label":"Facilitated online"}]'::jsonb,
+    'admissions', '[
+      {"key":"direct","label":"Open registration","description":"Anyone who can take the program registers and gets a place while places last."},
+      {"key":"application","label":"Admission required","description":"People apply, staff decide, and those who accept an offer choose a class."},
+      {"key":"approval","label":"Approval required","description":"People ask for a place and choose a class as soon as staff approve them."},
+      {"key":"invitation","label":"Invitation only","description":"Only people you invite can join. The program is not listed publicly."},
+      {"key":"sponsored_cohort","label":"Sponsored cohort","description":"A partner such as a school or employer enrolls a group."}]'::jsonb,
+    'commitments', '[
+      {"key":"full_program","label":"The whole program"},
+      {"key":"drop_in","label":"Drop-in"}]'::jsonb,
+    'priceModels', '[
+      {"key":"free","label":"Free","description":"Families pay nothing."},
+      {"key":"tuition","label":"Tuition","description":"One price for the whole program."},
+      {"key":"per_session","label":"Per session","description":"A price for each session attended."},
+      {"key":"subscription","label":"Subscription","description":"A price each month or year."},
+      {"key":"sponsored","label":"Sponsored","description":"A sponsor pays; families pay nothing."}]'::jsonb,
+    'currencies', '["USD","CAD","EUR","GBP"]'::jsonb,
+    'billingIntervals', '[
+      {"key":"month","label":"Each month"},
+      {"key":"year","label":"Each year"}]'::jsonb,
+    'refundPolicies', '[
+      {"key":"none","label":"No refunds"},
+      {"key":"full_before_start","label":"A full refund before the program starts"},
+      {"key":"prorated","label":"A refund for the sessions not yet held"},
+      {"key":"custom","label":"Our own terms"}]'::jsonb,
+    'fundingSources', '[
+      {"key":"esa","label":"Education savings accounts","description":"State ESA and education freedom accounts."},
+      {"key":"cclc_21st","label":"21st Century Community Learning Centers","description":"Federal 21st CCLC grants for out-of-school time."},
+      {"key":"workforce","label":"Workforce funds","description":"WIOA and other workforce training funds."},
+      {"key":"childcare_subsidy","label":"Child care subsidies","description":"State child care assistance."},
+      {"key":"scholarship","label":"Scholarships","description":"Scholarships you or a partner award."},
+      {"key":"employer","label":"Employers","description":"An employer pays for its people."}]'::jsonb)
+$$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.calendar_guest_reachable(p_email text)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+  SELECT p_email NOT LIKE '%.demo'
+    AND NOT EXISTS (SELECT 1 FROM public.calendar_guest_email_blocks b WHERE b.email = p_email)
+    AND NOT EXISTS (
+      SELECT 1 FROM public.contact_suppressions s
+      WHERE s.channel = 'email' AND s.reason <> 'unsubscribed'
+        AND lower(btrim(s.address)) = p_email)
+    AND NOT EXISTS (
+      SELECT 1 FROM public.calendar_guests g
+      JOIN public.calendar_guest_deliveries d ON d.guest_id = g.id
+      WHERE g.email = p_email AND d.state IN ('bounced', 'complained'))
+    AND NOT EXISTS (
+      SELECT 1 FROM public.application_references r
+      JOIN public.calendar_guest_deliveries d ON d.reference_id = r.id
+      WHERE r.email = p_email AND d.state IN ('bounced', 'complained'))
+    AND NOT EXISTS (
+      SELECT 1 FROM public.program_invitations i
+      JOIN public.calendar_guest_deliveries d ON d.program_invitation_id = i.id
+      WHERE i.email = p_email AND d.state IN ('bounced', 'complained'))
+    AND NOT EXISTS (
+      SELECT 1 FROM public.prospects p
+      JOIN public.prospect_inquiries q ON q.prospect_id = p.id
+      JOIN public.calendar_guest_deliveries d ON d.inquiry_id = q.id
+      WHERE lower(btrim(p.contact_value)) = p_email AND d.state IN ('bounced', 'complained'))
+$$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.block_calendar_guest_email(p_token uuid)
+RETURNS boolean LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_email text;
+BEGIN
+  -- The link in an email about a program stops that school's emails about its
+  -- programs, for everything this address asked it.
+  UPDATE prospect_inquiries q SET updates_stopped_at = clock_timestamp()
+  WHERE q.updates_stopped_at IS NULL
+    AND q.prospect_id = (SELECT asked.prospect_id FROM prospect_inquiries asked WHERE asked.access_token = p_token);
+  IF EXISTS (SELECT 1 FROM prospect_inquiries asked WHERE asked.access_token = p_token) THEN RETURN true; END IF;
+  SELECT found.email INTO v_email FROM (
+    SELECT g.email FROM calendar_guests g WHERE g.access_token = p_token
+    UNION ALL SELECT r.email FROM application_references r WHERE r.access_token = p_token
+    UNION ALL SELECT i.email FROM program_invitations i WHERE i.access_token = p_token) found LIMIT 1;
+  IF NOT FOUND THEN RETURN false; END IF;
+  INSERT INTO calendar_guest_email_blocks(id, email) VALUES (gen_random_uuid(), v_email)
+  ON CONFLICT (email) DO NOTHING;
+  RETURN true;
+END $$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.begin_calendar_guest_delivery(p_delivery uuid, p_claim uuid, p_provider text)
+RETURNS TABLE(attempt_id uuid, provider text, destination text, kind text, sequence integer,
+  access_token uuid, content jsonb, idempotency_key text)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE
+  v_delivery calendar_guest_deliveries%ROWTYPE; v_guest calendar_guests%ROWTYPE;
+  v_reference application_references%ROWTYPE; v_inquiry prospect_inquiries%ROWTYPE;
+  v_invitation program_invitations%ROWTYPE; v_email text;
+  v_count integer; v_first timestamptz; v_attempt uuid; v_reason text; v_content jsonb;
+BEGIN
+  -- Guest first, as the commands that replace a waiting email lock it.
+  SELECT g.* INTO v_guest FROM calendar_guests g
+  JOIN calendar_guest_deliveries d ON d.guest_id = g.id WHERE d.id = p_delivery FOR UPDATE OF g;
+  SELECT r.* INTO v_reference FROM application_references r
+  JOIN calendar_guest_deliveries d ON d.reference_id = r.id WHERE d.id = p_delivery FOR UPDATE OF r;
+  SELECT q.* INTO v_inquiry FROM prospect_inquiries q
+  JOIN calendar_guest_deliveries d ON d.inquiry_id = q.id WHERE d.id = p_delivery FOR UPDATE OF q;
+  SELECT i.* INTO v_invitation FROM program_invitations i
+  JOIN calendar_guest_deliveries d ON d.program_invitation_id = i.id WHERE d.id = p_delivery FOR UPDATE OF i;
+  v_email := coalesce(v_guest.email, v_reference.email, v_invitation.email,
+    (SELECT lower(btrim(p.contact_value)) FROM prospects p WHERE p.id = v_inquiry.prospect_id));
+  SELECT d.* INTO v_delivery FROM calendar_guest_deliveries d WHERE d.id = p_delivery FOR UPDATE;
+  IF NOT FOUND OR v_delivery.state <> 'queued' OR NOT EXISTS (
+    SELECT 1 FROM domain_events e WHERE e.id = p_claim
+      AND e.aggregate_type = 'calendar_guest_delivery' AND e.aggregate_id = p_delivery
+      AND e.event_kind = 'calendar.guest_delivery.claimed' AND e.payload->>'provider' = p_provider
+      AND (e.payload->>'expiresAt')::timestamptz >= clock_timestamp() + interval '35 seconds')
+    OR EXISTS (
+      SELECT 1 FROM domain_events e WHERE e.aggregate_type = 'calendar_guest_delivery'
+        AND e.aggregate_id = p_delivery AND e.event_kind = 'calendar.guest_delivery.attempt_started'
+        AND (e.payload->>'provider' <> p_provider OR e.payload->>'claimId' = p_claim::text)) THEN
+    RETURN;
+  END IF;
+  SELECT count(*)::integer, min(e.occurred_at) INTO v_count, v_first
+  FROM domain_events e WHERE e.aggregate_type = 'calendar_guest_delivery'
+    AND e.aggregate_id = p_delivery AND e.event_kind = 'calendar.guest_delivery.attempt_started';
+  v_content := v_delivery.content;
+  IF v_content IS NULL AND v_inquiry.id IS NOT NULL THEN
+    v_content := becomuna_auth.inquiry_email_content(v_inquiry.id);
+  ELSIF v_content IS NULL AND v_reference.id IS NOT NULL THEN
+    SELECT jsonb_build_object('applicantName', concat_ws(' ', p.given_name, p.family_name),
+        'programName', dep.name, 'organizationName', org.name, 'refereeName', v_reference.name)
+      INTO v_content
+    FROM applications a JOIN persons p ON p.id = a.person_id
+    JOIN deployments dep ON dep.id = a.deployment_id
+    JOIN operations op ON op.id = dep.operation_id
+    JOIN organizations org ON org.id = op.operator_id
+    WHERE a.id = v_reference.application_id;
+  ELSIF v_content IS NULL AND v_invitation.id IS NOT NULL THEN
+    SELECT jsonb_build_object('programName', dep.name, 'organizationName', org.name, 'inviteeName', v_invitation.name,
+        'message', v_invitation.message, 'timezone', becomuna_auth.school_office_timezone(dep.operation_id),
+        'expiresAt', to_char(v_invitation.expires_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
+      INTO v_content
+    FROM deployments dep JOIN operations op ON op.id = dep.operation_id JOIN organizations org ON org.id = op.operator_id
+    WHERE dep.id = v_invitation.deployment_id;
+  ELSIF v_content IS NULL THEN
+    SELECT jsonb_build_object('eventId', e.id, 'title', e.title,
+        'preparedAt', to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
+        'startsAt', to_char(e.starts_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
+        'endsAt', to_char(e.ends_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
+        'timezone', c.timezone, 'organizationName', o.name,
+        'organizerName', becomuna_auth.calendar_person_name(
+          coalesce(c.owner_person_id, i.organizer_person_id, v_guest.invited_by), c.operation_id),
+        'registered', EXISTS (SELECT 1 FROM prospect_inquiries q WHERE q.guest_id = v_guest.id))
+      INTO v_content
+    FROM calendar_events e JOIN calendars c ON c.id = e.calendar_id
+    LEFT JOIN operations op ON op.id = c.operation_id AND c.owner_person_id IS NULL
+    LEFT JOIN organizations o ON o.id = op.operator_id
+    LEFT JOIN interest_events i ON i.event_id = e.id
+    WHERE e.id = v_guest.event_id;
+  END IF;
+  v_reason := CASE
+    WHEN NOT becomuna_auth.calendar_guest_reachable(v_email) THEN 'no_destination'
+    WHEN v_reference.id IS NOT NULL AND NOT becomuna_auth.application_reference_open(v_reference.id) THEN 'reference_closed'
+    WHEN v_inquiry.id IS NOT NULL AND NOT becomuna_auth.inquiry_email_wanted(v_inquiry.id, v_delivery.kind) THEN 'not_wanted'
+    WHEN v_invitation.id IS NOT NULL AND NOT becomuna_auth.program_invitation_open(v_invitation.id) THEN 'invitation_closed'
+    WHEN v_inquiry.id IS NULL AND (v_content->>'endsAt')::timestamptz <= now() THEN 'event_ended'
+  END;
+  IF v_reason IS NOT NULL OR v_count >= 4 OR v_first <= now() - interval '20 hours' THEN
+    UPDATE calendar_guest_deliveries d
+      SET state = CASE WHEN v_reason IS NULL THEN 'failed' ELSE 'suppressed' END WHERE d.id = p_delivery;
+    INSERT INTO domain_events(id, event_kind, aggregate_type, aggregate_id, occurred_at, payload)
+    VALUES (gen_random_uuid(), 'calendar.guest_delivery.invalidated', 'calendar_guest_delivery', p_delivery, now(),
+      jsonb_build_object('claimId', p_claim::text, 'reason', coalesce(v_reason, 'retry_exhausted')));
+    RETURN;
+  END IF;
+  v_attempt := gen_random_uuid();
+  -- Commit uncertainty BEFORE releasing the content. A crash cannot requeue it.
+  UPDATE calendar_guest_deliveries d SET state = 'unconfirmed', attempted_at = now(), content = v_content
+  WHERE d.id = p_delivery;
+  INSERT INTO domain_events(id, event_kind, aggregate_type, aggregate_id, occurred_at, payload)
+  VALUES (v_attempt, 'calendar.guest_delivery.attempt_started', 'calendar_guest_delivery', p_delivery, now(),
+    jsonb_build_object('claimId', p_claim::text, 'provider', p_provider, 'attemptNo', v_count + 1));
+  RETURN QUERY SELECT v_attempt, p_provider, v_email, v_delivery.kind, v_delivery.sequence,
+    coalesce(v_guest.access_token, v_reference.access_token, v_inquiry.access_token, v_invitation.access_token), v_content, 'calendar-guest/' || p_delivery::text;
+END $$;
+
+-- 6. Who may call what --------------------------------------------------------------
+
+REVOKE ALL ON FUNCTION
+  becomuna_auth.registration_policy(uuid),
+  becomuna_auth.deployment_takes_applications(uuid),
+  becomuna_auth.left_program_at(uuid,uuid),
+  becomuna_auth.program_entry_offer(uuid,uuid),
+  becomuna_auth.program_invitation_accepted(uuid,uuid),
+  becomuna_auth.in_program(uuid,uuid),
+  becomuna_auth.program_entry_refusal(uuid,uuid,uuid),
+  becomuna_auth.in_line_before_policy(uuid,uuid,boolean),
+  becomuna_auth.placement_reason(),
+  becomuna_auth.purchase_follows_registration_policy(),
+  becomuna_auth.may_choose_registration_policy(uuid),
+  becomuna_auth.may_write_enrollment(uuid),
+  becomuna_auth.set_registration_policy(uuid,text,uuid,integer,text,text),
+  becomuna_auth.registration_policy_record(uuid),
+  becomuna_auth.place_in_class(uuid,text,uuid,uuid,uuid,uuid,text,uuid,uuid,text),
+  becomuna_auth.program_invitation_open(uuid),
+  becomuna_auth.queue_program_invitation_email(uuid,text),
+  becomuna_auth.program_invitation_expiry(uuid,date),
+  becomuna_auth.invite_to_program(uuid,text,uuid,uuid,jsonb,text,date),
+  becomuna_auth.require_program_invitation(uuid,text,uuid),
+  becomuna_auth.resend_program_invitation(uuid,text,uuid,date),
+  becomuna_auth.withdraw_program_invitation(uuid,text,uuid),
+  becomuna_auth.program_invitation_status(uuid),
+  becomuna_auth.list_program_invitations(uuid,text,text,integer,uuid),
+  becomuna_auth.count_program_invitations(uuid),
+  becomuna_auth.program_invitation_view(uuid),
+  becomuna_auth.actor_has_verified_email(text),
+  becomuna_auth.accept_program_invitation(uuid,text,uuid,uuid),
+  becomuna_auth.decline_program_invitation(uuid),
+  becomuna_auth.my_open_invitation(uuid),
+  becomuna_auth.program_next_step(uuid,uuid),
+  becomuna_auth.program_access(uuid,uuid),
+  becomuna_auth.public_program_steps(uuid[]),
+  becomuna_auth.invited_to_program(uuid)
+FROM PUBLIC, becomuna_app;
+GRANT EXECUTE ON FUNCTION
+  becomuna_auth.may_write_enrollment(uuid),
+  becomuna_auth.set_registration_policy(uuid,text,uuid,integer,text,text),
+  becomuna_auth.registration_policy_record(uuid),
+  becomuna_auth.place_in_class(uuid,text,uuid,uuid,uuid,uuid,text,uuid,uuid,text),
+  becomuna_auth.invite_to_program(uuid,text,uuid,uuid,jsonb,text,date),
+  becomuna_auth.resend_program_invitation(uuid,text,uuid,date),
+  becomuna_auth.withdraw_program_invitation(uuid,text,uuid),
+  becomuna_auth.list_program_invitations(uuid,text,text,integer,uuid),
+  becomuna_auth.count_program_invitations(uuid),
+  becomuna_auth.program_invitation_view(uuid),
+  becomuna_auth.accept_program_invitation(uuid,text,uuid,uuid),
+  becomuna_auth.decline_program_invitation(uuid),
+  becomuna_auth.program_access(uuid,uuid),
+  becomuna_auth.public_program_steps(uuid[])
+TO becomuna_app;
+
+-- forward/0315-documents-and-course-versions.sql
+-- 0315-documents-and-course-versions: files people were still missing, and a
+-- new version of a course written by hand.
+--
+-- 1. A published course becomes the draft of its next version. What its
+--    author changed is new; every lesson and activity kept takes along its
+--    guides, instructions, files, objectives, planned work and session plans.
+--    Classes stay on the version they use. An imported course gets its next
+--    version from its plan, never here.
+-- 2. Staff who may list the certificates and badges of a class or program
+--    open the file of one, under the same rule as that list.
+-- 3. Files in a private conversation between adults. Nobody can add one where
+--    anyone may be under 18, or where the conversation is about a child.
+-- 4. The list of documents (0301) names the certificates of one person or
+--    class, and the files of imported course plans.
+-- Adds one table and functions; replaced functions keep their signatures. No
+-- stored row changes.
+
+-- ---------------------------------------------------------------------------
+-- 1. The next version of a course written by hand
+-- ---------------------------------------------------------------------------
+
+-- Why the next version cannot start from this one, or null when it can.
+CREATE FUNCTION becomuna_auth.course_revision_block(p_source uuid) RETURNS text
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  SELECT CASE
+    WHEN EXISTS (SELECT 1 FROM curriculum_external_refs r JOIN course_versions v ON v.id = r.course_version_id
+      WHERE v.course_id = c.id) THEN 'this course comes from an imported plan'
+    WHEN c.code IS NULL THEN 'this course has no code'
+    WHEN EXISTS (SELECT 1 FROM course_versions v WHERE v.course_id = c.id AND v.state = 'draft') THEN 'this course already has a draft'
+    WHEN EXISTS (SELECT 1 FROM course_versions v WHERE v.course_id = c.id AND v.revision > source.revision) THEN 'this course has a later version'
+  END
+  FROM course_versions source JOIN courses c ON c.id = source.course_id WHERE source.id = p_source
+$$;
+
+-- What a version is made of, for its authors, to start the next one from.
+CREATE FUNCTION becomuna_auth.course_version_outline(p_course_version uuid)
+RETURNS TABLE (title text, revision integer, block text, units jsonb)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  SELECT v.title, v.revision, becomuna_auth.course_revision_block(v.id), coalesce((
+    SELECT jsonb_agg(jsonb_build_object('title', u.title, 'lessons', coalesce((
+      SELECT jsonb_agg(jsonb_build_object('lessonId', l.id, 'title', l.title, 'activities', coalesce((
+        SELECT jsonb_agg(jsonb_build_object('activityId', a.id, 'title', a.title, 'kind', a.kind) ORDER BY a.position)
+        FROM activities a WHERE a.lesson_id = l.id), '[]')) ORDER BY l.position)
+      FROM lessons l WHERE l.unit_id = u.id), '[]')) ORDER BY u.position)
+    FROM course_units u WHERE u.course_version_id = v.id), '[]')
+  FROM course_versions v JOIN (SELECT becomuna_auth.may_write_course(p_course_version) AS writes) access ON access.writes
+  WHERE v.id = p_course_version
+$$;
+
+-- p_structure is what author_curriculum takes. A lesson or activity in it may
+-- name the one it was: "fromLessonId", "fromActivityId".
+CREATE FUNCTION becomuna_auth.revise_curriculum(
+  p_session uuid, p_digest text, p_operation uuid, p_source uuid, p_version uuid, p_title text, p_structure jsonb
+) RETURNS TABLE (course_id uuid, course_version_id uuid, revision integer, state text, unit_count integer)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+#variable_conflict use_column
+DECLARE
+  v_actor uuid; v_course courses%ROWTYPE; v_source course_versions%ROWTYPE; v_prior course_versions%ROWTYPE;
+  v_block text; v_revision integer; v_units integer; v_lessons jsonb; v_activities jsonb; v_plans jsonb; v_sessions jsonb;
+BEGIN
+  v_actor := becomuna_auth.require_operation_actor(p_session, p_digest, p_operation, NULL, NULL, 'write_catalog');
+  SELECT c.* INTO v_course FROM course_versions v JOIN courses c ON c.id = v.course_id
+    JOIN operations o ON o.id = p_operation AND o.operator_id = c.publisher_id WHERE v.id = p_source;
+  IF v_course.id IS NULL THEN
+    RAISE EXCEPTION 'course unavailable' USING ERRCODE='insufficient_privilege';
+  END IF;
+  -- Two people starting the next version at once: the second finds the first.
+  PERFORM 1 FROM courses c WHERE c.id = v_course.id FOR UPDATE;
+  SELECT * INTO v_prior FROM course_versions v WHERE v.id = p_version;
+  IF FOUND THEN
+    IF v_prior.course_id <> v_course.id OR v_prior.title <> p_title OR jsonb_typeof(p_structure) IS DISTINCT FROM 'array'
+      OR (SELECT count(*) FROM course_units u WHERE u.course_version_id = v_prior.id) <> jsonb_array_length(p_structure) THEN
+      RAISE EXCEPTION 'payload conflict' USING ERRCODE='unique_violation';
+    END IF;
+    RETURN QUERY SELECT v_course.id, v_prior.id, v_prior.revision, v_prior.state,
+      (SELECT count(*)::integer FROM course_units u WHERE u.course_version_id = v_prior.id);
+    RETURN;
+  END IF;
+  v_block := becomuna_auth.course_revision_block(p_source);
+  IF v_block IS NOT NULL THEN RAISE EXCEPTION '%', v_block USING ERRCODE='check_violation'; END IF;
+  SELECT * INTO v_source FROM course_versions v WHERE v.id = p_source;
+  IF jsonb_typeof(p_structure) IS DISTINCT FROM 'array' OR octet_length(p_structure::text) > 4000000 THEN
+    RAISE EXCEPTION 'curriculum payload is invalid' USING ERRCODE='check_violation';
+  END IF;
+
+  v_revision := v_source.revision + 1;
+  SELECT a.unit_count INTO v_units FROM becomuna_auth.author_curriculum(
+    p_session, p_digest, p_operation, v_course.id, p_version, p_title, v_course.code, v_revision, p_structure) a;
+  UPDATE course_versions v SET language = v_source.language WHERE v.id = p_version;
+
+  -- Each kept lesson and activity: the one it was, and the one it is now.
+  SELECT coalesce(jsonb_agg(jsonb_build_object('was', l.value->>'fromLessonId', 'is', l.value->>'id')), '[]') INTO v_lessons
+    FROM jsonb_array_elements(p_structure) u CROSS JOIN LATERAL jsonb_array_elements(u.value->'lessons') l
+    WHERE nullif(l.value->>'fromLessonId', '') IS NOT NULL;
+  SELECT coalesce(jsonb_agg(jsonb_build_object('was', a.value->>'fromActivityId', 'is', a.value->>'id')), '[]') INTO v_activities
+    FROM jsonb_array_elements(p_structure) u CROSS JOIN LATERAL jsonb_array_elements(u.value->'lessons') l
+    CROSS JOIN LATERAL jsonb_array_elements(l.value->'activities') a
+    WHERE nullif(a.value->>'fromActivityId', '') IS NOT NULL;
+  IF (SELECT count(*) <> count(DISTINCT x.was) FROM jsonb_to_recordset(v_lessons) x(was uuid))
+    OR (SELECT count(*) <> count(DISTINCT x.was) FROM jsonb_to_recordset(v_activities) x(was uuid))
+    OR EXISTS (SELECT 1 FROM jsonb_to_recordset(v_lessons) x(was uuid) WHERE NOT EXISTS (
+      SELECT 1 FROM lessons l JOIN course_units u ON u.id = l.unit_id WHERE l.id = x.was AND u.course_version_id = p_source))
+    OR EXISTS (SELECT 1 FROM jsonb_to_recordset(v_activities) x(was uuid) WHERE NOT EXISTS (
+      SELECT 1 FROM activities a JOIN lessons l ON l.id = a.lesson_id JOIN course_units u ON u.id = l.unit_id
+      WHERE a.id = x.was AND u.course_version_id = p_source)) THEN
+    RAISE EXCEPTION 'curriculum payload is invalid' USING ERRCODE='check_violation';
+  END IF;
+
+  UPDATE activities n SET configuration = a.configuration
+    FROM jsonb_to_recordset(v_activities) x(was uuid, "is" uuid) JOIN activities a ON a.id = x.was WHERE n.id = x."is";
+  INSERT INTO activity_assets(id, activity_id, asset_id, position)
+    SELECT gen_random_uuid(), x."is", f.asset_id, f.position
+    FROM jsonb_to_recordset(v_activities) x(was uuid, "is" uuid) JOIN activity_assets f ON f.activity_id = x.was;
+  INSERT INTO activity_competencies(id, activity_id, competency_version_id)
+    SELECT gen_random_uuid(), x."is", c.competency_version_id
+    FROM jsonb_to_recordset(v_activities) x(was uuid, "is" uuid) JOIN activity_competencies c ON c.activity_id = x.was;
+
+  UPDATE lessons n SET required = l.required
+    FROM jsonb_to_recordset(v_lessons) x(was uuid, "is" uuid) JOIN lessons l ON l.id = x.was WHERE n.id = x."is";
+  INSERT INTO lesson_teacher_guides(lesson_id, body, updated_by, updated_at)
+    SELECT x."is", g.body, g.updated_by, g.updated_at
+    FROM jsonb_to_recordset(v_lessons) x(was uuid, "is" uuid) JOIN lesson_teacher_guides g ON g.lesson_id = x.was;
+  INSERT INTO lesson_facilitator_guides(lesson_id, body, updated_by, updated_at)
+    SELECT x."is", g.body, g.updated_by, g.updated_at
+    FROM jsonb_to_recordset(v_lessons) x(was uuid, "is" uuid) JOIN lesson_facilitator_guides g ON g.lesson_id = x.was;
+  INSERT INTO lesson_staff_files(lesson_id, asset_id, position, title, kind)
+    SELECT x."is", f.asset_id, f.position, f.title, f.kind
+    FROM jsonb_to_recordset(v_lessons) x(was uuid, "is" uuid) JOIN lesson_staff_files f ON f.lesson_id = x.was;
+  INSERT INTO lesson_objectives(lesson_id, position, body, competency_version_id)
+    SELECT x."is", o.position, o.body, o.competency_version_id
+    FROM jsonb_to_recordset(v_lessons) x(was uuid, "is" uuid) JOIN lesson_objectives o ON o.lesson_id = x.was;
+  INSERT INTO lesson_planned_assignments(lesson_id, key, position, planned_id, title, instructions, points, grade_category, rubric)
+    SELECT x."is", w.key, w.position, w.planned_id, w.title, w.instructions, w.points, w.grade_category, w.rubric
+    FROM jsonb_to_recordset(v_lessons) x(was uuid, "is" uuid) JOIN lesson_planned_assignments w ON w.lesson_id = x.was;
+  INSERT INTO lesson_planned_assessments(lesson_id, key, position, assessment_version_id, purpose, grade_category, question_keys)
+    SELECT x."is", w.key, w.position, w.assessment_version_id, w.purpose, w.grade_category, w.question_keys
+    FROM jsonb_to_recordset(v_lessons) x(was uuid, "is" uuid) JOIN lesson_planned_assessments w ON w.lesson_id = x.was;
+  INSERT INTO question_objectives(lesson_id, assessment_key, question_key, objective_position)
+    SELECT x."is", q.assessment_key, q.question_key, q.objective_position
+    FROM jsonb_to_recordset(v_lessons) x(was uuid, "is" uuid) JOIN question_objectives q ON q.lesson_id = x.was;
+
+  INSERT INTO course_version_details(course_version_id, description, audience, prerequisites, minutes, recommended_credits, ai_assisted)
+    SELECT p_version, d.description, d.audience, d.prerequisites, d.minutes, d.recommended_credits, d.ai_assisted
+    FROM course_version_details d WHERE d.course_version_id = p_source;
+  INSERT INTO course_grading_plans(course_version_id, rules)
+    SELECT p_version, g.rules FROM course_grading_plans g WHERE g.course_version_id = p_source;
+
+  -- A planned session keeps the lessons that are still here, and goes when
+  -- none are. A new lesson is in no session until someone plans it.
+  SELECT coalesce(jsonb_agg(jsonb_build_object('was', d.id, 'is', gen_random_uuid())), '[]') INTO v_plans
+    FROM course_delivery_plans d WHERE d.course_version_id = p_source;
+  INSERT INTO course_delivery_plans(id, course_version_id, key, position, mode, required_asset_keys, optional_asset_keys)
+    SELECT x."is", p_version, d.key, d.position, d.mode, d.required_asset_keys, d.optional_asset_keys
+    FROM jsonb_to_recordset(v_plans) x(was uuid, "is" uuid) JOIN course_delivery_plans d ON d.id = x.was;
+  SELECT coalesce(jsonb_agg(jsonb_build_object('was', s.id, 'is', gen_random_uuid(), 'plan', x."is", 'place', s.place)), '[]') INTO v_sessions
+    FROM jsonb_to_recordset(v_plans) x(was uuid, "is" uuid) CROSS JOIN LATERAL (
+      SELECT p.id, row_number() OVER (ORDER BY p.position) AS place FROM course_plan_sessions p
+      WHERE p.delivery_plan_id = x.was AND (
+        NOT EXISTS (SELECT 1 FROM course_plan_session_lessons k WHERE k.session_id = p.id)
+        OR EXISTS (SELECT 1 FROM course_plan_session_lessons k JOIN jsonb_to_recordset(v_lessons) l(was uuid) ON l.was = k.lesson_id
+          WHERE k.session_id = p.id))) s;
+  INSERT INTO course_plan_sessions(id, delivery_plan_id, key, position, title, minutes)
+    SELECT x."is", x.plan, s.key, x.place, s.title, s.minutes
+    FROM jsonb_to_recordset(v_sessions) x(was uuid, "is" uuid, plan uuid, place integer) JOIN course_plan_sessions s ON s.id = x.was;
+  INSERT INTO course_plan_session_lessons(session_id, lesson_id, position)
+    SELECT x."is", l."is", row_number() OVER (PARTITION BY x."is" ORDER BY k.position)
+    FROM jsonb_to_recordset(v_sessions) x(was uuid, "is" uuid) JOIN course_plan_session_lessons k ON k.session_id = x.was
+    JOIN jsonb_to_recordset(v_lessons) l(was uuid, "is" uuid) ON l.was = k.lesson_id;
+
+  INSERT INTO domain_events(id, event_kind, aggregate_type, aggregate_id, occurred_at, payload)
+  VALUES (gen_random_uuid(), 'curriculum.version_started', 'course_version', p_version, now(),
+    jsonb_build_object('actorId', v_actor, 'courseId', v_course.id, 'previousVersionId', p_source, 'revision', v_revision));
+  RETURN QUERY SELECT v_course.id, p_version, v_revision, 'draft'::text, v_units;
+END $$;
+
+-- ---------------------------------------------------------------------------
+-- 2. The file of an issued certificate or badge, for staff
+-- ---------------------------------------------------------------------------
+
+-- Those who may list it: staff who issue or revoke learning credentials there
+-- and hold a grant for this learner (0057).
+CREATE FUNCTION becomuna_auth.staff_may_read_award(p_issuance uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM credential_issuances i JOIN credential_versions v ON v.id = i.credential_version_id AND v.award_kind IS NOT NULL
+    LEFT JOIN classes c ON c.id = v.award_class_id
+    JOIN deployments d ON d.id = coalesce(v.award_deployment_id, c.deployment_id)
+    CROSS JOIN unnest(ARRAY['issue_learning_credential', 'revoke_learning_credential']) need(permission)
+    WHERE i.id = p_issuance AND i.person_id <> becomuna_auth.actor()
+      AND becomuna_auth.in_selected_workspace(d.operation_id)
+      AND becomuna_auth.has_role_permission(d.operation_id, d.id, c.id, need.permission)
+      AND CASE WHEN c.id IS NOT NULL THEN becomuna_auth.effective_grant(i.person_id, d.operation_id, d.id, c.id, need.permission)
+        ELSE becomuna_auth.deployment_award_recipient_allowed(v.id, i.award_enrollment_id, need.permission) END)
+$$;
+
+-- What the certificate says, all of it frozen when it was issued.
+CREATE FUNCTION becomuna_auth.staff_award(p_session uuid, p_digest text, p_issuance uuid)
+RETURNS TABLE (issuance_id uuid, credential_version_id uuid, issued_at timestamptz, expires_at timestamptz, award_kind text,
+  title text, issuer_name text, class_title text, recipient_name text, award_source text, verified_minutes text,
+  verification_code text, skills text[], signatory_name text, signatory_title text, delivered_by text, has_logo boolean)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+BEGIN
+  PERFORM becomuna_auth.require_command_actor(p_session, p_digest);
+  IF NOT becomuna_auth.staff_may_read_award(p_issuance) THEN
+    RAISE EXCEPTION 'credential unavailable' USING ERRCODE='insufficient_privilege';
+  END IF;
+  RETURN QUERY SELECT i.id, v.id, i.issued_at, i.expires_at, v.award_kind, i.snapshot->>'title', i.snapshot->>'issuerName',
+    i.snapshot->>'classTitle', i.snapshot->>'recipientName',
+    CASE WHEN v.award_class_id IS NOT NULL THEN 'class_completion' WHEN v.requires_completion THEN 'program_completion'
+      ELSE 'verified_activity_time' END,
+    i.snapshot->>'verifiedMinutes', i.verification_code, v.skills, v.signatory_name, v.signatory_title,
+    i.snapshot->>'deliveredBy', i.snapshot ? 'logoUploadId'
+  FROM credential_issuances i JOIN credential_versions v ON v.id = i.credential_version_id
+  WHERE i.id = p_issuance AND becomuna_auth.credential_status(i.id) = 'current';
+END $$;
+
+-- The file the learner got, once there is one, and the logo to make one with.
+CREATE FUNCTION becomuna_auth.staff_award_files(p_session uuid, p_digest text, p_issuance uuid)
+RETURNS TABLE (kind text, asset_id uuid, organization_id uuid, content_type text, byte_size integer, sha256 text)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+BEGIN
+  PERFORM becomuna_auth.require_command_actor(p_session, p_digest);
+  IF NOT becomuna_auth.staff_may_read_award(p_issuance) THEN
+    RAISE EXCEPTION 'credential unavailable' USING ERRCODE='insufficient_privilege';
+  END IF;
+  RETURN QUERY
+  (SELECT 'file', a.id, a.owner_id, a.mime_type, u.byte_size, a.digest
+    FROM credential_artifacts ca JOIN document_versions dv ON dv.id = ca.document_version_id JOIN assets a ON a.id = dv.asset_id
+    JOIN credential_artifact_uploads x ON x.upload_id = a.id AND x.issuance_id = ca.issuance_id
+      AND x.document_version_id = dv.id AND x.document_id = dv.document_id
+    JOIN file_upload_intents u ON u.id = x.upload_id AND u.activated_asset_id = a.id
+    WHERE ca.issuance_id = p_issuance AND dv.digest = a.digest AND u.sha256 = a.digest AND u.state = 'verified'
+      AND a.mime_type IN ('application/pdf', 'image/svg+xml')
+    ORDER BY ca.id LIMIT 1)
+  UNION ALL
+  SELECT 'logo', u.id, u.organization_id, u.content_type, u.byte_size, u.sha256
+  FROM credential_issuances i JOIN organization_logos l ON l.upload_id = (i.snapshot->>'logoUploadId')::uuid AND l.scanned_at IS NOT NULL
+  JOIN file_upload_intents u ON u.id = l.upload_id AND u.state = 'verified' WHERE i.id = p_issuance;
+END $$;
+
+-- ---------------------------------------------------------------------------
+-- 3. Files in a private conversation between adults
+-- ---------------------------------------------------------------------------
+
+CREATE TABLE public.communication_message_files (
+  upload_id uuid PRIMARY KEY REFERENCES public.file_upload_intents(id),
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  thread_id uuid NOT NULL REFERENCES public.communication_threads(id),
+  message_id uuid REFERENCES public.communication_messages(id),
+  file_name text NOT NULL,
+  scan_provider text,
+  scan_reference text,
+  scanned_at timestamptz,
+  CONSTRAINT communication_message_files_name_check CHECK (btrim(file_name) <> '' AND char_length(file_name) <= 255),
+  CONSTRAINT communication_message_files_scan_check CHECK (num_nonnulls(scan_provider, scan_reference, scanned_at) IN (0, 3)),
+  CONSTRAINT communication_message_files_sent_check CHECK (message_id IS NULL OR scanned_at IS NOT NULL)
+);
+COMMENT ON TABLE public.communication_message_files IS 'A file sent in a private conversation between adults';
+CREATE INDEX communication_message_files_thread_idx ON public.communication_message_files (thread_id);
+CREATE INDEX communication_message_files_message_idx ON public.communication_message_files (message_id);
+ALTER TABLE public.communication_message_files ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.communication_message_files FROM PUBLIC, becomuna_app;
+
+-- Everyone in it is known to be an adult: staff, or a recorded birth date 18
+-- years ago. An unknown age is not an adult's.
+CREATE FUNCTION becomuna_auth.thread_takes_files(p_thread uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM communication_threads t CROSS JOIN LATERAL (SELECT becomuna_auth.organization_of_ref(t.scope_id) AS id) o
+    WHERE t.id = p_thread AND t.thread_kind = 'private' AND t.guardian_child_id IS NULL AND t.guardian_authority_id IS NULL
+      AND o.id IS NOT NULL
+      AND (SELECT count(*) FROM communication_participants p WHERE p.thread_id = t.id) = 2
+      AND NOT EXISTS (SELECT 1 FROM communication_participants p WHERE p.thread_id = t.id AND (
+        becomuna_auth.declared_minor(p.person_id)
+        OR NOT (becomuna_auth.private_message_adult(o.id, p.person_id)
+          OR EXISTS (SELECT 1 FROM becomuna_auth.private_message_staff(o.id, p.person_id))))))
+$$;
+
+CREATE FUNCTION becomuna_auth.message_files_allowed(p_session uuid, p_digest text, p_thread uuid) RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+BEGIN
+  PERFORM becomuna_auth.internal_thread_access(p_session, p_digest, p_thread);
+  RETURN becomuna_auth.thread_takes_files(p_thread);
+END $$;
+
+CREATE FUNCTION becomuna_auth.reserve_message_file(
+  p_session uuid, p_digest text, p_thread uuid, p_upload uuid, p_file_name text, p_type text, p_size integer, p_sha text
+) RETURNS SETOF public.file_upload_intents LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE v_actor uuid := becomuna_auth.require_command_actor(p_session, p_digest); v_name text := btrim(p_file_name);
+  v_organization uuid; v_operation uuid; intent file_upload_intents%ROWTYPE; binding communication_message_files%ROWTYPE;
+BEGIN
+  PERFORM becomuna_auth.internal_thread_access(p_session, p_digest, p_thread);
+  PERFORM 1 FROM communication_threads t WHERE t.id = p_thread FOR UPDATE;
+  SELECT x.organization_id, coalesce(d.operation_id,
+      (SELECT o.id FROM operations o WHERE o.operator_id = x.organization_id AND o.status = 'active' ORDER BY o.created_at, o.id LIMIT 1))
+    INTO v_organization, v_operation
+    FROM (SELECT becomuna_auth.organization_of_ref(t.scope_id) AS organization_id, t.scope_id
+      FROM communication_threads t WHERE t.id = p_thread AND t.state = 'open') x
+    JOIN entity_refs er ON er.id = x.scope_id LEFT JOIN classes c ON c.id = er.class_id LEFT JOIN deployments d ON d.id = c.deployment_id;
+  IF v_operation IS NULL OR NOT becomuna_auth.thread_takes_files(p_thread) THEN
+    RAISE EXCEPTION 'this conversation takes no files' USING ERRCODE='check_violation';
+  END IF;
+  IF p_upload IS NULL OR v_name IS NULL OR length(v_name) NOT BETWEEN 1 AND 255 OR v_name ~ '[/\\[:cntrl:]]'
+     OR p_type IS NULL OR p_type NOT IN ('application/pdf', 'image/png', 'image/jpeg', 'image/webp')
+     OR p_size IS NULL OR p_size NOT BETWEEN 1 AND 26214400 OR p_sha IS NULL OR p_sha !~ '^[0-9a-f]{64}$' THEN
+    RAISE EXCEPTION 'message file is not valid' USING ERRCODE='check_violation';
+  END IF;
+  SELECT * INTO intent FROM file_upload_intents u WHERE u.id = p_upload FOR UPDATE;
+  IF FOUND THEN
+    SELECT * INTO binding FROM communication_message_files x WHERE x.upload_id = p_upload;
+    IF NOT FOUND OR binding.thread_id <> p_thread OR binding.file_name <> v_name OR intent.actor_id <> v_actor
+       OR intent.content_type <> p_type OR intent.byte_size <> p_size OR intent.sha256 <> p_sha THEN
+      RAISE EXCEPTION 'upload payload conflict' USING ERRCODE='unique_violation';
+    END IF;
+    RETURN NEXT intent;
+    RETURN;
+  END IF;
+  IF (SELECT count(*) FROM communication_message_files x JOIN file_upload_intents u ON u.id = x.upload_id
+      WHERE x.thread_id = p_thread AND x.message_id IS NULL AND u.actor_id = v_actor AND x.created_at > now() - interval '1 day') >= 20 THEN
+    RAISE EXCEPTION 'too many unsent message files' USING ERRCODE='check_violation';
+  END IF;
+  INSERT INTO file_upload_intents(id, organization_id, operation_id, actor_id, content_type, byte_size, sha256, expires_at)
+  VALUES (p_upload, v_organization, v_operation, v_actor, p_type, p_size, p_sha, clock_timestamp() + interval '15 minutes')
+  RETURNING * INTO intent;
+  INSERT INTO communication_message_files(upload_id, thread_id, file_name) VALUES (p_upload, p_thread, v_name);
+  RETURN NEXT intent;
+END $$;
+
+-- One file: for whoever adds it, and once sent for everyone in the
+-- conversation, until a moderator hides its message.
+CREATE FUNCTION becomuna_auth.read_message_file(p_session uuid, p_digest text, p_thread uuid, p_upload uuid)
+RETURNS TABLE (upload_id uuid, organization_id uuid, content_type text, byte_size integer, sha256 text,
+  state text, expires_at timestamptz, file_name text, scanned_at timestamptz, message_id uuid)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+#variable_conflict use_column
+BEGIN
+  PERFORM becomuna_auth.internal_thread_access(p_session, p_digest, p_thread);
+  RETURN QUERY SELECT u.id, u.organization_id, u.content_type, u.byte_size, u.sha256, u.state, u.expires_at, x.file_name, x.scanned_at, x.message_id
+  FROM communication_message_files x JOIN file_upload_intents u ON u.id = x.upload_id
+  LEFT JOIN communication_messages m ON m.id = x.message_id
+  WHERE x.upload_id = p_upload AND x.thread_id = p_thread AND becomuna_auth.thread_takes_files(p_thread)
+    AND CASE WHEN x.message_id IS NULL THEN u.actor_id = becomuna_auth.actor() ELSE m.hidden_at IS NULL END;
+END $$;
+
+CREATE FUNCTION becomuna_auth.finish_message_file(
+  p_session uuid, p_digest text, p_thread uuid, p_upload uuid, p_provider text, p_reference text, p_sha text
+) RETURNS TABLE (upload_id uuid) LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+#variable_conflict use_column
+DECLARE v_actor uuid := becomuna_auth.require_command_actor(p_session, p_digest); binding communication_message_files%ROWTYPE;
+  intent file_upload_intents%ROWTYPE; stamp timestamptz := clock_timestamp();
+BEGIN
+  PERFORM becomuna_auth.internal_thread_access(p_session, p_digest, p_thread);
+  SELECT x.* INTO binding FROM communication_message_files x WHERE x.upload_id = p_upload AND x.thread_id = p_thread FOR UPDATE;
+  SELECT * INTO intent FROM file_upload_intents u WHERE u.id = p_upload FOR UPDATE;
+  IF binding.upload_id IS NULL OR intent.actor_id IS DISTINCT FROM v_actor OR NOT becomuna_auth.thread_takes_files(p_thread) THEN
+    RAISE EXCEPTION 'message file unavailable' USING ERRCODE='insufficient_privilege';
+  END IF;
+  IF binding.scanned_at IS NULL THEN
+    IF NOT (intent.state = 'verified' OR (intent.state = 'pending' AND intent.expires_at > stamp)) OR p_sha IS DISTINCT FROM intent.sha256
+       OR p_provider IS NULL OR length(btrim(p_provider)) NOT BETWEEN 1 AND 128
+       OR p_reference IS NULL OR length(btrim(p_reference)) NOT BETWEEN 1 AND 512 THEN
+      RAISE EXCEPTION 'scan evidence invalid' USING ERRCODE='check_violation';
+    END IF;
+    UPDATE file_upload_intents u SET state = 'verified', verified_at = stamp WHERE u.id = p_upload AND u.state = 'pending';
+    UPDATE communication_message_files x SET scan_provider = p_provider, scan_reference = p_reference, scanned_at = stamp WHERE x.upload_id = p_upload;
+  END IF;
+  RETURN QUERY SELECT p_upload;
+END $$;
+
+-- The message and its files are sent together or not at all.
+CREATE FUNCTION becomuna_auth.post_message_with_files(
+  p_session uuid, p_digest text, p_thread uuid, p_message uuid, p_event uuid, p_body text, p_reply uuid, p_uploads uuid[]
+) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE v_actor uuid := becomuna_auth.require_command_actor(p_session, p_digest); v_sent boolean; v_message uuid; v_count integer;
+BEGIN
+  IF p_uploads IS NULL OR cardinality(p_uploads) NOT BETWEEN 1 AND 5
+    OR (SELECT count(DISTINCT x) FROM unnest(p_uploads) x) <> cardinality(p_uploads) THEN
+    RAISE EXCEPTION 'message files are not valid' USING ERRCODE='check_violation';
+  END IF;
+  PERFORM becomuna_auth.internal_thread_access(p_session, p_digest, p_thread);
+  PERFORM 1 FROM communication_threads t WHERE t.id = p_thread FOR UPDATE;
+  IF NOT becomuna_auth.thread_takes_files(p_thread) THEN
+    RAISE EXCEPTION 'this conversation takes no files' USING ERRCODE='check_violation';
+  END IF;
+  v_sent := EXISTS (SELECT 1 FROM communication_messages m WHERE m.id = p_message);
+  v_message := becomuna_auth.post_internal_thread_message(p_session, p_digest, p_thread, p_message, p_event, p_body, p_reply);
+  IF v_sent THEN
+    IF ARRAY(SELECT x.upload_id FROM communication_message_files x WHERE x.message_id = v_message ORDER BY 1)
+      IS DISTINCT FROM ARRAY(SELECT x FROM unnest(p_uploads) x ORDER BY 1) THEN
+      RAISE EXCEPTION 'message replay mismatch' USING ERRCODE='unique_violation';
+    END IF;
+    RETURN v_message;
+  END IF;
+  UPDATE communication_message_files x SET message_id = v_message FROM file_upload_intents u
+    WHERE u.id = x.upload_id AND x.upload_id = ANY(p_uploads) AND x.thread_id = p_thread AND x.message_id IS NULL
+      AND x.scanned_at IS NOT NULL AND u.actor_id = v_actor;
+  GET DIAGNOSTICS v_count = ROW_COUNT;
+  IF v_count <> cardinality(p_uploads) THEN RAISE EXCEPTION 'message files are not valid' USING ERRCODE='check_violation'; END IF;
+  RETURN v_message;
+END $$;
+
+-- The files sent in one conversation, newest first.
+CREATE FUNCTION becomuna_auth.list_message_files(p_session uuid, p_digest text, p_thread uuid, p_limit integer)
+RETURNS TABLE (upload_id uuid, message_id uuid, file_name text, content_type text, byte_size integer)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+#variable_conflict use_column
+BEGIN
+  PERFORM becomuna_auth.internal_thread_access(p_session, p_digest, p_thread);
+  IF NOT becomuna_auth.thread_takes_files(p_thread) THEN RETURN; END IF;
+  RETURN QUERY SELECT x.upload_id, m.id, x.file_name, u.content_type, u.byte_size
+  FROM communication_message_files x JOIN communication_messages m ON m.id = x.message_id AND m.hidden_at IS NULL
+  JOIN file_upload_intents u ON u.id = x.upload_id
+  WHERE x.thread_id = p_thread ORDER BY m.sent_at DESC, x.created_at DESC, x.upload_id
+  LIMIT greatest(1, least(coalesce(p_limit, 200), 201));
+END $$;
+
+-- As 0312, and a file of a conversation stays private too.
+CREATE OR REPLACE FUNCTION becomuna_auth.guard_application_document_upload() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF NEW.activated_asset_id IS NOT NULL AND EXISTS (
+    SELECT 1 FROM public.application_documents x WHERE x.upload_id = NEW.id
+    UNION ALL SELECT 1 FROM public.requirement_recognition_files x WHERE x.upload_id = NEW.id
+    UNION ALL SELECT 1 FROM public.communication_message_files x WHERE x.upload_id = NEW.id) THEN
+    RAISE EXCEPTION 'application document cannot become a shared asset' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN NEW;
+END $$;
+
+-- ---------------------------------------------------------------------------
+-- 4. The list of documents
+-- ---------------------------------------------------------------------------
+
+CREATE FUNCTION becomuna_auth.office_document_rows(p_group text, p_operation uuid, p_person uuid, p_class uuid)
+RETURNS TABLE(
+  item_key text, group_code text, source text, title text, file_name text, context text,
+  content_type text, byte_size integer, updated_at timestamptz, versions integer,
+  document_id uuid, record_id uuid, person_id uuid,
+  organization_id uuid, operation_id uuid, deployment_id uuid, class_id uuid, site_id uuid, revision_id uuid
+) LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+#variable_conflict use_column
+DECLARE v_organization uuid := nullif(current_setting('becomuna.workspace_organization_id', true), '')::uuid; v_operation uuid;
+BEGIN
+  IF v_organization IS NULL OR (p_group IS NOT NULL AND p_group <> 'organization') THEN RETURN; END IF;
+  -- Certificates and badges, on the page of one person or class only.
+  IF p_person IS NOT NULL OR p_class IS NOT NULL THEN
+    RETURN QUERY
+    WITH award AS MATERIALIZED (
+      SELECT i.id, i.person_id, i.issued_at, i.snapshot, v.award_kind, v.award_class_id, d.id AS deployment_id, d.operation_id
+      FROM credential_issuances i JOIN credential_versions v ON v.id = i.credential_version_id
+        AND v.award_kind IN ('completion_certificate', 'digital_badge')
+      LEFT JOIN classes c ON c.id = v.award_class_id
+      JOIN deployments d ON d.id = coalesce(v.award_deployment_id, c.deployment_id)
+      JOIN operations o ON o.id = d.operation_id AND o.operator_id = v_organization
+      WHERE (p_person IS NULL OR i.person_id = p_person) AND (p_class IS NULL OR v.award_class_id = p_class)
+        AND (p_operation IS NULL OR d.operation_id = p_operation)
+    )
+    SELECT 'issued-credential:' || a.id, 'organization', 'issued-credential', a.snapshot->>'title', NULL::text, a.snapshot->>'classTitle',
+      CASE a.award_kind WHEN 'digital_badge' THEN 'image/svg+xml' ELSE 'application/pdf' END, NULL::integer, a.issued_at, NULL::integer,
+      a.id, a.id, a.person_id, v_organization, a.operation_id, a.deployment_id, a.award_class_id, NULL::uuid, NULL::uuid
+    FROM award a WHERE becomuna_auth.staff_may_read_award(a.id) AND becomuna_auth.credential_status(a.id) = 'current';
+    RETURN;
+  END IF;
+  -- Files of the newest import of each course plan, for those who may open
+  -- them: catalog authority over the whole organization (0246).
+  IF current_setting('becomuna.workspace_organization_wide', true) IS DISTINCT FROM 'true'
+    OR NOT becomuna_auth.actor_has_organization_permission(v_organization, 'write_catalog') THEN RETURN; END IF;
+  SELECT o.id INTO v_operation FROM operations o WHERE o.operator_id = v_organization AND o.status = 'active'
+    AND (p_operation IS NULL OR o.id = p_operation) ORDER BY o.created_at, o.id LIMIT 1;
+  IF v_operation IS NULL THEN RETURN; END IF;
+  RETURN QUERY
+  WITH plan AS MATERIALIZED (
+    SELECT DISTINCT ON (i.source_system) i.id, i.report FROM curriculum_imports i
+    WHERE i.owner_id = v_organization AND i.format = 'curriculum-plan/v1' AND i.state = 'imported'
+    ORDER BY i.source_system, (i.report->>'revision')::integer DESC, i.created_at DESC
+  ), loaded AS MATERIALIZED (
+    SELECT p.id AS import_id, p.report->'plan'->>'title' AS plan_title, b.created_at, x.value AS item,
+      f.id AS upload_id, f.content_type, f.byte_size
+    FROM plan p JOIN curriculum_imports b ON b.owner_id = v_organization AND b.format = 'curriculum-content-batch/v1'
+      AND b.state = 'imported' AND b.report->>'planImportId' = p.id::text
+    CROSS JOIN LATERAL jsonb_array_elements(b.report->'batch'->'assets') x
+    JOIN file_upload_intents f ON f.activated_asset_id = (x.value->>'assetId')::uuid
+    WHERE f.organization_id = v_organization AND f.state = 'verified' AND f.sha256 = x.value->>'digest'
+      AND f.recipient_id IS NULL AND f.assignment_revision_id IS NULL
+  )
+  SELECT 'course-plan-file:' || l.import_id || ':' || (l.item->>'assetKey'), 'organization', 'course-plan-file',
+    coalesce(a.title, l.item->>'assetKey'), NULL::text, l.plan_title, l.content_type, l.byte_size, l.created_at, NULL::integer,
+    l.upload_id, l.import_id, NULL::uuid, v_organization, v_operation, NULL::uuid, NULL::uuid, NULL::uuid, NULL::uuid
+  FROM loaded l LEFT JOIN LATERAL (
+    SELECT e.value->>'title' AS title FROM plan p CROSS JOIN LATERAL jsonb_array_elements(p.report->'plan'->'assets') e
+    WHERE p.id = l.import_id AND e.value->>'key' = l.item->>'assetKey' LIMIT 1) a ON true
+  WHERE becomuna_auth.knowledge_source_rights_valid(v_organization, (l.item->>'assetId')::uuid, l.item->>'digest',
+    (l.item->>'rightsGrantId')::uuid);
+END $$;
+
+-- As 0301, with what the office keeps.
+CREATE OR REPLACE FUNCTION becomuna_auth.find_documents(
+  p_session uuid, p_digest text, p_operation uuid, p_group text, p_query text,
+  p_limit integer, p_after_at timestamptz, p_after_key text, p_person uuid DEFAULT NULL, p_class uuid DEFAULT NULL
+) RETURNS TABLE(
+  item_key text, group_code text, source text, title text, file_name text, context text,
+  content_type text, byte_size integer, updated_at timestamptz, versions integer,
+  document_id uuid, record_id uuid, person_id uuid, person_name text,
+  organization_id uuid, operation_id uuid, deployment_id uuid, class_id uuid, site_id uuid,
+  revision_id uuid, place text
+) LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+#variable_conflict use_column
+DECLARE
+  v_actor uuid := becomuna_auth.require_command_actor(p_session, p_digest);
+  v_words text[];
+BEGIN
+  IF p_group IS NOT NULL AND p_group NOT IN ('mine', 'shared', 'classes', 'organization') THEN
+    RAISE EXCEPTION 'document group is not valid' USING ERRCODE = 'check_violation';
+  END IF;
+  IF p_query IS NOT NULL THEN
+    IF length(btrim(p_query)) NOT BETWEEN 1 AND 80 OR p_query ~ '[[:cntrl:]]' THEN
+      RAISE EXCEPTION 'search text is not valid' USING ERRCODE = 'check_violation';
+    END IF;
+    v_words := array_remove(string_to_array(
+      translate(lower(p_query), '-_/,.()''’&:', '            '), ' '), '');
+    -- Punctuation alone names nothing.
+    IF cardinality(v_words) = 0 THEN RETURN; END IF;
+  END IF;
+  RETURN QUERY
+  WITH found AS MATERIALIZED (
+    SELECT * FROM becomuna_auth.my_document_rows(p_session, p_digest, p_operation, p_group)
+    UNION ALL
+    SELECT * FROM becomuna_auth.work_document_rows(p_session, p_digest, p_operation, p_group)
+    UNION ALL
+    SELECT * FROM becomuna_auth.office_document_rows(p_group, p_operation, p_person, p_class)
+  ), listed AS (
+    -- An upload and the asset made from it share one id.
+    SELECT f.*, coalesce(f.file_name, n.file_name) AS sent_name
+    FROM found f LEFT JOIN file_upload_names n ON n.upload_id = f.document_id
+    WHERE (p_group IS NULL OR f.group_code = p_group)
+      AND (p_person IS NULL OR f.person_id = p_person)
+      AND (p_class IS NULL OR f.class_id = p_class)
+  )
+  SELECT r.item_key, r.group_code, r.source, r.title, r.sent_name, r.context,
+    r.content_type, r.byte_size, r.updated_at, r.versions, r.document_id, r.record_id,
+    CASE WHEN r.person_id <> v_actor THEN r.person_id END,
+    CASE WHEN r.person_id <> v_actor THEN btrim(p.given_name || ' ' || p.family_name) END,
+    r.organization_id, r.operation_id, r.deployment_id, r.class_id, r.site_id, r.revision_id,
+    to_char(r.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')
+  FROM listed r
+  LEFT JOIN persons p ON p.id = r.person_id
+  WHERE (v_words IS NULL OR becomuna_auth.search_name_matches(
+      concat_ws(' ', r.title, r.sent_name, r.context,
+        CASE WHEN r.person_id <> v_actor THEN p.given_name || ' ' || p.family_name END), v_words))
+    AND (p_after_at IS NULL OR r.updated_at < p_after_at
+      OR (r.updated_at = p_after_at AND r.item_key COLLATE "C" > p_after_key COLLATE "C"))
+  ORDER BY r.updated_at DESC, r.item_key COLLATE "C"
+  LIMIT greatest(1, least(coalesce(p_limit, 50), 101));
+END $$;
+
+REVOKE ALL ON FUNCTION
+  becomuna_auth.course_revision_block(uuid),
+  becomuna_auth.staff_may_read_award(uuid),
+  becomuna_auth.thread_takes_files(uuid),
+  becomuna_auth.office_document_rows(text,uuid,uuid,uuid)
+FROM PUBLIC, becomuna_app;
+REVOKE ALL ON FUNCTION
+  becomuna_auth.course_version_outline(uuid),
+  becomuna_auth.revise_curriculum(uuid,text,uuid,uuid,uuid,text,jsonb),
+  becomuna_auth.staff_award(uuid,text,uuid),
+  becomuna_auth.staff_award_files(uuid,text,uuid),
+  becomuna_auth.message_files_allowed(uuid,text,uuid),
+  becomuna_auth.reserve_message_file(uuid,text,uuid,uuid,text,text,integer,text),
+  becomuna_auth.read_message_file(uuid,text,uuid,uuid),
+  becomuna_auth.finish_message_file(uuid,text,uuid,uuid,text,text,text),
+  becomuna_auth.post_message_with_files(uuid,text,uuid,uuid,uuid,text,uuid,uuid[]),
+  becomuna_auth.list_message_files(uuid,text,uuid,integer)
+FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION
+  becomuna_auth.course_version_outline(uuid),
+  becomuna_auth.revise_curriculum(uuid,text,uuid,uuid,uuid,text,jsonb),
+  becomuna_auth.staff_award(uuid,text,uuid),
+  becomuna_auth.staff_award_files(uuid,text,uuid),
+  becomuna_auth.message_files_allowed(uuid,text,uuid),
+  becomuna_auth.reserve_message_file(uuid,text,uuid,uuid,text,text,integer,text),
+  becomuna_auth.read_message_file(uuid,text,uuid,uuid),
+  becomuna_auth.finish_message_file(uuid,text,uuid,uuid,text,text,text),
+  becomuna_auth.post_message_with_files(uuid,text,uuid,uuid,uuid,text,uuid,uuid[]),
+  becomuna_auth.list_message_files(uuid,text,uuid,integer)
+TO becomuna_app;
+
+-- forward/0316-ask.sql
+-- 0316-ask: questions a signed-in adult asks about their own Becomuna.
 --
 -- 1. ask_settings holds what platform administrators choose for Ask: the
 --    provider, the model of each provider and whether children's details may be
@@ -143307,9 +146094,10 @@ ALTER TABLE public.ask_turns ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.ask_dispatches ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.ask_settings, public.ask_conversations, public.ask_turns, public.ask_dispatches FROM PUBLIC, becomuna_app;
 
+-- Children's details stay in Becomuna until a platform administrator allows them.
 -- Gloo, with the model its own documentation names. Nobody has asked it anything yet.
 INSERT INTO public.ask_settings(id, version, provider, models, child_details)
-VALUES ('a5c00000-0000-4000-8000-000000000001', 1, 'gloo', '{"gloo":"gloo-anthropic-claude-sonnet-5.5"}', true);
+VALUES ('a5c00000-0000-4000-8000-000000000001', 1, 'gloo', '{"gloo":"gloo-anthropic-claude-sonnet-5.5"}', false);
 
 DO $$
 BEGIN
@@ -143403,8 +146191,10 @@ END $$;
 
 -- For each text, whether it names someone not known to be an adult: a child of
 -- the person, someone on their People page, or a learner or applicant, or their
--- family, of the organization they work in or a class they teach. Their own
--- children are also found by first name alone.
+-- family, of the organization they work in or a class they teach. Full
+-- names are found however they are typed, and so are the first names of the
+-- person's own children. Anyone else's first name is found where it starts with a
+-- capital, except a few that are also months or common words.
 CREATE FUNCTION becomuna_auth.ask_texts_naming_a_child(p_session uuid, p_digest text, p_texts text[])
 RETURNS boolean[] LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
 DECLARE v_actor uuid := becomuna_auth.require_command_actor(p_session, p_digest);
@@ -143435,10 +146225,19 @@ BEGIN
       (CASE WHEN f.person_id IN (SELECT o.person_id FROM own o) THEN p.given_name END),
       (CASE WHEN f.person_id IN (SELECT o.person_id FROM own o) THEN p.preferred_name END)) n(name)
     WHERE f.person_id <> v_actor AND NOT becomuna_auth.known_adult(f.person_id)
+  ), first_names AS MATERIALIZED (
+    SELECT DISTINCT becomuna_auth.plain_words(n.name) AS name
+    FROM people f JOIN persons p ON p.id = f.person_id CROSS JOIN LATERAL (VALUES (p.given_name), (p.preferred_name)) n(name)
+    WHERE f.person_id <> v_actor AND NOT becomuna_auth.known_adult(f.person_id)
+      AND lower(btrim(n.name)) <> ALL (ARRAY['april','may','june','august','will'])
   ), texts AS MATERIALIZED (
-    SELECT t.position, becomuna_auth.plain_words(t.text) AS text FROM unnest(p_texts) WITH ORDINALITY t(text, position)
+    SELECT t.position, becomuna_auth.plain_words(t.text) AS text,
+      -- Only the words that start with a capital, with the others marked.
+      becomuna_auth.plain_words(regexp_replace(t.text, '\m[[:lower:]][[:alnum:]]*', '0', 'g')) AS capitals
+    FROM unnest(p_texts) WITH ORDINALITY t(text, position)
   )
   SELECT coalesce(array_agg(EXISTS (SELECT 1 FROM names n WHERE btrim(n.name) <> '' AND strpos(t.text, n.name) > 0)
+    OR EXISTS (SELECT 1 FROM first_names n WHERE btrim(n.name) <> '' AND strpos(t.capitals, n.name) > 0)
     ORDER BY t.position), '{}') FROM texts t);
 END $$;
 

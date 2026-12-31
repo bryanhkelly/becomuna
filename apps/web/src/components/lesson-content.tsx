@@ -194,7 +194,8 @@ function Lessons({
         {writing && query.data && !editable ? (
           <Notice tone="info">
             This version is approved or published, so its lessons stay as they
-            are. To change an imported course, import the next revision of its
+            are. To change a published course written here, choose Start a new
+            version. To change an imported one, import the next revision of its
             plan.
           </Notice>
         ) : null}

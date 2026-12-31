@@ -1,6 +1,5 @@
 import type { PublicEventRow } from './repository.js';
 
-type SchedulePage = { id: string; intent: string };
 type PublicItem = { id: string; kind: string; title: string; summary?: string };
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 
@@ -11,13 +10,13 @@ const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
  * ISO instant contract. The caller must resolve the published website first.
  */
 export function projectHostSchedule(
-  pages: readonly SchedulePage[],
+  /** The pages that show a schedule. */
+  pageIds: readonly string[],
   authoredItems: readonly PublicItem[],
   events: readonly PublicEventRow[],
 ) {
   const items = [...authoredItems];
-  const schedulePages = pages.filter((page) => page.intent === 'schedule');
-  if (!schedulePages.length) return { items, schedules: [] };
+  if (!pageIds.length) return { items, schedules: [] };
   const used = new Set(items.map((item) => item.id));
   const rows = events
     .filter(
@@ -66,6 +65,6 @@ export function projectHostSchedule(
   }
   return {
     items,
-    schedules: schedulePages.map((page) => ({ pageId: page.id, sessions })),
+    schedules: pageIds.map((pageId) => ({ pageId, sessions })),
   };
 }

@@ -928,6 +928,13 @@
       "note": "Site alert audience including administrators above the site; fixtures roll back."
     },
     {
+      "path": "packages/database/schema/scenarios/after_the_last_day.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "How long learners can finish and write after a class ended, and that a learner under 18 closes writing on the last day; rolls back."
+    },
+    {
       "path": "packages/database/schema/scenarios/safety_staff_messages.sql",
       "layer": "database_function",
       "disposition": "keep",
@@ -1068,6 +1075,13 @@
       "note": "Course records change only in a draft and are not readable by the app role; rolls back."
     },
     {
+      "path": "packages/database/schema/scenarios/documents_and_course_versions.sql",
+      "layer": "database_integrity",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Message files follow the ages known now and their message; the next version of a course starts only from its newest published one; rolls back."
+    },
+    {
       "path": "packages/database/schema/scenarios/program_pathways.sql",
       "layer": "database_function",
       "disposition": "keep",
@@ -1080,6 +1094,13 @@
       "disposition": "keep",
       "dependents": [],
       "note": "Recognized learning in the pathway and behind a certificate, plans, pauses and what is kept on return, and who may read it; rolls back."
+    },
+    {
+      "path": "packages/database/schema/scenarios/registration_policies.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "One rule for every way into a program, invitations by name and email, staff placements with a reason, and that only known functions enroll anyone; rolls back."
     },
     {
       "path": "packages/database/schema/scenarios/institution_time_zones.sql",
@@ -1385,6 +1406,13 @@
       "note": ""
     },
     {
+      "path": "apps/api/tests/integration/registration-policies.test.ts",
+      "layer": "api_integration",
+      "rawWriteBaseline": 0,
+      "ownHarness": false,
+      "note": ""
+    },
+    {
       "path": "apps/api/tests/integration/family-self-service.test.ts",
       "layer": "api_integration",
       "rawWriteBaseline": 0,
@@ -1627,6 +1655,20 @@
       "note": "Staff files and the facilitator's guide from import to a class, a buyer's class too, and every outsider refused by every route."
     },
     {
+      "path": "apps/api/tests/integration/community-courses.test.ts",
+      "layer": "business_workflow",
+      "rawWriteBaseline": 0,
+      "ownHarness": false,
+      "note": "The five community course packages imported and published, and one adult from the public page to a certificate."
+    },
+    {
+      "path": "apps/api/tests/integration/curriculum-own-license.test.ts",
+      "layer": "business_workflow",
+      "rawWriteBaseline": 0,
+      "ownHarness": false,
+      "note": "The platform organization licenses its own course, free, to a school that plans a class from it."
+    },
+    {
       "path": "apps/api/tests/integration/curriculum-planned-work.test.ts",
       "layer": "business_workflow",
       "rawWriteBaseline": 0,
@@ -1648,6 +1690,20 @@
       "note": "Documents found from Documents, a person and a class; class staff, launch and owner access to files, with refusals."
     },
     {
+      "path": "apps/api/tests/integration/curriculum-revision.test.ts",
+      "layer": "business_workflow",
+      "rawWriteBaseline": 0,
+      "ownHarness": false,
+      "note": "The next version of a course written by hand, what it keeps, the class that stays on the earlier one, and who is refused."
+    },
+    {
+      "path": "apps/api/tests/integration/message-files.test.ts",
+      "layer": "business_workflow",
+      "rawWriteBaseline": 0,
+      "ownHarness": false,
+      "note": "Files between two adults in a private conversation; outsiders and conversations with a learner under 18 are refused."
+    },
+    {
       "path": "apps/api/tests/integration/teaching-follow-up.test.ts",
       "layer": "business_workflow",
       "rawWriteBaseline": 0,
@@ -1660,6 +1716,13 @@
       "rawWriteBaseline": 0,
       "ownHarness": false,
       "note": "Adults ask about their own records from scripted providers; minors, unknown ages, other people and refused reads stay out; settings apply at once and only for platform administrators; children's details switched both ways."
+    },
+    {
+      "path": "apps/api/tests/integration/ask-children.test.ts",
+      "layer": "business_workflow",
+      "rawWriteBaseline": 0,
+      "ownHarness": false,
+      "note": "As installed, a guardian, a teacher and an administrator ask about a learner of 15 and no provider request holds anything about the learner, who may not ask."
     },
     {
       "path": "apps/api/tests/integration/writing-help.test.ts",
@@ -1815,7 +1878,7 @@
     {
       "path": "apps/api/tests/integration/shcu-setup.test.ts",
       "layer": "business_workflow",
-      "rawWriteBaseline": 4,
+      "rawWriteBaseline": 1,
       "ownHarness": false,
       "note": ""
     },

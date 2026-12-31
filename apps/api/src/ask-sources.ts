@@ -430,8 +430,13 @@ export function createAskSources(database: Database): ReadAskSource {
             given({
               kind: words(item.kind),
               from: item.issuerName,
-              issued: date(item.issuedAt),
-              ends: date(item.expiresAt),
+              // The day it says at the school that gave it.
+              issued: wordsFor(item.timeZone ?? scope.timeZone).date(
+                item.issuedAt,
+              ),
+              ends: wordsFor(item.timeZone ?? scope.timeZone).date(
+                item.expiresAt,
+              ),
             }),
           ),
         ),

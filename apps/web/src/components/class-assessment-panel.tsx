@@ -19,7 +19,8 @@ import {
 } from '../lib/assessment-question.js';
 import { formatDateTime } from '../lib/format.js';
 import { purposeLabels } from '../lib/assessment-labels.js';
-import { useSdkQuery } from '../lib/query.js';
+import { invalidateSdkQuery, useSdkQuery } from '../lib/query.js';
+import { assessmentResultsKey } from './class-assessment-results.js';
 import { CollectionState } from './collection-state.js';
 import { requestId, unwrap } from '../lib/api.js';
 import { messageOf } from '../lib/error-message.js';
@@ -199,12 +200,15 @@ export function AssessmentPanel({
       );
       setSubmitOpen(false);
       setNotice(
-        'Your assessment was submitted. Your teacher releases the result when it is scored.',
+        'Submitted. If this was a practice quiz with fixed answers, your score is under Results now. Otherwise your teacher releases it once it is scored.',
       );
       setAttemptId('');
       setItems([]);
       setResponses({});
-      await open.refetch().catch(() => undefined);
+      await Promise.allSettled([
+        open.refetch(),
+        invalidateSdkQuery(assessmentResultsKey(scopeKey, classId)),
+      ]);
     } catch (cause) {
       setError(messageOf(cause, 'The assessment could not be submitted.'));
     } finally {
