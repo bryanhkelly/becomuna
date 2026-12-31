@@ -49,12 +49,7 @@ export function learnerAssessmentPath(
   classId: string,
   administrationId: string,
 ) {
-  const path = recordPath({
-    kind: 'class',
-    classId,
-    view: { as: 'learner', tab: 'assessment' },
-  });
-  return `${path}&administration=${encodeURIComponent(administrationId)}`;
+  return recordPath({ kind: 'assessment', classId, administrationId });
 }
 
 export function scoringPath(scoringAssignmentId: string, classId?: string) {

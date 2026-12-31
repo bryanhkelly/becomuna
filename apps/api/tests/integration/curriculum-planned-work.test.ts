@@ -302,6 +302,37 @@ void test(
         key: 'planned-work',
       });
       const inClass = { headers, params: { path: { classId } } };
+      /** The quiz work that waits for someone, as `kind/state`. */
+      const quizWork = async (person: { credential: string }) => {
+        as(person);
+        const today = new Date().toISOString().slice(0, 10);
+        const startsAt = `${today}T00:00:00.000Z`;
+        const { items } = accepted(
+          await client.GET('/api/v1/me/work-items', {
+            headers: person === teacher ? headers : {},
+            params: {
+              query: {
+                today,
+                startsAt,
+                endsAt: new Date(Date.parse(startsAt) + DAY).toISOString(),
+              },
+            },
+          }),
+        );
+        return items.filter((item) =>
+          ['assessments', 'scoring', 'results'].includes(item.kind),
+        );
+      };
+      const kinds = async (person: { credential: string }) =>
+        (await quizWork(person)).map((item) =>
+          [item.kind, item.state].filter(Boolean).join('/'),
+        );
+      const lastQuiz = async () => {
+        as(learner);
+        return accepted(await client.GET('/api/v1/me/learning')).classes.find(
+          (item) => item.classId === classId,
+        )?.lastAssessment;
+      };
       const classWork = () =>
         client.GET('/api/v1/classes/{classId}/planned-work', inClass);
       /** What someone reads as their own released results in the class. */
@@ -645,6 +676,17 @@ void test(
           ),
         );
 
+        // The learner is asked for exactly this quiz; nobody else is.
+        const [asked, ...more] = await quizWork(learner);
+        assert.deepEqual(more, []);
+        assert.deepEqual(
+          [asked?.kind, asked?.state, asked?.recordId, asked?.classId],
+          ['assessments', null, administrationId, classId],
+        );
+        assert.equal(await lastQuiz(), null);
+        assert.deepEqual(await kinds(teacher), []);
+        assert.deepEqual(await kinds(stranger), []);
+
         as(learner);
         const { attemptId } = accepted(
           await client.POST(
@@ -695,11 +737,25 @@ void test(
             ),
           );
         }
+        assert.deepEqual(await kinds(learner), ['assessments/started']);
+        assert.equal((await lastQuiz())?.administrationId, administrationId);
+        as(learner);
         accepted(
           await client.POST('/api/v1/assessment-attempts/{attemptId}/submit', {
             params: { path: { attemptId } },
           }),
         );
+
+        // Handed in: gone from the learner's list, waiting for the scorer.
+        assert.deepEqual(await kinds(learner), []);
+        assert.equal(await lastQuiz(), null);
+        const [toScore, ...rest] = await quizWork(teacher);
+        assert.deepEqual(rest, []);
+        assert.deepEqual(
+          [toScore?.kind, toScore?.recordId, toScore?.count],
+          ['scoring', scoringAssignmentId, 1],
+        );
+        assert.equal(toScore?.personName, null);
 
         // The planned keys score everything but the written answer.
         as(teacher);
@@ -761,6 +817,7 @@ void test(
             },
           }),
         );
+        assert.deepEqual(await kinds(teacher), ['results/review']);
         const { reviewId } = accepted(
           await client.POST('/api/v1/assessment-results/{resultId}/reviews', {
             headers,
@@ -786,6 +843,7 @@ void test(
             },
           }),
         );
+        assert.deepEqual(await kinds(teacher), ['results/release']);
         accepted(
           await client.POST('/api/v1/grade-revisions/{revisionId}/release', {
             headers,
@@ -793,6 +851,7 @@ void test(
           }),
         );
 
+        assert.deepEqual(await kinds(teacher), []);
         const [given, ...others] = await results(learner);
         assert.deepEqual(others, []);
         assert.deepEqual(

@@ -182913,7 +182913,7 @@
                           "description": "Learning time a school confirmed and still stands by. Study time that nobody confirmed is not in it."
                         }
                       },
-                      "description": "Everything there is. A list below that is shorter than its total holds the first of them."
+                      "description": "Everything there is, in every class: work missed in the last year or due in the next, sessions in the next year, and all valid awards. A list below that is shorter than its total holds the first of them."
                     },
                     "classes": {
                       "type": "array",
@@ -182941,6 +182941,7 @@
                           "nextActivity",
                           "lastActivity",
                           "lastAssignment",
+                          "lastAssessment",
                           "nextSession"
                         ],
                         "properties": {
@@ -183108,6 +183109,32 @@
                                 "description": "It still has to be handed in."
                               }
                             }
+                          },
+                          "lastAssessment": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "additionalProperties": false,
+                            "required": [
+                              "administrationId",
+                              "title",
+                              "at"
+                            ],
+                            "properties": {
+                              "administrationId": {
+                                "type": "string",
+                                "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                              },
+                              "title": {
+                                "type": "string"
+                              },
+                              "at": {
+                                "type": "string",
+                                "format": "date-time"
+                              }
+                            },
+                            "description": "The quiz they started, can still finish and worked on last. Null when there is none."
                           },
                           "nextSession": {
                             "type": [
@@ -289972,7 +289999,7 @@
         "tags": [
           "Workspaces"
         ],
-        "description": "Staff work in the selected workspace, the person’s own assignments, applications and invitations, and decisions about the children they are guardian of. An item is listed only while its record needs this person, and goes when the record is done. Dated work comes first, soonest first; then work without a date, oldest first.",
+        "description": "Staff work in the selected workspace, the person’s own assignments, quizzes, applications, seats held for them and invitations, and decisions about the children they are guardian of. Health, support, custody, reported messages, age exceptions and inquiries are only counted. An item is listed only while its record needs this person, and goes when the record is done. Dated work comes first, soonest first; then work without a date, oldest first.",
         "parameters": [
           {
             "schema": {
@@ -290007,7 +290034,25 @@
                 "attendance-gaps",
                 "learning-hours",
                 "launch-approvals",
+                "scoring",
+                "results",
+                "study-group-requests",
+                "class-check-ins",
+                "earlier-learning",
+                "seats-to-offer",
+                "deferrals",
+                "inquiries",
+                "attendance-letters",
+                "age-exceptions",
+                "message-reports",
+                "care-requests",
+                "qualifications",
+                "site-documents",
+                "disputes",
+                "supplier-payables",
                 "assignments",
+                "assessments",
+                "seat-offers",
                 "my-applications",
                 "field-trips",
                 "family-course-changes",
@@ -290176,7 +290221,25 @@
                               "attendance-gaps",
                               "learning-hours",
                               "launch-approvals",
+                              "scoring",
+                              "results",
+                              "study-group-requests",
+                              "class-check-ins",
+                              "earlier-learning",
+                              "seats-to-offer",
+                              "deferrals",
+                              "inquiries",
+                              "attendance-letters",
+                              "age-exceptions",
+                              "message-reports",
+                              "care-requests",
+                              "qualifications",
+                              "site-documents",
+                              "disputes",
+                              "supplier-payables",
                               "assignments",
+                              "assessments",
+                              "seat-offers",
                               "my-applications",
                               "field-trips",
                               "family-course-changes",
@@ -290194,6 +290257,8 @@
                               "tutor",
                               "registrar",
                               "site-leader",
+                              "student-services",
+                              "finance",
                               "platform",
                               "learner",
                               "guardian",
@@ -290404,7 +290469,25 @@
                               "attendance-gaps",
                               "learning-hours",
                               "launch-approvals",
+                              "scoring",
+                              "results",
+                              "study-group-requests",
+                              "class-check-ins",
+                              "earlier-learning",
+                              "seats-to-offer",
+                              "deferrals",
+                              "inquiries",
+                              "attendance-letters",
+                              "age-exceptions",
+                              "message-reports",
+                              "care-requests",
+                              "qualifications",
+                              "site-documents",
+                              "disputes",
+                              "supplier-payables",
                               "assignments",
+                              "assessments",
+                              "seat-offers",
                               "my-applications",
                               "field-trips",
                               "family-course-changes",

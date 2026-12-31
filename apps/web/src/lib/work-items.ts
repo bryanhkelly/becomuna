@@ -1,11 +1,15 @@
 import type { paths } from '@becomuna/sdk';
+import { scoringPath } from './assessment-governance.js';
+import { custodyHoldsPath } from './child-release.js';
 import { enrollmentQueuePath } from './enrollment-queues.js';
 import { familyPath } from './family.js';
 import { formatDate, formatDateTime } from './format.js';
 import type { HomeTask } from './home-tasks.js';
+import { publisherHubPath } from './publisher-hub.js';
 import { recordPath } from './record-routes.js';
 import { officeStatus } from './school-office.js';
 import { launchStudioHref, siteSettingsHref } from './site-paths.js';
+import { supportCaseloadPath } from './student-support.js';
 
 export type WorkPage =
   paths['/api/v1/me/work-items']['get']['responses'][200]['content']['application/json'];
@@ -78,6 +82,28 @@ const submission = (item: WorkItem): WorkView => ({
   href: `/teaching/classes/${item.classId ?? ''}?view=assignments&submission=${id(item)}`,
 });
 
+/** One line that says how many wait and opens where they are decided. */
+const waiting = (title: string, item: WorkItem, href: string): WorkView => ({
+  title,
+  description: joined(item.title, `Waiting: ${item.count ?? 0}`),
+  ...dated('Oldest', item.since),
+  href,
+});
+
+const teachingTab = (item: WorkItem, tab: string) =>
+  recordPath({
+    kind: 'class',
+    classId: item.classId ?? '',
+    view: { as: 'teaching', tab },
+  });
+
+/** Each of these is private, so the list only says that something waits. */
+const careLists: Record<string, string> = {
+  health: enrollmentQueuePath('health'),
+  support: supportCaseloadPath,
+  custody: custodyHoldsPath,
+};
+
 /** Every kind of work, in the order the filter lists them. */
 const workKinds: Readonly<Record<WorkKind, WorkKindView>> = {
   assignments: {
@@ -96,6 +122,38 @@ const workKinds: Readonly<Record<WorkKind, WorkKindView>> = {
         classId: item.classId ?? '',
         assignmentId: item.recordId ?? '',
       }),
+    }),
+  },
+  assessments: {
+    title: 'Quizzes and tests',
+    noun: ['quiz or test to take', 'quizzes and tests to take'],
+    action: 'Open quiz',
+    view: (item) => ({
+      title: item.title ?? '',
+      description: item.context ?? '',
+      ...dated('Closes', item.dueAt),
+      ...(item.state === 'started'
+        ? { status: 'Started', tone: 'info' as const }
+        : {}),
+      href: recordPath({
+        kind: 'assessment',
+        classId: item.classId ?? '',
+        administrationId: item.recordId ?? '',
+      }),
+    }),
+  },
+  'seat-offers': {
+    title: 'Seats held for you',
+    noun: ['seat to take', 'seats to take'],
+    action: 'Take the seat',
+    view: (item) => ({
+      title: `A seat is held in ${item.title ?? ''}`,
+      description: joined(
+        item.role === 'guardian' && item.personName,
+        item.context,
+      ),
+      ...dated('Held until', item.dueAt),
+      href: `/register/${encodeURIComponent(item.classId ?? '')}?personId=${encodeURIComponent(item.personId ?? '')}`,
     }),
   },
   'my-applications': {
@@ -206,6 +264,54 @@ const workKinds: Readonly<Record<WorkKind, WorkKindView>> = {
         classId: item.classId ?? '',
         view: { as: 'teaching', tab: 'grades' },
       }),
+    }),
+  },
+  scoring: {
+    title: 'Quizzes and tests to score',
+    noun: ['quiz or test to score', 'quizzes and tests to score'],
+    action: 'Score answers',
+    view: (item) => ({
+      title: item.title ?? '',
+      description: joined(item.context, `Handed in: ${item.count ?? 0}`),
+      ...dated('Oldest', item.since),
+      href: scoringPath(item.recordId ?? '', item.classId ?? undefined),
+    }),
+  },
+  results: {
+    title: 'Results to review or release',
+    noun: ['set of results to finish', 'sets of results to finish'],
+    action: 'Open results',
+    view: (item) => ({
+      title: item.title ?? '',
+      description: joined(
+        item.context,
+        item.state === 'release'
+          ? `To release: ${item.count ?? 0}`
+          : `To review: ${item.count ?? 0}`,
+      ),
+      ...dated('Oldest', item.since),
+      href: teachingTab(
+        item,
+        item.state === 'release' ? 'grades' : 'assessments',
+      ),
+    }),
+  },
+  'study-group-requests': {
+    title: 'Study groups learners asked for',
+    noun: ['class with a study group request', 'classes with group requests'],
+    action: 'Decide',
+    view: (item) =>
+      waiting('Study group requests', item, teachingTab(item, 'study-groups')),
+  },
+  'class-check-ins': {
+    title: 'Learners to look at again',
+    noun: ['class to look at again', 'classes to look at again'],
+    action: 'Open follow up',
+    view: (item) => ({
+      title: item.title ?? '',
+      description: `Learners to look at again: ${item.count ?? 0}`,
+      ...dated('Since', item.dueOn, true),
+      href: teachingTab(item, 'follow-up'),
     }),
   },
   'session-attendance': {
@@ -332,6 +438,66 @@ const workKinds: Readonly<Record<WorkKind, WorkKindView>> = {
       href: `/registrar?learnerId=${encodeURIComponent(item.personId ?? '')}&request=${id(item)}`,
     }),
   },
+  'earlier-learning': {
+    title: 'Earlier learning to decide',
+    noun: ['request to count learning', 'requests to count learning'],
+    action: 'Decide',
+    view: (item) => ({
+      title: item.personName ?? '',
+      description: joined(item.title, item.context),
+      ...dated('Asked', item.since),
+      href: recordPath({
+        kind: 'program-enrollment',
+        organizationId: item.organizationId ?? '',
+        personId: item.personId ?? '',
+        enrollmentId: item.recordId ?? '',
+      }),
+    }),
+  },
+  'seats-to-offer': {
+    title: 'Free seats to offer',
+    noun: ['class with a seat to offer', 'classes with seats to offer'],
+    action: 'Offer the seat',
+    view: (item) => ({
+      title: item.title ?? '',
+      description: joined(
+        item.context,
+        item.count !== null && `Free seats: ${item.count}`,
+        `Waiting: ${item.total ?? 0}`,
+      ),
+      href: enrollmentQueuePath('waitlists'),
+    }),
+  },
+  deferrals: {
+    title: 'People coming back',
+    noun: ['person coming back', 'people coming back'],
+    action: 'Plan the return',
+    view: (item) => ({
+      title: item.personName ?? '',
+      description: item.title ?? '',
+      ...dated('Back on', item.dueOn, true),
+      href: enrollmentQueuePath('deferred'),
+    }),
+  },
+  inquiries: {
+    title: 'People who asked',
+    noun: ['list of people who asked', 'lists of people who asked'],
+    action: 'Open list',
+    view: (item) => {
+      const due = item.state === 'due';
+      return waiting(
+        due ? 'People to follow up with' : 'New people who asked',
+        item,
+        `${enrollmentQueuePath('inquiries')}&people=${due ? 'due' : 'new'}`,
+      );
+    },
+  },
+  'attendance-letters': {
+    title: 'Attendance letters due',
+    noun: ['list of letters to send', 'lists of letters to send'],
+    action: 'Review letters',
+    view: (item) => waiting('Attendance letters to send', item, '/attendance'),
+  },
   'record-corrections': {
     title: 'Records to correct',
     noun: ['list of records to correct', 'lists of records to correct'],
@@ -353,6 +519,92 @@ const workKinds: Readonly<Record<WorkKind, WorkKindView>> = {
       ...dated('Oldest', item.since),
       href: enrollmentQueuePath('guardians'),
     }),
+  },
+  'age-exceptions': {
+    title: 'Age exceptions to decide',
+    noun: ['list of age exceptions', 'lists of age exceptions'],
+    action: 'Decide',
+    view: (item) =>
+      waiting(
+        'Age exceptions to decide',
+        item,
+        enrollmentQueuePath('applications'),
+      ),
+  },
+  'message-reports': {
+    title: 'Reported messages',
+    noun: ['list of reported messages', 'lists of reported messages'],
+    action: 'Review reports',
+    view: (item) => waiting('Reported messages', item, '/messages'),
+  },
+  'care-requests': {
+    title: 'Student services requests',
+    noun: ['student services list', 'student services lists'],
+    action: 'Open requests',
+    view: (item) =>
+      waiting(
+        'Private requests for student services',
+        item,
+        careLists[item.state ?? ''] ?? '/student-services',
+      ),
+  },
+  qualifications: {
+    title: 'Staff qualifications',
+    noun: ['staff qualification to check', 'staff qualifications to check'],
+    action: 'Open staff record',
+    view: (item) => ({
+      title: item.personName ?? '',
+      description: item.title ?? '',
+      ...dated(item.state === 'ended' ? 'Ended' : 'Ends', item.dueAt),
+      status:
+        item.state === 'check'
+          ? 'To check'
+          : item.state === 'ended'
+            ? 'Ended'
+            : 'Ends soon',
+      href: `${recordPath({
+        kind: 'person',
+        organizationId: item.organizationId ?? '',
+        personId: item.personId ?? '',
+      })}?section=teaching`,
+    }),
+  },
+  'site-documents': {
+    title: 'Site documents to renew',
+    noun: ['site document to renew', 'site documents to renew'],
+    action: 'Open documents',
+    view: (item) => ({
+      title: item.title ?? '',
+      description: item.context ?? '',
+      ...dated(
+        item.state === 'expired' ? 'Expired' : 'Expires',
+        item.dueOn,
+        true,
+      ),
+      href: recordPath({
+        kind: 'site-documents',
+        organizationId: item.organizationId ?? '',
+        siteId: item.siteId ?? '',
+      }),
+    }),
+  },
+  disputes: {
+    title: 'Payment disputes to answer',
+    noun: ['payment dispute to answer', 'payment disputes to answer'],
+    action: 'Open disputes',
+    view: (item) => ({
+      title: 'Answer a payment dispute',
+      description: item.title ?? '',
+      ...dated('Answer by', item.dueAt),
+      href: publisherHubPath('sales'),
+    }),
+  },
+  'supplier-payables': {
+    title: 'Supplier earnings to review',
+    noun: ['list of supplier earnings', 'lists of supplier earnings'],
+    action: 'Review earnings',
+    view: (item) =>
+      waiting('Supplier earnings to review', item, publisherHubPath('sales')),
   },
   'site-setup': {
     title: 'Unfinished setup',

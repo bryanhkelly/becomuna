@@ -195,14 +195,6 @@ export function AssessmentScoringPage() {
           </Button>
         </>
       }
-      notices={
-        <Notice tone="info">
-          Scoring-assignment discovery is not available in the accepted SDK.
-          This route requires an exact authorized assignment link, offered from
-          the Class Assessments view when a scorer is appointed. Review and
-          gradebook adoption of finalized results follow below.
-        </Notice>
-      }
       notice={
         <>
           <Notice tone="info">

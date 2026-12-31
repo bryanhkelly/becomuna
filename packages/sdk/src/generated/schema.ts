@@ -10965,7 +10965,7 @@ export interface paths {
         };
         /**
          * What is waiting for the signed-in person
-         * @description Staff work in the selected workspace, the person’s own assignments, applications and invitations, and decisions about the children they are guardian of. An item is listed only while its record needs this person, and goes when the record is done. Dated work comes first, soonest first; then work without a date, oldest first.
+         * @description Staff work in the selected workspace, the person’s own assignments, quizzes, applications, seats held for them and invitations, and decisions about the children they are guardian of. Health, support, custody, reported messages, age exceptions and inquiries are only counted. An item is listed only while its record needs this person, and goes when the record is done. Dated work comes first, soonest first; then work without a date, oldest first.
          */
         get: operations["listMyWorkItems"];
         put?: never;
@@ -86903,7 +86903,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        /** @description Everything there is. A list below that is shorter than its total holds the first of them. */
+                        /** @description Everything there is, in every class: work missed in the last year or due in the next, sessions in the next year, and all valid awards. A list below that is shorter than its total holds the first of them. */
                         totals: {
                             classes: number;
                             active: number;
@@ -86960,6 +86960,13 @@ export interface operations {
                                 at: string;
                                 /** @description It still has to be handed in. */
                                 open: boolean;
+                            } | null;
+                            /** @description The quiz they started, can still finish and worked on last. Null when there is none. */
+                            lastAssessment: {
+                                administrationId: string;
+                                title: string;
+                                /** Format: date-time */
+                                at: string;
                             } | null;
                             nextSession: {
                                 /** Format: date-time */
@@ -128002,7 +128009,7 @@ export interface operations {
         parameters: {
             query: {
                 operationId?: string;
-                kind?: "grade" | "release" | "grade-reviews" | "session-attendance" | "room-duties" | "tutoring-sessions" | "applications" | "absence-calls" | "absence-notices" | "excuses" | "course-changes" | "tutoring" | "transfers" | "record-corrections" | "guardians" | "site-setup" | "websites" | "attendance-gaps" | "learning-hours" | "launch-approvals" | "assignments" | "my-applications" | "field-trips" | "family-course-changes" | "guardian-requests" | "program-approvals" | "study-groups" | "role-invitations";
+                kind?: "grade" | "release" | "grade-reviews" | "session-attendance" | "room-duties" | "tutoring-sessions" | "applications" | "absence-calls" | "absence-notices" | "excuses" | "course-changes" | "tutoring" | "transfers" | "record-corrections" | "guardians" | "site-setup" | "websites" | "attendance-gaps" | "learning-hours" | "launch-approvals" | "scoring" | "results" | "study-group-requests" | "class-check-ins" | "earlier-learning" | "seats-to-offer" | "deferrals" | "inquiries" | "attendance-letters" | "age-exceptions" | "message-reports" | "care-requests" | "qualifications" | "site-documents" | "disputes" | "supplier-payables" | "assignments" | "assessments" | "seat-offers" | "my-applications" | "field-trips" | "family-course-changes" | "guardian-requests" | "program-approvals" | "study-groups" | "role-invitations";
                 /** @description The reader’s own date. */
                 today: string;
                 /** @description When that day starts for the reader. */
@@ -128033,12 +128040,12 @@ export interface operations {
                             /** @description The same for this work every time it is read. */
                             key: string;
                             /** @enum {string} */
-                            kind: "grade" | "release" | "grade-reviews" | "session-attendance" | "room-duties" | "tutoring-sessions" | "applications" | "absence-calls" | "absence-notices" | "excuses" | "course-changes" | "tutoring" | "transfers" | "record-corrections" | "guardians" | "site-setup" | "websites" | "attendance-gaps" | "learning-hours" | "launch-approvals" | "assignments" | "my-applications" | "field-trips" | "family-course-changes" | "guardian-requests" | "program-approvals" | "study-groups" | "role-invitations";
+                            kind: "grade" | "release" | "grade-reviews" | "session-attendance" | "room-duties" | "tutoring-sessions" | "applications" | "absence-calls" | "absence-notices" | "excuses" | "course-changes" | "tutoring" | "transfers" | "record-corrections" | "guardians" | "site-setup" | "websites" | "attendance-gaps" | "learning-hours" | "launch-approvals" | "scoring" | "results" | "study-group-requests" | "class-check-ins" | "earlier-learning" | "seats-to-offer" | "deferrals" | "inquiries" | "attendance-letters" | "age-exceptions" | "message-reports" | "care-requests" | "qualifications" | "site-documents" | "disputes" | "supplier-payables" | "assignments" | "assessments" | "seat-offers" | "my-applications" | "field-trips" | "family-course-changes" | "guardian-requests" | "program-approvals" | "study-groups" | "role-invitations";
                             /**
                              * @description The part the person plays in this work.
                              * @enum {string}
                              */
-                            role: "teacher" | "facilitator" | "tutor" | "registrar" | "site-leader" | "platform" | "learner" | "guardian" | "invitee";
+                            role: "teacher" | "facilitator" | "tutor" | "registrar" | "site-leader" | "student-services" | "finance" | "platform" | "learner" | "guardian" | "invitee";
                             /**
                              * @description Overdue, today and upcoming follow the due date and the day asked for. Work with no due date is waiting, however old it is.
                              * @enum {string}
@@ -128082,7 +128089,7 @@ export interface operations {
                         /** @description How much of each kind is waiting, on every page. */
                         kinds: {
                             /** @enum {string} */
-                            kind: "grade" | "release" | "grade-reviews" | "session-attendance" | "room-duties" | "tutoring-sessions" | "applications" | "absence-calls" | "absence-notices" | "excuses" | "course-changes" | "tutoring" | "transfers" | "record-corrections" | "guardians" | "site-setup" | "websites" | "attendance-gaps" | "learning-hours" | "launch-approvals" | "assignments" | "my-applications" | "field-trips" | "family-course-changes" | "guardian-requests" | "program-approvals" | "study-groups" | "role-invitations";
+                            kind: "grade" | "release" | "grade-reviews" | "session-attendance" | "room-duties" | "tutoring-sessions" | "applications" | "absence-calls" | "absence-notices" | "excuses" | "course-changes" | "tutoring" | "transfers" | "record-corrections" | "guardians" | "site-setup" | "websites" | "attendance-gaps" | "learning-hours" | "launch-approvals" | "scoring" | "results" | "study-group-requests" | "class-check-ins" | "earlier-learning" | "seats-to-offer" | "deferrals" | "inquiries" | "attendance-letters" | "age-exceptions" | "message-reports" | "care-requests" | "qualifications" | "site-documents" | "disputes" | "supplier-payables" | "assignments" | "assessments" | "seat-offers" | "my-applications" | "field-trips" | "family-course-changes" | "guardian-requests" | "program-approvals" | "study-groups" | "role-invitations";
                             count: number;
                             overdue: number;
                             today: number;
