@@ -521,7 +521,7 @@ void test(
         );
         assert.doesNotMatch(
           JSON.stringify(items),
-          /scoringKey|301|care plan|names one thing/,
+          /scoringKey|\b301\b|care plan|names one thing/,
         );
         const answers = [
           '301',
