@@ -2922,6 +2922,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0286-read-lookup-indexes and recorded its artifact checksum",
       "skippedMessage": "skipped 0286-read-lookup-indexes; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0287-workspace-items-by-grant",
+      "sql": "0287-workspace-items-by-grant.sql",
+      "modelSha256": "89cb14f23449e7561eff2e7c2def796ccd583189a056fccfc86216cb6c6c328d",
+      "schemaSha256": "b2e1099548903bdc619f6ce15363a5168bdd1b06a2ff0e7adbf3cb4631be1caa",
+      "artifact": "../forward/0287-workspace-items-by-grant.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0287-workspace-items-by-grant and recorded its artifact checksum",
+      "skippedMessage": "skipped 0287-workspace-items-by-grant; recorded checksum matches the forward artifact"
     }
   ]
 }
