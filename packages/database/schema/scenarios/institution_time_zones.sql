@@ -127,15 +127,16 @@ BEGIN
  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  RESET ROLE;
 
- -- A person's own calendar in the program never receives a class.
+ -- A person's own calendar in the program never receives a class. With no other
+ -- calendar, the school gets its own, in its own time zone (0292).
  UPDATE calendars SET owner_person_id=staff WHERE id=cal;
  PERFORM set_config('becomuna.actor_person_id',staff::text,true);
- BEGIN
-  PERFORM becomuna_auth.place_class(sid,digest,dep,gen_random_uuid(),'On a private calendar','onsite',20,
-   now()+interval '1 day',now()+interval '2 days',1,ARRAY[gen_random_uuid()],ARRAY[gen_random_uuid()]);
-  RAISE EXCEPTION 'a class was put on a person''s calendar';
- EXCEPTION WHEN check_violation THEN
-  IF SQLERRM<>'operation calendar is required' THEN RAISE; END IF;
- END;
+ made:=gen_random_uuid();
+ PERFORM becomuna_auth.place_class(sid,digest,dep,made,'With no school calendar','onsite',20,
+  now()+interval '1 day',now()+interval '2 days',1,ARRAY[gen_random_uuid()],ARRAY[gen_random_uuid()]);
+ IF (SELECT count(*) FROM class_sessions s JOIN calendar_events e ON e.id=s.event_id
+   JOIN calendars c ON c.id=e.calendar_id
+   WHERE s.class_id=made AND c.operation_id=op AND c.owner_person_id IS NULL AND c.timezone='America/Los_Angeles')<>1 THEN
+  RAISE EXCEPTION 'a class was not put on the school''s own calendar'; END IF;
 END $scenario$;
 ROLLBACK;

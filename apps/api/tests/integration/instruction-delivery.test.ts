@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import test from 'node:test';
-import { fileURLToPath } from 'node:url';
+import { setTimeout as delay } from 'node:timers/promises';
 import {
   becomunaError,
   createBecomunaClient,
@@ -16,7 +16,8 @@ import {
   listen,
   startDisposableApi,
 } from './support/disposable-api.js';
-import { grantAndAcceptRoles } from './support/builders.js';
+import { expectOk, grantAndAcceptRoles } from './support/builders.js';
+import { authorizePickup, prepareDelivery } from './support/delivery.js';
 import { createR2Storage } from '../../src/modules/files/storage.js';
 
 const DATABASE = 'becomuna_test_ws03_http';
@@ -25,22 +26,35 @@ const IDS = {
   organization: 'f1000000-0000-4000-8000-000000000001',
   operation: 'f1000000-0000-4000-8000-000000000006',
   site: 'f1000000-0000-4000-8000-000000000004',
+  deployment: 'f1000000-0000-4000-8000-000000000010',
   calendar: 'f1000000-0000-4000-8000-000000000040',
   learner: 'f1000000-0000-4000-8000-000000000020',
   teacher: 'f1000000-0000-4000-8000-000000000021',
   collector: 'f1000000-0000-4000-8000-000000000022',
+  secondOffice: 'f1000000-0000-4000-8000-000000000025',
   facilitator: 'f1000000-0000-4000-8000-000000000026',
   outsider: 'f1000000-0000-4000-8000-000000000027',
   enrollment: 'f1000000-0000-4000-8000-000000000033',
-  class: 'f2000000-0000-4000-8000-000000000001',
-  conflictClass: 'f2000000-0000-4000-8000-000000000005',
-  selfPacedClass: 'f2000000-0000-4000-8000-000000000002',
-  space: 'f2000000-0000-4000-8000-000000000010',
-  zeroCapacitySpace: 'f2000000-0000-4000-8000-000000000011',
-  teacherStaffAssignment: 'f2000000-0000-4000-8000-000000000020',
-  facilitatorStaffAssignment: 'f2000000-0000-4000-8000-000000000021',
-  pickupAuthorization: 'f2000000-0000-4000-8000-000000000090',
 } as const;
+
+const PEOPLE = {
+  office: { subject: 'staff-a', personId: IDS.facilitator },
+  secondOffice: { subject: 'finance-a', personId: IDS.secondOffice },
+  teacher: { subject: 'teacher-a', personId: IDS.teacher },
+  guardian: { subject: 'guardian-a', personId: IDS.collector },
+  learnerId: IDS.learner,
+};
+const PLACE = {
+  organizationId: IDS.organization,
+  operationId: IDS.operation,
+  siteId: IDS.site,
+  deploymentId: IDS.deployment,
+  people: PEOPLE,
+};
+/** Long enough to schedule, book and staff a session before it starts. */
+const LEAD = 8_000;
+const starts = (startsAt: string) =>
+  delay(Math.max(0, Date.parse(startsAt) + 250 - Date.now()));
 
 void test(
   'WS-03 instruction, scheduling and facilitation through the generated SDK',
@@ -114,14 +128,6 @@ void test(
       baseUrl: api.baseUrl,
       accessToken: api.credentials.accessToken,
     };
-    // Labelled prerequisites with no API operation yet (test-inventory.json).
-    adminPsql(
-      DATABASE,
-      '',
-      fileURLToPath(
-        new URL('./fixtures/instruction_delivery.sql', import.meta.url),
-      ),
-    );
 
     try {
       const occurrenceId = 'f3000000-0000-4000-8000-000000000001';
@@ -132,14 +138,14 @@ void test(
       const backupId = 'f3000000-0000-4000-8000-000000000006';
       const runId = 'f3000000-0000-4000-8000-000000000007';
       const releaseId = 'f3000000-0000-4000-8000-000000000008';
-      const start = new Date(Date.now() - 5 * 60_000).toISOString();
-      const end = new Date(Date.now() + 55 * 60_000).toISOString();
+      const ready = await prepareDelivery(api, PLACE);
+      const pickup = await authorizePickup(api, PLACE);
 
-      await signIn('teacher-a', true);
+      await signIn('staff-a', true);
       const staffing = await client.POST(
         '/api/v1/classes/{classId}/staff-assignments',
         {
-          params: { path: { classId: IDS.class } },
+          params: { path: { classId: ready.lab.classId } },
           body: {
             personId: IDS.facilitator,
             assignmentId: 'f3000000-0000-4000-8000-000000000009',
@@ -295,7 +301,7 @@ void test(
       assert.equal(
         (
           await client.POST('/api/v1/classes/{classId}/curriculum-adoptions', {
-            params: { path: { classId: IDS.class } },
+            params: { path: { classId: ready.lab.classId } },
             body: {
               courseVersionId,
               idempotencyKey: 'ws03-classroom-video-adopt',
@@ -304,10 +310,12 @@ void test(
         ).response.status,
         200,
       );
+      const start = new Date(Date.now() + LEAD).toISOString();
+      const end = new Date(Date.now() + 60 * 60_000).toISOString();
       const scheduled = await client.POST(
         '/api/v1/classes/{classId}/sessions',
         {
-          params: { path: { classId: IDS.class } },
+          params: { path: { classId: ready.lab.classId } },
           body: {
             occurrenceId,
             eventId,
@@ -334,7 +342,7 @@ void test(
       assert.equal(
         (
           await client.POST('/api/v1/classes/{classId}/sessions', {
-            params: { path: { classId: IDS.class } },
+            params: { path: { classId: ready.lab.classId } },
             body: {
               occurrenceId,
               eventId,
@@ -351,7 +359,7 @@ void test(
         '/api/v1/class-sessions/{occurrenceId}/room-reservations',
         {
           params: { path: { occurrenceId } },
-          body: { spaceId: IDS.space, reservationId },
+          body: { spaceId: ready.spaceId, reservationId },
         },
       );
       assert.equal(reserved.response.status, 200);
@@ -360,7 +368,7 @@ void test(
         {
           params: { path: { occurrenceId } },
           body: {
-            spaceId: IDS.zeroCapacitySpace,
+            spaceId: ready.fullSpaceId,
             reservationId: 'f3000000-0000-4000-8000-00000000000a',
           },
         },
@@ -370,7 +378,7 @@ void test(
       assert.equal(
         (
           await client.POST('/api/v1/supervision-blocks', {
-            body: { blockId, eventId, spaceId: IDS.space },
+            body: { blockId, eventId, spaceId: ready.spaceId },
           })
         ).response.status,
         200,
@@ -382,7 +390,7 @@ void test(
             {
               params: { path: { blockId } },
               body: {
-                assignmentId: IDS.teacherStaffAssignment,
+                assignmentId: ready.teacherPlacementId,
                 personId: IDS.teacher,
                 supervisionStaffId: primaryId,
                 role: 'primary',
@@ -399,7 +407,7 @@ void test(
             {
               params: { path: { blockId } },
               body: {
-                assignmentId: IDS.facilitatorStaffAssignment,
+                assignmentId: ready.officePlacementId,
                 personId: IDS.facilitator,
                 supervisionStaffId: backupId,
                 role: 'backup',
@@ -409,6 +417,8 @@ void test(
         ).response.status,
         200,
       );
+      await signIn('teacher-a', true);
+      await starts(start);
       assert.equal(
         (
           await client.POST(
@@ -587,6 +597,8 @@ void test(
         ).response.status,
         200,
       );
+      // The site's devices are the office's to manage.
+      await signIn('staff-a', true);
       assert.equal(
         (
           await client.POST('/api/v1/sites/{siteId}/devices', {
@@ -690,6 +702,7 @@ void test(
         ).data?.policy?.idleTimeoutMinutes,
         15,
       );
+      await signIn('teacher-a', true);
       const token = 'ABCD2345EFGH6789';
       assert.equal(
         (
@@ -1125,7 +1138,7 @@ void test(
       assert.equal(learnerMedia.data?.assetId, classroomVideoAssetId);
       const selfPaced = await client.GET('/api/v1/classes/{classId}/schedule', {
         params: {
-          path: { classId: IDS.selfPacedClass },
+          path: { classId: ready.selfPaced.classId },
           query: { limit: 10 },
         },
       });
@@ -1186,7 +1199,7 @@ void test(
       );
       assert.equal(leaveRegistered.response.status, 200);
       // The site device manager approves a revision permitting personal devices.
-      await signIn('teacher-a', true);
+      await signIn('staff-a', true);
       const byod = await client.PUT('/api/v1/sites/{siteId}/device-policy', {
         params: { path: { siteId: IDS.site } },
         body: {
@@ -1740,7 +1753,7 @@ void test(
           },
           body: {
             collectorId: IDS.collector,
-            authorizationId: IDS.pickupAuthorization,
+            authorizationId: pickup.authorizationId,
             eventId: 'f3000000-0000-4000-8000-00000000001f',
           },
         },
@@ -1757,7 +1770,7 @@ void test(
           },
           body: {
             collectorId: IDS.outsider,
-            authorizationId: IDS.pickupAuthorization,
+            authorizationId: pickup.authorizationId,
             eventId: 'f3000000-0000-4000-8000-00000000001e',
           },
         },
@@ -1766,9 +1779,16 @@ void test(
       // Revocation of the specific guardian authority must invalidate its
       // pickup authorization, even when another authority for the same
       // guardian and learner remains active.
-      const revokedAuthorityId = 'f2000000-0000-4000-8000-000000000091';
-      const revokedPickupId = 'f2000000-0000-4000-8000-000000000092';
-      await signIn('teacher-a', true);
+      const revokedAuthorityId = pickup.namedAuthorityId;
+      const pickupPresenceId = 'f3000000-0000-4000-8000-000000000011';
+      const readCollectors = () =>
+        client.GET('/api/v1/room-presence/{presenceId}/release-collectors', {
+          params: { path: { presenceId: pickupPresenceId } },
+        });
+      const named = (await readCollectors()).data?.items.find(
+        (item) => item.authorizationId === pickup.namedAuthorizationId,
+      );
+      assert.ok(named, 'the neighbor may collect until the record ends');
       const revocation = await client.POST(
         '/api/v1/guardian-authorities/{authorityId}/revocation',
         { params: { path: { authorityId: revokedAuthorityId } } },
@@ -1790,8 +1810,8 @@ void test(
             },
           },
           body: {
-            collectorId: IDS.collector,
-            authorizationId: revokedPickupId,
+            collectorId: named.collectorId,
+            authorizationId: named.authorizationId,
             eventId: 'f3000000-0000-4000-8000-00000000001f',
           },
         },
@@ -1821,11 +1841,6 @@ void test(
       // The room's current supervising staff read exactly the currently
       // verified collectors: the revoked authorization is gone, a custody
       // hold hides every collector, and an outsider reads nothing.
-      const pickupPresenceId = 'f3000000-0000-4000-8000-000000000011';
-      const readCollectors = () =>
-        client.GET('/api/v1/room-presence/{presenceId}/release-collectors', {
-          params: { path: { presenceId: pickupPresenceId } },
-        });
       const collectors = await readCollectors();
       assert.equal(
         collectors.response.status,
@@ -1837,19 +1852,54 @@ void test(
           item.authorizationId,
           item.collectorId,
         ]),
-        [[IDS.pickupAuthorization, IDS.collector]],
+        [[pickup.authorizationId, IDS.collector]],
       );
-      const holdId = 'f2000000-0000-4000-8000-000000000093';
-      adminPsql(
-        DATABASE,
-        `INSERT INTO custody_holds(id,dependent_id,recorded_by,reason,valid_from)
-         SELECT '${holdId}',person_id,'${IDS.teacher}','Court order',now()-interval '1 minute'
-         FROM physical_presence WHERE id='${pickupPresenceId}'`,
+      const hold = expectOk(
+        'custody hold',
+        await client.POST('/api/v1/student-custody-holds', {
+          body: {
+            operationId: IDS.operation,
+            personId: IDS.learner,
+            reason: 'Court order',
+            validFrom: new Date(Date.now() - 60_000).toISOString(),
+            idempotencyKey: randomUUID(),
+          },
+        }),
       );
       const heldCollectors = await readCollectors();
       assert.equal(heldCollectors.response.status, 200);
       assert.deepEqual(heldCollectors.data?.items, []);
-      adminPsql(DATABASE, `DELETE FROM custody_holds WHERE id='${holdId}'`);
+      const holdPath = { custodyHoldId: hold.custodyHoldId };
+      const { releaseId: liftId } = expectOk(
+        'ask to lift the hold',
+        await client.POST(
+          '/api/v1/student-custody-holds/{custodyHoldId}/releases',
+          {
+            params: { path: holdPath },
+            body: {
+              operationId: IDS.operation,
+              basis: 'court_order',
+              evidence: 'Order 12 seen on Monday',
+              idempotencyKey: randomUUID(),
+            },
+          },
+        ),
+      );
+      await signIn(PEOPLE.secondOffice.subject, true);
+      expectOk(
+        'lift the hold',
+        await client.POST(
+          '/api/v1/student-custody-holds/{custodyHoldId}/releases/{releaseId}/decision',
+          {
+            params: { path: { ...holdPath, releaseId: liftId } },
+            body: {
+              operationId: IDS.operation,
+              decision: 'approved',
+              note: 'I read the court order',
+            },
+          },
+        ),
+      );
       await signIn('outsider');
       const outsiderCollectors = await readCollectors();
       assert.equal(outsiderCollectors.response.status, 404);
@@ -1866,7 +1916,7 @@ void test(
               },
               body: {
                 collectorId: IDS.collector,
-                authorizationId: IDS.pickupAuthorization,
+                authorizationId: pickup.authorizationId,
                 eventId: 'f3000000-0000-4000-8000-00000000001f',
               },
             },
@@ -1886,7 +1936,7 @@ void test(
               },
               body: {
                 collectorId: IDS.collector,
-                authorizationId: IDS.pickupAuthorization,
+                authorizationId: pickup.authorizationId,
                 eventId: 'f3000000-0000-4000-8000-00000000001f',
               },
             },
@@ -1905,7 +1955,7 @@ void test(
           },
           body: {
             collectorId: IDS.outsider,
-            authorizationId: IDS.pickupAuthorization,
+            authorizationId: pickup.authorizationId,
             eventId: 'f3000000-0000-4000-8000-00000000001f',
           },
         },
@@ -2157,7 +2207,7 @@ void test(
         404,
       );
 
-      await signIn('teacher-a', true);
+      await signIn('staff-a', true);
       const futureStart = new Date(Date.now() + 2 * 3600_000).toISOString();
       const futureEnd = new Date(Date.now() + 3 * 3600_000).toISOString();
       const futureId = 'f3000000-0000-4000-8000-000000000025';
@@ -2165,7 +2215,7 @@ void test(
       assert.equal(
         (
           await client.POST('/api/v1/classes/{classId}/sessions', {
-            params: { path: { classId: IDS.class } },
+            params: { path: { classId: ready.lab.classId } },
             body: {
               occurrenceId: futureId,
               eventId: futureEvent,
@@ -2185,7 +2235,7 @@ void test(
             {
               params: { path: { occurrenceId: futureId } },
               body: {
-                spaceId: IDS.space,
+                spaceId: ready.spaceId,
                 reservationId: 'f3000000-0000-4000-8000-000000000027',
               },
             },
@@ -2197,7 +2247,7 @@ void test(
       assert.equal(
         (
           await client.POST('/api/v1/classes/{classId}/sessions', {
-            params: { path: { classId: IDS.conflictClass } },
+            params: { path: { classId: ready.conflict.classId } },
             body: {
               occurrenceId: conflictId,
               eventId: 'f3000000-0000-4000-8000-000000000029',
@@ -2217,7 +2267,7 @@ void test(
             {
               params: { path: { occurrenceId: conflictId } },
               body: {
-                spaceId: IDS.space,
+                spaceId: ready.spaceId,
                 reservationId: 'f3000000-0000-4000-8000-00000000002a',
               },
             },
@@ -2266,7 +2316,7 @@ void test(
       assert.equal(
         (
           await client.POST('/api/v1/classes/{classId}/sessions', {
-            params: { path: { classId: IDS.selfPacedClass } },
+            params: { path: { classId: ready.selfPaced.classId } },
             body: {
               occurrenceId: 'f3000000-0000-4000-8000-00000000002b',
               eventId: 'f3000000-0000-4000-8000-00000000002c',
@@ -2447,7 +2497,7 @@ void test(
           DATABASE,
           `SELECT string_agg(minutes::integer || ':' || decision || ':' || is_current, ',' ORDER BY verified_at)
              FROM verified_learning_time WHERE enrollment_id='${IDS.enrollment}'
-              AND class_enrollment_id='f2000000-0000-4000-8000-000000000003'`,
+              AND class_enrollment_id='${ready.lab.classEnrollmentId}'`,
         ),
         '40:verified:false,45:verified:false,0:voided:true',
       );
@@ -2470,14 +2520,6 @@ void test(
       await api.signIn(subject);
       api.selectOrganization(workspace ? IDS.organization : undefined);
     };
-    // Labelled prerequisites with no API operation yet (test-inventory.json).
-    adminPsql(
-      DATABASE,
-      '',
-      fileURLToPath(
-        new URL('./fixtures/instruction_delivery.sql', import.meta.url),
-      ),
-    );
 
     const occurrenceId = 'f4000000-0000-4000-8000-000000000007';
     const eventId = 'f4000000-0000-4000-8000-000000000002';
@@ -2485,15 +2527,16 @@ void test(
     const blockId = 'f4000000-0000-4000-8000-000000000001';
     const primaryId = 'f4000000-0000-4000-8000-000000000003';
     const presenceId = 'f4000000-0000-4000-8000-000000000004';
-    const start = new Date(Date.now() - 5 * 60_000).toISOString();
-    const end = new Date(Date.now() + 55 * 60_000).toISOString();
 
     try {
-      await signIn('teacher-a', true);
+      const ready = await prepareDelivery(api, PLACE);
+      await signIn('staff-a', true);
+      const start = new Date(Date.now() + LEAD).toISOString();
+      const end = new Date(Date.now() + 60 * 60_000).toISOString();
       const scheduled = await client.POST(
         '/api/v1/classes/{classId}/sessions',
         {
-          params: { path: { classId: IDS.class } },
+          params: { path: { classId: ready.lab.classId } },
           body: {
             occurrenceId,
             eventId,
@@ -2513,7 +2556,7 @@ void test(
         '/api/v1/class-sessions/{occurrenceId}/room-reservations',
         {
           params: { path: { occurrenceId } },
-          body: { spaceId: IDS.space, reservationId },
+          body: { spaceId: ready.spaceId, reservationId },
         },
       );
       assert.equal(
@@ -2522,7 +2565,7 @@ void test(
         JSON.stringify(reserved.error),
       );
       const supervisionBlock = await client.POST('/api/v1/supervision-blocks', {
-        body: { blockId, eventId, spaceId: IDS.space },
+        body: { blockId, eventId, spaceId: ready.spaceId },
       });
       assert.equal(
         supervisionBlock.response.status,
@@ -2536,7 +2579,7 @@ void test(
             {
               params: { path: { blockId } },
               body: {
-                assignmentId: IDS.teacherStaffAssignment,
+                assignmentId: ready.teacherPlacementId,
                 personId: IDS.teacher,
                 supervisionStaffId: primaryId,
                 role: 'primary',
@@ -2546,6 +2589,8 @@ void test(
         ).response.status,
         200,
       );
+      await signIn('teacher-a', true);
+      await starts(start);
       assert.equal(
         (
           await client.POST(
@@ -2574,9 +2619,10 @@ void test(
         JSON.stringify(supervision.error),
       );
       assert.equal(supervision.data?.eventId, eventId);
-      assert.equal(supervision.data?.room?.spaceId, IDS.space);
+      assert.equal(supervision.data?.room?.spaceId, ready.spaceId);
       assert.equal(supervision.data?.blockId, blockId);
-      assert.equal(supervision.data?.canManage, true);
+      // Running the room is the teacher's; arranging who runs it is the office's.
+      assert.equal(supervision.data?.canManage, false);
       const blockStaff = await client.GET(
         '/api/v1/supervision-blocks/{blockId}/staff',
         { params: { path: { blockId }, query: { limit: 99 } } },
@@ -2674,17 +2720,43 @@ void test(
         ).trim(),
         't',
       );
-      const setBirthDate = (yearsAgo: number, extraDays: number) =>
-        adminPsql(
-          DATABASE,
-          `INSERT INTO person_operation_profiles(id,person_id,operation_id,display_name,birth_date)
-           SELECT gen_random_uuid(),'${IDS.learner}','${IDS.operation}','Learner',
-             ((now() AT TIME ZONE cal.timezone)::date-interval '${yearsAgo} years'+interval '${extraDays} days')::date
-           FROM calendars cal WHERE cal.id='${IDS.calendar}'
-           ON CONFLICT (person_id,operation_id) DO UPDATE SET birth_date=EXCLUDED.birth_date`,
+      const profileId = randomUUID();
+      /** The office records a birth date, counted on the school's own clock. */
+      const setBirthDate = async (yearsAgo: number, extraDays: number) => {
+        const [year = 0, month = 1, date = 1] = new Intl.DateTimeFormat(
+          'en-CA',
+          { timeZone: 'America/Los_Angeles' },
+        )
+          .format(new Date())
+          .split('-')
+          .map(Number);
+        await signIn('staff-a', true);
+        const recorded = await client.PUT(
+          '/api/v1/organizations/{organizationId}/operations/{operationId}/profiles/{profileId}',
+          {
+            params: {
+              path: {
+                organizationId: IDS.organization,
+                operationId: IDS.operation,
+                profileId,
+              },
+            },
+            body: {
+              personId: IDS.learner,
+              displayName: 'Ada Learner',
+              birthDate: new Date(
+                Date.UTC(year - yearsAgo, month - 1, date + extraDays),
+              )
+                .toISOString()
+                .slice(0, 10),
+            },
+          },
         );
+        assert.ok(recorded.response.ok, JSON.stringify(recorded.error));
+        await signIn('teacher-a', true);
+      };
       // A learner who is 18 on the session's local date leaves on their own.
-      setBirthDate(18, 0);
+      await setBirthDate(18, 0);
       const adultRoster = await client.GET(
         '/api/v1/supervision-blocks/{blockId}/presence/roster',
         { params: { path: { blockId }, query: { limit: 99 } } },
@@ -2772,10 +2844,10 @@ void test(
             },
           },
         );
-      setBirthDate(18, 1);
+      await setBirthDate(18, 1);
       const minorPresent = await leaveDuty('11');
       assert.equal(minorPresent.response.status, 422);
-      setBirthDate(18, 0);
+      await setBirthDate(18, 0);
       const adultPresent = await leaveDuty('12');
       assert.equal(
         adultPresent.response.status,

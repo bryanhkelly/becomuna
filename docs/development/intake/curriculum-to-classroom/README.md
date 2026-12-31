@@ -1,6 +1,6 @@
 # Curriculum to classroom — intake entry point
 
-Proposed assignment package. It is a design for the product owner to approve. Nothing in it is built, no migration number is claimed and it is not registered as active work.
+The product owner approved this design on December 31, 2026 and asked for phase 0, attendance by session staff, first. That part is built on the design's branch under a provisional migration number and waits for the integration coordinator, because the Classroom Connect work changes the same attendance commands.
 
 Read [DESIGN.md](DESIGN.md), [AGENTS.md](../../../../AGENTS.md) and [Curriculum Studio](../../../product/CURRICULUM-STUDIO.md).
 
@@ -10,6 +10,6 @@ A site leader chooses or commissions a course, sets up a class from it, and give
 
 ## Before dispatch
 
-1. The product owner approves the design or changes it, and answers the questions at its end.
+1. The product owner's answers are at the end of the design.
 2. The integration coordinator registers the work in [STATE.json](../../STATE.json), with one work record per phase.
 3. Migration numbers are claimed one at a time when each phase is ready to build.

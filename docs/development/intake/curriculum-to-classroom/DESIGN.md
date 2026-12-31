@@ -1,6 +1,6 @@
 # From curriculum to classroom: design
 
-Status: proposed on December 31, 2026, for the product owner's approval. Nothing here is built. "Today" describes main at `59f880e5`, read from the code and not tested as one journey.
+Status: approved by the product owner on December 31, 2026. Phase 0 is in progress: attendance by session staff is built on this design's branch and is not merged. "Today" describes main at `59f880e5`, read from the code and not tested as one journey.
 
 ## 1. Summary
 
@@ -236,13 +236,13 @@ It extends the existing session console. It must work on a phone.
 
 ### Attendance
 
-**Today it is blocked.** Recording session attendance needs two things: a place on the session's staff, and a grant for each learner that carries the attendance permission. Only the registrar, administrator and site leader roles carry it. The tests pass because a fixture gives it to a test person directly.
+**It was blocked.** Recording session attendance needed a place on the session's staff and a grant for each learner that no teaching role carried. A test fixture hid this by giving a test person a made-up role. Building the fix found four more gaps: a room facilitator could not open or finish a session, a teacher's link to a session opened an empty page, the office could not correct a session it was not on the staff of, and a new school had no calendar to schedule its first class session in.
 
-The rule proposed: a teacher, instructor or facilitator **on the staff of that session** may record attendance for the learners enrolled in it, with no grant per learner. It ends when their assignment ends. This follows the owner's December 28 decision for reading submitted work.
+The rule: a teacher, instructor or facilitator **on the staff of that session** may record attendance for the learners enrolled in it, with no grant per learner. It ends when their assignment ends. This follows the owner's December 28 decision for reading submitted work.
 
 - It covers that session's attendance only, not a school's official daily attendance, which stays with the office.
 - An assistant, tutor or grader does not record it.
-- Corrections keep the earlier entry. After the deadline, only a registrar, administrator or site leader corrects it.
+- Corrections keep the earlier entry. The deadline is 96 hours after the session ends. After it, only a registrar, administrator or site leader corrects it.
 - Room presence, supervision and pickup rules do not change. A `facilitated` class still needs its approved facilitator checked in and a stated reason for each entry. The reason should become one per session, not one per learner.
 - Completion stays with a teacher, registrar or administrator.
 
@@ -308,7 +308,7 @@ Two checks belong in the first phase that touches this:
 - A published version never changes.
 - No page mentions a date, room or person as part of a course.
 - Consent, age and pickup rules for minors stay with the class and program.
-- Tests create their data through the real API and shared builders. No new fixtures. The `instruction_delivery.sql` fixture that hides the attendance problem is replaced in phase 0.
+- Tests create their data through the real API and shared builders. No new fixtures. The `instruction_delivery.sql` fixture that hid the attendance problem is gone; its setup now goes through the API.
 - Every new screen is designed and exported in Brentwood first.
 
 ## 12. Order of work
@@ -375,8 +375,10 @@ Stage 2 should not open without stage 3 for anything a family signs. Someone mus
 
 Pay and paid preparation time, a separate scheduler role, contractors and their payment, state standards, standard exchange formats for other learning platforms, and analytics on lessons. Time limits on quizzes and per-learner extra time are worth their own design.
 
-## 15. Questions for the product owner
+## 15. Answers from the product owner
 
-1. **Does Becomuna also own the five SHCU courses the agents wrote**, or do they belong to SHCU? The proposal is Becomuna, with a free license to SHCU.
-2. **How long may a facilitator or teacher correct attendance?** The proposal is 48 hours after the session, as `facilitated` classes have now.
-3. **What reply time should a learner be promised?** The proposal is two working days, which a site can change.
+Given on December 31, 2026, with the approval of this design.
+
+1. **Becomuna owns the five SHCU courses the agents wrote**, with a free license to SHCU.
+2. **A facilitator or teacher corrects attendance for four days** (96 hours) after the session ends. A Friday class can be corrected until the same time on Tuesday. After that the office corrects it.
+3. **A learner is promised a reply within two working days**, which a site can change.

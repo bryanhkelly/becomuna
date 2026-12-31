@@ -294,7 +294,6 @@ def run_migrated_media_acceptance(maintenance: str) -> None:
     # transaction, on the fully migrated catalog as well as the fresh schema.
     run_recent_message_history_acceptance(database)
     psql_file(ROOT / "schema" / "fixtures" / "api_foundation_seed.sql", database)
-    psql_file(repository / "apps" / "api" / "tests" / "integration" / "fixtures" / "instruction_delivery.sql", database)
     psql_file(ROOT / "schema" / "closure" / "classroom-rehearsal-media-scenario.sql", database)
     print("classroom rehearsal media eligibility passed on migrated chain (rolled back)")
 

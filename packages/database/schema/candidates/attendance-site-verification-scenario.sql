@@ -1,4 +1,5 @@
 -- Canonical rollback-only scenario for site scope and independent facilitator verification.
+-- A session's staff record by their place on it for 96 hours; the office by its role at any time (0292).
 \set ON_ERROR_STOP on
 BEGIN;
 DO $guard$
@@ -21,7 +22,7 @@ DECLARE
  revision_a uuid:=gen_random_uuid(); revision_b uuid:=gen_random_uuid();
  scope_ref uuid; site_ref uuid; assignment_id uuid:=gen_random_uuid(); site_assignment uuid:=gen_random_uuid();
  other_site uuid:=gen_random_uuid(); other_room uuid:=gen_random_uuid(); other_ref uuid;
- consent_scope uuid:=gen_random_uuid(); consent_a uuid:=gen_random_uuid(); grant_a uuid:=gen_random_uuid(); write_permission uuid;
+ office uuid:=gen_random_uuid(); office_role uuid:=gen_random_uuid(); class_place uuid:=gen_random_uuid();
  run_a uuid:=gen_random_uuid(); run_b uuid:=gen_random_uuid(); old_participant uuid:=gen_random_uuid(); correction uuid:=gen_random_uuid();
  role_key uuid:=gen_random_uuid(); perm text; perm_key uuid;
  acct uuid:=gen_random_uuid(); self_grant uuid:=gen_random_uuid(); sid uuid:=gen_random_uuid();
@@ -36,7 +37,8 @@ BEGIN
  SELECT id INTO STRICT scope_ref FROM entity_refs WHERE kind='operation' AND operation_id=op ORDER BY id LIMIT 1;
  INSERT INTO persons(id,given_name,family_name,status) VALUES
   (staff,'Synthetic','Attendance operator','active'),(a,'Synthetic','Learner A','active'),
-  (b,'Synthetic','Learner B','active'),(outsider,'Synthetic','Outsider','active');
+  (b,'Synthetic','Learner B','active'),(outsider,'Synthetic','Outsider','active'),
+  (office,'Synthetic','Office','active');
  INSERT INTO deployments(id,operation_id,offering_version_id,name,state,starts_at)
  VALUES(dep,op,'00000000-0000-4000-8000-000000000008','Attendance schedule fixture','active',local_start-interval '10 days');
  INSERT INTO operating_authorizations(id,operation_id,issuer_id,kind,valid_from,state,deployment_id)
@@ -70,13 +72,22 @@ BEGIN
  (revision_a,participant_a,staff,'present',local_start),
  (revision_b,participant_b,staff,'absent',local_start);
  INSERT INTO roles(id,code,name) VALUES(role_key,'attendance_operations_'||role_key,'Attendance operator');
- FOREACH perm IN ARRAY ARRAY['read_attendance','write_attendance','manage_delivery'] LOOP
+ FOREACH perm IN ARRAY ARRAY['read_attendance','manage_delivery'] LOOP
   INSERT INTO permissions(id,code) VALUES(gen_random_uuid(),perm) ON CONFLICT(code) DO NOTHING;
   SELECT id INTO STRICT perm_key FROM permissions WHERE code=perm;
   INSERT INTO role_permissions(id,role_id,permission_id) VALUES(gen_random_uuid(),role_key,perm_key);
  END LOOP;
  INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from) VALUES
  (assignment_id,staff,role_key,scope_ref,now()-interval '1 hour');
+ -- The office reads and corrects by its own role, on no session's staff.
+ INSERT INTO roles(id,code,name) VALUES(office_role,'attendance_office_'||office_role,'Attendance office');
+ INSERT INTO permissions(id,code) VALUES(gen_random_uuid(),'write_attendance') ON CONFLICT(code) DO NOTHING;
+ INSERT INTO role_permissions(id,role_id,permission_id)
+ SELECT gen_random_uuid(),office_role,id FROM permissions WHERE code IN('read_attendance','write_attendance');
+ INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from) VALUES
+ (gen_random_uuid(),office,office_role,scope_ref,now()-interval '1 hour');
+ INSERT INTO class_staff_assignments(id,class_id,person_id,role,valid_from) VALUES
+ (class_place,cl,staff,'facilitator',local_start-interval '10 days');
  INSERT INTO accounts(id,status) VALUES(acct,'active');
  INSERT INTO account_person_grants(id,account_id,person_id,grant_kind,valid_from) VALUES(self_grant,acct,staff,'self',now()-interval '1 hour');
  INSERT INTO auth_sessions(id,account_id,token_digest,expires_at,actor_person_id,self_grant_id,authenticated_at,last_activity_at,authentication_method)
@@ -95,15 +106,8 @@ BEGIN
  SELECT id INTO STRICT site_ref FROM entity_refs WHERE kind='site' AND site_id=site;
  SELECT id INTO STRICT other_ref FROM entity_refs WHERE kind='site' AND site_id=other_site;
  INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from)
- VALUES(site_assignment,staff,role_key,site_ref,now()-interval '1 hour');
- SELECT id INTO STRICT write_permission FROM permissions WHERE code='write_attendance';
- INSERT INTO consent_scopes(id,controller_id,scope_id,purpose,policy_version)
- VALUES(consent_scope,org,scope_ref,'attendance','synthetic-v1');
- INSERT INTO consents(id,subject_id,actor_id,purpose,policy_revision,decision,recorded_at,is_current,consent_scope_id)
- VALUES(consent_a,a,a,'attendance','synthetic-v1','granted',now()-interval '1 hour',true,consent_scope);
- INSERT INTO individual_access_grants(id,subject_id,grantee_id,scope_id,role_assignment_id,permission_id,granted_by,
- purpose,basis,consent_id,valid_from,valid_to)
- VALUES(grant_a,a,staff,scope_ref,assignment_id,write_permission,a,'attendance','consent',consent_a,now()-interval '1 hour',now()+interval '1 day');
+ VALUES(site_assignment,staff,role_key,site_ref,now()-interval '1 hour'),
+ (gen_random_uuid(),office,office_role,site_ref,now()-interval '1 hour');
  INSERT INTO session_staff(id,session_id,person_id,role)
  VALUES(gen_random_uuid(),occ_b,staff,'facilitator');
  INSERT INTO session_participants(id,session_id,class_enrollment_id)
@@ -120,14 +124,21 @@ BEGIN
    WHERE r.participant_id IN(participant_a,participant_b))<>2
  OR NOT EXISTS(SELECT 1 FROM becomuna_auth.site_session_attendance_roster(op,site,day,100,NULL) r
    WHERE r.participant_id=participant_a AND r.can_record AND r.revision_id=revision_a AND r.run_id=run_a AND r.verification_closes_at>now())
- OR EXISTS(SELECT 1 FROM becomuna_auth.site_session_attendance_roster(op,site,day,100,NULL) r
+ OR NOT EXISTS(SELECT 1 FROM becomuna_auth.site_session_attendance_roster(op,site,day,100,NULL) r
    WHERE r.participant_id=participant_b AND r.can_record)
- THEN RAISE EXCEPTION 'site roster failed program/individual authority'; END IF;
+ THEN RAISE EXCEPTION 'site roster failed session staff authority'; END IF;
  IF NOT EXISTS(SELECT 1 FROM becomuna_auth.session_attendance_verification_context(occ_a) r
    WHERE r.requires_verification AND r.verification_open AND r.run_id=run_a AND r.closes_at>now())
  OR NOT EXISTS(SELECT 1 FROM becomuna_auth.session_attendance_verification_context(occ_b) r
    WHERE r.requires_verification AND NOT r.verification_open AND r.run_id=run_b AND r.closes_at<now())
  THEN RAISE EXCEPTION 'verification context did not reflect exact open and expired windows'; END IF;
+ PERFORM set_config('becomuna.actor_person_id',office::text,true);
+ IF (SELECT count(*) FROM becomuna_auth.site_session_attendance_roster(op,site,day,100,NULL) r
+   WHERE r.participant_id IN(participant_a,participant_b) AND r.can_record AND r.run_id=run_a
+     AND r.verification_closes_at IS NULL)<>2
+ OR NOT EXISTS(SELECT 1 FROM becomuna_auth.session_attendance_verification_context(occ_b) r
+   WHERE r.requires_verification AND r.verification_open AND r.run_id=run_b AND r.closes_at IS NULL)
+ THEN RAISE EXCEPTION 'the office cannot correct attendance after the deadline'; END IF;
  PERFORM set_config('becomuna.actor_person_id',outsider::text,true);
  IF EXISTS(SELECT 1 FROM becomuna_auth.session_attendance_verification_context(occ_a))
  THEN RAISE EXCEPTION 'outsider received verification context'; END IF;
@@ -150,7 +161,7 @@ BEGIN
    PERFORM becomuna_auth.record_attendance(sid,digest,old_participant,gen_random_uuid(),NULL,'present',run_b,'Expired verification',site);
    RAISE EXCEPTION 'expired window accepted';
  EXCEPTION WHEN check_violation THEN
-   IF SQLERRM NOT LIKE '%verification window closed%' THEN RAISE; END IF;
+   IF SQLERRM NOT LIKE '%attendance window closed%' THEN RAISE; END IF;
  END;
  BEGIN
    PERFORM becomuna_auth.record_attendance(sid,digest,participant_a,correction,revision_a,'late',run_a,'Wrong site',other_site);
@@ -181,11 +192,11 @@ BEGIN
    WHERE r.participant_id IN(participant_a,participant_b))
  THEN RAISE EXCEPTION 'revoked site authority retained access'; END IF;
  RESET ROLE;
- UPDATE individual_access_grants SET revoked_at=now(),revoked_by=a WHERE id=grant_a;
+ UPDATE class_staff_assignments SET valid_to=now()-interval '1 second' WHERE id=class_place;
  SET LOCAL ROLE becomuna_app;
  BEGIN
    PERFORM becomuna_auth.record_attendance(sid,digest,participant_a,correction,revision_a,'late',run_a,'Observed arrival after start',site);
-   RAISE EXCEPTION 'revoked individual authority replay accepted';
+   RAISE EXCEPTION 'ended class assignment replay accepted';
  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  RESET ROLE;
 END $scenario$;
