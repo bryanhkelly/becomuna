@@ -7,6 +7,10 @@ DO $$ BEGIN
     RAISE EXCEPTION 'disposable database required';
   END IF;
 END $$;
+-- These awards were published before 0313, so staff issue them by hand to
+-- somebody who had already finished. after_the_last_day.sql covers publication
+-- since 0313, which issues them.
+ALTER TABLE public.credential_versions DISABLE TRIGGER award_publication_issues_earned;
 INSERT INTO public.role_permissions(id,role_id,permission_id)
 SELECT gen_random_uuid(),r.id,p.id FROM public.roles r CROSS JOIN public.permissions p
 WHERE (r.code='teacher' AND p.code IN ('author_learning_credential','approve_learning_credential'))

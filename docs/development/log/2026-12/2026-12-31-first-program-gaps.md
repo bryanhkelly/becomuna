@@ -8,7 +8,7 @@ Date: 2026-12-31. Closes what the walk through the first program had left open, 
 - Registration, program and public pages show when and where a class meets. The street address shows only after joining.
 - An award's dates are the days at its school, everywhere.
 - A practice quiz with fixed answers shows its score as soon as it is handed in.
-- A certificate published after somebody finished reaches them.
+- Publishing a certificate issues it to everyone who has already finished; the draft says so before it is published. For a certificate published before `0313`, staff still issue it by hand to those who finished earlier.
 - Learners can finish their work for fourteen days after a class ends. In classes with a learner under 18, messages and discussions close on the last day, as before.
 - `shcu-production-setup.mjs --approve` finds the website and its revision by their content. The ids and the document of the review are optional.
 - Cancelling a session asks first, on the class page, under Class dates and in a study group.
@@ -18,9 +18,10 @@ Date: 2026-12-31. Closes what the walk through the first program had left open, 
 ## Verification
 
 - `community-courses.test.ts` imports and publishes all five packages, and takes one adult through a class of one of them: public page, registration, planned sessions, practice quiz, completion, certificate, public check, and study after the last day.
-- `curriculum-own-license.test.ts`, `session-attendance-roles.test.ts` and `shcu-setup.test.ts` against PostgreSQL 16, and the scenario `after_the_last_day.sql`.
+- `curriculum-own-license.test.ts`, `session-attendance-roles.test.ts` `shcu-setup.test.ts`, `credential-verification.test.ts` and `program-pathways.test.ts` against PostgreSQL 16, and the scenario `after_the_last_day.sql`.
 - The license route was walked in the browser on a production build, with one person as administrator of both organizations: operation, import, review, publication, free offer, order, license, use in a class, six dates from the plan. The leader's role and place on the staff were given through the API. The leader then opened a staff file, and a learner registered and was refused that file.
 - Email went to a local outbox, files to a local folder, and the malware scanner was a stand-in.
+- The container had a different build of Chromium than the pinned Playwright asks for, so certificates were rendered with the build it had.
 - The browser regression suite was changed for the new words and the new question, and not run.
 
 ## Remaining work
