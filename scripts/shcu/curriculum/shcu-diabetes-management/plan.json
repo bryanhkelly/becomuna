@@ -1,0 +1,1015 @@
+{
+  "schemaVersion": "curriculum-plan/v1",
+  "packageKey": "shcu-diabetes-management",
+  "revision": 1,
+  "title": "Diabetes Management",
+  "modules": [
+    {
+      "key": "m1-understanding-diabetes",
+      "title": "Understanding diabetes",
+      "lessonKeys": ["m1-l1-understanding-diabetes"]
+    },
+    {
+      "key": "m2-checking-blood-sugar",
+      "title": "Checking blood sugar",
+      "lessonKeys": ["m2-l1-checking-blood-sugar"]
+    },
+    {
+      "key": "m3-food-and-meals",
+      "title": "Food and meals",
+      "lessonKeys": ["m3-l1-food-and-meals"]
+    },
+    {
+      "key": "m4-being-active",
+      "title": "Being active",
+      "lessonKeys": ["m4-l1-being-active"]
+    },
+    {
+      "key": "m5-medicines-and-care-team",
+      "title": "Medicines and your care team",
+      "lessonKeys": ["m5-l1-medicines-and-care-team"]
+    },
+    {
+      "key": "m6-highs-lows-sick-days",
+      "title": "Highs, lows and sick days",
+      "lessonKeys": ["m6-l1-highs-lows-sick-days"]
+    },
+    {
+      "key": "m7-stress-and-support",
+      "title": "Stress and family support",
+      "lessonKeys": ["m7-l1-stress-and-support"]
+    },
+    {
+      "key": "m8-preventing-problems-and-plan",
+      "title": "Preventing problems and your plan",
+      "lessonKeys": ["m8-l1-preventing-problems-and-plan"]
+    }
+  ],
+  "lessons": [
+    {
+      "key": "m1-l1-understanding-diabetes",
+      "title": "Understanding diabetes",
+      "objectives": [
+        "Explain in plain words what insulin does and what changes in diabetes",
+        "Name one difference between type 1 and type 2 diabetes",
+        "Choose one everyday question to bring to a care team"
+      ],
+      "assetKeys": ["m1-l1-reading", "m1-l1-worksheet"],
+      "activities": [
+        {
+          "key": "read",
+          "title": "Read: What diabetes is",
+          "kind": "reading",
+          "assetKeys": ["m1-l1-reading"],
+          "instructions": "Read the page. Mark one sentence you would like to explain to someone at home."
+        },
+        {
+          "key": "blame",
+          "title": "Discuss: What do people get wrong about diabetes?",
+          "kind": "discussion",
+          "assetKeys": [],
+          "instructions": "What have you heard people say about diabetes that did not help? What would have been better to say? Share only what you want to."
+        },
+        {
+          "key": "day",
+          "title": "Practice: A day in the life",
+          "kind": "practice",
+          "assetKeys": ["m1-l1-worksheet"],
+          "instructions": "Fill in the page for an ordinary day. Keep it. You will use it again in the last session."
+        },
+        {
+          "key": "official",
+          "title": "Look it up: Diabetes care schedule",
+          "kind": "other",
+          "assetKeys": [],
+          "instructions": "Open the page and find one check that is done every year.",
+          "link": "https://www.cdc.gov/diabetes/treatment/your-diabetes-care-schedule.html"
+        }
+      ],
+      "teacherGuide": "90 minutes.\n\nMaterials: printed readings and worksheets, large paper, markers, sticky notes, one key and one paper \"door\" for the demonstration.\n\n0-10 min. Welcome. Share the ground rules: speak only for yourself, what is said here stays here, and nobody has to share a diagnosis, a number or a medicine. Explain that you teach general education and do not give medical advice.\n\n10-20 min. Sticky notes: each person writes one thing they want from the class. Group the notes on the wall and keep them for session 8.\n\n20-40 min. Read the first two parts together. Use the key and the door to show how insulin lets sugar into cells. Then remove the key (type 1) and jam the lock (type 2). Ask a volunteer to explain it back in their own words.\n\n40-55 min. True or not? Read these aloud and have people move to one side of the room: \"Eating sugar is the only cause of diabetes\" (not true), \"People can have type 2 and not know it\" (true), \"Needing insulin means you failed\" (not true). Talk about blame and why it does not help.\n\n55-75 min. Worksheet: a day in the life. People work alone or with a partner. Caregivers fill it in for the help they give.\n\n75-85 min. Each person picks one question for a care team. Invite, but do not require, sharing.\n\n85-90 min. Do the quick review together, out loud. It is not a test. Say what comes next week. People may bring their own meter's instruction booklet if they have one, but no one will be tested in class.\n\nAdapt: Read aloud so no one has to say they find reading hard. Use the pictures you draw, not only words.\n\nSafety: You are not a clinician. If someone asks \"Should I change my medicine?\", answer: \"That is a question for your care team. Let us write it down.\" Keep juice in the room. If someone is shaky but awake and able to swallow, it may be low blood sugar: help them follow their own plan and take fast sugar. Call 911 if they are confused, faint, cannot swallow or do not get better.",
+      "assessments": [
+        {
+          "key": "basics-check",
+          "title": "Quick review: Diabetes basics",
+          "purpose": "formative",
+          "questions": [
+            {
+              "key": "insulin-job",
+              "kind": "single_choice",
+              "prompt": "What does insulin do?",
+              "choices": [
+                {
+                  "key": "a",
+                  "text": "It lets sugar move from the blood into the cells"
+                },
+                {
+                  "key": "b",
+                  "text": "It takes the place of food"
+                },
+                {
+                  "key": "c",
+                  "text": "It keeps sugar in the blood"
+                },
+                {
+                  "key": "d",
+                  "text": "It turns food into vitamins"
+                }
+              ],
+              "answer": "a",
+              "points": 1
+            },
+            {
+              "key": "type-one",
+              "kind": "single_choice",
+              "prompt": "Which sentence describes type 1 diabetes?",
+              "choices": [
+                {
+                  "key": "a",
+                  "text": "It goes away with exercise"
+                },
+                {
+                  "key": "b",
+                  "text": "It only happens during pregnancy"
+                },
+                {
+                  "key": "c",
+                  "text": "The body makes little or no insulin"
+                },
+                {
+                  "key": "d",
+                  "text": "It is caused only by eating sweets"
+                }
+              ],
+              "answer": "c",
+              "points": 1
+            },
+            {
+              "key": "blame",
+              "kind": "true_false",
+              "prompt": "Needing medicine for diabetes means a person has failed.",
+              "answer": false,
+              "points": 1
+            },
+            {
+              "key": "body-parts",
+              "kind": "multiple_choice",
+              "prompt": "Over time, too much sugar in the blood can hurt which of these?",
+              "instructions": "Choose every correct answer.",
+              "choices": [
+                {
+                  "key": "a",
+                  "text": "Feet"
+                },
+                {
+                  "key": "b",
+                  "text": "Kidneys"
+                },
+                {
+                  "key": "c",
+                  "text": "Hair color"
+                },
+                {
+                  "key": "d",
+                  "text": "Eyes"
+                }
+              ],
+              "answer": ["a", "b", "d"],
+              "points": 1
+            },
+            {
+              "key": "helping",
+              "kind": "single_choice",
+              "prompt": "What is a good first step for a family member who wants to help?",
+              "choices": [
+                {
+                  "key": "a",
+                  "text": "Check the person's meter in secret"
+                },
+                {
+                  "key": "b",
+                  "text": "Take over all the food choices"
+                },
+                {
+                  "key": "c",
+                  "text": "Tell them what they did wrong"
+                },
+                {
+                  "key": "d",
+                  "text": "Ask what kind of help is wanted"
+                }
+              ],
+              "answer": "d",
+              "points": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "m2-l1-checking-blood-sugar",
+      "title": "Checking blood sugar",
+      "objectives": [
+        "Tell the difference between a blood sugar check and an A1C test",
+        "Use a log to spot a pattern in made-up numbers",
+        "List what to ask a care team about checking at home"
+      ],
+      "assetKeys": ["m2-l1-reading", "m2-l1-worksheet"],
+      "activities": [
+        {
+          "key": "read",
+          "title": "Read: Two ways to see blood sugar",
+          "kind": "reading",
+          "assetKeys": ["m2-l1-reading"],
+          "instructions": "Read the page, then explain to a partner how a blood sugar check and an A1C test differ."
+        },
+        {
+          "key": "log",
+          "title": "Practice: Find the pattern",
+          "kind": "practice",
+          "assetKeys": ["m2-l1-worksheet"],
+          "instructions": "Work with a partner on Rosa's log. Then choose your own questions in part 2."
+        },
+        {
+          "key": "hard",
+          "title": "Discuss: What makes checking hard?",
+          "kind": "discussion",
+          "assetKeys": [],
+          "instructions": "Name one thing that gets in the way of checking, and one person who could help with it. You do not need to say whether you check."
+        }
+      ],
+      "teacherGuide": "90 minutes.\n\nMaterials: printed readings and worksheets, pencils, a wall copy of the made-up log.\n\n0-10 min. Welcome back. Pairs share one thing they told someone about last week. Repeat the ground rule: no one shares their own numbers in class.\n\n10-30 min. Read together. Use a photo and a film: one check is a photo of a moment, the A1C is more like a long film of about three months.\n\n30-55 min. Pattern practice with the made-up log for \"Rosa\". Pairs find one pattern and one thing they cannot know from the numbers. Expected pattern: the number after dinner is higher on the days with no walk. Remind people that Rosa would take this to her care team, not change her medicine.\n\n55-70 min. Worksheet part 2: questions about checking at home. Point out that not everyone with diabetes needs to check at home, and that some use a sensor worn on the skin.\n\n70-85 min. Group talk: what makes checking hard? Cost, pain, privacy at work, feeling judged. Collect ideas and people to ask, such as a pharmacist, a clinic or the health plan.\n\n85-90 min. Do the quick review together, out loud. It is not a test. Next week is food: ask people to notice what is on one dinner plate.\n\nAdapt: Offer a large-print log. For people who dislike numbers, use \"higher\" and \"lower\" arrows.\n\nSafety: Do not test anyone's blood in class and never share lancets or meters. Do not comment on a real person's numbers, even if asked.",
+      "assessments": [
+        {
+          "key": "checking-check",
+          "title": "Quick review: Blood sugar checks",
+          "purpose": "formative",
+          "questions": [
+            {
+              "key": "a1c",
+              "kind": "single_choice",
+              "prompt": "What does an A1C test show?",
+              "choices": [
+                {
+                  "key": "a",
+                  "text": "Average blood sugar over about three months"
+                },
+                {
+                  "key": "b",
+                  "text": "Blood sugar at this moment"
+                },
+                {
+                  "key": "c",
+                  "text": "How much insulin to take"
+                },
+                {
+                  "key": "d",
+                  "text": "What you ate yesterday"
+                }
+              ],
+              "answer": "a",
+              "points": 1
+            },
+            {
+              "key": "everyone",
+              "kind": "true_false",
+              "prompt": "Everyone with diabetes must check blood sugar at home every day.",
+              "answer": false,
+              "points": 1
+            },
+            {
+              "key": "move",
+              "kind": "multiple_choice",
+              "prompt": "Which of these can change blood sugar?",
+              "instructions": "Choose every correct answer.",
+              "choices": [
+                {
+                  "key": "a",
+                  "text": "The color of the meter"
+                },
+                {
+                  "key": "b",
+                  "text": "Illness"
+                },
+                {
+                  "key": "c",
+                  "text": "Stress"
+                },
+                {
+                  "key": "d",
+                  "text": "Activity"
+                }
+              ],
+              "answer": ["b", "c", "d"],
+              "points": 1
+            },
+            {
+              "key": "pattern",
+              "kind": "single_choice",
+              "prompt": "You see that your number is often high after dinner. What should you do with that information?",
+              "choices": [
+                {
+                  "key": "a",
+                  "text": "Share the pattern with your care team"
+                },
+                {
+                  "key": "b",
+                  "text": "Skip breakfast every day"
+                },
+                {
+                  "key": "c",
+                  "text": "Stop checking"
+                },
+                {
+                  "key": "d",
+                  "text": "Double your medicine"
+                }
+              ],
+              "answer": "a",
+              "points": 1
+            },
+            {
+              "key": "sharing",
+              "kind": "single_choice",
+              "prompt": "Who may use your lancet?",
+              "choices": [
+                {
+                  "key": "a",
+                  "text": "Only you"
+                },
+                {
+                  "key": "b",
+                  "text": "Anyone in your family"
+                },
+                {
+                  "key": "c",
+                  "text": "Anyone who washes their hands"
+                },
+                {
+                  "key": "d",
+                  "text": "Only people who also have diabetes"
+                }
+              ],
+              "answer": "a",
+              "points": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "m3-l1-food-and-meals",
+      "title": "Food and meals",
+      "objectives": [
+        "Sort common foods into vegetables, protein and carbohydrate",
+        "Build a balanced plate from foods the learner already eats",
+        "Read the serving size and total carbohydrate on a food label"
+      ],
+      "assetKeys": ["m3-l1-reading", "m3-l1-worksheet"],
+      "activities": [
+        {
+          "key": "read",
+          "title": "Read: Food without fear",
+          "kind": "reading",
+          "assetKeys": ["m3-l1-reading"],
+          "instructions": "Read the page. Think of one meal you love that could fit on this plate."
+        },
+        {
+          "key": "plate",
+          "title": "Practice: Build a plate",
+          "kind": "practice",
+          "assetKeys": ["m3-l1-worksheet"],
+          "instructions": "Use a meal you really eat. Change one thing, not everything."
+        },
+        {
+          "key": "culture",
+          "title": "Discuss: Food at family gatherings",
+          "kind": "discussion",
+          "assetKeys": [],
+          "instructions": "What makes food choices hard at a party, a church lunch or a holiday? What is one thing a host could do that would help?"
+        },
+        {
+          "key": "official",
+          "title": "Look it up: Meal planning",
+          "kind": "other",
+          "assetKeys": [],
+          "instructions": "Find one tip for eating out and share it next week.",
+          "link": "https://www.cdc.gov/diabetes/healthy-eating/diabetes-meal-planning.html"
+        },
+        {
+          "key": "take-home",
+          "title": "At home: Try one balanced plate",
+          "kind": "practice",
+          "assetKeys": [],
+          "instructions": "Make one meal this week with the plate method. Change one thing, not everything. Tell the class next week how it tasted, if you want to."
+        }
+      ],
+      "teacherGuide": "90 minutes.\n\nMaterials: 9-inch paper plates, markers, food pictures from store flyers, glue sticks, five clean empty food packages with labels, printed handouts.\n\n0-10 min. Welcome. \"What was on one dinner plate this week?\" No comments on anyone's choices. Say clearly: there are no bad foods or bad cultures in this class.\n\n10-25 min. Read \"The plate method\" together. Measure a 9-inch plate next to a larger dinner plate.\n\n25-45 min. Sort: small groups sort food pictures into vegetables, protein and carbohydrate. Expect good arguments about beans, corn, potatoes and plantain. Beans have both protein and carbohydrate, and the CDC lists them in both groups. Count them in one part of the plate.\n\n45-65 min. Build a plate: each person draws or glues a meal they really eat, then changes one thing. Offer examples: rice and adobo with greens, tacos with cabbage and beans, injera with lentils and salad, fried chicken with collards and a small potato.\n\n65-80 min. Label hunt: in pairs, find serving size and total carbohydrate on a package. Ask, \"What if you eat two servings?\" (Double the number.)\n\n80-90 min. Point out the take-home idea. Close with one swap each person might try.\n\nAdapt: Keep food pictures broad and local. For low vision, use plastic food models or real packages.\n\nSafety: Do not serve food without asking the site about allergies. Do not set carbohydrate amounts for anyone. People with kidney disease or other conditions may have a different food plan, so send those questions to the care team or a dietitian."
+    },
+    {
+      "key": "m4-l1-being-active",
+      "title": "Being active",
+      "objectives": [
+        "Name safe ways to be more active at the learner's own level",
+        "Write a one-week activity plan with a day, a time and a backup",
+        "List what to check before, during and after activity"
+      ],
+      "assetKeys": ["m4-l1-reading", "m4-l1-worksheet"],
+      "activities": [
+        {
+          "key": "read",
+          "title": "Read: Moving more, your way",
+          "kind": "reading",
+          "assetKeys": ["m4-l1-reading"],
+          "instructions": "Read the page. Circle one activity you could do this week without buying anything."
+        },
+        {
+          "key": "move",
+          "title": "Try it: Ten minutes of movement",
+          "kind": "exercise",
+          "assetKeys": [],
+          "instructions": "Follow the facilitator, seated or standing. Do less or rest whenever you want to."
+        },
+        {
+          "key": "week",
+          "title": "Practice: Plan one week",
+          "kind": "practice",
+          "assetKeys": ["m4-l1-worksheet"],
+          "instructions": "Write a plan small enough that you are sure you can do it."
+        },
+        {
+          "key": "take-home",
+          "title": "At home: Try your week of moving",
+          "kind": "practice",
+          "assetKeys": [],
+          "instructions": "Follow your plan for one week. If a day does not work, use your backup. Small counts."
+        }
+      ],
+      "teacherGuide": "90 minutes.\n\nMaterials: sturdy chairs without wheels, clear floor space, water, printed handouts, a map of the area near the site.\n\n0-10 min. Welcome. Share one plate from last week. Ask who already moves during the day at work, at home or caring for others; all of it counts.\n\n10-25 min. Read together. Try the talk test while marching in place for one minute: at a moderate level you can talk but not sing.\n\n25-45 min. Chair and standing movement: 5 minutes to warm up, 10 minutes of seated marching, arm circles, sit-to-stand and heel raises, 5 minutes to slow down. Everyone may sit out or do less. Say, \"Stop if you have chest pain, feel dizzy or feel short of breath.\"\n\n45-60 min. Getting past what stops us: list barriers such as time, safety, pain, weather and smoke. Match each with an idea from the group.\n\n60-80 min. Write the one-week plan. Check that each plan has a day, a time and a backup.\n\n80-90 min. Pairs read plans to each other and agree on a check-in. Point out the take-home idea.\n\nAdapt: Every movement has a seated version. Offer the movement part as watching only.\n\nSafety: Before the session, ask people to follow their care team's advice about activity. Keep a phone and the site's emergency plan at hand. Have a source of fast sugar in the room, such as juice. If someone feels shaky or confused, stop and use the site's plan. Call 911 for chest pain, trouble breathing or fainting."
+    },
+    {
+      "key": "m5-l1-medicines-and-care-team",
+      "title": "Medicines and your care team",
+      "objectives": [
+        "Make a medicine list with the facts a care team needs",
+        "Prepare three questions for a visit",
+        "Describe safe storage and disposal of medicines and sharps"
+      ],
+      "assetKeys": ["m5-l1-reading", "m5-l1-worksheet"],
+      "activities": [
+        {
+          "key": "read",
+          "title": "Read: Work with your care team",
+          "kind": "reading",
+          "assetKeys": ["m5-l1-reading"],
+          "instructions": "Read the page. Mark the question you most want to ask."
+        },
+        {
+          "key": "card",
+          "title": "Practice: Make a visit card",
+          "kind": "practice",
+          "assetKeys": ["m5-l1-worksheet"],
+          "instructions": "Do part 1 with a partner. Do part 2 on your own, at home if you like."
+        },
+        {
+          "key": "teach-back",
+          "title": "Role play: Say it back",
+          "kind": "exercise",
+          "assetKeys": [],
+          "instructions": "In threes, practice asking a question and repeating the answer in your own words."
+        },
+        {
+          "key": "program",
+          "title": "Look it up: Diabetes education and support",
+          "kind": "other",
+          "assetKeys": [],
+          "instructions": "Read what DSMES is, then write down who could refer you or someone you support.",
+          "link": "https://www.cdc.gov/diabetes/education-support-programs/index.html"
+        }
+      ],
+      "teacherGuide": "90 minutes.\n\nMaterials: printed handouts, blank wallet cards, a clean empty sharps container or a picture of one, phones or paper for looking up local disposal.\n\n0-10 min. Welcome. Pairs share how the activity plan went. Praise adjusting a plan, not only finishing it.\n\n10-30 min. Read together. Draw a circle for the person with diabetes and place the care team around it: doctor or nurse practitioner, pharmacist, diabetes educator, dietitian, eye doctor, foot doctor, dentist, family. Ask, \"Who is missing from yours?\"\n\n30-50 min. Medicine list with the made-up example for \"Mr. Lee\". Then each person starts a private list at home or in class. Do not collect it.\n\n50-70 min. Role play in threes: patient, clinician and watcher. The patient asks three questions and uses teach-back: \"Let me say it back to be sure I have it.\" Switch roles.\n\n70-80 min. Storage and sharps. Show the container. Local disposal rules differ, so have pairs find who to ask: a pharmacy or the city or county waste program.\n\n80-90 min. Questions for the care team go on a card. Do the quick review together, out loud. It is not a test.\n\nAdapt: Tell people they can ask for a free interpreter at medical visits. Practice the sentence, \"I would like an interpreter, please.\"\n\nSafety: Do not name a dose, suggest a brand or tell anyone to stop a medicine. If someone says they have run out of insulin or cannot pay for it, treat it as urgent: help them call their clinic or pharmacist the same day.",
+      "assessments": [
+        {
+          "key": "team-check",
+          "title": "Quick review: Medicines and visits",
+          "purpose": "formative",
+          "questions": [
+            {
+              "key": "list",
+              "kind": "single_choice",
+              "prompt": "What belongs on your medicine list?",
+              "choices": [
+                {
+                  "key": "a",
+                  "text": "Only what one doctor gave you"
+                },
+                {
+                  "key": "b",
+                  "text": "Only medicines that cost a lot"
+                },
+                {
+                  "key": "c",
+                  "text": "Only diabetes medicines"
+                },
+                {
+                  "key": "d",
+                  "text": "Everything you take, including vitamins, herbs and teas"
+                }
+              ],
+              "answer": "d",
+              "points": 1
+            },
+            {
+              "key": "cost",
+              "kind": "single_choice",
+              "prompt": "You cannot pay for a medicine. What is the safest step?",
+              "choices": [
+                {
+                  "key": "a",
+                  "text": "Take it every other day"
+                },
+                {
+                  "key": "b",
+                  "text": "Use a friend's medicine"
+                },
+                {
+                  "key": "c",
+                  "text": "Stop it and wait for the next visit"
+                },
+                {
+                  "key": "d",
+                  "text": "Tell your care team or pharmacist and ask about other choices"
+                }
+              ],
+              "answer": "d",
+              "points": 1
+            },
+            {
+              "key": "teach-back",
+              "kind": "single_choice",
+              "prompt": "What is teach-back?",
+              "choices": [
+                {
+                  "key": "a",
+                  "text": "Saying the plan in your own words to check that it is right"
+                },
+                {
+                  "key": "b",
+                  "text": "Giving a medicine back to the pharmacy"
+                },
+                {
+                  "key": "c",
+                  "text": "Writing a letter to your doctor"
+                },
+                {
+                  "key": "d",
+                  "text": "Teaching a class about diabetes"
+                }
+              ],
+              "answer": "a",
+              "points": 1
+            },
+            {
+              "key": "insulin",
+              "kind": "multiple_choice",
+              "prompt": "What can damage insulin?",
+              "instructions": "Choose every correct answer.",
+              "choices": [
+                {
+                  "key": "a",
+                  "text": "Heat"
+                },
+                {
+                  "key": "b",
+                  "text": "Freezing"
+                },
+                {
+                  "key": "c",
+                  "text": "A dark cupboard"
+                }
+              ],
+              "answer": ["a", "b"],
+              "points": 1
+            },
+            {
+              "key": "sharps",
+              "kind": "true_false",
+              "prompt": "A used needle can go loose in the recycling bin.",
+              "answer": false,
+              "points": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "m6-l1-highs-lows-sick-days",
+      "title": "Highs, lows and sick days",
+      "objectives": [
+        "Recognize common signs of low and high blood sugar",
+        "Put the first steps for a low in order",
+        "Start a sick-day plan to finish with a care team"
+      ],
+      "assetKeys": ["m6-l1-reading", "m6-l1-worksheet"],
+      "activities": [
+        {
+          "key": "read",
+          "title": "Read: When blood sugar is too low or too high",
+          "kind": "reading",
+          "assetKeys": ["m6-l1-reading"],
+          "instructions": "Read the page. Decide who in your life should know the signs of a low."
+        },
+        {
+          "key": "steps",
+          "title": "Practice: Put the steps in order",
+          "kind": "exercise",
+          "assetKeys": [],
+          "instructions": "Arrange the cards for a low. Then practice what you would say to 911."
+        },
+        {
+          "key": "plan",
+          "title": "Practice: Start a sick-day plan",
+          "kind": "practice",
+          "assetKeys": ["m6-l1-worksheet"],
+          "instructions": "Fill in what you know. Circle what your care team must answer."
+        },
+        {
+          "key": "tell",
+          "title": "Discuss: Who should know?",
+          "kind": "discussion",
+          "assetKeys": [],
+          "instructions": "Who sees you most days? What is one sentence you could say to them about lows?"
+        }
+      ],
+      "teacherGuide": "90 minutes.\n\nMaterials: printed handouts, sign cards, step cards, an empty juice box and a pack of glucose tablets to show, large paper.\n\n0-10 min. Welcome. Explain that today covers emergencies, and that anyone may step out.\n\n10-30 min. Read \"Low blood sugar\" and \"High blood sugar\" together. Sort the sign cards into low, high and both. Tiredness and headache can be either, so checking matters when it is possible.\n\n30-50 min. Put the steps in order. Small groups arrange the cards: notice signs, check if you can, take fast sugar, wait 15 minutes, check again, repeat if still low, then eat a snack or meal. Then practice the call to 911 for a person who cannot swallow or will not wake up.\n\n50-70 min. Sick-day plan. Fill in what each person can, and circle what the care team must fill in.\n\n70-85 min. Talk: who near you should know the signs? Practice one sentence for a coworker, an usher or a neighbor.\n\n85-90 min. Do the quick review together, out loud. It is not a test.\n\nAdapt: Use actions as well as words for the signs, such as shaking hands or wiping sweat.\n\nSafety: This session needs review by a nurse, a diabetes educator or another clinician before it is taught. Teach only the steps on the page. A person's own plan always comes first. Never give food or drink to someone who cannot swallow or is not awake.",
+      "assessments": [
+        {
+          "key": "highs-lows-check",
+          "title": "Quick review: Highs and lows",
+          "purpose": "formative",
+          "questions": [
+            {
+              "key": "low-signs",
+              "kind": "multiple_choice",
+              "prompt": "Which are common signs of low blood sugar?",
+              "instructions": "Choose every correct answer.",
+              "choices": [
+                {
+                  "key": "a",
+                  "text": "Confusion"
+                },
+                {
+                  "key": "b",
+                  "text": "Sweating"
+                },
+                {
+                  "key": "c",
+                  "text": "Green fingernails"
+                },
+                {
+                  "key": "d",
+                  "text": "Shaking"
+                }
+              ],
+              "answer": ["a", "b", "d"],
+              "points": 1
+            },
+            {
+              "key": "wait",
+              "kind": "numeric",
+              "prompt": "In the 15-15 rule, how many minutes do you wait before you check again?",
+              "answer": 15,
+              "points": 1
+            },
+            {
+              "key": "passed-out",
+              "kind": "single_choice",
+              "prompt": "A person with diabetes has passed out. What do you do first?",
+              "choices": [
+                {
+                  "key": "a",
+                  "text": "Call 911 and put nothing in their mouth"
+                },
+                {
+                  "key": "b",
+                  "text": "Give them their pills"
+                },
+                {
+                  "key": "c",
+                  "text": "Let them sleep"
+                },
+                {
+                  "key": "d",
+                  "text": "Pour juice into their mouth"
+                }
+              ],
+              "answer": "a",
+              "points": 1
+            },
+            {
+              "key": "fruity",
+              "kind": "single_choice",
+              "prompt": "A person with diabetes is vomiting and their breath smells like fruit. What does this mean?",
+              "choices": [
+                {
+                  "key": "a",
+                  "text": "It may be an emergency, so get care now"
+                },
+                {
+                  "key": "b",
+                  "text": "Their blood sugar must be low"
+                },
+                {
+                  "key": "c",
+                  "text": "They need a nap"
+                },
+                {
+                  "key": "d",
+                  "text": "They ate too much fruit"
+                }
+              ],
+              "answer": "a",
+              "points": 1
+            },
+            {
+              "key": "sick-day",
+              "kind": "true_false",
+              "prompt": "Being sick can raise blood sugar even when you eat little.",
+              "answer": true,
+              "points": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "m7-l1-stress-and-support",
+      "title": "Stress and family support",
+      "objectives": [
+        "Name two signs of diabetes stress",
+        "Practice one way to calm the body",
+        "Write a clear request for the help the learner wants"
+      ],
+      "assetKeys": ["m7-l1-reading", "m7-l1-worksheet"],
+      "activities": [
+        {
+          "key": "read",
+          "title": "Read: You do not have to do this alone",
+          "kind": "reading",
+          "assetKeys": ["m7-l1-reading"],
+          "instructions": "Read the page. Pick one kind of help you would like more of."
+        },
+        {
+          "key": "breathe",
+          "title": "Try it: Three slow minutes",
+          "kind": "exercise",
+          "assetKeys": [],
+          "instructions": "Breathe in for a count of four and out for a count of six. Stop if it is not comfortable."
+        },
+        {
+          "key": "request",
+          "title": "Practice: Ask for what you need",
+          "kind": "practice",
+          "assetKeys": ["m7-l1-worksheet"],
+          "instructions": "Write one request and practice saying it to a partner."
+        },
+        {
+          "key": "caregivers",
+          "title": "Discuss: Help or nagging?",
+          "kind": "discussion",
+          "assetKeys": [],
+          "instructions": "What is the difference between help and nagging? Give an example without naming anyone."
+        },
+        {
+          "key": "take-home",
+          "title": "At home: Ask for one kind of help",
+          "kind": "practice",
+          "assetKeys": [],
+          "instructions": "Say your request to one person this week, when you are both calm. Notice how it went."
+        }
+      ],
+      "teacherGuide": "90 minutes.\n\nMaterials: printed handouts, soft timer, list of local support the site has checked, tissues.\n\n0-10 min. Welcome. Share one person who was told about the signs of a low.\n\n10-25 min. Read \"When it all feels like too much\" together. Normalize it: many people feel this way at some time.\n\n25-35 min. Try slow breathing together for three minutes: in for a count of four, out for a count of six. Anyone may sit quietly instead.\n\n35-60 min. Help or nagging? In pairs, turn each sentence into a helpful one. \"Should you be eating that?\" \"You forgot again.\" \"Let me do it.\" Then switch: what could the person with diabetes say to ask for what they want?\n\n60-80 min. Write a request with the pattern \"When..., I feel..., Could you...\". Practice it aloud with a partner.\n\n80-90 min. Share the support list. Point out the take-home idea, and remind people that next week is the last session.\n\nAdapt: Caregivers write a request for their own support too. Allow writing in any language.\n\nSafety: Before class, learn how the site handles a person in crisis. If someone talks about harming themselves, stay with them, get the site lead, and call or text 988. Call 911 if there is danger now. This group is not therapy."
+    },
+    {
+      "key": "m8-l1-preventing-problems-and-plan",
+      "title": "Preventing problems and your plan",
+      "objectives": [
+        "Name the regular checks that help find problems early",
+        "Do a daily foot check from memory",
+        "Write a personal plan with one goal, first steps and a support person"
+      ],
+      "assetKeys": ["m8-l1-reading", "m8-l1-worksheet"],
+      "activities": [
+        {
+          "key": "read",
+          "title": "Read: Staying well over time",
+          "kind": "reading",
+          "assetKeys": ["m8-l1-reading"],
+          "instructions": "Read the page. Decide which check you will ask about first."
+        },
+        {
+          "key": "plan",
+          "title": "Project: My three-month plan",
+          "kind": "practice",
+          "assetKeys": ["m8-l1-worksheet"],
+          "instructions": "Use your pages from earlier sessions. Choose one goal, not five."
+        },
+        {
+          "key": "feet",
+          "title": "Try it: The daily foot check",
+          "kind": "exercise",
+          "assetKeys": [],
+          "instructions": "Name each step aloud with a partner. Keep your shoes on."
+        },
+        {
+          "key": "next",
+          "title": "Look it up: Your feet and diabetes",
+          "kind": "other",
+          "assetKeys": [],
+          "instructions": "Find one tip about shoes or socks that is new to you.",
+          "link": "https://www.cdc.gov/diabetes/diabetes-complications/diabetes-and-your-feet.html"
+        },
+        {
+          "key": "take-home",
+          "title": "At home: Start your plan",
+          "kind": "practice",
+          "assetKeys": [],
+          "instructions": "Put your plan where you will see it. Do the first step this week, and tell your support person."
+        }
+      ],
+      "teacherGuide": "90 minutes.\n\nMaterials: printed handouts, small hand mirrors, sticky notes from session 1, their \"A day in the life\" pages, certificates of participation only if SHCU has approved them.\n\n0-10 min. Welcome to the last session. Return to the sticky notes from session 1. What did we cover, and what is still open?\n\n10-30 min. Read together. Practice the foot check over socks and shoes, naming each step. No one takes off shoes in class.\n\n30-45 min. Match game: match each check with what it looks for (eye exam, foot check, kidney tests, cholesterol, dentist, A1C).\n\n45-70 min. Write the plan. Show one weak goal, \"Eat better\", and turn it into \"Fill half my dinner plate with vegetables on Monday, Wednesday and Friday\".\n\n70-85 min. Gallery: people who want to may read one goal aloud. The group answers with one encouraging sentence.\n\n85-90 min. Point out the take-home idea. Share where to go next: their care team, DSMES, and other SHCU classes. Thank everyone.\n\nAdapt: People may record the plan as a voice note to themselves or draw it.\n\nSafety: Do not look at or give advice on a person's sores. Any open sore, or a foot that is red, hot or swollen, means calling a clinician that day."
+    }
+  ],
+  "assets": [
+    {
+      "key": "m1-l1-reading",
+      "title": "What diabetes is",
+      "kind": "reading"
+    },
+    {
+      "key": "m1-l1-worksheet",
+      "title": "A day in the life",
+      "kind": "activity"
+    },
+    {
+      "key": "m2-l1-reading",
+      "title": "Two ways to see blood sugar",
+      "kind": "reading"
+    },
+    {
+      "key": "m2-l1-worksheet",
+      "title": "Reading a blood sugar log",
+      "kind": "activity"
+    },
+    {
+      "key": "m3-l1-reading",
+      "title": "Food without fear",
+      "kind": "reading"
+    },
+    {
+      "key": "m3-l1-worksheet",
+      "title": "My plate",
+      "kind": "activity"
+    },
+    {
+      "key": "m4-l1-reading",
+      "title": "Moving more, your way",
+      "kind": "reading"
+    },
+    {
+      "key": "m4-l1-worksheet",
+      "title": "My week of moving",
+      "kind": "activity"
+    },
+    {
+      "key": "m5-l1-reading",
+      "title": "Work with your care team",
+      "kind": "reading"
+    },
+    {
+      "key": "m5-l1-worksheet",
+      "title": "My visit card",
+      "kind": "activity"
+    },
+    {
+      "key": "m6-l1-reading",
+      "title": "When blood sugar is too low or too high",
+      "kind": "reading"
+    },
+    {
+      "key": "m6-l1-worksheet",
+      "title": "My sick-day plan",
+      "kind": "activity"
+    },
+    {
+      "key": "m7-l1-reading",
+      "title": "You do not have to do this alone",
+      "kind": "reading"
+    },
+    {
+      "key": "m7-l1-worksheet",
+      "title": "Ask for what you need",
+      "kind": "activity"
+    },
+    {
+      "key": "m8-l1-reading",
+      "title": "Staying well over time",
+      "kind": "reading"
+    },
+    {
+      "key": "m8-l1-worksheet",
+      "title": "My plan for the next three months",
+      "kind": "activity"
+    }
+  ],
+  "courses": [
+    {
+      "key": "diabetes-management",
+      "title": "Diabetes Management",
+      "moduleKeys": [
+        "m1-understanding-diabetes",
+        "m2-checking-blood-sugar",
+        "m3-food-and-meals",
+        "m4-being-active",
+        "m5-medicines-and-care-team",
+        "m6-highs-lows-sick-days",
+        "m7-stress-and-support",
+        "m8-preventing-problems-and-plan"
+      ],
+      "deliveryPlans": [
+        {
+          "key": "onsite",
+          "mode": "onsite",
+          "sessions": [
+            {
+              "key": "s1",
+              "title": "Session 1: Understanding diabetes",
+              "minutes": 90,
+              "lessonKeys": ["m1-l1-understanding-diabetes"]
+            },
+            {
+              "key": "s2",
+              "title": "Session 2: Checking blood sugar",
+              "minutes": 90,
+              "lessonKeys": ["m2-l1-checking-blood-sugar"]
+            },
+            {
+              "key": "s3",
+              "title": "Session 3: Food and meals",
+              "minutes": 90,
+              "lessonKeys": ["m3-l1-food-and-meals"]
+            },
+            {
+              "key": "s4",
+              "title": "Session 4: Being active",
+              "minutes": 90,
+              "lessonKeys": ["m4-l1-being-active"]
+            },
+            {
+              "key": "s5",
+              "title": "Session 5: Medicines and your care team",
+              "minutes": 90,
+              "lessonKeys": ["m5-l1-medicines-and-care-team"]
+            },
+            {
+              "key": "s6",
+              "title": "Session 6: Highs, lows and sick days",
+              "minutes": 90,
+              "lessonKeys": ["m6-l1-highs-lows-sick-days"]
+            },
+            {
+              "key": "s7",
+              "title": "Session 7: Stress and family support",
+              "minutes": 90,
+              "lessonKeys": ["m7-l1-stress-and-support"]
+            },
+            {
+              "key": "s8",
+              "title": "Session 8: Preventing problems and your plan",
+              "minutes": 90,
+              "lessonKeys": ["m8-l1-preventing-problems-and-plan"]
+            }
+          ],
+          "requiredAssetKeys": [
+            "m1-l1-reading",
+            "m1-l1-worksheet",
+            "m2-l1-reading",
+            "m2-l1-worksheet",
+            "m3-l1-reading",
+            "m3-l1-worksheet",
+            "m4-l1-reading",
+            "m4-l1-worksheet",
+            "m5-l1-reading",
+            "m5-l1-worksheet",
+            "m6-l1-reading",
+            "m6-l1-worksheet",
+            "m7-l1-reading",
+            "m7-l1-worksheet",
+            "m8-l1-reading",
+            "m8-l1-worksheet"
+          ],
+          "optionalAssetKeys": []
+        }
+      ]
+    }
+  ]
+}

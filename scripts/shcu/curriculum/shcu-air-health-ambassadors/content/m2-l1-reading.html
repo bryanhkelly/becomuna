@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>The Air Quality Index</title>
+    <style>
+      body {
+        font:
+          1.05rem/1.55 system-ui,
+          sans-serif;
+        max-width: 42rem;
+        margin: 0 auto;
+        padding: 1rem;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+      }
+      th,
+      td {
+        border: 1px solid #767676;
+        padding: 0.45rem;
+        text-align: left;
+        vertical-align: top;
+      }
+      td:empty {
+        height: 2.2rem;
+      }
+      .form table {
+        table-layout: fixed;
+      }
+      .form td,
+      .form th {
+        overflow-wrap: break-word;
+      }
+      tbody th {
+        font-weight: 600;
+      }
+      .line {
+        border-bottom: 1px solid #767676;
+        height: 2.1rem;
+      }
+      .note {
+        border-left: 4px solid #767676;
+        padding-left: 0.8rem;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>The Air Quality Index</h1>
+    <h2>One number and one color</h2>
+    <p>
+      The Air Quality Index, or AQI, turns air measurements into one number from
+      0 to 500 and a color. A higher number means more pollution.
+    </p>
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Color</th>
+          <th scope="col">AQI</th>
+          <th scope="col">What it means</th>
+          <th scope="col">What many people can do</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Green</td>
+          <td>0 to 50</td>
+          <td>Good</td>
+          <td>Enjoy being outside.</td>
+        </tr>
+        <tr>
+          <td>Yellow</td>
+          <td>51 to 100</td>
+          <td>Moderate</td>
+          <td>Very sensitive people may want to take it easier.</td>
+        </tr>
+        <tr>
+          <td>Orange</td>
+          <td>101 to 150</td>
+          <td>Unhealthy for sensitive groups</td>
+          <td>Sensitive groups cut back on long or hard activity outside.</td>
+        </tr>
+        <tr>
+          <td>Red</td>
+          <td>151 to 200</td>
+          <td>Unhealthy</td>
+          <td>
+            Everyone cuts back. Sensitive groups avoid long or hard activity
+            outside.
+          </td>
+        </tr>
+        <tr>
+          <td>Purple</td>
+          <td>201 to 300</td>
+          <td>Very unhealthy</td>
+          <td>
+            Sensitive groups avoid activity outside. Everyone else avoids long
+            or hard activity.
+          </td>
+        </tr>
+        <tr>
+          <td>Maroon</td>
+          <td>301 and higher</td>
+          <td>Hazardous</td>
+          <td>Everyone avoids activity outside.</td>
+        </tr>
+      </tbody>
+    </table>
+    <p>
+      "Sensitive groups" depends on the pollutant. For particles, it means
+      people with heart or lung disease, older adults, children, teenagers and
+      pregnant people.
+    </p>
+    <h2>Where to look</h2>
+    <ul>
+      <li>
+        <a href="https://www.airnow.gov/">airnow.gov</a>: type a ZIP code to see
+        the current AQI and the forecast.
+      </li>
+      <li>
+        <a href="https://fire.airnow.gov/">Fire and Smoke Map</a>: shows smoke,
+        fires, official monitors and low-cost sensors.
+      </li>
+      <li>
+        <a href="https://www.baaqmd.gov/">Bay Area Air District</a>: local news
+        and Spare the Air alerts.
+      </li>
+    </ul>
+    <h2>Now or later?</h2>
+    <p>
+      The <strong>current</strong> AQI tells you about the air at this time. The
+      <strong>forecast</strong> is a best guess for today or tomorrow. Smoke can
+      change fast, so check again before you go out.
+    </p>
+    <p>
+      The nearest official monitor may be miles away. If you see or smell smoke,
+      act on it, even if the number looks fine.
+    </p>
+    <h2>Turn it into plain words</h2>
+    <p>
+      "The air is orange today. If you have asthma or are over 65, take your
+      walk indoors. I will check again at 4."
+    </p>
+    <p class="note">
+      This page is general education. It is not medical advice. People with
+      asthma, heart disease or lung disease should follow the plan from their
+      own care team.
+    </p>
+  </body>
+</html>
