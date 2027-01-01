@@ -246,7 +246,7 @@ BEGIN
   INSERT INTO seat_reservations (id, waitlist_id, expires_at, state)
   VALUES (
     '00000000-0000-4000-8000-00000000005c', '00000000-0000-4000-8000-00000000005b',
-    '2027-01-01 00:00:00+00', 'held'
+    '2099-01-01 00:00:00+00', 'held'
   );
   BEGIN
     INSERT INTO class_enrollments (
