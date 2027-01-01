@@ -22,7 +22,7 @@ The Brentwood pin moves to `d6ece145`, whose GitHub run [53051157133](https://gi
 ## Remaining work
 
 - The screens have not run against the real API in a browser, and no live provider has been called.
-- `browser-regression` has not run. It has no Ask journey yet.
+- `browser-regression` passed on the merged revision, before its final record changes, but has no Ask journey yet.
 
 ## References
 
