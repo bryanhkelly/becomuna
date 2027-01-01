@@ -1,6 +1,6 @@
 # One LiveKit project for the platform, and a server that starts with settings missing
 
-The product owner: "the env vars should not 'point' to a certain org. the vars should be for the platform not individual tenants". Migration `0318-platform-video`, not applied to primary.
+The product owner: "the env vars should not 'point' to a certain org. the vars should be for the platform not individual tenants". Migration `0318-platform-video`.
 
 ## Meaningful changes
 
@@ -15,6 +15,8 @@ The product owner: "the env vars should not 'point' to a certain org. the vars s
 ## Order of release
 
 `0318` goes to primary before the API release, which needs it. It replaces five functions that the live API cannot have called, because the login they were granted to was never made, and it changes no row. The live API keeps working after it.
+
+It was rehearsed on a duplicate of production and applied to primary on 2027-01-01 at 21:48:31 UTC. Only the ledger changed, the functions match the rehearsal, and the live API stayed ready.
 
 ## Verification
 
