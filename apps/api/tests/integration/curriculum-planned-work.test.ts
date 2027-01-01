@@ -395,7 +395,10 @@ void test(
                 enabled: true,
                 reviewerName: 'Mary Jackson',
                 reviewerRole: 'Registrar',
-                reviewedOn: new Date().toISOString().slice(0, 10),
+                // Never ahead of the school's own day, west of UTC.
+                reviewedOn: new Date(Date.now() - DAY)
+                  .toISOString()
+                  .slice(0, 10),
                 idempotencyKey: 'planned-work-records',
               },
             },

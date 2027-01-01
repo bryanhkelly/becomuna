@@ -9,7 +9,7 @@ DECLARE
  v_network uuid:=gen_random_uuid(); v_network_ref uuid:=gen_random_uuid(); v_tag uuid:=gen_random_uuid();
  v_type uuid:=gen_random_uuid(); v_rel uuid:=gen_random_uuid(); v_area uuid:=gen_random_uuid();
  v_version uuid:=gen_random_uuid(); v_old_area uuid:=gen_random_uuid(); v_old_version uuid:=gen_random_uuid();
- v_from timestamptz:='2026-01-01T00:00Z'; v_to timestamptz:='2027-01-01T00:00Z';
+ v_from timestamptz:='2026-01-01T00:00Z'; v_to timestamptz:=current_date+1;
 BEGIN
  INSERT INTO public.networks(id,owner_id,name,status) VALUES(v_network,v_owner,'Synthetic WS09A learning network','active');
  INSERT INTO public.entity_refs(id,network_id,kind) VALUES(v_network_ref,v_network,'network');
