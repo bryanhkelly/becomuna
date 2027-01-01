@@ -236,6 +236,9 @@ void test(
           params: { path: { turnId: first.turnId } },
           body: { rating: 'down' },
         }),
+        await client.POST('/api/v1/me/ask/turns/{turnId}/stop', {
+          params: { path: { turnId: first.turnId } },
+        }),
         await ask('And?', { conversationId: first.conversationId }),
         await client.GET(settings),
         await client.PUT(settings, {
@@ -498,6 +501,10 @@ void test(
         await client.GET('/api/v1/me/ask/conversations'),
         await client.GET(conversation, conversationPath),
         await client.GET(settings),
+        await client.GET('/api/v1/me/ask/current'),
+        await client.POST('/api/v1/me/ask/turns/{turnId}/stop', {
+          params: { path: { turnId: first.turnId } },
+        }),
       ])
         assert.equal(response.status, 401);
     } finally {
