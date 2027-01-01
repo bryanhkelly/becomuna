@@ -7,6 +7,7 @@ import {
 import { gzipSync } from 'node:zlib';
 import { calculateJwkThumbprint, CompactSign, exportJWK, type JWK } from 'jose';
 import type { AwardDocument } from './award-document.js';
+import { ServiceSettingsError } from '../../foundation/service-settings.js';
 
 /**
  * Open Badges 3.0 (1EdTech): a badge as a credential any wallet or verifier
@@ -40,7 +41,7 @@ export async function badgeSigning(
   const origin = environment['BECOMUNA_API_ORIGIN']?.trim();
   const url = origin && URL.canParse(origin) ? new URL(origin) : undefined;
   if (url?.protocol !== 'https:' || url.origin !== origin?.replace(/\/$/, ''))
-    throw new Error(
+    throw new ServiceSettingsError(
       'BECOMUNA_BADGE_SIGNING_KEYS requires BECOMUNA_API_ORIGIN, a bare HTTPS origin',
     );
   let signer: { key: KeyObject; kid: string } | undefined;
@@ -54,7 +55,7 @@ export async function badgeSigning(
       shared = secret ? createPublicKey(pem) : key;
     } catch {
       // Never repeat key material, not even in an error.
-      throw new Error(
+      throw new ServiceSettingsError(
         'BECOMUNA_BADGE_SIGNING_KEYS holds a key that cannot be read',
       );
     }
@@ -62,7 +63,7 @@ export async function badgeSigning(
       shared.asymmetricKeyType !== 'rsa' ||
       (shared.asymmetricKeyDetails?.modulusLength ?? 0) < 2048
     )
-      throw new Error(
+      throw new ServiceSettingsError(
         'BECOMUNA_BADGE_SIGNING_KEYS must hold RSA keys of 2048 bits or more',
       );
     const jwk = await exportJWK(shared);
@@ -76,7 +77,7 @@ export async function badgeSigning(
     if (index === 0 && key.type === 'private') signer = { key, kid };
   }
   if (!signer)
-    throw new Error(
+    throw new ServiceSettingsError(
       'BECOMUNA_BADGE_SIGNING_KEYS must start with an RSA private key in PEM form',
     );
   return { origin: url.origin, ...signer, publicKeys };

@@ -17,10 +17,7 @@ import {
   type LiveKitRoomService,
 } from '../../foundation/livekit-room-service.js';
 import type { NativeLiveKitBinding } from './native-livekit-account.js';
-import {
-  prepareNativeMeetingJoin,
-  type NativeLiveKitAccountResolver,
-} from './native-meeting-join.js';
+import { prepareNativeMeetingJoin } from './native-meeting-join.js';
 import * as repository from './repository.js';
 import type { SchemaTypes } from '../../foundation/schema-types.js';
 
@@ -38,15 +35,10 @@ import type { SchemaTypes } from '../../foundation/schema-types.js';
 export function createOrganizationEventVideoService(
   database: Database,
   binding: NativeLiveKitBinding | undefined,
-  resolveAccount: NativeLiveKitAccountResolver = () =>
-    Promise.resolve(undefined),
   roomService: LiveKitRoomService | undefined = binding
     ? createLiveKitRoomService(binding.configuration)
     : undefined,
 ) {
-  const configuredFor = (organizationId: string) =>
-    binding?.ownerOrganizationId === organizationId.toLowerCase();
-
   function command<T>(
     credential: string,
     work: (
@@ -93,8 +85,7 @@ export function createOrganizationEventVideoService(
           meetingKind: row.meeting_kind,
           canJoin: row.can_join,
           canManage: row.can_manage,
-          nativeAvailable:
-            row.native_available && configuredFor(row.organization_id),
+          nativeAvailable: row.native_available && binding !== undefined,
           startsAt: new Date(row.starts_at).toISOString(),
           endsAt: new Date(row.ends_at).toISOString(),
           admissionRequired: row.admission_required,
@@ -106,14 +97,14 @@ export function createOrganizationEventVideoService(
 
     add(credential: string, eventId: string) {
       return command(credential, async (sql, eventCommand) => {
-        // The status read conceals the event from unrelated people and names
-        // its organization; the provisioning command decides the rest.
-        const status = await readStatus(sql, eventCommand, eventId);
-        if (!configuredFor(status.organization_id)) {
+        // The status read conceals the event from unrelated people; the
+        // provisioning command decides the rest.
+        await readStatus(sql, eventCommand, eventId);
+        if (!binding) {
           throw new ApiError(
             503,
             'unavailable',
-            'Online video is not available for this organization.',
+            'Online video is not available.',
           );
         }
         const result = await repository.provisionOrganizationEventNativeMeeting(
@@ -161,7 +152,11 @@ export function createOrganizationEventVideoService(
           eventCommand,
           row.connection_id,
         );
-        return prepareNativeMeetingJoin(row, actorPersonId, resolveAccount);
+        return prepareNativeMeetingJoin(
+          row,
+          actorPersonId,
+          binding?.configuration,
+        );
       });
     },
 
@@ -258,7 +253,7 @@ export function createOrganizationEventVideoService(
           throw new ApiError(
             503,
             'unavailable',
-            'Online video is not available for this organization.',
+            'Online video is not available.',
           );
         }
         let mutedTracks = 0;
@@ -323,20 +318,15 @@ const changeSchema = record({
   associationId: uuidSchema,
 });
 
-/** Organization event video routes. Every route is registered; without the
- * hosting binding, adding and joining answer 503. */
+/** Organization event video routes. Every route is registered; without
+ * platform video settings, adding and joining answer 503. */
 export function registerOrganizationEventVideoRoutes(
   server: FastifyInstance,
   database: Database,
   binding: NativeLiveKitBinding | undefined,
-  resolveAccount: NativeLiveKitAccountResolver | undefined,
 ): void {
   const app = server.withTypeProvider<SchemaTypes>();
-  const service = createOrganizationEventVideoService(
-    database,
-    binding,
-    resolveAccount,
-  );
+  const service = createOrganizationEventVideoService(database, binding);
 
   app.get(
     '/api/v1/me/calendar/events/:eventId/video',

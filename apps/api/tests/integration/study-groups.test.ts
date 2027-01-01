@@ -40,8 +40,6 @@ void test(
         database: 'becomuna_test_study_groups',
         app: {
           nativeLiveKitBinding: {
-            ownerOrganizationId: organizationId,
-            providerConnectionId: randomUUID(),
             configuration: {
               serverUrl: 'wss://media.test.invalid/',
               apiKey: 'synthetic-livekit-key',

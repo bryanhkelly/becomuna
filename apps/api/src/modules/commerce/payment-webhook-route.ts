@@ -11,6 +11,11 @@ import {
   type PaymentEventContext,
 } from './payment-worker.js';
 import { readStripeWebhook } from './stripe-webhook.js';
+import {
+  filledSettings,
+  requiredSettings,
+  ServiceSettingsError,
+} from '../../foundation/service-settings.js';
 
 const maxBodyBytes = 256 * 1024;
 
@@ -29,24 +34,32 @@ export interface PaymentWebhookTarget {
  * to the configured merchant organization. Nothing in the request selects the
  * tenant, account or mode. Disabled unless explicitly enabled. */
 export function loadPaymentWebhookTarget(
-  environment: NodeJS.ProcessEnv,
+  settings: NodeJS.ProcessEnv,
 ): PaymentWebhookTarget | undefined {
+  const environment = filledSettings(settings);
   if (environment['BECOMUNA_PAYMENT_WEBHOOK_ENABLED'] !== '1') {
     return undefined;
   }
-  const secret = environment['STRIPE_WEBHOOK_SECRET'];
-  const merchant = environment['PAYMENT_MERCHANT_ORGANIZATION_ID'];
-  const apiKey = environment['STRIPE_API_KEY'];
+  const {
+    STRIPE_WEBHOOK_SECRET: secret,
+    PAYMENT_MERCHANT_ORGANIZATION_ID: merchant,
+    STRIPE_API_KEY: apiKey,
+  } = requiredSettings('Payment webhook', environment, [
+    'STRIPE_WEBHOOK_SECRET',
+    'PAYMENT_MERCHANT_ORGANIZATION_ID',
+    'STRIPE_API_KEY',
+    'PAYMENT_WORKER_DATABASE_URL',
+    'PAYMENT_WORKER_DATABASE_NAME',
+  ]);
   const provider = loadPaymentProvider(environment);
   if (
     !provider ||
-    !secret ||
     !/^whsec_[A-Za-z0-9]{16,}$/.test(secret) ||
-    !merchant ||
-    !uuidPattern.test(merchant) ||
-    !apiKey
+    !uuidPattern.test(merchant)
   ) {
-    throw new Error('Payment webhook configuration is invalid');
+    throw new ServiceSettingsError(
+      'Payment webhook configuration is invalid: check STRIPE_WEBHOOK_SECRET and PAYMENT_MERCHANT_ORGANIZATION_ID',
+    );
   }
   const liveMode = apiKey.split('_')[1] === 'live';
   const connectedAccount = environment['STRIPE_CONNECTED_ACCOUNT'];

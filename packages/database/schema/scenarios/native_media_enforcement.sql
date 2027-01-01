@@ -6,13 +6,13 @@
 
 DO $$
 BEGIN
-  IF has_function_privilege('becomuna_app','becomuna_auth.claim_native_media_enforcements(uuid,integer)','EXECUTE')
-    OR has_function_privilege('becomuna_app','becomuna_auth.complete_native_media_enforcement(uuid,uuid)','EXECUTE')
-    OR has_function_privilege('public','becomuna_auth.claim_native_media_enforcements(uuid,integer)','EXECUTE')
-    OR NOT has_function_privilege('becomuna_realtime_worker','becomuna_auth.claim_native_media_enforcements(uuid,integer)','EXECUTE')
-    OR NOT has_function_privilege('becomuna_realtime_worker','becomuna_auth.complete_native_media_enforcement(uuid,uuid)','EXECUTE')
+  IF has_function_privilege('becomuna_app','becomuna_auth.claim_native_media_enforcements(integer)','EXECUTE')
+    OR has_function_privilege('becomuna_app','becomuna_auth.complete_native_media_enforcement(uuid)','EXECUTE')
+    OR has_function_privilege('public','becomuna_auth.claim_native_media_enforcements(integer)','EXECUTE')
+    OR NOT has_function_privilege('becomuna_api_media','becomuna_auth.claim_native_media_enforcements(integer)','EXECUTE')
+    OR NOT has_function_privilege('becomuna_api_media','becomuna_auth.complete_native_media_enforcement(uuid)','EXECUTE')
     OR has_table_privilege('becomuna_app','public.native_media_enforcements','SELECT')
-    OR has_table_privilege('becomuna_realtime_worker','public.native_media_enforcements','SELECT') THEN
+    OR has_table_privilege('becomuna_api_media','public.native_media_enforcements','SELECT') THEN
     RAISE EXCEPTION 'native media enforcement privileges mismatch';
   END IF;
 END $$;
@@ -58,12 +58,11 @@ UPDATE public.native_meeting_connections SET revoked_at=clock_timestamp()
  WHERE provider_identity=(SELECT removed_identity FROM enforcement_fixture);
 
 -- The worker queues and leases what must no longer be live.
-SET LOCAL ROLE becomuna_realtime_worker;
+SET LOCAL ROLE becomuna_api_media;
 DO $$
 BEGIN
   BEGIN
-    PERFORM * FROM becomuna_auth.claim_native_media_enforcements(
-      (SELECT provider_connection FROM enforcement_fixture),0);
+    PERFORM * FROM becomuna_auth.claim_native_media_enforcements(0);
     RAISE EXCEPTION 'empty claim accepted';
   EXCEPTION WHEN invalid_parameter_value THEN NULL;
   END;
@@ -74,11 +73,9 @@ BEGIN
   END;
 END $$;
 INSERT INTO enforcement_claims
-SELECT 1,c.* FROM becomuna_auth.claim_native_media_enforcements(
-  (SELECT provider_connection FROM enforcement_fixture),100) c;
+SELECT 1,c.* FROM becomuna_auth.claim_native_media_enforcements(100) c;
 INSERT INTO enforcement_claims
-SELECT 2,c.* FROM becomuna_auth.claim_native_media_enforcements(
-  (SELECT provider_connection FROM enforcement_fixture),100) c;
+SELECT 2,c.* FROM becomuna_auth.claim_native_media_enforcements(100) c;
 RESET ROLE;
 DO $$
 DECLARE
@@ -104,21 +101,20 @@ BEGIN
   END IF;
 END $$;
 
--- Completing is idempotent and scoped to the provider connection.
-SET LOCAL ROLE becomuna_realtime_worker;
+-- Completing is idempotent and refuses work that does not exist.
+SET LOCAL ROLE becomuna_api_media;
 DO $$
 DECLARE
   v_close uuid := (SELECT enforcement_id FROM enforcement_claims
     WHERE round=1 AND action='close_room' AND room_name=(SELECT room_090 FROM enforcement_fixture));
-  v_provider uuid := (SELECT provider_connection FROM enforcement_fixture);
 BEGIN
-  IF becomuna_auth.complete_native_media_enforcement(v_provider,v_close) IS DISTINCT FROM v_close
-    OR becomuna_auth.complete_native_media_enforcement(v_provider,v_close) IS DISTINCT FROM v_close THEN
+  IF becomuna_auth.complete_native_media_enforcement(v_close) IS DISTINCT FROM v_close
+    OR becomuna_auth.complete_native_media_enforcement(v_close) IS DISTINCT FROM v_close THEN
     RAISE EXCEPTION 'completion mismatch';
   END IF;
   BEGIN
-    PERFORM becomuna_auth.complete_native_media_enforcement(gen_random_uuid(),v_close);
-    RAISE EXCEPTION 'another provider connection completed enforcement';
+    PERFORM becomuna_auth.complete_native_media_enforcement(gen_random_uuid());
+    RAISE EXCEPTION 'unknown enforcement completed';
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
 END $$;
@@ -134,10 +130,9 @@ UPDATE public.native_media_enforcements e SET attempts=20
   FROM public.native_meeting_room_instances mr
  WHERE mr.id=e.room_instance_id AND e.completed_at IS NULL
    AND mr.provider_room_name NOT IN (SELECT room_090 FROM enforcement_fixture UNION ALL SELECT room_091 FROM enforcement_fixture);
-SET LOCAL ROLE becomuna_realtime_worker;
+SET LOCAL ROLE becomuna_api_media;
 INSERT INTO enforcement_claims
-SELECT 3,c.* FROM becomuna_auth.claim_native_media_enforcements(
-  (SELECT provider_connection FROM enforcement_fixture),100) c;
+SELECT 3,c.* FROM becomuna_auth.claim_native_media_enforcements(100) c;
 RESET ROLE;
 DO $$
 DECLARE

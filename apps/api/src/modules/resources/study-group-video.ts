@@ -22,10 +22,7 @@ import {
   hostedVideoStatus,
 } from './appointment-video.js';
 import type { NativeLiveKitBinding } from './native-livekit-account.js';
-import {
-  prepareNativeMeetingJoin,
-  type NativeLiveKitAccountResolver,
-} from './native-meeting-join.js';
+import { prepareNativeMeetingJoin } from './native-meeting-join.js';
 import * as repository from './repository.js';
 
 /**
@@ -36,12 +33,7 @@ import * as repository from './repository.js';
 export function createStudyGroupVideoService(
   database: Database,
   binding: NativeLiveKitBinding | undefined,
-  resolveAccount: NativeLiveKitAccountResolver = () =>
-    Promise.resolve(undefined),
 ) {
-  const configuredFor = (organizationId: string) =>
-    binding?.ownerOrganizationId === organizationId.toLowerCase();
-
   function command<T>(
     credential: string,
     readOnly: boolean,
@@ -84,8 +76,7 @@ export function createStudyGroupVideoService(
           meetingKind: row.meeting_kind,
           canJoin: row.can_join,
           canManage: row.can_manage,
-          nativeAvailable:
-            row.native_available && configuredFor(row.organization_id),
+          nativeAvailable: row.native_available && binding !== undefined,
           startsAt: instant(row.starts_at),
           endsAt: instant(row.ends_at),
         };
@@ -97,11 +88,11 @@ export function createStudyGroupVideoService(
         const status = await readStatus(sql, eventCommand, path);
         // A member who may only join is refused as such, below, whether or
         // not the organization has video.
-        if (status.can_manage && !configuredFor(status.organization_id)) {
+        if (status.can_manage && !binding) {
           throw new ApiError(
             503,
             'unavailable',
-            'Online video is not available for this organization.',
+            'Online video is not available.',
           );
         }
         const { id: associationId } = requireSingleMutationRow(
@@ -165,7 +156,11 @@ export function createStudyGroupVideoService(
             eventCommand,
             row.connection_id,
           );
-          return prepareNativeMeetingJoin(row, actorPersonId, resolveAccount);
+          return prepareNativeMeetingJoin(
+            row,
+            actorPersonId,
+            binding?.configuration,
+          );
         },
       );
     },
@@ -195,20 +190,15 @@ const changeSchema = record({
   associationId: uuidSchema,
 });
 
-/** Study group video routes. Every route is registered; without the hosting
- * binding, adding and joining answer 503. */
+/** Study group video routes. Every route is registered; without platform
+ * video settings, adding and joining answer 503. */
 export function registerStudyGroupVideoRoutes(
   server: FastifyInstance,
   database: Database,
   binding: NativeLiveKitBinding | undefined,
-  resolveAccount: NativeLiveKitAccountResolver | undefined,
 ): void {
   const app = server.withTypeProvider<SchemaTypes>();
-  const service = createStudyGroupVideoService(
-    database,
-    binding,
-    resolveAccount,
-  );
+  const service = createStudyGroupVideoService(database, binding);
   const prefix =
     '/api/v1/classes/:classId/study-groups/:groupId/sessions/:occurrenceId/video';
 

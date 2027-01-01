@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { Database, Sql } from '../../foundation/database.js';
 import {
   requireResourceInWorkspace,
@@ -72,8 +73,7 @@ export function createNativeMediaService(
   database: Database,
   binding: NativeLiveKitBinding | undefined,
 ) {
-  const configuredFor = (organizationId: string) =>
-    binding?.ownerOrganizationId === organizationId.toLowerCase();
+  const configured = binding !== undefined;
 
   return {
     meetingStatus(credential: string, occurrenceId: string) {
@@ -101,8 +101,7 @@ export function createNativeMediaService(
             meetingKind: row.meeting_kind,
             canJoin: row.can_join,
             canManage: row.can_manage,
-            nativeAvailable:
-              row.native_available && configuredFor(command.organizationId),
+            nativeAvailable: row.native_available && configured,
           };
         },
       );
@@ -115,11 +114,11 @@ export function createNativeMediaService(
         occurrenceId,
         false,
         async (sql, command, operationId, siteId) => {
-          if (!configuredFor(command.organizationId)) {
+          if (!configured) {
             throw new ApiError(
               503,
               'unavailable',
-              'Online video is not available for this organization.',
+              'Online video is not available.',
             );
           }
           const result = await repository.provisionClassSessionNativeMeeting(
@@ -166,7 +165,7 @@ export function createNativeMediaService(
             .rows[0];
           return {
             organizationId,
-            configured: configuredFor(organizationId),
+            configured,
             state: row?.state ?? 'inactive',
             activatedAt: iso(row?.authorized_at),
             revokedAt: iso(row?.revoked_at),
@@ -182,14 +181,18 @@ export function createNativeMediaService(
         organizationId,
         false,
         async (sql, command) => {
-          if (!binding || !configuredFor(organizationId)) {
+          if (!configured) {
             throw new ApiError(
               503,
               'unavailable',
-              'Online video is not configured for this organization.',
+              'Online video is not configured.',
             );
           }
-          const connectionId = binding.providerConnectionId;
+          // The organization's own account record on the platform project.
+          const current = (
+            await repository.readNativeMediaAccount(sql, command)
+          ).rows[0];
+          const connectionId = current?.connection_id ?? randomUUID();
           const result = await repository.activateNativeMediaAccount(
             sql,
             command,
@@ -231,7 +234,7 @@ export function createNativeMediaService(
             .rows[0];
           return {
             organizationId,
-            configured: configuredFor(organizationId),
+            configured,
             state: row?.state ?? 'revoked',
             activatedAt: iso(row?.authorized_at),
             revokedAt: iso(row?.revoked_at),

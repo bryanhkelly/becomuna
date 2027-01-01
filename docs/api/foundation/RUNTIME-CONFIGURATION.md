@@ -13,9 +13,32 @@
 | `NODE_ENV`      | `production` requires only `DATABASE_URL`; external auth is optional.                                                                                                                                                                                                                                                         |
 | `TRUST_PROXY`   | Proxies whose `X-Forwarded-For` is believed: a hop count (1 for Render alone, 2 with a proxying CDN in front) or comma-separated addresses or CIDRs. Unset trusts one hop when Render's `RENDER` is set, none elsewhere. Wrong, every client shares the proxy's address and the per-address sign-in limits lock everyone out. |
 
-Empty strings are treated as unset. Logs redact `authorization`, `cookie`, access codes, invitation codes, and `idToken`. The readiness body does not include the connection string. Native session readiness probes the restricted `open_native_session` function.
+A setting left blank counts as not set, for every setting. Logs redact `authorization`, `cookie`, access codes, invitation codes, and `idToken`. The readiness body does not include the connection string. Native session readiness probes the restricted `open_native_session` function.
 
 The isolated test issuer in the integration harness is not a production value. A future approved provider changes the three OIDC variables without changing the canonical session contract or downstream consumers.
+
+## Optional services
+
+Files, scanning, video, recording, email, web push, the AI assistant, payments, badges, site domains and protected resource addresses are each optional. A service with none of its settings is off. A service with only some of them, or with one that cannot be used, is also off: the API starts, logs an error with `service` and the names in `missing`, and never a value, and `/api/v1/health/ready` reports that service as `unavailable`. It never runs on a stand-in, and files are never accepted unscanned because the scanner's settings are broken. Only `DATABASE_URL` in production and a malformed core setting stop the server.
+
+`GLOO_API_KEY` or `OPENAI_API_KEY` without its model turns off Launch Studio's assistant and writing help only. Ask needs the key alone. The scripts that run as their own process (dispatch, payment recovery, maintenance) still refuse to start without their settings.
+
+## Online video
+
+| Setting              | Value                                                                                                  |
+| -------------------- | ------------------------------------------------------------------------------------------------------ |
+| `LIVEKIT_URL`        | The project's address, `wss://…`                                                                       |
+| `LIVEKIT_API_KEY`    | The project's API key                                                                                  |
+| `LIVEKIT_API_SECRET` | Its secret, at least 32 characters                                                                     |
+| `RECORDING_R2_*`     | Optional: `ACCOUNT_ID`, `BUCKET`, `ACCESS_KEY_ID` and `SECRET_ACCESS_KEY` of the bucket for recordings |
+
+One LiveKit project serves the whole platform. Whoever manages an organization turns video on for it in Organization settings. Its rooms, people, usage cap and recordings stay its own: the names of a room and a person derive from the organization that holds the meeting, and every join is authorized by the database.
+
+In the LiveKit project, set the webhook address to `/api/v1/provider-callbacks/livekit` on the API. The API verifies each event with the project's secret and finds the organization from the room it stored, never from the event. In the same process it closes rooms, removes people and, with recording storage, follows, stops and deletes recordings. It does so soon after a request or a LiveKit event, every few seconds while there is work, and otherwise every 15 minutes so the database can sleep.
+
+For that work the API login takes the role `becomuna_api_media`, which may call five functions and read no table. Migration `0318-platform-video` grants it to `becomuna_api_runtime`; when that login is created after the migrations, run `GRANT becomuna_api_media TO becomuna_api_runtime WITH INHERIT FALSE, SET TRUE`. Without it the log says that online video work failed.
+
+These settings of earlier releases are ignored and can be deleted: `LIVEKIT_OWNER_ORGANIZATION_ID`, `LIVEKIT_PROVIDER_CONNECTION_ID`, `LIVEKIT_RECEIPT_DATABASE_URL`, `LIVEKIT_RECEIPT_DATABASE_NAME` and `BECOMUNA_LIVEKIT_RECEIPTS_ENABLED`.
 
 ## Calendar reminders
 

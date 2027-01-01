@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { filledSettings } from './foundation/service-settings.js';
 
 const logLevels = ['fatal', 'error', 'warn', 'info', 'debug', 'trace'] as const;
 
@@ -105,7 +106,7 @@ export type Config = z.infer<typeof configSchema>;
 export function loadConfig(
   environment: NodeJS.ProcessEnv = process.env,
 ): Config {
-  const result = configSchema.safeParse(environment);
+  const result = configSchema.safeParse(filledSettings(environment));
   if (!result.success) {
     throw new Error(
       `Invalid environment configuration: ${z.prettifyError(result.error)}`,

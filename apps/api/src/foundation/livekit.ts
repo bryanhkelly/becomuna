@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { SignJWT } from 'jose';
+import { requiredSettings, ServiceSettingsError } from './service-settings.js';
 
 export interface LiveKitConfiguration {
   serverUrl: string;
@@ -39,19 +40,16 @@ function opaqueId(prefix: string, ids: string[]): string {
 export function loadLiveKitConfiguration(
   environment: NodeJS.ProcessEnv = process.env,
 ): LiveKitConfiguration | undefined {
-  const serverUrl = environment['LIVEKIT_URL'];
-  const apiKey = environment['LIVEKIT_API_KEY'];
-  const apiSecret = environment['LIVEKIT_API_SECRET'];
-  if (
-    serverUrl === undefined &&
-    apiKey === undefined &&
-    apiSecret === undefined
-  ) {
-    return undefined;
-  }
-  if (!serverUrl || !apiKey?.trim() || !apiSecret?.trim()) {
-    throw new Error('LiveKit configuration is incomplete');
-  }
+  const names = [
+    'LIVEKIT_URL',
+    'LIVEKIT_API_KEY',
+    'LIVEKIT_API_SECRET',
+  ] as const;
+  if (names.every((name) => !environment[name]?.trim())) return undefined;
+  const values = requiredSettings('LiveKit', environment, names);
+  const serverUrl = values.LIVEKIT_URL;
+  const apiKey = values.LIVEKIT_API_KEY;
+  const apiSecret = values.LIVEKIT_API_SECRET;
   try {
     const url = new URL(serverUrl);
     if (
@@ -69,7 +67,9 @@ export function loadLiveKitConfiguration(
     }
     return { serverUrl: url.origin, apiKey, apiSecret };
   } catch {
-    throw new Error('LiveKit configuration is invalid');
+    throw new ServiceSettingsError(
+      'LiveKit configuration is invalid: LIVEKIT_URL must be a wss:// address and LIVEKIT_API_SECRET at least 32 characters',
+    );
   }
 }
 

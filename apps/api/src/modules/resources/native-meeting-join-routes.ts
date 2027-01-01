@@ -7,20 +7,18 @@ import {
   recordSchemaOf as record,
 } from '../../foundation/http.js';
 import { bearerCredential } from '../../foundation/identity.js';
-import {
-  createNativeMeetingJoinService,
-  type NativeLiveKitAccountResolver,
-} from './native-meeting-join.js';
+import type { LiveKitConfiguration } from '../../foundation/livekit.js';
+import { createNativeMeetingJoinService } from './native-meeting-join.js';
 import type { SchemaTypes } from '../../foundation/schema-types.js';
 
 /** Short-lived, no-store participant credential for an authorized join. */
 export function registerClassSessionNativeMediaJoinRoute(
   server: FastifyInstance,
   database: Database,
-  resolveAccount: NativeLiveKitAccountResolver | undefined,
+  configuration: LiveKitConfiguration | undefined,
 ): void {
   const app = server.withTypeProvider<SchemaTypes>();
-  const service = createNativeMeetingJoinService(database, resolveAccount);
+  const service = createNativeMeetingJoinService(database, configuration);
   app.post(
     '/api/v1/class-sessions/:occurrenceId/native-media-join',
     {

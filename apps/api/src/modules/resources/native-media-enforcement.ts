@@ -1,5 +1,10 @@
 import type { Database } from '../../foundation/database.js';
 import type { LiveKitRoomService } from '../../foundation/livekit-room-service.js';
+import {
+  startMediaWorkLoop,
+  type MediaWorkLoop,
+  type MediaWorkLoopOptions,
+} from './media-work-loop.js';
 
 /** The provider calls enforcement needs. */
 export type NativeMediaEnforcer = Pick<
@@ -20,11 +25,10 @@ export interface NativeMediaEnforcementRepository {
   complete(enforcementId: string): Promise<void>;
 }
 
-/** The restricted realtime worker database, scoped to the one provider
- * connection the hosting binding serves. Never an application principal. */
+/** The restricted media role, for every organization's rooms on the platform
+ * project. Never an application principal. */
 export function createNativeMediaEnforcementRepository(
   database: Database,
-  providerConnectionId: string,
 ): NativeMediaEnforcementRepository {
   return {
     claim(limit) {
@@ -35,10 +39,9 @@ export function createNativeMediaEnforcementRepository(
           room_name: string;
           participant_identity: string | null;
           attempts: number;
-        }>(
-          'SELECT * FROM becomuna_auth.claim_native_media_enforcements($1,$2)',
-          [providerConnectionId, limit],
-        );
+        }>('SELECT * FROM becomuna_auth.claim_native_media_enforcements($1)', [
+          limit,
+        ]);
         return result.rows.map((row) => ({
           enforcementId: row.enforcement_id,
           action: row.action,
@@ -51,8 +54,8 @@ export function createNativeMediaEnforcementRepository(
     complete(enforcementId) {
       return database.run({ readOnly: false }, async (sql) => {
         await sql.query(
-          'SELECT becomuna_auth.complete_native_media_enforcement($1,$2)',
-          [providerConnectionId, enforcementId],
+          'SELECT becomuna_auth.complete_native_media_enforcement($1)',
+          [enforcementId],
         );
       });
     },
@@ -96,54 +99,14 @@ export async function runNativeMediaEnforcementPass(
   return { claimed: work.length, completed, failed };
 }
 
-export interface NativeMediaEnforcementLoop {
-  /** Run a pass soon, for example right after a command closed a room. */
-  nudge(): void;
-  stop(): Promise<void>;
-}
-
-/** Polls the queue while the API runs. Several API instances are safe: the
- * database leases each item to one claimant. */
+/** Closes rooms and removes participants while the API runs. */
 export function startNativeMediaEnforcement(
   repository: NativeMediaEnforcementRepository,
   roomService: NativeMediaEnforcer,
-  options: { intervalMs?: number; onError?: (error: unknown) => void } = {},
-): NativeMediaEnforcementLoop {
-  const intervalMs = options.intervalMs ?? 5_000;
-  let stopped = false;
-  let running: Promise<void> | undefined;
-  let timer: NodeJS.Timeout | undefined;
-
-  const schedule = (delay: number) => {
-    if (stopped) return;
-    clearTimeout(timer);
-    timer = setTimeout(tick, delay);
-    timer.unref();
-  };
-  function tick() {
-    if (stopped || running) return;
-    running = runNativeMediaEnforcementPass(repository, roomService)
-      .then((report) => {
-        // A full batch means more work is waiting.
-        schedule(report.claimed >= 25 ? 0 : intervalMs);
-      })
-      .catch((error: unknown) => {
-        options.onError?.(error);
-        schedule(intervalMs);
-      })
-      .finally(() => {
-        running = undefined;
-      });
-  }
-  schedule(0);
-  return {
-    nudge() {
-      if (!running) schedule(0);
-    },
-    async stop() {
-      stopped = true;
-      clearTimeout(timer);
-      await running;
-    },
-  };
+  options: MediaWorkLoopOptions = {},
+): MediaWorkLoop {
+  return startMediaWorkLoop(
+    () => runNativeMediaEnforcementPass(repository, roomService),
+    { intervalMs: 5_000, ...options },
+  );
 }

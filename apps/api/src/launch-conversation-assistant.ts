@@ -16,7 +16,6 @@ import {
 import { workstreamKeys } from './modules/launch/workspace-contracts.js';
 import {
   createPlatformJobRunner,
-  loadPlatformProvider,
   PlatformJobError,
   staffWritingProviders,
 } from './platform-assistant.js';
@@ -124,14 +123,4 @@ export function createLaunchConversationAssistant(
       }
     },
   };
-}
-
-/** The platform assistant from the environment, or none when unconfigured. */
-export function loadLaunchConversationAssistant(
-  environment: NodeJS.ProcessEnv = process.env,
-): LaunchConversationAssistant | undefined {
-  const configured = loadPlatformProvider(environment);
-  return configured
-    ? createLaunchConversationAssistant(configured.provider, configured.model)
-    : undefined;
 }

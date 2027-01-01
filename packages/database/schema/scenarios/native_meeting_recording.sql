@@ -6,14 +6,14 @@
 DO $$
 BEGIN
   IF has_table_privilege('becomuna_app','public.native_meeting_recordings','SELECT')
-    OR has_table_privilege('becomuna_realtime_worker','public.native_meeting_recordings','SELECT')
+    OR has_table_privilege('becomuna_api_media','public.native_meeting_recordings','SELECT')
     OR has_function_privilege('becomuna_app','becomuna_auth.native_recording_open_room(uuid)','EXECUTE')
     OR has_function_privilege('becomuna_app','becomuna_auth.native_recording_access(uuid,text,uuid,uuid,uuid,uuid)','EXECUTE')
     OR has_function_privilege('becomuna_app','becomuna_auth.require_native_recording_access(uuid,text,text,uuid,uuid,uuid,uuid,boolean)','EXECUTE')
-    OR has_function_privilege('becomuna_app','becomuna_auth.claim_native_meeting_recordings(uuid,integer)','EXECUTE')
-    OR has_function_privilege('becomuna_app','becomuna_auth.complete_native_meeting_recording(uuid,uuid,text,timestamptz,timestamptz,bigint,bigint,text)','EXECUTE')
-    OR has_function_privilege('becomuna_realtime_worker','becomuna_auth.begin_meeting_recording(uuid,text,text,uuid,uuid,uuid,uuid,uuid,text)','EXECUTE')
-    OR NOT has_function_privilege('becomuna_realtime_worker','becomuna_auth.claim_native_meeting_recordings(uuid,integer)','EXECUTE')
+    OR has_function_privilege('becomuna_app','becomuna_auth.claim_native_meeting_recordings(integer)','EXECUTE')
+    OR has_function_privilege('becomuna_app','becomuna_auth.complete_native_meeting_recording(uuid,text,timestamptz,timestamptz,bigint,bigint,text)','EXECUTE')
+    OR has_function_privilege('becomuna_api_media','becomuna_auth.begin_meeting_recording(uuid,text,text,uuid,uuid,uuid,uuid,uuid,text)','EXECUTE')
+    OR NOT has_function_privilege('becomuna_api_media','becomuna_auth.claim_native_meeting_recordings(integer)','EXECUTE')
     OR NOT has_function_privilege('becomuna_app','becomuna_auth.begin_meeting_recording(uuid,text,text,uuid,uuid,uuid,uuid,uuid,text)','EXECUTE')
     OR NOT has_function_privilege('becomuna_app','becomuna_auth.authorize_meeting_recording_download(uuid,text,text,uuid,uuid,uuid,uuid,uuid)','EXECUTE') THEN
     RAISE EXCEPTION 'native meeting recording privileges mismatch';
@@ -151,44 +151,39 @@ END $$;
 RESET ROLE;
 
 -- The worker follows it at the provider; a lease is not handed out twice.
-CREATE TEMP TABLE recording_scope ON COMMIT DROP AS
-  SELECT provider_connection_id FROM native_meeting_recordings
-   WHERE id='f3200000-0000-4000-8000-000000000145';
-GRANT SELECT ON recording_scope TO becomuna_realtime_worker;
-SET LOCAL ROLE becomuna_realtime_worker;
+SET LOCAL ROLE becomuna_api_media;
 DO $$
 DECLARE
-  v_connection uuid := (SELECT provider_connection_id FROM recording_scope);
   r record;
 BEGIN
   BEGIN
-    PERFORM becomuna_auth.claim_native_meeting_recordings(v_connection,0);
+    PERFORM becomuna_auth.claim_native_meeting_recordings(0);
     RAISE EXCEPTION 'invalid claim limit accepted';
   EXCEPTION WHEN invalid_parameter_value THEN NULL;
   END;
-  SELECT * INTO STRICT r FROM becomuna_auth.claim_native_meeting_recordings(v_connection,10) c
+  SELECT * INTO STRICT r FROM becomuna_auth.claim_native_meeting_recordings(10) c
    WHERE c.recording_id='f3200000-0000-4000-8000-000000000145';
   IF r.action<>'check' OR r.egress_id<>'EG_fixture145' THEN
     RAISE EXCEPTION 'recording claim mismatch: %',row_to_json(r);
   END IF;
-  IF EXISTS(SELECT 1 FROM becomuna_auth.claim_native_meeting_recordings(v_connection,10) c
+  IF EXISTS(SELECT 1 FROM becomuna_auth.claim_native_meeting_recordings(10) c
      WHERE c.recording_id='f3200000-0000-4000-8000-000000000145') THEN
     RAISE EXCEPTION 'recording lease handed out twice';
   END IF;
-  IF becomuna_auth.complete_native_meeting_recording(v_connection,'f3200000-0000-4000-8000-000000000145',
+  IF becomuna_auth.complete_native_meeting_recording('f3200000-0000-4000-8000-000000000145',
       'active',now(),NULL,NULL,NULL,NULL)<>'recording' THEN
     RAISE EXCEPTION 'active outcome mismatch';
   END IF;
   BEGIN
-    PERFORM becomuna_auth.complete_native_meeting_recording(v_connection,'f3200000-0000-4000-8000-000000000145',
+    PERFORM becomuna_auth.complete_native_meeting_recording('f3200000-0000-4000-8000-000000000145',
       'finished',NULL,NULL,NULL,NULL,NULL);
     RAISE EXCEPTION 'invalid outcome accepted';
   EXCEPTION WHEN invalid_parameter_value THEN NULL;
   END;
   BEGIN
-    PERFORM becomuna_auth.complete_native_meeting_recording(gen_random_uuid(),'f3200000-0000-4000-8000-000000000145',
+    PERFORM becomuna_auth.complete_native_meeting_recording(gen_random_uuid(),
       'complete',NULL,now(),1,1,NULL);
-    RAISE EXCEPTION 'another provider connection completed the recording';
+    RAISE EXCEPTION 'unknown recording completed';
   EXCEPTION WHEN invalid_parameter_value THEN NULL;
   END;
 END $$;
@@ -198,16 +193,14 @@ RESET ROLE;
 -- attempt count, so a recording past 200 checks is still claimed.
 UPDATE native_meeting_recordings SET attempts=199,leased_until=NULL
  WHERE id='f3200000-0000-4000-8000-000000000145';
-SET LOCAL ROLE becomuna_realtime_worker;
+SET LOCAL ROLE becomuna_api_media;
 DO $$
-DECLARE
-  v_connection uuid := (SELECT provider_connection_id FROM recording_scope);
 BEGIN
-  IF NOT EXISTS(SELECT 1 FROM becomuna_auth.claim_native_meeting_recordings(v_connection,10) c
+  IF NOT EXISTS(SELECT 1 FROM becomuna_auth.claim_native_meeting_recordings(10) c
      WHERE c.recording_id='f3200000-0000-4000-8000-000000000145') THEN
     RAISE EXCEPTION 'recording at 199 attempts was not claimed';
   END IF;
-  PERFORM becomuna_auth.complete_native_meeting_recording(v_connection,'f3200000-0000-4000-8000-000000000145',
+  PERFORM becomuna_auth.complete_native_meeting_recording('f3200000-0000-4000-8000-000000000145',
     'active',NULL,NULL,NULL,NULL,NULL);
 END $$;
 RESET ROLE;
@@ -234,21 +227,19 @@ BEGIN
 END $$;
 RESET ROLE;
 UPDATE native_meeting_recordings SET leased_until=NULL WHERE id='f3200000-0000-4000-8000-000000000145';
-SET LOCAL ROLE becomuna_realtime_worker;
+SET LOCAL ROLE becomuna_api_media;
 DO $$
-DECLARE
-  v_connection uuid := (SELECT provider_connection_id FROM recording_scope);
 BEGIN
-  IF NOT EXISTS(SELECT 1 FROM becomuna_auth.claim_native_meeting_recordings(v_connection,10) c
+  IF NOT EXISTS(SELECT 1 FROM becomuna_auth.claim_native_meeting_recordings(10) c
      WHERE c.recording_id='f3200000-0000-4000-8000-000000000145' AND c.action='check') THEN
     RAISE EXCEPTION 'stopping recording was not checked';
   END IF;
-  IF becomuna_auth.complete_native_meeting_recording(v_connection,'f3200000-0000-4000-8000-000000000145',
+  IF becomuna_auth.complete_native_meeting_recording('f3200000-0000-4000-8000-000000000145',
       'complete',now()-interval '20 minutes',now()-interval '1 minute',1048576,1140000,NULL)<>'available' THEN
     RAISE EXCEPTION 'complete outcome mismatch';
   END IF;
   -- A repeated report leaves it as it is.
-  IF becomuna_auth.complete_native_meeting_recording(v_connection,'f3200000-0000-4000-8000-000000000145',
+  IF becomuna_auth.complete_native_meeting_recording('f3200000-0000-4000-8000-000000000145',
       'failed',NULL,NULL,NULL,NULL,'late')<>'available' THEN
     RAISE EXCEPTION 'repeated outcome mismatch';
   END IF;
@@ -296,19 +287,17 @@ BEGIN
     'f3200000-0000-4000-8000-000000000036','fixture-resource-4','f3200000-0000-4000-8000-000000000140');
 END $$;
 RESET ROLE;
-SET LOCAL ROLE becomuna_realtime_worker;
+SET LOCAL ROLE becomuna_api_media;
 DO $$
-DECLARE
-  v_connection uuid := (SELECT provider_connection_id FROM recording_scope);
 BEGIN
-  IF NOT EXISTS(SELECT 1 FROM becomuna_auth.claim_native_meeting_recordings(v_connection,10) c
+  IF NOT EXISTS(SELECT 1 FROM becomuna_auth.claim_native_meeting_recordings(10) c
      WHERE c.recording_id='f3200000-0000-4000-8000-000000000147' AND c.action='stop'
        AND c.egress_id='EG_fixture147') THEN
     RAISE EXCEPTION 'recording of removed video was not stopped';
   END IF;
-  IF becomuna_auth.complete_native_meeting_recording(v_connection,'f3200000-0000-4000-8000-000000000147',
+  IF becomuna_auth.complete_native_meeting_recording('f3200000-0000-4000-8000-000000000147',
       'stopping',NULL,NULL,NULL,NULL,NULL)<>'stopping'
-    OR becomuna_auth.complete_native_meeting_recording(v_connection,'f3200000-0000-4000-8000-000000000147',
+    OR becomuna_auth.complete_native_meeting_recording('f3200000-0000-4000-8000-000000000147',
       'failed',NULL,now(),NULL,NULL,'Storage refused the upload.')<>'failed' THEN
     RAISE EXCEPTION 'stop and failure outcomes mismatch';
   END IF;
@@ -324,18 +313,17 @@ INSERT INTO native_meeting_recordings(id,organization_id,calendar_event_id,room_
     FROM native_meeting_recordings WHERE id='f3200000-0000-4000-8000-000000000145';
 UPDATE native_meeting_recordings SET expires_at=now()-interval '1 second'
  WHERE id='f3200000-0000-4000-8000-000000000145';
-SET LOCAL ROLE becomuna_realtime_worker;
+SET LOCAL ROLE becomuna_api_media;
 DO $$
 DECLARE
-  v_connection uuid := (SELECT provider_connection_id FROM recording_scope);
   r record;
 BEGIN
-  SELECT * INTO STRICT r FROM becomuna_auth.claim_native_meeting_recordings(v_connection,10) c
+  SELECT * INTO STRICT r FROM becomuna_auth.claim_native_meeting_recordings(10) c
    WHERE c.recording_id='f3200000-0000-4000-8000-000000000145';
   IF r.action<>'delete' THEN
     RAISE EXCEPTION 'expired recording was not deleted';
   END IF;
-  IF becomuna_auth.complete_native_meeting_recording(v_connection,'f3200000-0000-4000-8000-000000000145',
+  IF becomuna_auth.complete_native_meeting_recording('f3200000-0000-4000-8000-000000000145',
       'deleted',NULL,NULL,NULL,NULL,NULL)<>'expired' THEN
     RAISE EXCEPTION 'deleted outcome mismatch';
   END IF;

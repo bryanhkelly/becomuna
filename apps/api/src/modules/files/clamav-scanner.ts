@@ -3,6 +3,11 @@ import { connect as connectTcp, type Socket } from 'node:net';
 import { connect as connectTls } from 'node:tls';
 import type { FileScanner, ScanDecision } from './quarantine.js';
 import type { FileStorage, StoredObject } from './storage.js';
+import {
+  filledSettings,
+  IncompleteServiceSettings,
+  ServiceSettingsError,
+} from '../../foundation/service-settings.js';
 
 export interface ClamavConfiguration {
   host: string;
@@ -181,11 +186,12 @@ export function createSkippingScanner(
  */
 export function loadFileScanner(
   storage: FileStorage | undefined,
-  environment: NodeJS.ProcessEnv = process.env,
+  settings: NodeJS.ProcessEnv = process.env,
 ): FileScanner | undefined {
+  const environment = filledSettings(settings);
   const skip = environment['FILE_SCANNER_SKIP']?.trim() || '0';
   if (skip !== '0' && skip !== '1') {
-    throw new Error('File scanner skip setting must be 0 or 1');
+    throw new ServiceSettingsError('FILE_SCANNER_SKIP must be 0 or 1');
   }
   const scanner = loadClamavScanner(storage, environment);
   return skip === '1' ? createSkippingScanner() : scanner;
@@ -199,18 +205,21 @@ function loadClamavScanner(
   const host = environment['CLAMAV_HOST']?.trim();
   if (provider === undefined && host === undefined) return undefined;
   if (provider !== 'clamav') {
-    throw new Error('File scanner provider is unsupported');
+    throw new ServiceSettingsError(
+      'File scanner provider is unsupported: FILE_SCANNER_PROVIDER must be clamav',
+    );
   }
-  if (!host || !/^[A-Za-z0-9.-]+$/.test(host)) {
-    throw new Error('File scanner configuration is incomplete');
+  if (!host) {
+    throw new IncompleteServiceSettings('File scanner', ['CLAMAV_HOST']);
   }
   if (!storage) {
-    throw new Error('File scanner requires private storage');
+    throw new ServiceSettingsError('File scanner requires private storage');
   }
   const port = Number(environment['CLAMAV_PORT'] ?? '3310');
   const timeoutMs = Number(environment['CLAMAV_TIMEOUT_MS'] ?? '120000');
   const tls = environment['CLAMAV_TLS'] ?? '0';
   if (
+    !/^[A-Za-z0-9.-]+$/.test(host) ||
     !Number.isInteger(port) ||
     port < 1 ||
     port > 65535 ||
@@ -219,7 +228,9 @@ function loadClamavScanner(
     timeoutMs > 600_000 ||
     (tls !== '0' && tls !== '1')
   ) {
-    throw new Error('File scanner configuration is invalid');
+    throw new ServiceSettingsError(
+      'File scanner configuration is invalid: check CLAMAV_HOST, CLAMAV_PORT, CLAMAV_TLS and CLAMAV_TIMEOUT_MS',
+    );
   }
   return createClamavScanner(
     { host, port, tls: tls === '1', timeoutMs },

@@ -4,6 +4,11 @@ import {
   createHmac,
   randomBytes,
 } from 'node:crypto';
+import {
+  filledSettings,
+  requiredSettings,
+  ServiceSettingsError,
+} from './service-settings.js';
 
 export interface ResourceAccessContext {
   organizationId: string;
@@ -132,30 +137,27 @@ export function openResourceAccess(
  * malformed configuration must never fall back to plaintext or a test key.
  */
 export function loadResourceAccessKeys(
-  environment: NodeJS.ProcessEnv = process.env,
+  settings: NodeJS.ProcessEnv = process.env,
 ): ResourceAccessKeys | undefined {
-  const keyId = environment['RESOURCE_ACCESS_KEY_ID'];
-  const encryption = environment['RESOURCE_ACCESS_ENCRYPTION_KEY'];
-  const fingerprint = environment['RESOURCE_ACCESS_FINGERPRINT_KEY'];
-  if (
-    keyId === undefined &&
-    encryption === undefined &&
-    fingerprint === undefined
-  ) {
-    return undefined;
-  }
-  if (!keyId || !encryption || !fingerprint) {
-    throw new Error('Resource access key configuration is incomplete');
-  }
+  const names = [
+    'RESOURCE_ACCESS_KEY_ID',
+    'RESOURCE_ACCESS_ENCRYPTION_KEY',
+    'RESOURCE_ACCESS_FINGERPRINT_KEY',
+  ] as const;
+  const environment = filledSettings(settings);
+  if (names.every((name) => environment[name] === undefined)) return undefined;
+  const values = requiredSettings('Resource access key', environment, names);
   try {
     const keys = {
-      keyId,
-      encryptionKey: decodeSegment(encryption, 32),
-      fingerprintKey: decodeSegment(fingerprint, 32),
+      keyId: values.RESOURCE_ACCESS_KEY_ID,
+      encryptionKey: decodeSegment(values.RESOURCE_ACCESS_ENCRYPTION_KEY, 32),
+      fingerprintKey: decodeSegment(values.RESOURCE_ACCESS_FINGERPRINT_KEY, 32),
     };
     validateKeys(keys);
     return keys;
   } catch {
-    throw new Error('Invalid resource access key configuration');
+    throw new ServiceSettingsError(
+      'Invalid resource access key configuration: check ' + names.join(', '),
+    );
   }
 }

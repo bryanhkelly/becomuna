@@ -6,11 +6,8 @@ import {
   type AuthorizedMediaJoin,
   type LiveKitConfiguration,
 } from '../src/foundation/livekit.js';
-import {
-  prepareNativeMeetingJoin,
-  type NativeLiveKitAccountResolver,
-} from '../src/modules/resources/native-meeting-join.js';
-import { loadNativeLiveKitAccountResolver } from '../src/modules/resources/native-livekit-account.js';
+import { prepareNativeMeetingJoin } from '../src/modules/resources/native-meeting-join.js';
+import { loadPlatformVideo } from '../src/modules/resources/native-livekit-account.js';
 import type { NativeMeetingJoinRow } from '../src/modules/resources/repository.js';
 
 const id = (suffix: string) =>
@@ -44,17 +41,10 @@ const unavailable = {
 };
 
 void test('native join binds the authorized provider, room and actor', async () => {
-  const resolver: NativeLiveKitAccountResolver = (scope) => {
-    assert.deepEqual(scope, {
-      ownerOrganizationId: row.owner_organization_id,
-      providerConnectionId: row.provider_connection_id,
-    });
-    return Promise.resolve({ ...scope, configuration });
-  };
   const receipt = await prepareNativeMeetingJoin(
     row,
     join.actorPersonId,
-    resolver,
+    configuration,
   );
   assert.equal(receipt.connectionId, join.connectionId);
   assert.equal(receipt.participation, 'participant');
@@ -72,78 +62,46 @@ void test('native join binds the authorized provider, room and actor', async () 
   );
 });
 
-void test('invalid receipt fails before provider access', async () => {
-  let calls = 0;
-  const resolver: NativeLiveKitAccountResolver = (scope) => {
-    calls++;
-    return Promise.resolve({ ...scope, configuration });
-  };
+void test('an invalid authorization never yields a credential', async () => {
   for (const invalid of [
     { ...row, actor_person_id: id('6') },
     { ...row, provider_room_name: 'untrusted-room' },
     { ...row, provider_identity: 'untrusted-participant' },
+    // The same room under another organization has another name.
+    { ...row, owner_organization_id: id('6') },
   ]) {
     await assert.rejects(
-      prepareNativeMeetingJoin(invalid, join.actorPersonId, resolver),
-      unavailable,
-    );
-  }
-  assert.equal(calls, 0);
-});
-
-void test('native join refuses missing or mismatched account without fallback', async () => {
-  const resolvers: NativeLiveKitAccountResolver[] = [
-    () => Promise.resolve(undefined),
-    (scope) =>
-      Promise.resolve({
-        ...scope,
-        ownerOrganizationId: id('6'),
-        configuration,
-      }),
-    (scope) =>
-      Promise.resolve({
-        ...scope,
-        providerConnectionId: id('6'),
-        configuration,
-      }),
-    () => Promise.reject(new Error(configuration.apiSecret)),
-  ];
-  for (const resolve of resolvers) {
-    await assert.rejects(
-      prepareNativeMeetingJoin(row, join.actorPersonId, resolve),
+      prepareNativeMeetingJoin(invalid, join.actorPersonId, configuration),
       unavailable,
     );
   }
 });
 
-void test('hosted account is disabled until explicitly and completely bound', async () => {
-  assert.equal(loadNativeLiveKitAccountResolver({}), undefined);
+void test('joining answers 503 while the platform has no video settings', async () => {
+  await assert.rejects(
+    prepareNativeMeetingJoin(row, join.actorPersonId, undefined),
+    unavailable,
+  );
+});
+
+void test('three platform settings turn video on; old per-organization ones are ignored', () => {
+  assert.equal(loadPlatformVideo({}), undefined);
   const environment = {
     LIVEKIT_URL: configuration.serverUrl,
     LIVEKIT_API_KEY: configuration.apiKey,
     LIVEKIT_API_SECRET: configuration.apiSecret,
-    LIVEKIT_OWNER_ORGANIZATION_ID: row.owner_organization_id,
-    LIVEKIT_PROVIDER_CONNECTION_ID: row.provider_connection_id,
   };
-  assert.throws(() =>
-    loadNativeLiveKitAccountResolver({
+  assert.deepEqual(loadPlatformVideo(environment), { configuration });
+  assert.deepEqual(
+    loadPlatformVideo({
       ...environment,
-      LIVEKIT_PROVIDER_CONNECTION_ID: 'invalid',
+      LIVEKIT_OWNER_ORGANIZATION_ID: 'placeholder',
+      LIVEKIT_PROVIDER_CONNECTION_ID: '',
     }),
+    { configuration },
   );
-  const resolve = loadNativeLiveKitAccountResolver(environment);
-  assert.ok(resolve);
-  const scope = {
-    ownerOrganizationId: row.owner_organization_id,
-    providerConnectionId: row.provider_connection_id,
-  };
-  assert.deepEqual(await resolve(scope), { ...scope, configuration });
-  assert.equal(
-    await resolve({ ...scope, ownerOrganizationId: id('6') }),
-    undefined,
-  );
-  assert.equal(
-    await resolve({ ...scope, providerConnectionId: id('6') }),
-    undefined,
+  assert.throws(
+    () => loadPlatformVideo({ ...environment, LIVEKIT_API_SECRET: ' ' }),
+    /incomplete: set LIVEKIT_API_SECRET,/,
   );
 });

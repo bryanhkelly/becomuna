@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import test from 'node:test';
-import { SignJWT } from 'jose';
 import {
   attachExternalMeetingToEvent,
   becomunaError,
@@ -18,7 +17,6 @@ import {
 import { createNativeMediaReceiptRepository } from '../../src/modules/resources/native-media-receipts.js';
 import {
   ISSUER,
-  RUNTIME_PASSWORD,
   disposableRun,
   startDisposableApi,
 } from './support/disposable-api.js';
@@ -27,11 +25,10 @@ import {
   publishCurriculum,
   scheduleSession,
 } from './support/builders.js';
+import { mediaDatabase, platformVideo, signCallback } from './support/video.js';
 
 const DATABASE = 'becomuna_test_api';
-const LIVEKIT_SECRET = 'synthetic-livekit-secret-0123456789abcdef';
 const WEB_PUSH_PUBLIC_KEY = 'B' + 'Q'.repeat(86);
-const LIVEKIT_CONNECTION = 'f3200000-0000-4000-8000-000000000299';
 const IDS = {
   harbor: 'f1000000-0000-4000-8000-000000000001',
   fields: 'f1000000-0000-4000-8000-000000000002',
@@ -96,48 +93,17 @@ void test(
       database: DATABASE,
       poolMax: 2,
       app: (disposable) => {
-        // The restricted LiveKit receipt worker has its own login.
-        disposable.admin(
-          `DO $$ BEGIN
-             CREATE ROLE becomuna_realtime_worker_runtime LOGIN PASSWORD '${RUNTIME_PASSWORD}'
-               NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
-           EXCEPTION WHEN duplicate_object THEN
-             ALTER ROLE becomuna_realtime_worker_runtime PASSWORD '${RUNTIME_PASSWORD}';
-           END $$;
-           GRANT becomuna_realtime_worker TO becomuna_realtime_worker_runtime;
-           GRANT CONNECT ON DATABASE ${DATABASE} TO becomuna_realtime_worker_runtime;`,
-        );
-        const mediaWorkerUrl = new URL(disposable.runtimeUrl);
-        mediaWorkerUrl.username = 'becomuna_realtime_worker_runtime';
-        mediaWorkerUrl.password = RUNTIME_PASSWORD;
-        const worker = createDatabase({
-          connectionString: mediaWorkerUrl.toString(),
-          runtimeRole: 'becomuna_realtime_worker_runtime',
-          appRole: 'becomuna_realtime_worker',
-          databaseName: DATABASE,
-          poolMax: 1,
-        });
+        const worker = mediaDatabase(disposable);
         media.worker = worker;
         return {
           resourceAccessKeys,
           webPushPublicKey: WEB_PUSH_PUBLIC_KEY,
           nativeLiveKitBinding: {
-            ownerOrganizationId: IDS.fields,
-            providerConnectionId: LIVEKIT_CONNECTION,
-            configuration: {
-              serverUrl: 'wss://media.test.invalid/',
-              apiKey: 'synthetic-livekit-key',
-              apiSecret: LIVEKIT_SECRET,
-            },
+            configuration: platformVideo,
           },
           nativeMediaWebhookTarget: {
             account: {
-              ownerOrganizationId: IDS.fields,
-              providerConnectionId: LIVEKIT_CONNECTION,
-              signingKey: {
-                apiKey: 'synthetic-livekit-key',
-                apiSecret: LIVEKIT_SECRET,
-              },
+              signingKey: platformVideo,
             },
             repository: createNativeMediaReceiptRepository(worker),
             close: () => worker.close(),
@@ -5562,14 +5528,7 @@ void test(
             participant: { identity, sid: 'PA_reference' },
           }),
         );
-        const receiptToken = await new SignJWT({
-          sha256: createHash('sha256').update(receiptBody).digest('base64'),
-        })
-          .setProtectedHeader({ alg: 'HS256' })
-          .setIssuer('synthetic-livekit-key')
-          .setIssuedAt()
-          .setExpirationTime('1m')
-          .sign(Buffer.from(LIVEKIT_SECRET));
+        const receiptToken = await signCallback(receiptBody);
         const callback = (body: Buffer) =>
           globalThis.fetch(
             `${sdkOptions.baseUrl}/api/v1/provider-callbacks/livekit`,
@@ -5762,10 +5721,7 @@ void test(
         // The restricted media worker ends the removed room at LiveKit (0168).
         const providerCalls: string[] = [];
         const enforcement = await runNativeMediaEnforcementPass(
-          createNativeMediaEnforcementRepository(
-            mediaWorker,
-            LIVEKIT_CONNECTION,
-          ),
+          createNativeMediaEnforcementRepository(mediaWorker),
           {
             deleteRoom: (room) => {
               providerCalls.push(`delete ${room}`);

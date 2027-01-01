@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import type { Config } from '../../config.js';
 import { createDatabase } from '../../foundation/database.js';
 import { ApiError } from '../../foundation/errors.js';
 import { errorSchema } from '../../foundation/http.js';
@@ -20,59 +21,62 @@ import {
   reconcileNativeMediaReceipt,
   type NativeMediaReceiptRepository,
 } from './native-media-receipts.js';
-import { nativeMediaWorkerTarget } from './native-media-worker-configuration.js';
 
 const maxBodyBytes = 1024 * 1024;
 
 export interface NativeMediaWebhookTarget {
   account: NativeMediaWebhookAccount;
   repository: NativeMediaReceiptRepository;
+  /** A request may have closed a room or started a recording. */
+  wake?: () => void;
   close?: () => Promise<void>;
 }
 
-/** Receipts need the hosting binding and the restricted worker database;
- * without either the callback answers 503 and records nothing. The same
- * worker closes rooms and removes participants at LiveKit once Becomuna's
- * records say they must no longer be live (0168) and, where recording
- * storage is configured, follows, stops and expires recordings (0174). */
+/** Receives LiveKit's signed events and, in the same process, closes rooms and
+ * removes participants once Becomuna's records say they must no longer be live
+ * (0168) and, where recording storage is configured, follows, stops and
+ * expires recordings (0174). The API login takes the role becomuna_api_media
+ * for it, on its own small pool (0318). Without a database the callback
+ * answers 503 and records nothing. */
 export function loadNativeMediaWebhookTarget(
-  environment: NodeJS.ProcessEnv,
+  config: Pick<Config, 'DATABASE_URL' | 'DATABASE_NAME' | 'RUNTIME_ROLE'>,
   binding: NativeLiveKitBinding | undefined,
+  onError?: (error: unknown) => void,
 ): NativeMediaWebhookTarget | undefined {
-  if (environment['BECOMUNA_LIVEKIT_RECEIPTS_ENABLED'] !== '1') {
-    return undefined;
-  }
-  if (!binding) {
-    throw new Error('LiveKit receipts require the LiveKit account binding');
-  }
-  const database = createDatabase(nativeMediaWorkerTarget(environment));
+  if (!binding || !config.DATABASE_URL) return undefined;
+  const database = createDatabase({
+    connectionString: config.DATABASE_URL,
+    runtimeRole: config.RUNTIME_ROLE,
+    appRole: 'becomuna_api_media',
+    poolMax: 2,
+    ...(config.DATABASE_NAME ? { databaseName: config.DATABASE_NAME } : {}),
+  });
+  const options = onError ? { onError } : {};
   const enforcement = startNativeMediaEnforcement(
-    createNativeMediaEnforcementRepository(
-      database,
-      binding.providerConnectionId,
-    ),
+    createNativeMediaEnforcementRepository(database),
     createLiveKitRoomService(binding.configuration),
+    options,
   );
   const recordings = binding.recording
     ? startNativeMeetingRecordingWorker(
-        createNativeMeetingRecordingRepository(
-          database,
-          binding.providerConnectionId,
-        ),
+        createNativeMeetingRecordingRepository(database),
         createLiveKitEgressService(binding.configuration),
         createRecordingStorage(binding.recording),
+        options,
       )
     : undefined;
   return {
     account: {
-      ownerOrganizationId: binding.ownerOrganizationId,
-      providerConnectionId: binding.providerConnectionId,
       signingKey: {
         apiKey: binding.configuration.apiKey,
         apiSecret: binding.configuration.apiSecret,
       },
     },
     repository: createNativeMediaReceiptRepository(database),
+    wake: () => {
+      enforcement.nudge();
+      recordings?.nudge();
+    },
     close: async () => {
       await enforcement.stop();
       await recordings?.stop();
@@ -82,7 +86,7 @@ export function loadNativeMediaWebhookTarget(
 }
 
 /** The endpoint never accepts a tenant or account identifier from the
- * payload, path or query: the configured binding scopes every receipt. */
+ * payload, path or query: the stored room a signed event names scopes it. */
 export async function registerNativeMediaWebhookRoute(
   app: FastifyInstance,
   target: NativeMediaWebhookTarget | undefined,

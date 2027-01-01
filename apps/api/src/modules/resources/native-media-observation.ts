@@ -3,7 +3,6 @@ import {
   verifyLiveKitWebhook,
   type LiveKitWebhookSigningKey,
 } from '../../foundation/livekit-webhook.js';
-import { uuidPattern } from '../../foundation/http.js';
 import { webhookObject } from '../../foundation/webhooks.js';
 
 type RoomEvent = 'room_started' | 'room_finished';
@@ -11,8 +10,6 @@ type ParticipantEvent =
   'participant_joined' | 'participant_left' | 'participant_connection_aborted';
 
 export interface NativeMediaObservation {
-  ownerOrganizationId: string;
-  providerConnectionId: string;
   eventId: string;
   eventKind: RoomEvent | ParticipantEvent;
   occurredAt: string;
@@ -25,8 +22,6 @@ export interface NativeMediaObservation {
 }
 
 export interface NativeMediaWebhookAccount {
-  ownerOrganizationId: string;
-  providerConnectionId: string;
   signingKey: LiveKitWebhookSigningKey;
 }
 
@@ -62,8 +57,8 @@ function occurredAt(value: unknown): string {
 }
 
 /**
- * Authentic, account-scoped media evidence, not attendance or a lifecycle
- * command. Ignore unsupported events and non-Becomuna rooms after verification.
+ * Authentic media evidence, not attendance or a lifecycle command. It names a
+ * room; the database finds the organization from the room it stored. Ignore unsupported events and non-Becomuna rooms after verification.
  * Never retain raw payloads, participant display names, metadata or credentials.
  */
 export async function readNativeMediaObservation(
@@ -71,12 +66,6 @@ export async function readNativeMediaObservation(
   authorization: string | undefined,
   account: NativeMediaWebhookAccount,
 ): Promise<NativeMediaObservation | undefined> {
-  if (
-    !uuidPattern.test(account.ownerOrganizationId) ||
-    !uuidPattern.test(account.providerConnectionId)
-  ) {
-    throw new Error('Invalid media account binding');
-  }
   const verified = await verifyLiveKitWebhook(
     rawBody,
     authorization,
@@ -117,12 +106,7 @@ export async function readNativeMediaObservation(
     participantSid = sid;
   }
 
-  const scope = {
-    ownerOrganizationId: account.ownerOrganizationId.toLowerCase(),
-    providerConnectionId: account.providerConnectionId.toLowerCase(),
-  };
   const observation = {
-    ...scope,
     eventId: verified.eventId,
     eventKind: verified.eventType,
     occurredAt: occurredAt(verified.payload['createdAt']),

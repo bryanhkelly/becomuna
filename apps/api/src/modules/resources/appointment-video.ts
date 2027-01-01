@@ -13,10 +13,7 @@ import {
   deterministicId,
 } from '../../foundation/identity.js';
 import type { NativeLiveKitBinding } from './native-livekit-account.js';
-import {
-  prepareNativeMeetingJoin,
-  type NativeLiveKitAccountResolver,
-} from './native-meeting-join.js';
+import { prepareNativeMeetingJoin } from './native-meeting-join.js';
 import * as repository from './repository.js';
 import type { SchemaTypes } from '../../foundation/schema-types.js';
 
@@ -30,12 +27,7 @@ import type { SchemaTypes } from '../../foundation/schema-types.js';
 export function createAppointmentVideoService(
   database: Database,
   binding: NativeLiveKitBinding | undefined,
-  resolveAccount: NativeLiveKitAccountResolver = () =>
-    Promise.resolve(undefined),
 ) {
-  const configuredFor = (organizationId: string) =>
-    binding?.ownerOrganizationId === organizationId.toLowerCase();
-
   function command<T>(
     credential: string,
     work: (
@@ -80,8 +72,7 @@ export function createAppointmentVideoService(
           meetingKind: row.meeting_kind,
           canJoin: row.can_join,
           canManage: row.can_manage,
-          nativeAvailable:
-            row.native_available && configuredFor(row.organization_id),
+          nativeAvailable: row.native_available && binding !== undefined,
           startsAt: new Date(row.starts_at).toISOString(),
           endsAt: new Date(row.ends_at).toISOString(),
         };
@@ -90,12 +81,13 @@ export function createAppointmentVideoService(
 
     add(credential: string, eventId: string) {
       return command(credential, async (sql, eventCommand) => {
-        const status = await readStatus(sql, eventCommand, eventId);
-        if (!configuredFor(status.organization_id)) {
+        // Conceals the event from unrelated people before anything else.
+        await readStatus(sql, eventCommand, eventId);
+        if (!binding) {
           throw new ApiError(
             503,
             'unavailable',
-            'Online video is not available for this organization.',
+            'Online video is not available.',
           );
         }
         const result = await repository.provisionAppointmentNativeMeeting(
@@ -143,7 +135,11 @@ export function createAppointmentVideoService(
           eventCommand,
           row.connection_id,
         );
-        return prepareNativeMeetingJoin(row, actorPersonId, resolveAccount);
+        return prepareNativeMeetingJoin(
+          row,
+          actorPersonId,
+          binding?.configuration,
+        );
       });
     },
   };
@@ -188,20 +184,15 @@ export const hostedVideoJoinSchema = record({
   expiresAt: { type: 'string', format: 'date-time' },
 });
 
-/** Appointment video routes. Every route is registered; without the
- * hosting binding, adding and joining answer 503. */
+/** Appointment video routes. Every route is registered; without
+ * platform video settings, adding and joining answer 503. */
 export function registerAppointmentVideoRoutes(
   server: FastifyInstance,
   database: Database,
   binding: NativeLiveKitBinding | undefined,
-  resolveAccount: NativeLiveKitAccountResolver | undefined,
 ): void {
   const app = server.withTypeProvider<SchemaTypes>();
-  const service = createAppointmentVideoService(
-    database,
-    binding,
-    resolveAccount,
-  );
+  const service = createAppointmentVideoService(database, binding);
 
   app.get(
     '/api/v1/me/calendar/appointments/:eventId/video',

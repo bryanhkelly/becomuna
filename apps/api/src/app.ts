@@ -89,7 +89,7 @@ import { badgeSigning, type BadgeSigning } from './modules/files/open-badge.js';
 import { registerOpenBadgeRoutes } from './modules/files/open-badge-routes.js';
 import { registerOrganizationLogoRoutes } from './modules/files/organization-logo-files.js';
 import type { FileStorage } from './modules/files/storage.js';
-import { loadLaunchConversationAssistant } from './launch-conversation-assistant.js';
+import { createLaunchConversationAssistant } from './launch-conversation-assistant.js';
 import { registerWritingHelpRoutes } from './modules/ai/writing-help-routes.js';
 import type { WritingAssistant } from './modules/ai/writing-help-service.js';
 import { createAskProviders } from './ask-assistant.js';
@@ -98,7 +98,7 @@ import { registerAskRoutes } from './modules/assistant/routes.js';
 import type { AskProviders } from './modules/assistant/service.js';
 import {
   createDocumentTextReader,
-  loadWritingAssistant,
+  createWritingAssistant,
 } from './writing-help-assistant.js';
 import type { LaunchConversationAssistant } from './modules/launch/conversation-service.js';
 import { loadDomainProvider } from './modules/launch/domain-configuration.js';
@@ -137,9 +137,16 @@ import {
   registerResourceRoutes,
 } from './modules/resources/routes.js';
 import {
-  loadNativeLiveKitBinding,
+  loadPlatformVideo,
   type NativeLiveKitBinding,
 } from './modules/resources/native-livekit-account.js';
+import { loadRecordingStorageConfiguration } from './foundation/recording-storage.js';
+import {
+  IncompleteServiceSettings,
+  ServiceSettingsError,
+  type ServiceState,
+} from './foundation/service-settings.js';
+import { loadPlatformProvider } from './platform-assistant.js';
 import { registerNativeMediaRoutes } from './modules/resources/native-media-routes.js';
 import {
   loadNativeMediaWebhookTarget,
@@ -215,12 +222,22 @@ const errorSchema = {
   },
 } as const;
 
+/** The email provider, or none while its settings are incomplete or invalid;
+ * startup logs which. */
+function emailProvider(env: NodeJS.ProcessEnv) {
+  try {
+    return loadEmailProvider(env);
+  } catch {
+    return undefined;
+  }
+}
+
 function challengeDelivery(env = process.env): ChallengeDelivery | undefined {
   const from = env['AUTH_EMAIL_FROM']?.trim();
   const key = env['AUTH_EMAIL_CODE_SECRET'];
   if (!from || /[\r\n]/.test(from) || !key || key.trim().length < 32)
     return undefined;
-  const provider = loadEmailProvider(env);
+  const provider = emailProvider(env);
   return provider ? { from, key, provider } : undefined;
 }
 
@@ -231,7 +248,8 @@ export function emailCodeConfigurationProblem(
   env = process.env,
 ): string | undefined {
   const from = env['AUTH_EMAIL_FROM']?.trim();
-  const key = env['AUTH_EMAIL_CODE_SECRET'];
+  const key =
+    env['AUTH_EMAIL_CODE_SECRET']?.trim() && env['AUTH_EMAIL_CODE_SECRET'];
   if (!from && !key) return undefined;
   if (!from || /[\r\n]/.test(from)) {
     return 'AUTH_EMAIL_FROM is missing or invalid';
@@ -239,7 +257,7 @@ export function emailCodeConfigurationProblem(
   if (!key || key.trim().length < 32) {
     return 'AUTH_EMAIL_CODE_SECRET is missing or shorter than 32 characters';
   }
-  if (!loadEmailProvider(env)) return 'no email provider is configured';
+  if (!emailProvider(env)) return 'no email provider is configured';
   return undefined;
 }
 
@@ -270,6 +288,8 @@ export interface AppOverrides {
   siteAddressDomain?: string;
   /** Requests a minute for one session and one address. */
   requestLimits?: RequestLimits;
+  /** Where log lines go instead of standard output. */
+  logStream?: { write(line: string): void };
   /** Called after each request that may have changed something. */
   afterWrite?: () => void;
 }
@@ -314,6 +334,7 @@ export async function createApp(
   const app = Fastify({
     logger: {
       level: config.LOG_LEVEL,
+      ...(overrides.logStream ? { stream: overrides.logStream } : {}),
       redact: [
         'req.headers.authorization',
         'req.headers.cookie',
@@ -600,18 +621,50 @@ export async function createApp(
     done();
   });
 
-  const { afterWrite } = overrides;
-  if (afterWrite) {
-    app.addHook('onResponse', async (request, reply) => {
-      if (
-        request.method !== 'GET' &&
-        request.method !== 'OPTIONS' &&
-        request.method !== 'HEAD' &&
-        reply.statusCode < 400
-      )
-        afterWrite();
-    });
-  }
+  const afterChange = [() => overrides.afterWrite?.()];
+  app.addHook('onResponse', async (request, reply) => {
+    if (
+      request.method !== 'GET' &&
+      request.method !== 'OPTIONS' &&
+      request.method !== 'HEAD' &&
+      reply.statusCode < 400
+    ) {
+      for (const wake of afterChange) wake();
+    }
+  });
+
+  /** Optional services by name. One whose settings are incomplete or invalid
+   * is off and reported; it never stops sign-in or another service, and never
+   * runs on a stand-in. */
+  const services = new Map<string, ServiceState>();
+  const optionalService = <T>(
+    name: string,
+    load: () => T | undefined,
+  ): T | undefined => {
+    try {
+      const service = load();
+      services.set(name, service ? 'configured' : 'not_configured');
+      return service;
+    } catch (error) {
+      services.set(name, 'unavailable');
+      // Any other error may repeat a value, so only its kind is logged.
+      const problem =
+        error instanceof ServiceSettingsError
+          ? error.message
+          : 'a setting is invalid';
+      app.log.error(
+        {
+          service: name,
+          problem,
+          ...(error instanceof IncompleteServiceSettings
+            ? { missing: error.missing }
+            : {}),
+        },
+        'An optional service is off: fix its settings and restart.',
+      );
+      return undefined;
+    }
+  };
 
   app.setErrorHandler((error: FastifyError, request, reply) => {
     if (error instanceof ApiError) {
@@ -685,9 +738,13 @@ export async function createApp(
     },
   );
 
-  if (!overrides.accountEmail) {
+  if (overrides.accountEmail) services.set('email', 'configured');
+  else {
+    const provider = optionalService('email', () => loadEmailProvider());
     const problem = emailCodeConfigurationProblem();
-    if (problem) {
+    // A provider that is off was reported just above.
+    if (problem && (provider || services.get('email') === 'not_configured')) {
+      services.set('email', 'unavailable');
       app.log.error(
         { problem },
         'Email sign-in codes are off: the configuration is incomplete',
@@ -721,27 +778,27 @@ export async function createApp(
     }
   };
 
-  // Native media is optional; a misconfigured provider must never make
-  // native sign-in or unrelated application routes unavailable.
-  let nativeMediaState: 'configured' | 'not_configured' | 'unavailable' =
-    'not_configured';
-
   // Read once: only a new build changes it.
   const documentFiles = documentBrowserState();
 
-  const fileStorage = overrides.fileStorage ?? loadFileStorage();
-  const fileScanner = overrides.fileScanner ?? loadFileScanner(fileStorage);
-  const fileScannerState = fileScanner?.skips
-    ? 'skipped'
-    : fileScanner
-      ? 'configured'
-      : 'not_configured';
+  const fileStorage = optionalService(
+    'file_storage',
+    () => overrides.fileStorage ?? loadFileStorage(),
+  );
+  // Without a scanner nothing uploaded becomes usable; only FILE_SCANNER_SKIP
+  // accepts files unscanned.
+  const fileScanner = optionalService(
+    'file_scanner',
+    () => overrides.fileScanner ?? loadFileScanner(fileStorage),
+  );
   if (fileScanner?.skips) {
     app.log.warn(
       'File scanning is switched off: uploads are accepted without a malware check.',
     );
   }
 
+  const stateOf = (name: string): ServiceState =>
+    services.get(name) ?? 'not_configured';
   app.get(
     '/api/v1/health/ready',
     {
@@ -772,13 +829,16 @@ export async function createApp(
           name: 'external_identity',
           state: verifier ? 'configured' : 'not_configured',
         },
-        { name: 'native_media', state: nativeMediaState },
+        { name: 'native_media', state: stateOf('native_media') },
         { name: 'document_files', state: documentFiles },
         {
           name: 'file_storage',
-          state: fileStorage ? 'configured' : 'not_configured',
+          state: stateOf('file_storage'),
         },
-        { name: 'file_scanner', state: fileScannerState },
+        {
+          name: 'file_scanner',
+          state: fileScanner?.skips ? 'skipped' : stateOf('file_scanner'),
+        },
         // Pages and forms work without it, so it never fails readiness.
         {
           name: 'website_inquiry_secret',
@@ -786,6 +846,18 @@ export async function createApp(
             ? 'configured'
             : 'not_configured',
         },
+        ...[
+          'meeting_recording',
+          'email',
+          'email_receipts',
+          'web_push',
+          'ai_assistant',
+          'payments',
+          'payment_webhook',
+          'open_badges',
+          'site_domains',
+          'resource_access',
+        ].map((name) => ({ name, state: stateOf(name) })),
       ];
       if (!databaseReady.ok) {
         return reply
@@ -819,7 +891,14 @@ export async function createApp(
   registerInstructionRoutes(app, database);
   registerLearningRoutes(app, database);
   registerStudyGroupRoutes(app, database);
-  const signing = overrides.badgeSigning ?? (await badgeSigning(process.env));
+  const signingResult = await Promise.allSettled([
+    overrides.badgeSigning ?? badgeSigning(process.env),
+  ]);
+  const signing = optionalService('open_badges', () => {
+    const [result] = signingResult;
+    if (result.status === 'rejected') throw result.reason;
+    return result.value;
+  });
   registerFileUploadRoutes(
     app,
     database,
@@ -855,11 +934,20 @@ export async function createApp(
     overrides.askProviders ?? createAskProviders(),
     createAskSources(database),
   );
+  // Launch Studio and writing help share one provider and model; Ask reads
+  // the keys alone.
+  const assistantProvider = optionalService('ai_assistant', () =>
+    loadPlatformProvider(),
+  );
   registerWritingHelpRoutes(
     app,
     database,
     overrides.writingAssistant === undefined
-      ? loadWritingAssistant()
+      ? assistantProvider &&
+          createWritingAssistant(
+            assistantProvider.provider,
+            assistantProvider.model,
+          )
       : overrides.writingAssistant,
     fileStorage ? createDocumentTextReader(fileStorage) : undefined,
   );
@@ -873,17 +961,21 @@ export async function createApp(
   registerCommerceRoutes(
     app,
     database,
-    overrides.paymentProvider === undefined
-      ? loadPaymentProvider(process.env)
-      : (overrides.paymentProvider ?? undefined),
+    optionalService('payments', () =>
+      overrides.paymentProvider === undefined
+        ? loadPaymentProvider(process.env)
+        : (overrides.paymentProvider ?? undefined),
+    ),
   );
   registerMaterialRoutes(app, database, fileStorage);
   registerTutoringRoutes(app, database);
   await registerPaymentWebhookRoute(
     app,
-    overrides.paymentWebhookTarget === undefined
-      ? loadPaymentWebhookTarget(process.env)
-      : (overrides.paymentWebhookTarget ?? undefined),
+    optionalService('payment_webhook', () =>
+      overrides.paymentWebhookTarget === undefined
+        ? loadPaymentWebhookTarget(process.env)
+        : (overrides.paymentWebhookTarget ?? undefined),
+    ),
   );
   registerCommunicationsRoutes(app, database);
   registerClassMessagingRoutes(app, database);
@@ -893,14 +985,18 @@ export async function createApp(
   registerPushRoutes(
     app,
     database,
-    overrides.webPushPublicKey !== undefined
-      ? overrides.webPushPublicKey
-      : (webPushSettings(process.env)?.publicKey ?? null),
+    optionalService('web_push', () =>
+      overrides.webPushPublicKey !== undefined
+        ? overrides.webPushPublicKey
+        : webPushSettings(process.env)?.publicKey,
+    ) ?? null,
   );
   registerInternalMessagingRoutes(app, database);
   registerPrivateMessagingRoutes(app, database);
-  const receiptTarget =
-    overrides.resendReceiptTarget ?? loadResendReceiptTarget(process.env);
+  const receiptTarget = optionalService(
+    'email_receipts',
+    () => overrides.resendReceiptTarget ?? loadResendReceiptTarget(process.env),
+  );
   await registerResendReceiptRoute(app, receiptTarget);
   registerCrmRoutes(app, database);
   registerProgramInterestRoutes(app, database, config.PUBLIC_APP_ORIGIN);
@@ -922,11 +1018,17 @@ export async function createApp(
     signSiteMedia,
     config.PUBLIC_APP_ORIGIN,
     overrides.launchAssistant === undefined
-      ? loadLaunchConversationAssistant()
+      ? assistantProvider &&
+          createLaunchConversationAssistant(
+            assistantProvider.provider,
+            assistantProvider.model,
+          )
       : overrides.launchAssistant,
-    overrides.domainProvider === undefined
-      ? loadDomainProvider()
-      : (overrides.domainProvider ?? undefined),
+    optionalService('site_domains', () =>
+      overrides.domainProvider === undefined
+        ? loadDomainProvider()
+        : (overrides.domainProvider ?? undefined),
+    ),
     overrides.siteAddressDomain ?? config.SITE_ADDRESS_DOMAIN,
     Boolean(config.WEBSITE_INQUIRY_SECRET),
   );
@@ -944,57 +1046,41 @@ export async function createApp(
     config.PUBLIC_APP_ORIGIN,
   );
 
-  const resourceAccessKeys =
-    overrides.resourceAccessKeys ?? loadResourceAccessKeys();
+  const resourceAccessKeys = optionalService(
+    'resource_access',
+    () => overrides.resourceAccessKeys ?? loadResourceAccessKeys(),
+  );
   registerResourceRoutes(app, database, resourceAccessKeys);
   registerResourceGrantRoutes(app, database);
   registerClassSessionMeetingLaunchRoute(app, database, resourceAccessKeys);
-  let nativeLiveKitBinding: NativeLiveKitBinding | undefined;
-  let nativeMediaWebhookTarget: NativeMediaWebhookTarget | undefined;
-  try {
-    nativeLiveKitBinding =
-      overrides.nativeLiveKitBinding === undefined
-        ? loadNativeLiveKitBinding(process.env)
-        : (overrides.nativeLiveKitBinding ?? undefined);
-  } catch {
-    nativeMediaState = 'unavailable';
-    // Configuration errors can contain secrets. Never log the exception or
-    // its input values; direct the operator to the relevant settings.
-    app.log.error(
-      'Native media disabled: check LIVEKIT_URL, LIVEKIT_API_KEY, LIVEKIT_API_SECRET, account binding and recording storage configuration.',
-    );
-  }
-  // Only the receipt worker stops, completes and expires recordings. Without
-  // it a recording would run until the room closes and never be available or
-  // deleted, so nobody may start one.
-  if (
-    nativeLiveKitBinding?.recording &&
-    overrides.nativeLiveKitBinding === undefined &&
-    process.env['BECOMUNA_LIVEKIT_RECEIPTS_ENABLED'] !== '1'
-  ) {
-    app.log.warn(
-      'Recording is off: recording storage needs BECOMUNA_LIVEKIT_RECEIPTS_ENABLED=1',
-    );
-    nativeLiveKitBinding = { ...nativeLiveKitBinding };
-    delete nativeLiveKitBinding.recording;
-  }
-  if (nativeMediaState !== 'unavailable') {
-    try {
-      nativeMediaWebhookTarget =
-        overrides.nativeMediaWebhookTarget === undefined
-          ? loadNativeMediaWebhookTarget(process.env, nativeLiveKitBinding)
-          : (overrides.nativeMediaWebhookTarget ?? undefined);
-      if (nativeLiveKitBinding) nativeMediaState = 'configured';
-    } catch {
-      // A requested receipt/enforcement worker that cannot start must
-      // also prevent new media joins, not silently run without enforcement.
-      nativeMediaState = 'unavailable';
-      nativeLiveKitBinding = undefined;
-      app.log.error(
-        'Native media disabled: check the LiveKit receipt worker database and account binding configuration.',
-      );
-    }
-  }
+  const platformVideo = optionalService('native_media', () =>
+    overrides.nativeLiveKitBinding === undefined
+      ? loadPlatformVideo()
+      : (overrides.nativeLiveKitBinding ?? undefined),
+  );
+  // Recording storage that is not usable turns off recording, not video.
+  const recording = optionalService('meeting_recording', () =>
+    overrides.nativeLiveKitBinding === undefined
+      ? loadRecordingStorageConfiguration()
+      : overrides.nativeLiveKitBinding?.recording,
+  );
+  const nativeLiveKitBinding: NativeLiveKitBinding | undefined =
+    platformVideo && {
+      configuration: platformVideo.configuration,
+      ...(recording ? { recording } : {}),
+    };
+  const nativeMediaWebhookTarget =
+    overrides.nativeMediaWebhookTarget !== undefined
+      ? (overrides.nativeMediaWebhookTarget ?? undefined)
+      : overrides.nativeLiveKitBinding === undefined
+        ? loadNativeMediaWebhookTarget(config, nativeLiveKitBinding, (error) =>
+            app.log.error(
+              { err: failureForLog(error) },
+              'Online video work failed: rooms are not closed and recordings not followed until it succeeds. The API login needs the role becomuna_api_media.',
+            ),
+          )
+        : undefined;
+  afterChange.push(() => nativeMediaWebhookTarget?.wake?.());
   registerNativeMediaRoutes(app, database, nativeLiveKitBinding);
   await registerNativeMediaWebhookRoute(app, nativeMediaWebhookTarget);
 

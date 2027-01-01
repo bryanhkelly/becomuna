@@ -109,7 +109,7 @@ Database → domain service → API → OpenAPI → SDK → UI → acceptance. A
 
 1. Browser regression covers duty check-in, backup handoff, open run, assisted response, registered-device pairing, pairing denial, disconnect and reconnect, display pairing, room safeguarding, age designation, SC-02-08 reschedule and cancel on the class record, attendance verification readback, facilitated-session evidence report smoke, and learner join; see [2026-12-26 acceptance slices log](../log/2026-12/2026-12-26-classroom-connect-acceptance-slices.md) and [2026-12-26 SM and SC-02-08 log](../log/2026-12/2026-12-26-classroom-connect-sm-sc-02-08.md). Not yet browser-exercised: rehearsal download, in-run media control and playback, external meeting launch, and multi-site pairing.
 2. HTTP acceptance for rehearsal media, in-run playback, custody edge cases and external meetings remains in `instruction-delivery.test.ts` ([log](../log/2026-12/2026-12-18-classroom-connect-http-acceptance.md)); browser regression now overlaps polls, handoff, pairing denials and site-device pairing.
-3. Native online video has not been verified against a real LiveKit project (hosting secrets and worker soak).
+3. Native online video has not been verified against a real LiveKit project (three platform settings since 0318, and a soak of its worker).
 4. Registered business scenarios SC-02-07 and COGIC exceptions are not executed end to end. SC-02-08 attendance reconcile, corrections (session attendance on the teacher path), cancellations and rescheduling are evidenced in browser regression and HTTP suites.
 5. Teacher effectiveness, student experience and classroom intelligence enhancements per the execution brief.
 6. Organization and Program defaults at Class creation (new Classes only).

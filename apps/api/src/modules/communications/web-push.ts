@@ -7,6 +7,10 @@ import {
   sign,
   type KeyObject,
 } from 'node:crypto';
+import {
+  requiredSettings,
+  ServiceSettingsError,
+} from '../../foundation/service-settings.js';
 
 /**
  * Standard web push without a third-party service: VAPID (RFC 8292)
@@ -56,17 +60,20 @@ function hmac(key: Buffer, data: Buffer): Buffer {
 export function webPushSettings(
   environment: Record<string, string | undefined>,
 ): WebPushSettings | undefined {
-  const publicKey = environment['BECOMUNA_VAPID_PUBLIC_KEY']?.trim();
-  const privateKey = environment['BECOMUNA_VAPID_PRIVATE_KEY']?.trim();
-  const subject = environment['BECOMUNA_VAPID_SUBJECT']?.trim();
-  if (!publicKey && !privateKey && !subject) return undefined;
-  if (!publicKey || !privateKey || !subject) {
-    throw new Error(
-      'Web push requires BECOMUNA_VAPID_PUBLIC_KEY, BECOMUNA_VAPID_PRIVATE_KEY and BECOMUNA_VAPID_SUBJECT',
-    );
-  }
+  const names = [
+    'BECOMUNA_VAPID_PUBLIC_KEY',
+    'BECOMUNA_VAPID_PRIVATE_KEY',
+    'BECOMUNA_VAPID_SUBJECT',
+  ] as const;
+  if (names.every((name) => !environment[name]?.trim())) return undefined;
+  const values = requiredSettings('Web push', environment, names);
+  const publicKey = values.BECOMUNA_VAPID_PUBLIC_KEY.trim();
+  const privateKey = values.BECOMUNA_VAPID_PRIVATE_KEY.trim();
+  const subject = values.BECOMUNA_VAPID_SUBJECT.trim();
   if (!/^(mailto:[^\s@]+@[^\s@]+|https:\/\/[^\s]+)$/u.test(subject)) {
-    throw new Error('BECOMUNA_VAPID_SUBJECT must be a mailto: or https: URL');
+    throw new ServiceSettingsError(
+      'BECOMUNA_VAPID_SUBJECT must be a mailto: or https: URL',
+    );
   }
   const point = decode(publicKey);
   // A P-256 private key is a 32-byte scalar, but some encoders (Node's own
@@ -77,12 +84,16 @@ export function webPushSettings(
       ? Buffer.concat([Buffer.alloc(32 - encoded.length), encoded])
       : encoded;
   if (point.length !== 65 || point[0] !== 4 || scalar.length !== 32) {
-    throw new Error('VAPID keys must be a base64url P-256 key pair');
+    throw new ServiceSettingsError(
+      'VAPID keys must be a base64url P-256 key pair',
+    );
   }
   const ecdh = createECDH('prime256v1');
   ecdh.setPrivateKey(scalar);
   if (!ecdh.getPublicKey().equals(point)) {
-    throw new Error('BECOMUNA_VAPID_PUBLIC_KEY does not match the private key');
+    throw new ServiceSettingsError(
+      'BECOMUNA_VAPID_PUBLIC_KEY does not match the private key',
+    );
   }
   return {
     publicKey: base64url(point),

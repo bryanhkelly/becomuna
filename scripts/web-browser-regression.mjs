@@ -90,6 +90,7 @@ execFileSync('psql', ['-d', owner.toString(), '-v', 'ON_ERROR_STOP=1', '-X'], {
         NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
     END $$;
     GRANT becomuna_app TO becomuna_api_runtime;
+    GRANT becomuna_api_media TO becomuna_api_runtime WITH INHERIT FALSE, SET TRUE;
     GRANT CONNECT ON DATABASE becomuna_test_migration TO becomuna_api_runtime;`,
   stdio: ['pipe', 'inherit', 'inherit'],
 });
@@ -612,13 +613,10 @@ try {
     RUNTIME_ROLE: 'becomuna_api_runtime',
     APP_ROLE: 'becomuna_app',
     CORS_ORIGINS: webUrl,
-    // A synthetic hosting binding, matching the study group fixture. No
-    // step joins a room, so nothing is sent to this address.
+    // A synthetic LiveKit project. Nothing answers at this address.
     LIVEKIT_URL: 'wss://media.test.invalid/',
     LIVEKIT_API_KEY: 'browser-regression-key',
     LIVEKIT_API_SECRET: 'browser-regression-secret-0123456789abcdef',
-    LIVEKIT_OWNER_ORGANIZATION_ID: '10000000-0000-4000-8000-000000000013',
-    LIVEKIT_PROVIDER_CONNECTION_ID: '1000000b-0000-4000-8000-000000000011',
   };
   const api = start(['apps/api/dist/index.js'], apiEnv, process.cwd());
   await ready(apiUrl + '/api/v1/health/ready', api);

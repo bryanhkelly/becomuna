@@ -160,7 +160,9 @@ export function notificationEmailSettings(
     (transactionalSender !== undefined &&
       !senderPattern.test(transactionalSender))
   ) {
-    throw new Error('Notification email configuration is invalid');
+    throw new Error(
+      'Notification email configuration is invalid: check COMMUNICATIONS_NOTIFICATION_SENDER (or AUTH_EMAIL_FROM), COMMUNICATIONS_TRANSACTIONAL_SENDER, BECOMUNA_WEB_ORIGIN and BECOMUNA_API_ORIGIN',
+    );
   }
   try {
     const unsubscribeOrigin = apiOriginSetting(environment);
@@ -171,7 +173,9 @@ export function notificationEmailSettings(
       ...(unsubscribeOrigin ? { unsubscribeOrigin } : {}),
     };
   } catch {
-    throw new Error('Notification email configuration is invalid');
+    throw new Error(
+      'Notification email configuration is invalid: check COMMUNICATIONS_NOTIFICATION_SENDER (or AUTH_EMAIL_FROM), COMMUNICATIONS_TRANSACTIONAL_SENDER, BECOMUNA_WEB_ORIGIN and BECOMUNA_API_ORIGIN',
+    );
   }
 }
 

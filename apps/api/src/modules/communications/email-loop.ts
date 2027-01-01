@@ -64,7 +64,10 @@ export function apiEmailSettings(
     const notifications = notificationEmailSettings(effective);
     const origin = webOriginSetting(effective);
     if (!notifications || !origin) {
-      return { off: 'no sender or web origin is configured', problem: true };
+      return {
+        off: 'no sender or web origin is configured: set COMMUNICATIONS_NOTIFICATION_SENDER or AUTH_EMAIL_FROM, and BECOMUNA_WEB_ORIGIN or PUBLIC_APP_ORIGIN',
+        problem: true,
+      };
     }
     return {
       options: {

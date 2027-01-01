@@ -16,7 +16,6 @@ import { retrieveObject } from './modules/files/retrieve-object.js';
 import type { FileStorage } from './modules/files/storage.js';
 import {
   createPlatformJobRunner,
-  loadPlatformProvider,
   PlatformJobError,
   staffWritingProviders,
 } from './platform-assistant.js';
@@ -76,16 +75,6 @@ export function createWritingAssistant(
       }
     },
   };
-}
-
-/** Writing help from the environment, or none when no provider is set. */
-export function loadWritingAssistant(
-  environment: NodeJS.ProcessEnv = process.env,
-): WritingAssistant | undefined {
-  const configured = loadPlatformProvider(environment);
-  return configured
-    ? createWritingAssistant(configured.provider, configured.model)
-    : undefined;
 }
 
 const longestFile = 10 * 1024 * 1024;

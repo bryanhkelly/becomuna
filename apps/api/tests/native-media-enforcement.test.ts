@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { jwtVerify } from 'jose';
+import { startMediaWorkLoop } from '../src/modules/resources/media-work-loop.js';
 import { createLiveKitRoomService } from '../src/foundation/livekit-room-service.js';
 import {
   runNativeMediaEnforcementPass,
@@ -165,7 +166,7 @@ void test('the enforcement loop runs promptly and stops cleanly', async () => {
       deleteRoom: () => Promise.resolve(),
       removeParticipant: () => Promise.resolve(),
     },
-    { intervalMs: 60_000 },
+    { intervalMs: 60_000, gapMs: 0 },
   );
   await new Promise((resolve) => setTimeout(resolve, 20));
   assert.equal(claims, 1);
@@ -176,6 +177,37 @@ void test('the enforcement loop runs promptly and stops cleanly', async () => {
   loop.nudge();
   await new Promise((resolve) => setTimeout(resolve, 20));
   assert.equal(claims, 2);
+});
+
+void test('with nothing to do the loop rests, and work keeps it going', async () => {
+  let claimed = 0;
+  let passes = 0;
+  const failures: unknown[] = [];
+  const loop = startMediaWorkLoop(
+    () => {
+      passes++;
+      return claimed < 0
+        ? Promise.reject(new Error('database unavailable'))
+        : Promise.resolve({ claimed });
+    },
+    {
+      intervalMs: 5,
+      idleMs: 60_000,
+      gapMs: 0,
+      onError: (error) => failures.push(error),
+    },
+  );
+  const wait = () => new Promise((resolve) => setTimeout(resolve, 60));
+  await wait();
+  assert.equal(passes, 1);
+  claimed = 1;
+  loop.nudge();
+  await wait();
+  assert.ok(passes > 3);
+  claimed = -1;
+  await wait();
+  await loop.stop();
+  assert.equal(failures.length, 1);
 });
 
 void test('room service mutes only unmuted microphone tracks', async () => {

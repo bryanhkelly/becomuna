@@ -16,6 +16,20 @@ const config = loadConfig({
   LOG_LEVEL: 'fatal',
 });
 
+/** Every optional service readiness lists after the settled ones. */
+const optionalServicesOff = [
+  'meeting_recording',
+  'email',
+  'email_receipts',
+  'web_push',
+  'ai_assistant',
+  'payments',
+  'payment_webhook',
+  'open_badges',
+  'site_domains',
+  'resource_access',
+].map((name) => ({ name, state: 'not_configured' }));
+
 void test('reports liveness and preserves a valid correlation ID', async () => {
   const app = await createApp(config);
 
@@ -65,6 +79,7 @@ void test('reports readiness as unavailable until database and identity are conf
       { name: 'file_storage', state: 'not_configured' },
       { name: 'file_scanner', state: 'not_configured' },
       { name: 'website_inquiry_secret', state: 'not_configured' },
+      ...optionalServicesOff,
     ],
   });
   assert.match(String(response.headers['x-request-id']), /^[0-9a-f-]{36}$/);
@@ -77,16 +92,7 @@ void test('invalid optional media settings do not block readiness or accept call
     readiness: () => Promise.resolve({ ok: true }),
     close: () => Promise.resolve(),
   };
-  const keys = [
-    'LIVEKIT_URL',
-    'LIVEKIT_API_KEY',
-    'LIVEKIT_API_SECRET',
-    'LIVEKIT_OWNER_ORGANIZATION_ID',
-    'LIVEKIT_PROVIDER_CONNECTION_ID',
-    'LIVEKIT_RECEIPT_DATABASE_URL',
-    'LIVEKIT_RECEIPT_DATABASE_NAME',
-    'BECOMUNA_LIVEKIT_RECEIPTS_ENABLED',
-  ];
+  const keys = ['LIVEKIT_URL', 'LIVEKIT_API_KEY', 'LIVEKIT_API_SECRET'];
   const saved = keys.map((key) => [key, process.env[key]] as const);
   t.after(() => {
     for (const [key, value] of saved) {
@@ -94,20 +100,14 @@ void test('invalid optional media settings do not block readiness or accept call
       else process.env[key] = value;
     }
   });
-  for (const key of keys) delete process.env[key];
   process.env['LIVEKIT_API_KEY'] = 'test-key';
   process.env['LIVEKIT_API_SECRET'] = 'test-secret-not-for-production-12345';
-  process.env['LIVEKIT_OWNER_ORGANIZATION_ID'] =
-    '00000000-0000-4000-8000-000000000001';
-  process.env['LIVEKIT_PROVIDER_CONNECTION_ID'] =
-    '00000000-0000-4000-8000-000000000002';
-  for (const [url, receipts] of [
-    ['ws://invalid.example.test', '1'],
-    ['wss://valid.example.test', '1'],
-    ['wss://valid.example.test', '0'],
+  for (const [url, state] of [
+    ['ws://invalid.example.test', 'unavailable'],
+    ['', 'unavailable'],
+    ['wss://valid.example.test', 'configured'],
   ] as const) {
     process.env['LIVEKIT_URL'] = url;
-    process.env['BECOMUNA_LIVEKIT_RECEIPTS_ENABLED'] = receipts;
     const app = await createApp(config, { database });
     try {
       const live = await app.inject({
@@ -120,7 +120,6 @@ void test('invalid optional media settings do not block readiness or accept call
         url: '/api/v1/health/ready',
       });
       assert.equal(ready.statusCode, 200);
-      const state = receipts === '1' ? 'unavailable' : 'configured';
       assert.deepEqual(ready.json(), {
         status: 'ready',
         dependencies: [
@@ -132,6 +131,7 @@ void test('invalid optional media settings do not block readiness or accept call
           { name: 'file_storage', state: 'not_configured' },
           { name: 'file_scanner', state: 'not_configured' },
           { name: 'website_inquiry_secret', state: 'not_configured' },
+          ...optionalServicesOff,
         ],
       });
       assert.ok(!ready.body.includes('example.test'));

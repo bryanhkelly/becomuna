@@ -7,7 +7,6 @@ import {
 } from '../../foundation/http.js';
 import { bearerCredential } from '../../foundation/identity.js';
 import type { NativeLiveKitBinding } from './native-livekit-account.js';
-import { nativeLiveKitAccountResolver } from './native-livekit-account.js';
 import { registerClassSessionNativeMediaJoinRoute } from './native-meeting-join-routes.js';
 import { createNativeMediaService } from './native-media-service.js';
 import { registerOrganizationEventVideoRoutes } from './organization-event-video.js';
@@ -61,8 +60,8 @@ const usageSchema = record({
 
 /** Native (LiveKit) video for Class Sessions (migration 0132) and
  * organization events (0164). Every route is
- * registered; without the hosting binding they answer 503 or report the
- * organization as not configured. */
+ * registered; without platform video settings they answer 503 or report
+ * video as not configured. */
 export function registerNativeMediaRoutes(
   server: FastifyInstance,
   database: Database,
@@ -70,13 +69,14 @@ export function registerNativeMediaRoutes(
 ): void {
   const app = server.withTypeProvider<SchemaTypes>();
   const service = createNativeMediaService(database, binding);
-  const resolveAccount = binding
-    ? nativeLiveKitAccountResolver(binding)
-    : undefined;
-  registerClassSessionNativeMediaJoinRoute(app, database, resolveAccount);
-  registerOrganizationEventVideoRoutes(app, database, binding, resolveAccount);
-  registerAppointmentVideoRoutes(app, database, binding, resolveAccount);
-  registerStudyGroupVideoRoutes(app, database, binding, resolveAccount);
+  registerClassSessionNativeMediaJoinRoute(
+    app,
+    database,
+    binding?.configuration,
+  );
+  registerOrganizationEventVideoRoutes(app, database, binding);
+  registerAppointmentVideoRoutes(app, database, binding);
+  registerStudyGroupVideoRoutes(app, database, binding);
   registerMeetingRecordingRoutes(app, database, binding);
 
   app.get(

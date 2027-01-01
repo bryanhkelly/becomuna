@@ -19,6 +19,11 @@ import {
   ResendWebhookPayloadError,
 } from './resend-webhook.js';
 import { campaignWorkerTarget } from './worker-configuration.js';
+import {
+  filledSettings,
+  requiredSettings,
+  ServiceSettingsError,
+} from '../../foundation/service-settings.js';
 
 export interface ResendReceiptTarget {
   secret: string;
@@ -27,18 +32,29 @@ export interface ResendReceiptTarget {
 }
 
 export function loadResendReceiptTarget(
-  environment: NodeJS.ProcessEnv,
+  settings: NodeJS.ProcessEnv,
 ): ResendReceiptTarget | undefined {
+  const environment = filledSettings(settings);
   if (environment['BECOMUNA_RESEND_WEBHOOK_ENABLED'] !== '1') {
     return undefined;
   }
-  const secret = environment['RESEND_WEBHOOK_SECRET'];
+  const { RESEND_WEBHOOK_SECRET: secret } = requiredSettings(
+    'Email receipts',
+    environment,
+    [
+      'RESEND_WEBHOOK_SECRET',
+      'BECOMUNA_COMMUNICATIONS_WORKER_ENABLED',
+      'COMMUNICATIONS_WORKER_DATABASE_URL',
+      'COMMUNICATIONS_WORKER_DATABASE_NAME',
+    ],
+  );
   if (
-    !secret ||
     !/^whsec_[A-Za-z0-9+/=]+$/.test(secret) ||
     Buffer.from(secret.slice(6), 'base64').length < 16
   ) {
-    throw new Error('Resend webhook configuration is invalid');
+    throw new ServiceSettingsError(
+      'Resend webhook configuration is invalid: RESEND_WEBHOOK_SECRET',
+    );
   }
   const target = campaignWorkerTarget(environment);
   const notifications = notificationEmailSettings(environment);

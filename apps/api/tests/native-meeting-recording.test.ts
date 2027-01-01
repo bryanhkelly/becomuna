@@ -422,8 +422,6 @@ void test('a start whose record fails stops the egress it began', async () => {
   const service = createMeetingRecordingService(
     scope,
     {
-      ownerOrganizationId: 'f3200000-0000-4000-8000-000000000002',
-      providerConnectionId: connection,
       configuration,
       recording: storageConfiguration,
     },

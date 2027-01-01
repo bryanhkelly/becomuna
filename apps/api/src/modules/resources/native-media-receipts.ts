@@ -11,7 +11,7 @@ export interface NativeMediaReceipt {
   replayed: boolean;
 }
 
-/** Dedicated callback worker database, never an application principal. */
+/** The restricted media role, never an application principal. */
 export function createNativeMediaReceiptRepository(database: Database) {
   return {
     record(observation: NativeMediaObservation): Promise<NativeMediaReceipt> {
@@ -20,10 +20,8 @@ export function createNativeMediaReceiptRepository(database: Database) {
           receipt_id: string;
           replayed: boolean;
         }>(
-          'SELECT * FROM becomuna_auth.record_native_media_observation($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)',
+          'SELECT * FROM becomuna_auth.record_native_media_observation($1,$2,$3,$4,$5,$6,$7,$8,$9)',
           [
-            observation.ownerOrganizationId,
-            observation.providerConnectionId,
             observation.eventId,
             observation.eventKind,
             observation.occurredAt,

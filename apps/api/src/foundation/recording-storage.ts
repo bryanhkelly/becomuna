@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { encode, hmac } from './request-signing.js';
+import { requiredSettings, ServiceSettingsError } from './service-settings.js';
 
 /**
  * Where meeting recordings are stored: the recordings folder of one
@@ -45,18 +46,19 @@ export const recordingKey = /^recordings\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.mp4$/;
 export function loadRecordingStorageConfiguration(
   environment: NodeJS.ProcessEnv = process.env,
 ): RecordingStorageConfiguration | undefined {
-  const values = keys.map((key) => environment[key]?.trim() || undefined);
-  if (values.every((value) => value === undefined)) return undefined;
-  const [accountId, bucket, accessKeyId, secretAccessKey] = values;
+  if (keys.every((key) => !environment[key]?.trim())) return undefined;
+  const values = requiredSettings('Recording storage', environment, keys);
+  const accountId = values.RECORDING_R2_ACCOUNT_ID.trim();
+  const bucket = values.RECORDING_R2_BUCKET.trim();
+  const accessKeyId = values.RECORDING_R2_ACCESS_KEY_ID.trim();
+  const secretAccessKey = values.RECORDING_R2_SECRET_ACCESS_KEY.trim();
   if (
-    !accountId ||
     !/^[a-f0-9]{32}$/.test(accountId) ||
-    !bucket ||
-    !/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(bucket) ||
-    !accessKeyId ||
-    !secretAccessKey
+    !/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(bucket)
   ) {
-    throw new Error('Recording storage configuration is incomplete or invalid');
+    throw new ServiceSettingsError(
+      'Recording storage configuration is invalid: check RECORDING_R2_ACCOUNT_ID and RECORDING_R2_BUCKET',
+    );
   }
   return { accountId, bucket, accessKeyId, secretAccessKey };
 }

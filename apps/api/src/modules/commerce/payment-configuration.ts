@@ -1,10 +1,16 @@
 import type { PaymentProvider } from './payment-provider.js';
 import { createStripeProvider } from './stripe.js';
+import {
+  filledSettings,
+  requiredSettings,
+  ServiceSettingsError,
+} from '../../foundation/service-settings.js';
 
 export function loadPaymentProvider(
-  env: NodeJS.ProcessEnv = process.env,
+  settings: NodeJS.ProcessEnv = process.env,
   request: typeof fetch = fetch,
 ): PaymentProvider | undefined {
+  const env = filledSettings(settings);
   const selected = env['PAYMENT_PROVIDER'];
   const apiKey = env['STRIPE_API_KEY'];
   const successUrl = env['STRIPE_SUCCESS_URL'];
@@ -18,16 +24,20 @@ export function loadPaymentProvider(
     return undefined;
   }
   if ((selected ?? 'stripe') !== 'stripe') {
-    throw new Error('Payment provider is unsupported');
+    throw new ServiceSettingsError(
+      'Payment provider is unsupported: PAYMENT_PROVIDER must be stripe',
+    );
   }
-  if (!apiKey || !successUrl || !cancelUrl) {
-    throw new Error('Payment provider configuration is incomplete');
-  }
+  const required = requiredSettings('Payment provider', env, [
+    'STRIPE_API_KEY',
+    'STRIPE_SUCCESS_URL',
+    'STRIPE_CANCEL_URL',
+  ]);
   return createStripeProvider(
     {
-      apiKey,
-      successUrl,
-      cancelUrl,
+      apiKey: required.STRIPE_API_KEY,
+      successUrl: required.STRIPE_SUCCESS_URL,
+      cancelUrl: required.STRIPE_CANCEL_URL,
       ...(connectedAccount !== undefined ? { connectedAccount } : {}),
       automaticTax: flag(env['STRIPE_AUTOMATIC_TAX'], 'inclusive'),
       requireTerms: flag(env['STRIPE_REQUIRE_TERMS'], '1'),
@@ -60,7 +70,7 @@ function flag(value: string | undefined, enabled: string): boolean {
 export function platformFeeBasisPoints(
   env: NodeJS.ProcessEnv = process.env,
 ): number {
-  const value = env['PAYMENT_PLATFORM_FEE_BPS'] ?? '0';
+  const value = env['PAYMENT_PLATFORM_FEE_BPS']?.trim() || '0';
   if (!/^\d{1,5}$/.test(value) || Number(value) > 10000) {
     throw new Error('Payment provider configuration is invalid');
   }

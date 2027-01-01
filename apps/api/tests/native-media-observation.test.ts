@@ -10,20 +10,17 @@ import {
 } from '../src/modules/resources/native-media-observation.js';
 
 import { reconcileNativeMediaReceipt } from '../src/modules/resources/native-media-receipts.js';
-import { nativeMediaWorkerTarget } from '../src/modules/resources/native-media-worker-configuration.js';
 
 const id = (suffix: string) =>
   '00000000-0000-4000-8000-' + suffix.padStart(12, '0');
 const account: NativeMediaWebhookAccount = {
-  ownerOrganizationId: id('1'),
-  providerConnectionId: id('2'),
   signingKey: {
     apiKey: 'fixture-project-key',
     apiSecret: 'fixture-project-signing-secret-123456789',
   },
 };
 const claims = liveKitJoinClaims({
-  ownerOrganizationId: account.ownerOrganizationId,
+  ownerOrganizationId: id('1'),
   roomInstanceId: id('3'),
   actorPersonId: id('4'),
   connectionId: id('5'),
@@ -63,8 +60,6 @@ async function read(value: object, scope: NativeMediaWebhookAccount = account) {
 void test('native media observations preserve only canonical correlation', async () => {
   const result = await read(event);
   assert.ok(result);
-  assert.equal(result.ownerOrganizationId, account.ownerOrganizationId);
-  assert.equal(result.providerConnectionId, account.providerConnectionId);
   assert.equal(result.eventId, event.id);
   assert.equal(result.eventKind, event.event);
   assert.equal(result.roomName, claims.video.room);
@@ -91,15 +86,35 @@ void test('normalized replay detects changes to scope or observed media', async 
     ...event,
     participant: { ...event.participant, sid: 'PA_other' },
   });
-  const otherAccount = await read(event, {
-    ...account,
-    providerConnectionId: id('6'),
+  const otherRoom = await read({
+    ...event,
+    room: {
+      ...event.room,
+      name: liveKitJoinClaims({
+        ownerOrganizationId: id('6'),
+        roomInstanceId: id('3'),
+        actorPersonId: id('4'),
+        connectionId: id('5'),
+        participation: 'participant',
+      }).video.room,
+    },
   });
-  assert.ok(original && retry && changed && otherAccount);
+  assert.ok(original && retry && changed && otherRoom);
   assert.equal(original.signalHash, retry.signalHash);
   assert.notEqual(original.payloadDigest, retry.payloadDigest);
   assert.notEqual(original.signalHash, changed.signalHash);
-  assert.notEqual(original.signalHash, otherAccount.signalHash);
+  assert.notEqual(original.signalHash, otherRoom.signalHash);
+});
+
+void test('an organization named in the payload is not read', async () => {
+  const result = await read({
+    ...event,
+    ownerOrganizationId: id('9'),
+    room: { ...event.room, metadata: JSON.stringify({ owner: id('9') }) },
+  });
+  assert.ok(result);
+  assert.equal(JSON.stringify(result).includes(id('9')), false);
+  assert.equal('ownerOrganizationId' in result, false);
 });
 
 void test('native observation authenticates before interpreting event fields', async () => {
@@ -155,21 +170,4 @@ void test('receipt reconciler waits for the durable worker receipt', async () =>
     ),
     /database unavailable/,
   );
-});
-
-void test('receipt worker requires a separate explicit database target', () => {
-  assert.throws(() => nativeMediaWorkerTarget({}));
-  assert.throws(() =>
-    nativeMediaWorkerTarget({
-      BECOMUNA_LIVEKIT_RECEIPTS_ENABLED: '1',
-      LIVEKIT_RECEIPT_DATABASE_URL: 'postgres://fixture',
-    }),
-  );
-  const target = nativeMediaWorkerTarget({
-    BECOMUNA_LIVEKIT_RECEIPTS_ENABLED: '1',
-    LIVEKIT_RECEIPT_DATABASE_URL: 'postgres://fixture',
-    LIVEKIT_RECEIPT_DATABASE_NAME: 'becomuna_test_native_media',
-  });
-  assert.equal(target.runtimeRole, 'becomuna_realtime_worker_runtime');
-  assert.equal(target.appRole, 'becomuna_realtime_worker');
 });

@@ -661,7 +661,7 @@
           "path": "/api/v1/provider-callbacks/livekit",
           "method": "post",
           "security_scheme": "livekitWebhookSignature",
-          "policy": "Verify the LiveKit webhook JWT over the SHA-256 of the exact body with the configured hosted project secret; the binding, never the payload, scopes the organization and provider connection, and only the restricted realtime worker records the observation.",
+          "policy": "Verify the LiveKit webhook JWT over the SHA-256 of the exact body with the configured hosted project secret; the stored room the event names, never another field of the payload, decides the organization, and only the restricted media role records the observation.",
           "test_ref": "apps/api/tests/integration/reference-workflows.test.ts",
           "positive": "assert.equal(receipt.status, 204)",
           "negative": "assert.equal(tamperedReceipt.status, 401)"

@@ -116,8 +116,8 @@ export function sessionRecordingScope(database: Database): RecordingScope {
  * read whether it is being recorded, so the room tells them. LiveKit Egress
  * uploads the file to the deployment's recording storage. A start or stop the
  * provider refuses rolls back with the transaction, so Becomuna never records
- * what the provider did not accept. Without recording storage, or for a room
- * on another hosted account, nobody can record (503).
+ * what the provider did not accept. Without recording storage nobody can
+ * record (503).
  */
 export function createMeetingRecordingService(
   scope: RecordingScope,
@@ -183,7 +183,7 @@ export function createMeetingRecordingService(
         credential,
         subjectId,
         async (sql, command, actor, target) => {
-          if (!egress || !storage || !binding) unavailable();
+          if (!egress || !storage) unavailable();
           const recordingId = deterministicId([
             'native-meeting-recording',
             actor,
@@ -206,13 +206,6 @@ export function createMeetingRecordingService(
           // A replay of a command the provider already accepted.
           if (begun.state !== 'starting') {
             return { recordingId, state: begun.state };
-          }
-          // Egress can only record rooms of the hosted account it calls.
-          if (
-            begun.provider_connection_id.toLowerCase() !==
-            binding.providerConnectionId
-          ) {
-            unavailable();
           }
           const upload = storage.egressUpload();
           const started =

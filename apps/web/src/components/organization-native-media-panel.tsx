@@ -130,7 +130,7 @@ export function OrganizationNativeMediaPanel({
           <>
             {!data.configured ? (
               <Notice tone="info">
-                Online video hosting is not configured for this organization.
+                Online video is not set up on Becomuna yet.
               </Notice>
             ) : null}
             <RecordFacts

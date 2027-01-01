@@ -4,6 +4,11 @@ import type {
   LiveKitEgressService,
 } from '../../foundation/livekit-egress.js';
 import type { RecordingStorage } from '../../foundation/recording-storage.js';
+import {
+  startMediaWorkLoop,
+  type MediaWorkLoop,
+  type MediaWorkLoopOptions,
+} from './media-work-loop.js';
 
 export interface NativeMeetingRecordingWork {
   recordingId: string;
@@ -33,11 +38,10 @@ export interface NativeMeetingRecordingRepository {
   ): Promise<void>;
 }
 
-/** The restricted realtime worker database, scoped to the one provider
- * connection the hosting binding serves. Never an application principal. */
+/** The restricted media role, for every organization's recordings on the
+ * platform project. Never an application principal. */
 export function createNativeMeetingRecordingRepository(
   database: Database,
-  providerConnectionId: string,
 ): NativeMeetingRecordingRepository {
   return {
     claim(limit) {
@@ -47,10 +51,9 @@ export function createNativeMeetingRecordingRepository(
           action: NativeMeetingRecordingWork['action'];
           egress_id: string | null;
           object_key: string;
-        }>(
-          'SELECT * FROM becomuna_auth.claim_native_meeting_recordings($1,$2)',
-          [providerConnectionId, limit],
-        );
+        }>('SELECT * FROM becomuna_auth.claim_native_meeting_recordings($1)', [
+          limit,
+        ]);
         return result.rows.map((row) => ({
           recordingId: row.recording_id,
           action: row.action,
@@ -64,9 +67,8 @@ export function createNativeMeetingRecordingRepository(
         key in result ? (result as Record<K, unknown>)[key] : null;
       return database.run({ readOnly: false }, async (sql) => {
         await sql.query(
-          'SELECT becomuna_auth.complete_native_meeting_recording($1,$2,$3,$4,$5,$6,$7,$8)',
+          'SELECT becomuna_auth.complete_native_meeting_recording($1,$2,$3,$4,$5,$6,$7)',
           [
-            providerConnectionId,
             recordingId,
             result.outcome,
             value('startedAt'),
@@ -158,43 +160,15 @@ export async function runNativeMeetingRecordingPass(
   return { claimed: work.length, completed, failed };
 }
 
-/** Polls while the API runs. Several API instances are safe: the database
- * leases each recording to one claimant. */
+/** Follows, stops and deletes recordings while the API runs. */
 export function startNativeMeetingRecordingWorker(
   repository: NativeMeetingRecordingRepository,
   egress: Pick<LiveKitEgressService, 'getEgress' | 'stopEgress'>,
   storage: Pick<RecordingStorage, 'deleteObject'>,
-  options: { intervalMs?: number; onError?: (error: unknown) => void } = {},
-): { stop(): Promise<void> } {
-  const intervalMs = options.intervalMs ?? 15_000;
-  let stopped = false;
-  let running: Promise<void> | undefined;
-  let timer: NodeJS.Timeout | undefined;
-
-  const schedule = (delay: number) => {
-    if (stopped) return;
-    clearTimeout(timer);
-    timer = setTimeout(tick, delay);
-    timer.unref();
-  };
-  function tick() {
-    if (stopped || running) return;
-    running = runNativeMeetingRecordingPass(repository, egress, storage)
-      .then((report) => schedule(report.claimed >= 25 ? 0 : intervalMs))
-      .catch((error: unknown) => {
-        options.onError?.(error);
-        schedule(intervalMs);
-      })
-      .finally(() => {
-        running = undefined;
-      });
-  }
-  schedule(0);
-  return {
-    async stop() {
-      stopped = true;
-      clearTimeout(timer);
-      await running;
-    },
-  };
+  options: MediaWorkLoopOptions = {},
+): MediaWorkLoop {
+  return startMediaWorkLoop(
+    () => runNativeMeetingRecordingPass(repository, egress, storage),
+    { intervalMs: 15_000, ...options },
+  );
 }

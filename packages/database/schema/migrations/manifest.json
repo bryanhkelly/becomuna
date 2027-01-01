@@ -3245,6 +3245,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0317-ask and recorded its artifact checksum",
       "skippedMessage": "skipped 0317-ask; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0318-platform-video",
+      "sql": "0318-platform-video.sql",
+      "modelSha256": "1b2c5aa1632488c3d996faccdd06bb93b2157c79c2fd7d3bdb2dad5bb6640617",
+      "schemaSha256": "8eb7e99bd5d007e3e7847a84204477f6e65529114e00abf2cf25d03091fe3358",
+      "artifact": "../forward/0318-platform-video.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0318-platform-video and recorded its artifact checksum",
+      "skippedMessage": "skipped 0318-platform-video; recorded checksum matches the forward artifact"
     }
   ]
 }

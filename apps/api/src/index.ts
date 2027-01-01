@@ -24,7 +24,7 @@ function startQueuedEmail() {
     try {
       push = webPushSettings(process.env);
     } catch {
-      app.log.warn('Web push settings are invalid; other jobs remain enabled.');
+      // createApp already reported the settings; other jobs remain enabled.
     }
   }
   if ('off' in email) {

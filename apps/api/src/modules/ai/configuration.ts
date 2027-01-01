@@ -6,6 +6,11 @@ import {
   textProviders,
   type TextProviderName,
 } from './provider-catalog.js';
+import {
+  filledSettings,
+  requiredSettings,
+  ServiceSettingsError,
+} from '../../foundation/service-settings.js';
 
 export interface ConnectedProvider {
   provider: AiProvider;
@@ -45,11 +50,13 @@ export function textProviderConnections(
     }));
 }
 
-/** The one provider Launch Studio and writing help use. */
+/** The one provider Launch Studio and writing help use. Ask reads only the
+ * keys, so a key without a model leaves Ask working. */
 export function loadAiProvider(
-  environment: NodeJS.ProcessEnv = process.env,
+  settings: NodeJS.ProcessEnv = process.env,
   request: typeof fetch = fetch,
 ): AiProvider | undefined {
+  const environment = filledSettings(settings);
   const selected = environment['AI_PROVIDER']?.trim();
   const glooKey = environment['GLOO_API_KEY'];
   const glooModel = environment['GLOO_MODEL'];
@@ -67,18 +74,28 @@ export function loadAiProvider(
   const provider =
     selected ??
     (glooKey !== undefined || glooModel !== undefined ? 'gloo' : 'openai');
+  const service = 'AI provider';
   if (provider === 'gloo') {
-    if (!glooKey || !glooModel)
-      throw new Error('AI provider configuration is incomplete');
-    return createGlooProvider({ apiKey: glooKey, model: glooModel }, request);
-  }
-  if (provider === 'openai') {
-    if (!openAiKey || !openAiModel)
-      throw new Error('AI provider configuration is incomplete');
-    return createOpenAiProvider(
-      { apiKey: openAiKey, model: openAiModel },
+    const gloo = requiredSettings(service, environment, [
+      'GLOO_API_KEY',
+      'GLOO_MODEL',
+    ]);
+    return createGlooProvider(
+      { apiKey: gloo.GLOO_API_KEY, model: gloo.GLOO_MODEL },
       request,
     );
   }
-  throw new Error('AI provider is unsupported');
+  if (provider === 'openai') {
+    const openAi = requiredSettings(service, environment, [
+      'OPENAI_API_KEY',
+      'OPENAI_MODEL',
+    ]);
+    return createOpenAiProvider(
+      { apiKey: openAi.OPENAI_API_KEY, model: openAi.OPENAI_MODEL },
+      request,
+    );
+  }
+  throw new ServiceSettingsError(
+    'AI provider is unsupported: AI_PROVIDER must be gloo or openai',
+  );
 }

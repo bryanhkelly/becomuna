@@ -13,24 +13,13 @@ import {
 } from '../../foundation/livekit.js';
 import * as repository from './repository.js';
 
-export interface NativeLiveKitAccountScope {
-  ownerOrganizationId: string;
-  providerConnectionId: string;
-}
-
-export interface NativeLiveKitAccount extends NativeLiveKitAccountScope {
-  configuration: LiveKitConfiguration;
-}
-
-export type NativeLiveKitAccountResolver = (
-  scope: NativeLiveKitAccountScope,
-) => Promise<NativeLiveKitAccount | undefined>;
-
-/** Only the exact authorized provider account can issue the join credential. */
+/** Issues the join credential for the room and person the database authorized.
+ * The room's name derives from its own organization, so the one platform
+ * project keeps organizations apart. */
 export async function prepareNativeMeetingJoin(
   row: repository.NativeMeetingJoinRow,
   authenticatedActorId: string,
-  resolveAccount: NativeLiveKitAccountResolver,
+  configuration: LiveKitConfiguration | undefined,
 ) {
   try {
     const join: AuthorizedMediaJoin = {
@@ -48,22 +37,11 @@ export async function prepareNativeMeetingJoin(
     ) {
       throw new Error('Invalid authorization receipt');
     }
-    const scope = {
-      ownerOrganizationId: join.ownerOrganizationId,
-      providerConnectionId: row.provider_connection_id,
-    };
-    const account = await resolveAccount(scope);
-    if (
-      !account ||
-      account.ownerOrganizationId !== scope.ownerOrganizationId ||
-      account.providerConnectionId !== scope.providerConnectionId
-    ) {
-      throw new Error('Authorized media provider unavailable');
-    }
+    if (!configuration) throw new Error('Media provider unavailable');
     return {
       connectionId: join.connectionId,
       participation: join.participation,
-      ...(await issueLiveKitJoinCredential(account.configuration, join)),
+      ...(await issueLiveKitJoinCredential(configuration, join)),
     };
   } catch {
     // Neither provider configuration nor a token may enter an error response.
@@ -71,11 +49,10 @@ export async function prepareNativeMeetingJoin(
   }
 }
 
-/** Without a hosting binding every join answers 503 and nothing commits. */
+/** Without platform video settings every join answers 503 and nothing commits. */
 export function createNativeMeetingJoinService(
   database: Database,
-  resolveAccount: NativeLiveKitAccountResolver = () =>
-    Promise.resolve(undefined),
+  configuration?: LiveKitConfiguration,
 ) {
   return {
     join(credential: string, occurrenceId: string, idempotencyKey: string) {
@@ -118,7 +95,7 @@ export function createNativeMeetingJoinService(
           return prepareNativeMeetingJoin(
             row,
             principal.actorPersonId,
-            resolveAccount,
+            configuration,
           );
         },
       );

@@ -83,10 +83,9 @@ environment; a partial configuration leaves email codes off and logs
 and redemption with an approved account. The read-only deployment check
 never requests a code, so it does not prove mail delivery or replace
 authenticated browser acceptance.
-Meeting recording needs the `RECORDING_R2_*` storage settings and
-`BECOMUNA_LIVEKIT_RECEIPTS_ENABLED=1` with its receipt worker database: only
-that worker stops, completes and expires recordings. With storage but no
-receipt worker the API keeps recording off and logs why.
+Online video for every organization needs only `LIVEKIT_URL`, `LIVEKIT_API_KEY`
+and `LIVEKIT_API_SECRET`; meeting recording also needs the four `RECORDING_R2_*`
+settings. See [online video](../api/foundation/RUNTIME-CONFIGURATION.md#online-video).
 
 Restore a previously verified compatible artifact if acceptance fails;
 never automatically reverse database migrations.
