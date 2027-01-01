@@ -41,6 +41,13 @@ export async function runLocationJourney({
   };
   const members = async (page) => {
     await visit(page, '/reports/participation-by-location');
+    // The report opens on this year; the sample learners joined in 2026.
+    for (let year = new Date().getUTCFullYear(); year > 2026; year -= 1)
+      await page
+        .getByRole('main')
+        .getByRole('button', { name: String(year - 1), exact: true })
+        .click();
+    await page.getByRole('main').getByText('2026', { exact: true }).waitFor();
     const hall = page
       .getByRole('main')
       .getByRole('heading', { name: siteName, exact: true })

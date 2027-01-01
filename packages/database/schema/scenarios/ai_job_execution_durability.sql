@@ -62,14 +62,14 @@ BEGIN
 END $$;
 CREATE FUNCTION pg_temp.admit_sql(p_run text,p_execution text,p_key text,p_dependencies text,p_maximum integer DEFAULT 2,
   p_model text DEFAULT '74000000-0000-4000-8000-000000000081',p_ready text DEFAULT '2026-12-14 00:00:00+00',
-  p_deadline text DEFAULT '2027-01-01 00:00:00+00',p_backlog integer DEFAULT 100) RETURNS text LANGUAGE sql AS $$
+  p_deadline text DEFAULT '2099-01-01 00:00:00+00',p_backlog integer DEFAULT 100) RETURNS text LANGUAGE sql AS $$
   SELECT format('SELECT becomuna_auth.admit_generation_run(%L,%L,%L,%L,%L,%L,%L,NULL::uuid,%L,%L,%L,%L,%L,%L,%L,4000,16000,2,%s,%L,%L,0,%L,%L,%s,%L,%L,%L,%L,%L,%L,10,%L,%L::jsonb,%L::jsonb)',
     '74000000-0000-4000-8000-000000000033','fixture-ai-3',p_run,p_execution,p_key,
     '74000000-0000-4000-8000-000000000001','74000000-0000-4000-8000-000000000070',
     'knowledge.enrichment','v1',repeat('1',64),repeat('2',64),repeat('3',64),'policy-v1','knowledge/v1',p_backlog,
     'synchronous','standard',p_ready,p_deadline,p_maximum,
     '74000000-0000-4000-8000-000000000040',repeat('a',64),'74000000-0000-4000-8000-000000000050',p_model,
-    repeat('4',64),'2027-01-01 00:00:00+00','route-policy-v1',
+    repeat('4',64),'2099-01-01 00:00:00+00','route-policy-v1',
     jsonb_build_object('selectedReason','route.selected','configurationIdentity',repeat('5',64),'excludedReasons','[]'::jsonb),p_dependencies)
 $$;
 CREATE FUNCTION pg_temp.admit_other_sql(p_run text,p_execution text,p_key text) RETURNS text LANGUAGE sql AS $$
@@ -77,9 +77,9 @@ CREATE FUNCTION pg_temp.admit_other_sql(p_run text,p_execution text,p_key text) 
     '74000000-0000-4000-8000-000000000034','fixture-ai-4',p_run,p_execution,p_key,
     '74000000-0000-4000-8000-000000000002','74000000-0000-4000-8000-000000000071',
     'knowledge.enrichment','v1',repeat('1',64),repeat('2',64),repeat('3',64),'policy-v1','knowledge/v1',
-    'synchronous','standard','2026-12-14 00:00:00+00','2027-01-01 00:00:00+00',
+    'synchronous','standard','2026-12-14 00:00:00+00','2099-01-01 00:00:00+00',
     '74000000-0000-4000-8000-000000000043',repeat('c',64),'74000000-0000-4000-8000-000000000051',
-    '74000000-0000-4000-8000-000000000082',repeat('4',64),'2027-01-01 00:00:00+00','route-policy-v1',
+    '74000000-0000-4000-8000-000000000082',repeat('4',64),'2099-01-01 00:00:00+00','route-policy-v1',
     jsonb_build_object('selectedReason','route.selected','configurationIdentity',repeat('5',64),'excludedReasons','[]'::jsonb),'[]')
 $$;
 
@@ -312,7 +312,7 @@ BEGIN
   PERFORM pg_temp.refuses('SELECT becomuna_auth.reroute_generation_run(
     ''74000000-0000-4000-8000-000000000033'',''fixture-ai-3'',''74000000-0000-4000-8000-000000000104'',3,
     ''74000000-0000-4000-8000-000000000234'',''uncertain-reroute'',''74000000-0000-4000-8000-000000000070'',
-    ''74000000-0000-4000-8000-000000000080'',repeat(''6'',64),''2027-01-01 00:00:00+00'',10,''route-policy-v1'',
+    ''74000000-0000-4000-8000-000000000080'',repeat(''6'',64),''2099-01-01 00:00:00+00'',10,''route-policy-v1'',
     jsonb_build_object(''selectedReason'',''route.selected'',''configurationIdentity'',repeat(''5'',64),''excludedReasons'',''[]''::jsonb),
     ''definitive_failure'')','40001','blind uncertain reroute');
 END $$;
@@ -337,7 +337,7 @@ BEGIN
   IF becomuna_auth.reroute_generation_run('74000000-0000-4000-8000-000000000033','fixture-ai-3',
     '74000000-0000-4000-8000-000000000104',4,'74000000-0000-4000-8000-000000000234','uncertain-reroute',
     '74000000-0000-4000-8000-000000000070','74000000-0000-4000-8000-000000000080',repeat('6',64),
-    '2027-01-01 00:00:00+00',10,'route-policy-v1',jsonb_build_object('selectedReason','route.selected',
+    '2099-01-01 00:00:00+00',10,'route-policy-v1',jsonb_build_object('selectedReason','route.selected',
     'configurationIdentity',repeat('5',64),'excludedReasons','[]'::jsonb),'definitive_failure')
     <>'74000000-0000-4000-8000-000000000234' THEN RAISE EXCEPTION 'settled failure reroute failed'; END IF;
   IF becomuna_auth.request_generation_run_cancellation('74000000-0000-4000-8000-000000000033','fixture-ai-3',
@@ -687,7 +687,7 @@ BEGIN
     true,true,''healthy'',now(),12000,128000,2,0,''price-v1'')','42501','application provider configuration ACL');
   EXECUTE pg_temp.admit_sql('74000000-0000-4000-8000-000000000123','74000000-0000-4000-8000-000000000223','backlog-target','[]');
   PERFORM pg_temp.refuses(pg_temp.admit_sql('74000000-0000-4000-8000-000000000124','74000000-0000-4000-8000-000000000224','backlog-rejected','[]',
-    2,'74000000-0000-4000-8000-000000000081','2026-12-14 00:00:00+00','2027-01-01 00:00:00+00',1),
+    2,'74000000-0000-4000-8000-000000000081','2026-12-14 00:00:00+00','2099-01-01 00:00:00+00',1),
     '42501','organization backlog limit');
   IF becomuna_auth.request_generation_run_cancellation('74000000-0000-4000-8000-000000000033','fixture-ai-3',
     '74000000-0000-4000-8000-000000000123',0,'test_complete')<>1 THEN RAISE EXCEPTION 'backlog cancellation request failed'; END IF;
