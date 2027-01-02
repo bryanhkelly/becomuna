@@ -23,6 +23,12 @@ import {
 import { useScopedSdk } from '../../lib/use-scoped-sdk.js';
 import { useSdkMutation } from '../../lib/use-sdk-mutation.js';
 import { useVisibleRefresh } from '../../lib/use-visible-refresh.js';
+import {
+  appointmentChoices,
+  offeredChange,
+} from '../../lib/ask-appointments.js';
+import { AppointmentAction } from './appointment-action.js';
+import { AppointmentChoices } from './appointment-choices.js';
 import { AppointmentOffer } from './appointment-offer.js';
 
 type Conversation = Extract<
@@ -163,6 +169,8 @@ export function useAskView({
     const { answer, failure, question, state } = turn;
     const limits = answer && askLimits(answer);
     const offer = answer?.action?.appointment;
+    const change = answer ? offeredChange(answer) : undefined;
+    const choices = answer ? appointmentChoices(answer) : [];
     const last = index === turns.length - 1;
     return [
       { id: `${turn.turnId}:question`, author: 'user', body: question },
@@ -177,11 +185,15 @@ export function useAskView({
               evidenceLabel: 'Records used',
               copyText: askCopyText(answer),
               feedback: feedback(turn),
-              ...(offer || limits
+              ...(offer || change || choices.length || limits
                 ? {
                     children: (
                       <>
                         {offer && <AppointmentOffer offer={offer} />}
+                        {change && <AppointmentAction change={change} />}
+                        {choices.length > 0 && (
+                          <AppointmentChoices choices={choices} />
+                        )}
                         {limits && (
                           <Typography as="p" variant="caption" tone="muted">
                             {limits}

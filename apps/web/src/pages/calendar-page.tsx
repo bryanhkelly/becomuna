@@ -33,7 +33,7 @@ import {
   type PersonalCalendarEvent,
   type PersonalCalendarSource,
 } from '@becomuna/sdk';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   useLocation,
   useNavigate,
@@ -92,6 +92,7 @@ import {
   personalCalendarMonth,
   personalCalendarWeek,
   proposedAppointment,
+  proposedChange,
 } from '../lib/personal-calendar.js';
 import {
   meetingAvailability,
@@ -825,6 +826,20 @@ export function CalendarPage() {
     openedAppointmentId !== null &&
     editingAppointment === openedAppointmentId &&
     !appointmentEditor.change.accepted;
+  // A change proposed elsewhere opens the appointment in its form, once.
+  const proposed = proposedChange(entryState);
+  const proposedFor = useRef<unknown>(undefined);
+  const canApplyProposed =
+    proposed !== undefined &&
+    proposed.eventId === openedAppointmentId &&
+    appointmentEditor.canManage;
+  useEffect(() => {
+    if (!canApplyProposed || proposedFor.current === entryState) return;
+    proposedFor.current = entryState;
+    appointmentEditor.change.reset();
+    setEditingAppointment(proposed.eventId);
+    if (proposed.to) appointmentEditor.form.update(proposed.to);
+  });
 
   /** Guests, Edit, Cancel and the reply for the opened appointment, once it is read. */
   function appointmentDetail(eventId: string): CalendarEntryDetail | undefined {

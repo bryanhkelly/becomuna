@@ -68,18 +68,11 @@ export function useAppointment(eventId: string | null) {
   );
 }
 
-/**
- * One personal appointment as the person sees it, with the commands they may
- * use on it: change, cancel and reply. The appointment page and the calendar's
- * event panel share it, so an appointment behaves the same wherever it opens.
- * `eventId` null reads nothing.
- */
-export function useAppointmentEditor(eventId: string | null) {
+/** The repeating appointment one date belongs to, or null when it does not. */
+export function useAppointmentSeries(eventId: string | null) {
   const { client, scopeKey } = useScopedSdk();
-  const { session } = useSession();
-  const personal = isPersonalContext(session);
-  const appointment = useAppointment(eventId);
-  const series = useSdkQuery(
+  const personal = isPersonalContext(useSession().session);
+  return useSdkQuery(
     `${scopeKey}:personal-calendar-event-series:${eventId ?? 'invalid'}`,
     async (signal) => {
       if (!personal || !eventId) return null;
@@ -91,6 +84,20 @@ export function useAppointmentEditor(eventId: string | null) {
       return unwrap(result);
     },
   );
+}
+
+/**
+ * One personal appointment as the person sees it, with the commands they may
+ * use on it: change, cancel and reply. The appointment page and the calendar's
+ * event panel share it, so an appointment behaves the same wherever it opens.
+ * `eventId` null reads nothing.
+ */
+export function useAppointmentEditor(eventId: string | null) {
+  const { client } = useScopedSdk();
+  const { session } = useSession();
+  const personal = isPersonalContext(session);
+  const appointment = useAppointment(eventId);
+  const series = useAppointmentSeries(eventId);
   const seriesCancellation = useSdkMutation<{ cancelled: number }>();
   const reply = useSdkMutation<typeof appointment.data>();
   const cancellation = useSdkMutation<typeof appointment.data>();
