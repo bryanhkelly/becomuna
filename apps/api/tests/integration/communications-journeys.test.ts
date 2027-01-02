@@ -1994,6 +1994,9 @@ void test(
           guestMail[0]?.attachments?.[0]?.content ?? '',
           /STATUS:CONFIRMED/,
         );
+        assert.ok(
+          !guestMail[0]?.attachments?.[0]?.content.includes(guestToken),
+        );
 
         const guestClient = createBecomunaClient({
           baseUrl: api.baseUrl,

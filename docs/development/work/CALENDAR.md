@@ -76,6 +76,56 @@ Event registration, waitlists and attendance are out of scope. Class registratio
 
 Not in scope: event registration, waitlist and attendance, two-way external calendar sync, tickets and payments, drag-and-drop.
 
+## First-class invitations (P0, product owner dispatch 2027-01-02)
+
+Extend the existing calendar event, participant, guest and communications
+owners. Do not add an alternative event engine, external scheduling store,
+email worker or website catalog. Scope includes signed-in invitees and
+guests, not compulsory enrollment or attendance by accepting an event.
+
+1. **Scheduling protocol.** Preserve the occurrence UID across feeds, files,
+   email and website readbacks. Persist a monotonic event scheduling revision
+   independently of recipient delivery sequence and retry attempts. Generate
+   RFC 5545/5546/6047 REQUEST and CANCEL for invitations; receive REPLY from
+   native calendar clients. PUBLISH remains for passive feeds and manual
+   downloads. Do not place private response tokens in portable calendar files.
+2. **Unified invitation lifecycle.** Map member participants and external
+   guests to one invitation intent and recipient identity without merging
+   registration, reservations, attendance or email delivery into RSVP.
+   Deduplicate known verified addresses without disclosing account existence.
+   Resolve and authorize each recipient when queuing and dispatching.
+3. **Inbound replies.** Use the existing provider abstraction and a
+   reply-capable verified platform organizer mailbox. Authenticate the inbound
+   provider event and independently verify the sending attendee before
+   accepting a bounded scheduling payload. Match its UID, organizer,
+   participant and current revision under a database transaction. Reject
+   spoofed, stale, removed, cancelled and cross-tenant replies; replay is a
+   no-op; persist and audit changes through the same participant command as
+   web responses. Unauthenticated email cannot change an RSVP.
+4. **Delivery policy.** Publish, materially revise, cancel and remove with one
+   message per affected recipient and event revision. Title, time, location,
+   joining instructions and event status are material changes; avoid duplicate
+   generic in-app notification email for invitations already dispatched
+   natively. Preserve necessary notifications, preferences, suppression,
+   rate limits, delivery receipts, coalescing and exact retry content.
+   Registered attendees receive confirmations instead of invitations.
+5. **Acceptance.** Require raw delivered MIME with matching scheduling
+   method; native reply, reschedule and cancellation in Outlook, Gmail and
+   Apple Calendar; signed-in and guest web RSVP with readback; repeated,
+   concurrent, stale, spoofed and unauthorized deliveries and replies; same
+   event identity on published website, personal calendar, email, and feed.
+   Include actual authorized test inboxes in the release evidence.
+
+First slice: shared API occurrence UID, token-free portable calendar file,
+bounded single-occurrence REQUEST/CANCEL writer and REPLY parser. The
+scheduling codec is not registered for dispatch or inbound messages until
+the database command, provider identity and verified MIME delivery exist.
+Organizer downloads prefer the calendar occurrence ID already present in the
+organization event projection. The public website projection still needs its
+calendar occurrence ID exposed through the authorized public contract.
+No production migration or new API contract in this slice. The existing
+guest web response remains the working fallback.
+
 ## Dependencies and blocked actions
 
 - WS-00 allocates migration numbers. Slices 1, 2 and 4 each need an allocation; contract, fixture and test work proceeds without one.

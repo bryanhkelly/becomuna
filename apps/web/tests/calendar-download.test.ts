@@ -39,3 +39,20 @@ void test('event records export as RFC 5545 occurrences', () => {
   assert.match(ics, /DTSTART:20270105T170000Z/);
   assert.match(ics, /STATUS:CANCELLED/);
 });
+
+void test('an institutional event uses the occurrence ID in calendar exports', () => {
+  const occurrence = calendarOccurrence({
+    id: '11111111-1111-4111-8111-111111111111',
+    calendarEventId: '22222222-2222-4222-8222-222222222222',
+    title: 'Open house',
+    startsAt: '2027-01-05T17:00:00.000Z',
+    endsAt: '2027-01-05T19:00:00.000Z',
+    state: 'scheduled',
+  });
+  const ics = exportCalendar({
+    occurrences: [occurrence],
+    generatedAt: new Date('2027-01-01T00:00:00.000Z'),
+  });
+  assert.match(ics, /UID:22222222-2222-4222-8222-222222222222@becomuna/);
+  assert.doesNotMatch(ics, /11111111-1111-4111-8111-111111111111/);
+});

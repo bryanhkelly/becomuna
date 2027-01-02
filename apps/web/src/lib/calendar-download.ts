@@ -10,16 +10,18 @@ export function calendarFileName(title: string): string {
   return `${slug || 'calendar'}.ics`;
 }
 
-/** Calendar occurrence for the SDK export. Unknown states export as scheduled. */
+/** Prefer the occurrence ID when an institutional record has its own ID.
+ * Unknown states export as scheduled. */
 export function calendarOccurrence(event: {
   id: string;
+  calendarEventId?: string;
   title: string;
   startsAt: string;
   endsAt: string;
   state: string;
 }): CalendarOccurrence {
   return {
-    id: event.id,
+    id: event.calendarEventId ?? event.id,
     title: event.title,
     startsAt: new Date(event.startsAt),
     endsAt: new Date(event.endsAt),
