@@ -5,10 +5,10 @@ The web app consumes the immutable tarball `apps/web/vendor/becomuna-brentwood-1
 | Evidence     | Current pin                                                                                            |
 | ------------ | ------------------------------------------------------------------------------------------------------ |
 | Package      | `@becomuna/brentwood@1.0.0-alpha.1`                                                                    |
-| Source       | [`0451320e`](https://github.com/bryanhkelly/brentwood/commit/0451320ef15a66d5155ffc973946d52147722122) |
-| Verified run | [53287288796](https://github.com/bryanhkelly/brentwood/actions/runs/53287288796), attempt 1            |
-| SHA-256      | `80ee07b0a11b0316e435b0af9ee79e16798b5a7bd40ad7e4cee166727905744b`                                     |
-| Integrity    | `sha512-qmOQ628a97s8UyQIpPYTMznI+3PM7s9+x0lL7lRNqWEom4UZGuvg7Kv4Z6Fk4ZJVIC6si+JzHzIGx9+7kk0VnQ==`      |
+| Source       | [`26800f96`](https://github.com/bryanhkelly/brentwood/commit/26800f96bc811335c0dfb51485dee5de03cc317a) |
+| Verified run | [53290562818](https://github.com/bryanhkelly/brentwood/actions/runs/53290562818), attempt 4            |
+| SHA-256      | `974394447f1660fa88554904525e2aeddd715f82db13e42d20b2842e15af94ce`                                     |
+| Integrity    | `sha512-O9ZpLRzzBOi/jDlHHKKCEp+Wgxdfm9hAkzw4TTu3aOqCyie4NPHskbe+1aaATN3hBR1rC0xQ1mBselPke2Ed7Q==`      |
 | Node         | `v24.24.0`                                                                                             |
 
 Every page composition ships from `@becomuna/brentwood/pages`, including the pages that were in the domain, analytics and product layers. The package root re-exports `@becomuna/brentwood/core`, `@becomuna/brentwood/patterns`, `@becomuna/brentwood/domain` and `@becomuna/brentwood/analytics`. Becomuna imports page exports and their types from `/pages`.
