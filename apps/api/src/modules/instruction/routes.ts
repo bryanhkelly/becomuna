@@ -32,6 +32,9 @@ const classroomStateSchema = {
     'role',
     'participantId',
     'connectionId',
+    'handRaisedAt',
+    'raisedHands',
+    'planned',
     'openConnectionCount',
     'pairingExpiresAt',
     'sites',
@@ -48,6 +51,44 @@ const classroomStateSchema = {
     role: { type: 'string' },
     participantId: { ...uuidSchema, nullable: true },
     connectionId: { ...uuidSchema, nullable: true },
+    handRaisedAt: { type: 'string', nullable: true },
+    raisedHands: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['connectionId', 'name', 'mediaIdentity', 'raisedAt'],
+        properties: {
+          connectionId: { ...uuidSchema, nullable: true },
+          name: { type: 'string' },
+          mediaIdentity: { type: 'string', nullable: true },
+          raisedAt: { type: 'string' },
+        },
+      },
+    },
+    planned: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: [
+          'sessionActivityId',
+          'title',
+          'kind',
+          'instructions',
+          'assetId',
+          'releasedAt',
+        ],
+        properties: {
+          sessionActivityId: uuidSchema,
+          title: { type: 'string' },
+          kind: { type: 'string' },
+          instructions: { type: 'string' },
+          assetId: { ...uuidSchema, nullable: true },
+          releasedAt: { type: 'string', nullable: true },
+        },
+      },
+    },
     openConnectionCount: { type: 'integer', nullable: true },
     pairingExpiresAt: { type: 'string', nullable: true },
     media: {
@@ -111,6 +152,7 @@ const classroomStateSchema = {
           'connectedAt',
           'lastContactAt',
           'recentlySeen',
+          'handRaisedAt',
           'deviceType',
         ],
         properties: {
@@ -119,6 +161,7 @@ const classroomStateSchema = {
           connectedAt: { type: 'string' },
           lastContactAt: { type: 'string', nullable: true },
           recentlySeen: { type: 'boolean' },
+          handRaisedAt: { type: 'string', nullable: true },
           deviceType: { type: 'string' },
         },
       },
@@ -134,6 +177,7 @@ const classroomStateSchema = {
           'body',
           'releasedAt',
           'closedAt',
+          'resultsShown',
           'responseId',
           'responseCount',
           'options',
@@ -145,6 +189,7 @@ const classroomStateSchema = {
           body: { type: 'string' },
           releasedAt: { type: 'string' },
           closedAt: { type: 'string', nullable: true },
+          resultsShown: { type: 'boolean' },
           responseId: { ...uuidSchema, nullable: true },
           responseCount: { type: 'integer', nullable: true },
           options: { type: 'array', items: { type: 'string' } },
@@ -2894,6 +2939,105 @@ export function registerInstructionDeliveryRoutes(
         bearerCredential(request.headers.authorization),
         runId,
         request.body,
+      );
+    },
+  );
+
+  app.put(
+    '/api/v1/activity-releases/:releaseId/results',
+    {
+      schema: {
+        operationId: 'showInstructionActivityResults',
+        summary:
+          'Show or hide the counts of a question to the class and the room screen',
+        tags: ['Instruction'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['releaseId'],
+          properties: { releaseId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['shown'],
+          properties: { shown: { type: 'boolean' } },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['releaseId', 'shown'],
+            properties: { releaseId: uuidSchema, shown: { type: 'boolean' } },
+          },
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+          503: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const { releaseId } = request.params;
+      return service.showResults(
+        bearerCredential(request.headers.authorization),
+        releaseId,
+        request.body.shown,
+      );
+    },
+  );
+
+  app.put(
+    '/api/v1/session-device-connections/:connectionId/hand',
+    {
+      schema: {
+        operationId: 'raiseInstructionHand',
+        summary:
+          'Raise or lower a hand in a running class; whoever teaches it may lower one',
+        tags: ['Instruction'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['connectionId'],
+          properties: { connectionId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['raised'],
+          properties: { raised: { type: 'boolean' } },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['connectionId', 'raised'],
+            properties: {
+              connectionId: uuidSchema,
+              raised: { type: 'boolean' },
+            },
+          },
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+          503: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const { connectionId } = request.params;
+      return service.raiseHand(
+        bearerCredential(request.headers.authorization),
+        connectionId,
+        request.body.raised,
       );
     },
   );

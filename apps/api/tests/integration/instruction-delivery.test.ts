@@ -1402,7 +1402,46 @@ void test(
         },
       );
       assert.equal(duplicateVote.response.status, 409);
+      const hand = (raised: boolean) =>
+        client.PUT('/api/v1/session-device-connections/{connectionId}/hand', {
+          params: { path: { connectionId: personalBody.connectionId } },
+          body: { raised },
+        });
+      const showPoll = (shown: boolean) =>
+        client.PUT('/api/v1/activity-releases/{releaseId}/results', {
+          params: { path: { releaseId: pollId } },
+          body: { shown },
+        });
+      const classNow = async () =>
+        (
+          await client.GET('/api/v1/class-runs/{runId}/classroom', {
+            params: { path: { runId } },
+          })
+        ).data;
+      // The learner raises a hand on their own place. They are in the room,
+      // not in the video, so other learners are not told.
+      assert.equal((await hand(true)).response.status, 200);
+      const raised = await classNow();
+      assert.ok(raised?.handRaisedAt);
+      assert.deepEqual(raised?.raisedHands, []);
+      assert.deepEqual(raised?.planned, []);
+      // Raising it again keeps its turn.
+      assert.equal((await hand(true)).response.status, 200);
+      assert.equal((await classNow())?.handRaisedAt, raised?.handRaisedAt);
+      // A learner does not decide when the class sees the counts.
+      assert.equal((await showPoll(true)).response.status, 404);
       await signIn('teacher-a', true);
+      const seen = await classNow();
+      assert.equal(seen?.raisedHands.length, 1);
+      assert.equal(
+        seen?.raisedHands[0]?.connectionId,
+        personalBody.connectionId,
+      );
+      assert.ok((seen?.planned.length ?? 0) > 0);
+      // The teacher answers the hand, and raises none for somebody else.
+      assert.equal((await hand(false)).response.status, 200);
+      assert.deepEqual((await classNow())?.raisedHands, []);
+      assert.equal((await hand(true)).response.status, 404);
       const aggregate = await client.GET(
         '/api/v1/class-runs/{runId}/classroom',
         { params: { path: { runId } } },
@@ -1463,14 +1502,37 @@ void test(
         },
       );
       assert.equal(deniedPresentationMedia.response.status, 404);
+      // The room screen has no counts until the teacher shows them.
       assert.deepEqual(
         presentation.data?.activities.find((item) => item.id === pollId)
           ?.pollResults,
-        [
-          { option: 'Tablet', count: 1 },
-          { option: 'Phone', count: 0 },
-        ],
+        [],
       );
+      const roomScreenPoll = async () => {
+        credentials.replace('');
+        const read = await publicClient.POST(
+          '/api/v1/class-runs/{runId}/presentation/read',
+          { params: { path: { runId } }, body: { pairingToken: token } },
+        );
+        return read.data?.activities.find((item) => item.id === pollId);
+      };
+      await signIn('teacher-a', true);
+      assert.equal((await showPoll(true)).response.status, 200);
+      const shownPoll = await roomScreenPoll();
+      assert.equal(shownPoll?.resultsShown, true);
+      assert.deepEqual(shownPoll?.pollResults, [
+        { option: 'Tablet', count: 1 },
+        { option: 'Phone', count: 0 },
+      ]);
+      await signIn('learner-a');
+      assert.equal(
+        (await classNow())?.activities.find((item) => item.id === pollId)
+          ?.pollResults.length,
+        2,
+      );
+      await signIn('teacher-a', true);
+      assert.equal((await showPoll(false)).response.status, 200);
+      assert.deepEqual((await roomScreenPoll())?.pollResults, []);
       const badPairing = await publicClient.POST(
         '/api/v1/class-runs/{runId}/presentation/read',
         {

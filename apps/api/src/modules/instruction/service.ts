@@ -797,6 +797,56 @@ export function createInstructionService(database: Database) {
         },
       );
     },
+    raiseHand(credential: string, connectionId: string, raised: boolean) {
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          await requireInstructionResourceWorkspace(
+            sql,
+            principal,
+            'connection',
+            connectionId,
+          );
+          const result = await repository.raiseHand(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            connectionId,
+            raised,
+          });
+          return {
+            connectionId: instructionReceipt(result.rows[0]?.id, connectionId),
+            raised,
+          };
+        },
+      );
+    },
+    showResults(credential: string, releaseId: string, shown: boolean) {
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          await requireInstructionResourceWorkspace(
+            sql,
+            principal,
+            'release',
+            releaseId,
+          );
+          const result = await repository.showResults(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            releaseId,
+            shown,
+          });
+          return {
+            releaseId: instructionReceipt(result.rows[0]?.id, releaseId),
+            shown,
+          };
+        },
+      );
+    },
     closeActivity(
       credential: string,
       releaseId: string,

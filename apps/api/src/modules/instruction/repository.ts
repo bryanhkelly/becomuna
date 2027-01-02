@@ -1210,6 +1210,36 @@ export function joinOnlineSession(
   );
 }
 
+export function raiseHand(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    connectionId: string;
+    raised: boolean;
+  },
+) {
+  return sql.query<{ id: string }>(
+    'SELECT becomuna_auth.instruction_raise_hand($1,$2,$3,$4) AS id',
+    [input.sessionId, input.digest, input.connectionId, input.raised],
+  );
+}
+
+export function showResults(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    releaseId: string;
+    shown: boolean;
+  },
+) {
+  return sql.query<{ id: string }>(
+    'SELECT becomuna_auth.instruction_show_results($1,$2,$3,$4) AS id',
+    [input.sessionId, input.digest, input.releaseId, input.shown],
+  );
+}
+
 export function closeActivity(
   sql: Sql,
   input: {
