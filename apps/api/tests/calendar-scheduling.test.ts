@@ -58,6 +58,12 @@ void test('a scheduling payload rejects injection and folds UTF-8 text', () => {
       attendeeEmail: 'guest@example.test\r\nATTENDEE:mailto:bad@example.test',
     }),
   );
+  assert.throws(() =>
+    calendarSchedulingDocument({
+      ...event,
+      attendeeEmail: 'guest@example.test\n',
+    }),
+  );
   assert.throws(() => calendarSchedulingDocument({ ...event, revision: -1 }));
   const file = calendarSchedulingDocument({
     ...event,

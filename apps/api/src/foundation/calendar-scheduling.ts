@@ -14,7 +14,7 @@ const addressPattern =
   /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i;
 
 function mailbox(value: string): string {
-  if (value.length > 254 || !addressPattern.test(value)) {
+  if (value.length > 254 || /\s/.test(value) || !addressPattern.test(value)) {
     throw new Error('Invalid calendar mailbox');
   }
   return value.toLowerCase();
@@ -59,6 +59,7 @@ export function calendarSchedulingDocument(event: CalendarSchedulingEvent) {
   const organizer = mailbox(event.organizerEmail);
   const attendee = mailbox(event.attendeeEmail);
   if (
+    event.id.length !== 36 ||
     !occurrencePattern.test(event.id) ||
     !validRevision(event.revision) ||
     organizer === attendee ||
@@ -185,6 +186,7 @@ export function parseCalendarReply(content: string): CalendarReply {
     state !== 'ended' ||
     calendar.get('VERSION') !== '2.0' ||
     calendar.get('METHOD')?.toUpperCase() !== 'REPLY' ||
+    eventId.length !== 36 ||
     !occurrencePattern.test(eventId) ||
     uid.toLowerCase() !== calendarUid(eventId) ||
     !/^\d{1,10}$/.test(seq) ||
