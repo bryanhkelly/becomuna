@@ -164,6 +164,17 @@ def compile_sql(model: dict, model_bytes: bytes) -> str:
                 piece += " NOT NULL"
             if "default" in column:
                 piece += f" DEFAULT {column['default']}"
+            # A column an applied migration adds without IF NOT EXISTS stays in
+            # that migration's DDL; creating it here would add it twice.
+            owner = column.get("introduced_by_forward")
+            if owner:
+                source = ROOT / "schema" / "forward" / owner
+                if not re.fullmatch(r"[0-9]{4}-[a-z0-9-]+\.sql", owner) or not source.is_file() or not re.search(
+                    rf"ALTER TABLE public\.{re.escape(name)} ADD COLUMN {re.escape(column['name'])} ",
+                    source.read_text(),
+                ):
+                    raise SystemExit(f"{name}.{column['name']} is not added by {owner}")
+                continue
             body.append(piece)
         pk_name = pg_name(f"{name}_pkey", used)
         body.append(f"  CONSTRAINT {q(pk_name)} PRIMARY KEY ({q(pk[0])})")

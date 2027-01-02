@@ -8,7 +8,7 @@ BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM public.becomuna_migration_history
     WHERE version='0324-website-renderer-1-26'
-      AND model_sha256='db85e28792716653b5a79e1f84ff00d612830085f08cb72449addd4454c48576'
+      AND model_sha256='be28e7ca9b0347ebbc749a082d651e62deaaf3314c206c032d88149d3d367348'
       AND schema_sha256='ee0129ff74b9c60ca46702ec0aec7080272545c314175de348d6dd7d40e5f125'
   ) THEN
     RAISE EXCEPTION '0325-website-design-catalog-1-26 requires the 0324-website-renderer-1-26 ledger row';

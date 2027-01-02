@@ -8,6 +8,8 @@ The product owner asked for a check before launching the first website and direc
 - **The right button.** Renderer 1.26.0 shows Register, Buy, Apply, Ask for a place, Join the waitlist or See details from each program's own rule. The public offerings answer carries `entry`; its `action` keeps only the path. 0324 trusts that release and 0325 installs its eleven designs.
 - **Closed stays listed.** A program whose date passed, or whose open registration staff closed, stays announced as closed until its class ends or is cancelled. One not open yet shows its opening date. Its link leads to the program's page, also while registration is off.
 - **Public wording.** The studio writes no placeholder notice or description, leaves out a blank Leadership page and adds a home card only with a headline or welcome. The renderer leaves blank sections out and names a home page Home.
+- **Schema model.** It now names the raised hands table and the shown results column that 0322 added, and its check names the guest email index of 0320; the compiled schema check had failed on main without them. The compiler leaves a column to the migration that adds it, as it does for tables.
+- **Migration numbers.** The product owner directed "Website fixes go first", so the unregistered calendar scheduling revision moved from 0323 to 0326.
 
 ## Verification
 

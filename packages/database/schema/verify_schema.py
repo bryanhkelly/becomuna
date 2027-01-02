@@ -880,6 +880,8 @@ WHERE extname = 'btree_gist';
         # way, and claims the oldest waiting email.
         signature("on domain_events aggregate_id event_kind occurred_at where aggregate_type = 'calendar_guest_delivery'"),
         signature("on calendar_guest_deliveries created_at id where state = 'queued'"),
+        # Forward 0320 finds the open invitations of an email address.
+        signature("on calendar_guests email where removed_at is null"),
         signature("on instructional_track_policies course_adoption_id tstzrange(valid_from, valid_to, '[)') where state = 'published'"),
         signature("on resource_reservations space_id tstzrange(starts_at, ends_at, '[)') where state = any (array['held', 'confirmed'])"),
         signature("on generation_runs lane priority desc deadline_at created_at id where work_state = 'queued'"),

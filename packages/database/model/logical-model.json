@@ -21080,7 +21080,8 @@
         {
           "name": "results_shown_at",
           "type": "timestamptz",
-          "nullable": true
+          "nullable": true,
+          "introduced_by_forward": "0322-class-tools-in-the-meeting.sql"
         }
       ],
       "constraints": [
