@@ -35,6 +35,11 @@ export function foldCalendarLine(line: string): string {
   return output;
 }
 
+/** The occurrence identity is shared by exports, feeds and scheduling. */
+export function calendarUid(id: string): string {
+  return `${id.toLowerCase()}@becomuna`;
+}
+
 export interface CalendarFileEvent {
   id: string;
   title: string;
@@ -45,13 +50,13 @@ export interface CalendarFileEvent {
   /** Rises with each message about the event, so a calendar keeps the last. */
   sequence: number;
   cancelled: boolean;
-  url?: string;
 }
 
 /**
  * One event to add to, update in or take off a calendar. It is published, not
  * a scheduling request: a calendar's own reply button would write to a mailbox
- * nobody reads, so the guest answers with the link.
+ * nobody reads, so the guest answers with the link in the email. Never put
+ * a recipient-specific access token in a portable calendar file.
  */
 export function calendarFileDocument(event: CalendarFileEvent): string {
   const lines = [
@@ -61,18 +66,12 @@ export function calendarFileDocument(event: CalendarFileEvent): string {
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
     'BEGIN:VEVENT',
-    `UID:${event.id.toLowerCase()}@becomuna`,
+    `UID:${calendarUid(event.id)}`,
     `SEQUENCE:${event.sequence}`,
     `DTSTAMP:${calendarStamp(event.preparedAt)}`,
     `DTSTART:${calendarStamp(event.startsAt)}`,
     `DTEND:${calendarStamp(event.endsAt)}`,
     `SUMMARY:${calendarText(event.title.trim() || 'Event')}`,
-    ...(event.url
-      ? [
-          `DESCRIPTION:${calendarText(`Details and reply: ${event.url}`)}`,
-          `URL:${event.url}`,
-        ]
-      : []),
     `STATUS:${event.cancelled ? 'CANCELLED' : 'CONFIRMED'}`,
     'END:VEVENT',
     'END:VCALENDAR',

@@ -64,6 +64,7 @@ void test('the calendar file keeps one identity and rises in sequence', () => {
   assert.match(last, /STATUS:CANCELLED/);
   assert.match(file('removal', 1), /STATUS:CANCELLED/);
   assert.ok(!last.includes('event-invitations'));
+  assert.ok(!first.includes(token));
   assert.equal(first, file('invitation', 0));
 });
 
