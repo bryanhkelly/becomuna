@@ -44,8 +44,7 @@ const { SessionProvider, useSession } = await import('../src/lib/session.js');
 const { clearQueryCache } = await import('../src/lib/query.js');
 const { askEvidence, askLimits, askRecordPath } =
   await import('../src/lib/ask.js');
-const { whoIsAffected } = await import('../src/lib/ask-appointments.js');
-const { localDateTimeInput, proposedAppointment, proposedChange } =
+const { localDateTimeInput, proposedAppointment } =
   await import('../src/lib/personal-calendar.js');
 const { AskProvider } = await import('../src/components/ask/ask-provider.js');
 const { AskButton, AskPanel } =
@@ -62,36 +61,6 @@ afterEach(() => {
 });
 after(() => dom.window.close());
 
-const actions = [
-  {
-    kind: 'add_appointment',
-    button: 'Add appointment',
-    confirm: 'It goes on your calendar only when you press Add appointment.',
-    canUndo: true,
-    missing: [],
-  },
-  {
-    kind: 'move_appointment',
-    button: 'Move appointment',
-    confirm: 'Nothing changes until you press Move appointment.',
-    canUndo: true,
-    missing: ['email'],
-  },
-  {
-    kind: 'cancel_appointment',
-    button: 'Cancel appointment',
-    confirm: 'Nothing changes until you press Cancel appointment.',
-    canUndo: false,
-    missing: [],
-  },
-  {
-    kind: 'reply_to_invitation',
-    button: 'Reply',
-    confirm: 'Nothing is answered until you press your reply.',
-    canUndo: true,
-    missing: [],
-  },
-];
 const ADA = '11111111-0000-4000-8000-000000000000';
 const TALK = '22222222-0000-4000-8000-000000000000';
 
@@ -112,7 +81,6 @@ const reference = (change: Partial<AskReference>): AskReference => ({
   deploymentId: null,
   siteId: null,
   launchId: null,
-  actions: [],
   ...change,
 });
 const answer = (change: Partial<AskAnswer> = {}): AskAnswer => ({
@@ -202,7 +170,7 @@ function open(address: string, shown: ReactNode, reply: Reply) {
     const own = await reply(call);
     if (own) return own;
     if (call.path === '/me/ask')
-      return Response.json({ access: 'adult', available: true, actions });
+      return Response.json({ access: 'adult', available: true });
     return Response.json({ items: [], nextCursor: null });
   };
   const router = createMemoryRouter(
@@ -454,13 +422,16 @@ const event = (change: object = {}) => ({
 const eventPath = `/me/calendar/events/${offered.eventId}`;
 const notFound = () => refusal(404, 'not_found', 'The record was not found.');
 
-/** Ask with one answer, and the calendar behind it. */
-async function openAnswer(reply: Reply, change: Partial<AskAnswer>) {
+/** Ask with one answer that offers an appointment. */
+async function openOffer(reply: Reply, change: Partial<typeof offered> = {}) {
   const offering = turn({
     answer: answer({
-      blocks: [{ kind: 'paragraph', text: 'Here it is.', records: [] }],
+      blocks: [{ kind: 'paragraph', text: 'I can add it.', records: [] }],
       records: [],
-      ...change,
+      action: {
+        kind: 'add_appointment',
+        appointment: { ...offered, ...change },
+      },
     }),
   });
   const shown = open(
@@ -475,19 +446,11 @@ async function openAnswer(reply: Reply, change: Partial<AskAnswer>) {
           : undefined),
   );
   await shown.view.findByText('What can I help you with?');
-  type(shown.view, 'Something about Monday January 12 at 9am');
-  await shown.view.findByText('Here it is.');
+  type(shown.view, 'Schedule a private meeting Monday January 12 at 9am');
+  await shown.view.findByText('I can add it.');
   const puts = () => shown.calls.filter(({ method }) => method === 'PUT');
   return { ...shown, puts };
 }
-const openOffer = (reply: Reply, change: Partial<typeof offered> = {}) =>
-  openAnswer(reply, {
-    action: {
-      kind: 'add_appointment',
-      appointment: { ...offered, ...change },
-      found: [],
-    },
-  });
 
 void test('an appointment is added by its button alone, and once', async () => {
   let added = false;
@@ -608,293 +571,6 @@ void test('a time that has passed is not offered', async () => {
   assert.ok(!view.queryByRole('button', { name: 'Add appointment' }));
 });
 
-const BO = '44444444-0000-4000-8000-000000000000';
-const person = (
-  personId: string,
-  personName: string,
-  role: string,
-  responseState = 'accepted',
-) => ({
-  id: personId,
-  personId,
-  personName,
-  role,
-  responseState,
-  respondedAt: null,
-});
-const moved = {
-  startsAt: '2099-01-14T20:00:00.000Z',
-  endsAt: '2099-01-14T21:00:00.000Z',
-};
-/** A calendar with one appointment of Ada's that answers as the API does. */
-function calendar(change: object = {}, guests: object[] = []) {
-  const state = {
-    event: event({
-      organizerPersonId: ADA,
-      participants: [
-        person(ADA, 'Ada', 'organizer'),
-        person(BO, 'Bo', 'invitee'),
-      ],
-      ...change,
-    }) as Omit<ReturnType<typeof event>, 'participants'> & {
-      participants: unknown[];
-    },
-    guests,
-    loseNext: false,
-  };
-  const commands: Call[] = [];
-  const reply: Reply = (call) => {
-    const { path, method, body } = call;
-    if (path === `/calendar-events/${offered.eventId}/guests`)
-      return Response.json({ items: state.guests, nextCursor: null });
-    if (path === `${eventPath}/series`) return notFound();
-    if (!path.startsWith(eventPath)) return undefined;
-    if (method !== 'GET') {
-      commands.push(call);
-      if (path.endsWith('/change'))
-        state.event = {
-          ...state.event,
-          startsAt: String(body['startsAt']),
-          endsAt: String(body['endsAt']),
-        };
-      if (path.endsWith('/cancellation'))
-        state.event = { ...state.event, state: 'cancelled' };
-      if (path.endsWith('/response'))
-        state.event = {
-          ...state.event,
-          participants: [
-            person(BO, 'Bo', 'organizer'),
-            person(ADA, 'Ada', 'invitee', String(body['response'])),
-          ],
-        };
-      if (state.loseNext) {
-        state.loseNext = false;
-        throw new TypeError('Failed to fetch');
-      }
-    }
-    return Response.json(state.event);
-  };
-  return { state, commands, reply };
-}
-const offers = (
-  kind: NonNullable<AskAnswer['action']>['kind'],
-  change: Partial<NonNullable<AskAnswer['action']>['found'][number]> = {},
-): Partial<AskAnswer> => ({
-  action: {
-    kind,
-    appointment: null,
-    found: [{ ...offered, to: null, response: null, ...change }],
-  },
-});
-const press = (view: ReturnType<typeof render>, name: string | RegExp) =>
-  fireEvent.click(view.getByRole('button', { name }));
-
-void test('a move says whom it affects, happens once and can be moved back', async () => {
-  const { state, commands, reply } = calendar({}, [
-    { id: 'g', email: 'guest@example.test', emailState: 'sent' },
-  ]);
-  const { view } = await openAnswer(
-    reply,
-    offers('move_appointment', { to: moved }),
-  );
-  const button = await view.findByRole('button', { name: 'Move appointment' });
-  view.getByText(/^Now: Monday, January 12, 2099/);
-  view.getByText(/^New: Wednesday, January 14, 2099, 3:00.PM/);
-  view.getByText('1 person gets a notice in Becomuna and can reply again: Bo.');
-  view.getByText(
-    'Becomuna can’t send email right now. Tell 1 outside guest yourself: guest@example.test.',
-  );
-  assert.equal(commands.length, 0);
-  // The answer to the first press is lost, though the move went through.
-  state.loseNext = true;
-  fireEvent.click(button);
-  fireEvent.click(button);
-  await view.findByText(/appointment is at its new time/);
-  assert.equal(commands.length, 1);
-  assert.deepEqual(commands[0]?.body, {
-    expectedStartsAt: offered.startsAt,
-    expectedEndsAt: offered.endsAt,
-    title: offered.title,
-    ...moved,
-  });
-  press(view, 'Move it back');
-  await view.findByRole('button', { name: 'Move appointment' });
-  assert.equal(commands.length, 2);
-  assert.equal(state.event.startsAt, offered.startsAt);
-});
-
-void test('a move without a new time leads to the calendar form', async () => {
-  const { commands, reply } = calendar();
-  const { view, router } = await openAnswer(reply, offers('move_appointment'));
-  await view.findByRole('button', { name: 'Choose a new time' });
-  assert.ok(!view.queryByText(/gets a notice/));
-  assert.ok(!view.queryByText(/Nothing changes until/));
-  press(view, 'Choose a new time');
-  assert.equal(
-    router.state.location.pathname,
-    `/calendar/personal/${offered.eventId}`,
-  );
-  assert.equal(commands.length, 0);
-});
-
-void test('a change in the meantime stops what was pressed', async () => {
-  const { state, commands, reply } = calendar();
-  const { view } = await openAnswer(
-    reply,
-    offers('move_appointment', { to: moved }),
-  );
-  await view.findByRole('button', { name: 'Move appointment' });
-  state.event = { ...state.event, startsAt: '2099-01-12T13:30:00.000Z' };
-  press(view, 'Move appointment');
-  await view.findByText(/changed just now, so nothing was done/);
-  await view.findByText(/8:30.AM/);
-  assert.ok(!view.queryByRole('button', { name: 'Move appointment' }));
-  assert.equal(commands.length, 0);
-  cleanup();
-  clearQueryCache();
-
-  // Someone else was invited since: the person sees it before cancelling.
-  const other = calendar();
-  const cancelling = await openAnswer(
-    other.reply,
-    offers('cancel_appointment'),
-  );
-  await cancelling.view.findByText('1 person gets a notice in Becomuna: Bo.');
-  other.state.event.participants.push(person('p3', 'Cy', 'invitee'));
-  press(cancelling.view, 'Cancel appointment');
-  await cancelling.view.findByText(/nothing was done/);
-  cancelling.view.getByText('2 people get a notice in Becomuna: Bo, Cy.');
-  assert.equal(other.commands.length, 0);
-  press(cancelling.view, 'Cancel appointment');
-  await cancelling.view.findByText('This appointment is cancelled.');
-  assert.equal(other.commands.length, 1);
-});
-
-void test('a cancellation says first that it cannot be undone', async () => {
-  const { commands, reply } = calendar();
-  const { view } = await openAnswer(reply, offers('cancel_appointment'));
-  await view.findByText(/This can’t be undone\./);
-  press(view, 'Cancel appointment');
-  await view.findByText('This appointment is cancelled.');
-  assert.ok(!view.queryByRole('button', { name: 'Move it back' }));
-  assert.equal(commands.length, 1);
-});
-
-void test('an invitee answers and can answer differently', async () => {
-  const { commands, reply } = calendar({
-    organizerPersonId: BO,
-    participants: [
-      person(BO, 'Bo', 'organizer'),
-      person(ADA, 'Ada', 'invitee', 'invited'),
-    ],
-  });
-  const { view } = await openAnswer(
-    reply,
-    offers('reply_to_invitation', { response: 'accepted' }),
-  );
-  await view.findByText(/Bo sees your reply .* No message is sent/);
-  press(view, 'Accept');
-  await view.findByText(/Your reply is “Accept”/);
-  press(view, 'Decline');
-  await view.findByText(/Your reply is “Decline”/);
-  assert.deepEqual(
-    commands.map(({ body }) => body['response']),
-    ['accepted', 'declined'],
-  );
-});
-
-void test('listed appointments lead to the same confirmation without the AI', async () => {
-  const { commands, reply } = calendar();
-  const mine = reference({
-    source: 'calendar',
-    kind: 'personal',
-    id: offered.eventId,
-    title: offered.title,
-    startsAt: offered.startsAt,
-    actions: ['move_appointment', 'cancel_appointment'],
-  });
-  const { view, router, asked } = await openAnswer(reply, {
-    records: [
-      mine,
-      reference({ id: 'c1', classId: 'c1' }),
-      { ...mine, id: BO, actions: ['reply_to_invitation'] },
-    ],
-  });
-  assert.equal(view.getAllByRole('button', { name: /^Move / }).length, 1);
-  view.getByRole('button', { name: /^Accept / });
-  view.getByRole('button', { name: /^Decline / });
-  press(view, /^Cancel Private meeting/);
-  press(view, 'Close');
-  press(view, /^Cancel Private meeting/);
-  await view.findByText('1 person gets a notice in Becomuna: Bo.');
-  assert.equal(commands.length, 0);
-  press(view, 'Cancel appointment');
-  await view.findByText('This appointment is cancelled.');
-  press(view, 'Close');
-  press(view, /^Move Private meeting/);
-  const { pathname } = router.state.location;
-  assert.equal(pathname, `/calendar/personal/${offered.eventId}`);
-  assert.deepEqual(proposedChange(router.state.location.state), {
-    eventId: offered.eventId,
-  });
-  assert.equal(asked().length, 1);
-  cleanup();
-  clearQueryCache();
-
-  // Many stay compact.
-  const many = await openAnswer(reply, {
-    records: Array.from({ length: 7 }, (_, index) => ({
-      ...mine,
-      id: `${index}${offered.eventId.slice(1)}`,
-    })),
-  });
-  assert.ok(!many.view.queryByRole('button', { name: /^Cancel / }));
-  assert.equal(
-    many.view.getAllByRole('button', { name: /^Actions for/ }).length,
-    5,
-  );
-  press(many.view, 'Show all 7 appointments');
-  assert.equal(
-    many.view.getAllByRole('button', { name: /^Actions for/ }).length,
-    7,
-  );
-});
-
-void test('people who declined and guests who were not emailed are told apart', () => {
-  const guest = (email: string, emailState: string) =>
-    ({ email, emailState }) as Parameters<typeof whoIsAffected>[2][number];
-  const shared = event({
-    participants: [
-      person(ADA, 'Ada', 'organizer'),
-      person(BO, 'Bo', 'invitee', 'declined'),
-    ],
-  }) as unknown as Parameters<typeof whoIsAffected>[1];
-  const guests = [
-    guest('sent@example.test', 'sent'),
-    guest('queued@example.test', 'queued'),
-    guest('lost@example.test', 'not_delivered'),
-  ];
-  assert.deepEqual(whoIsAffected('cancel_appointment', shared, guests, true), [
-    '1 person declined and will not be told: Bo.',
-    '1 outside guest gets an email: sent@example.test.',
-    '1 outside guest has not been emailed yet and will get no email: queued@example.test.',
-    'Email has not reached 1 outside guest. Tell them yourself: lost@example.test.',
-  ]);
-  assert.match(
-    whoIsAffected('move_appointment', shared, guests, true).join(' '),
-    /2 outside guests get an email/,
-  );
-  assert.deepEqual(
-    whoIsAffected(
-      'cancel_appointment',
-      { ...shared, participants: [] },
-      [],
-      true,
-    ),
-    ['Nobody else is invited, so nobody is told.'],
-  );
-});
-
 void test('a question shows what is being done and stops at once', async () => {
   let stopped = false;
   const { view, asked } = open('/ask', askPage, ({ path }) => {
@@ -935,7 +611,7 @@ void test('a known minor is not offered Ask', async () => {
     </Shell>,
     ({ path }) =>
       path === '/me/ask'
-        ? Response.json({ access: 'minor', available: true, actions })
+        ? Response.json({ access: 'minor', available: true })
         : undefined,
   );
   await view.findByText('Home');
@@ -954,7 +630,6 @@ void test('a missing birth date is asked for once', async () => {
       ? Response.json({
           access: saved ? 'adult' : 'birth_date_needed',
           available: true,
-          actions,
         })
       : undefined;
   });

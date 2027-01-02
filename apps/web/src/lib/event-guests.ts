@@ -3,10 +3,13 @@ import { useSdkQuery } from './query.js';
 import { useScopedSdk } from './use-scoped-sdk.js';
 import { useSdkMutation } from './use-sdk-mutation.js';
 
-/** Reads the outside guests of one event the person organizes. */
-export function useOutsideGuests(eventId: string | null) {
+/** Outside guests of one event the person organizes. */
+export function useEventGuests(
+  eventId: string | null,
+  refreshInvitees: () => Promise<void>,
+) {
   const { client, scopeKey } = useScopedSdk();
-  return useSdkQuery(
+  const guests = useSdkQuery(
     `${scopeKey}:event-guests:${eventId ?? 'none'}`,
     async (signal) => {
       if (!eventId) return [];
@@ -18,15 +21,6 @@ export function useOutsideGuests(eventId: string | null) {
       ).items;
     },
   );
-}
-
-/** Outside guests of one event the person organizes, with their commands. */
-export function useEventGuests(
-  eventId: string | null,
-  refreshInvitees: () => Promise<void>,
-) {
-  const { client } = useScopedSdk();
-  const guests = useOutsideGuests(eventId);
   const change = useSdkMutation<unknown>();
   return {
     guests: guests.data ?? [],

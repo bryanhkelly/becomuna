@@ -57,11 +57,6 @@ export function useAskStatus(): QueryResult<AskStatus> {
   );
 }
 
-/** How one thing an answer may offer is said and done, as the server lists it. */
-export function useAskAction(kind: AskStatus['actions'][number]['kind']) {
-  return useAskStatus().data?.actions.find((action) => action.kind === kind);
-}
-
 export function useAskConversations(pages: number) {
   const { client, scopeKey } = useScopedSdk();
   return askListResource.use(

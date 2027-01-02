@@ -25,8 +25,6 @@ export type AskReference = AskAnswer['records'][number];
 export type AskAppointment = NonNullable<
   NonNullable<AskAnswer['action']>['appointment']
 >;
-export type AskAction = NonNullable<AskAnswer['action']>;
-export type AskOffer = AskAction['found'][number];
 export type AskSettings = Read<'/api/v1/platform/ask-settings'>;
 
 /** The page a work item is done on needs only what the reference carries. */

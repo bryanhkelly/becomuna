@@ -177,25 +177,6 @@ export function proposedAppointment(
 }
 
 /**
- * An appointment already on the calendar to open in its form, with a new time
- * when one was proposed. It travels in the history state.
- */
-export interface ProposedChange {
-  eventId: string;
-  /** Local `YYYY-MM-DDTHH:MM`. */
-  to?: { start: string; end: string };
-}
-
-export function proposedChange(state: unknown): ProposedChange | undefined {
-  const given = (state as { change?: Partial<ProposedChange> } | null)?.change;
-  if (typeof given?.eventId !== 'string') return undefined;
-  const { eventId, to } = given;
-  return typeof to?.start === 'string' && typeof to.end === 'string'
-    ? { eventId, to: { start: to.start, end: to.end } }
-    : { eventId };
-}
-
-/**
  * Field messages for a start and end. A new start must still be ahead. A field
  * that checks only the start leaves out the end and reads only `start`.
  */
