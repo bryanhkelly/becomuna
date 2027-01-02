@@ -138,6 +138,15 @@ sender authentication must be implemented before activation. Persist a rendering
 version in the future delivery snapshot to prevent cross-release retry content
 drift. Verify the actual delivered MIME before enabling native buttons.
 
+Third slice: the existing Resend exact-byte webhook authenticator also
+identifies a single candidate text/calendar attachment for the configured
+mailbox. Provider metadata is not proof of attendee identity or SMTP envelope
+routing. REPLY requires a valid UTC DTSTAMP and carries both the client-authored
+reply time and authenticated receipt time to the future atomic command;
+implausibly future client timestamps are ignored. No inbound endpoint is
+registered. The receiving adapter must retrieve and bound the attachment and
+verify sender and envelope identity before calling the response boundary.
+
 Institutional identity, sender branding and branded email templates are deferred
 to the website-template updates per product-owner direction; neutral functional
 email and public occurrence identity remain in scope.

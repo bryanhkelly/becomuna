@@ -105,6 +105,8 @@ export function calendarSchedulingDocument(event: CalendarSchedulingEvent) {
 export interface CalendarReply {
   eventId: string;
   revision: number;
+  /** Client-authored DTSTAMP, not trusted transport receipt time. */
+  repliedAt: string;
   organizerEmail: string;
   attendeeEmail: string;
   response: CalendarResponse;
@@ -120,6 +122,17 @@ function splitProperty(line: string): [string, string] {
     }
   }
   throw new Error('Invalid calendar content line');
+}
+
+function readReplyStamp(value: string): string {
+  if (!/^\d{8}T\d{6}Z$/.test(value))
+    throw new Error('Invalid calendar reply timestamp');
+  const iso = `${value.slice(0, 4)}-${value.slice(4, 6)}-${value.slice(6, 8)}T${value.slice(9, 11)}:${value.slice(11, 13)}:${value.slice(13, 15)}Z`;
+  const stamp = new Date(iso);
+  if (!Number.isFinite(stamp.getTime()) || calendarStamp(stamp) !== value) {
+    throw new Error('Invalid calendar reply timestamp');
+  }
+  return stamp.toISOString();
 }
 
 function readMailbox(value: string): string {
@@ -166,9 +179,14 @@ export function parseCalendarReply(content: string): CalendarReply {
     }
     if (state === 'event') {
       if (
-        ['UID', 'SEQUENCE', 'ORGANIZER', 'ATTENDEE', 'RECURRENCE-ID'].includes(
-          key,
-        )
+        [
+          'UID',
+          'SEQUENCE',
+          'DTSTAMP',
+          'ORGANIZER',
+          'ATTENDEE',
+          'RECURRENCE-ID',
+        ].includes(key)
       ) {
         if (event.has(key)) throw new Error('Duplicate calendar reply field');
         event.set(key, { head, value });
@@ -218,6 +236,7 @@ export function parseCalendarReply(content: string): CalendarReply {
   return {
     eventId: eventId.toLowerCase(),
     revision,
+    repliedAt: readReplyStamp(event.get('DTSTAMP')?.value ?? ''),
     organizerEmail: readMailbox(organizer.value),
     attendeeEmail: readMailbox(attendee.value),
     response,

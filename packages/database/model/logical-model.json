@@ -21076,6 +21076,11 @@
           "name": "closed_at",
           "type": "timestamptz",
           "nullable": true
+        },
+        {
+          "name": "results_shown_at",
+          "type": "timestamptz",
+          "nullable": true
         }
       ],
       "constraints": [
@@ -57154,6 +57159,36 @@
       ],
       "verbs": "Report and write a note",
       "history": "Immutable",
+      "security": "No direct table access; read and written only through governed functions."
+    },
+    "session_raised_hands": {
+      "domain": "03 LMS and participation",
+      "meaning": "Hands that are up in a running class; not participation or attendance",
+      "introduced_by_forward": "0322-class-tools-in-the-meeting.sql",
+      "columns": [
+        {
+          "name": "connection_id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true,
+          "references": "session_device_connections.id"
+        },
+        {
+          "name": "raised_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        }
+      ],
+      "unique": [],
+      "structured_constraints": [],
+      "constraints": [
+        "A hand belongs to one connection"
+      ],
+      "index_candidates": [],
+      "structured_indexes": [],
+      "verbs": "raise, lower",
+      "history": "Current hand only; lowering removes it",
       "security": "No direct table access; read and written only through governed functions."
     },
     "session_staff_substitutions": {

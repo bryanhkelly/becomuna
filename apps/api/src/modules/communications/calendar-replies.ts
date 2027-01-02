@@ -12,6 +12,8 @@ export interface AuthenticatedCalendarReply {
   /** Stable identifier of the configured provider account, not a header. */
   accountId: string;
   eventId: string;
+  /** Authenticated provider receipt time (not an email header). */
+  receivedAt: string;
   /** Exact authenticated attendee address; not an unverified From header. */
   verifiedSender: string | null;
   /** Envelope recipient resolved by the authenticated provider. */
@@ -24,6 +26,7 @@ export interface CalendarReplyCommand extends CalendarReply {
   provider: string;
   accountId: string;
   providerEventId: string;
+  receivedAt: string;
 }
 
 export type CalendarReplyResult = 'applied' | 'duplicate' | 'ignored';
@@ -31,7 +34,9 @@ export type CalendarReplyResult = 'applied' | 'duplicate' | 'ignored';
 /** The owner must atomically bind the configured account, organizer mailbox,
  * occurrence, current revision and active recipient; confirm that this
  * attendee was sent a native request; persist through the same invitation
- * response command as web RSVP; and deduplicate (provider, account, event).
+ * response command as web RSVP; reject stale reply timestamps relative to
+ * the sent invitation and more recent responses; and deduplicate (provider,
+ * account, event).
  * It must not resolve an occurrence solely by user-supplied UID, nor use a
  * read-then-write sequence across transactions. */
 export interface CalendarReplyRepository {
@@ -52,7 +57,9 @@ export async function processCalendarReply(
   }>,
   repository: CalendarReplyRepository,
 ): Promise<CalendarReplyResult> {
+  const receivedAt = Date.parse(envelope.receivedAt);
   if (
+    !Number.isFinite(receivedAt) ||
     !opaqueId.test(envelope.provider) ||
     !opaqueId.test(envelope.accountId) ||
     !opaqueId.test(envelope.eventId) ||
@@ -70,6 +77,9 @@ export async function processCalendarReply(
     return 'ignored';
   }
   if (
+    // A client-authored DTSTAMP cannot be later than its authenticated
+    // receipt beyond a small clock-skew allowance.
+    Date.parse(reply.repliedAt) > receivedAt + 5 * 60_000 ||
     reply.organizerEmail !== configured.organizerEmail.toLowerCase() ||
     reply.attendeeEmail !== envelope.verifiedSender.toLowerCase()
   )
@@ -80,5 +90,6 @@ export async function processCalendarReply(
     provider: envelope.provider,
     accountId: envelope.accountId,
     providerEventId: envelope.eventId,
+    receivedAt: new Date(receivedAt).toISOString(),
   });
 }

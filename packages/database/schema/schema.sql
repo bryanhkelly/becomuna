@@ -1,6 +1,6 @@
 -- Becomuna PostgreSQL schema V0.4.7
 -- Source: model-v0.4.7/logical-model.json
--- SHA256: 1b2c5aa1632488c3d996faccdd06bb93b2157c79c2fd7d3bdb2dad5bb6640617
+-- SHA256: db85e28792716653b5a79e1f84ff00d612830085f08cb72449addd4454c48576
 -- Compiled by schema/compile_schema.py. Do not edit by hand.
 --
 -- Scoped row-level security is partial; see security.sql.
@@ -6173,6 +6173,7 @@ CREATE TABLE "session_activity_releases" (
   "prompt" jsonb NOT NULL,
   "released_at" timestamptz NOT NULL,
   "closed_at" timestamptz,
+  "results_shown_at" timestamptz,
   CONSTRAINT "session_activity_releases_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "session_activity_releases_run_id_fkey" FOREIGN KEY ("run_id") REFERENCES "session_delivery_runs" ("id"),
   CONSTRAINT "session_activity_releases_session_activity_id_fkey" FOREIGN KEY ("session_activity_id") REFERENCES "session_activities" ("id"),
