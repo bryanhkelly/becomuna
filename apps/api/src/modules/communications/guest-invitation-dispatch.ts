@@ -117,7 +117,6 @@ export function guestEmail(
           preparedAt: new Date(content.preparedAt),
           sequence,
           cancelled: !open,
-          ...(open ? { url: link } : {}),
         }),
       },
     ],

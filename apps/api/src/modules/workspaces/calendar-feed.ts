@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import {
   foldCalendarLine,
+  calendarUid,
   calendarStamp as stamp,
   calendarText as textValue,
 } from '../../foundation/calendar-file.js';
@@ -69,7 +70,7 @@ export function calendarFeedDocument(
     if (item.endsAt <= item.startsAt && !instantOnly) continue;
     lines.push(
       'BEGIN:VEVENT',
-      `UID:${item.id.toLowerCase()}@becomuna`,
+      `UID:${calendarUid(item.id)}`,
       `DTSTAMP:${now}`,
       `DTSTART:${stamp(item.startsAt)}`,
       ...(instantOnly ? [] : [`DTEND:${stamp(item.endsAt)}`]),
