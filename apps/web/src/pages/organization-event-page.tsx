@@ -575,7 +575,7 @@ export function OrganizationEventPage() {
                     validate: (value) =>
                       calendarTimeErrors(
                         value,
-                        '9999-12-31T23:59',
+                        undefined,
                         localDateTimeInput(event.startsAt, event.timezone),
                         event.timezone,
                       ).start,
@@ -658,7 +658,7 @@ export function OrganizationEventPage() {
                       validate: (value) =>
                         calendarTimeErrors(
                           value,
-                          '9999-12-31T23:59',
+                          undefined,
                           localDateTimeInput(event.startsAt, event.timezone),
                           event.timezone,
                         ).start,

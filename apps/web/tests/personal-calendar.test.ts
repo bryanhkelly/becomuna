@@ -139,6 +139,19 @@ void test('calendar times refuse a past start and an end that is not after it', 
     calendarTimeErrors('2099-01-01T09:00', '2099-01-01T10:00'),
     {},
   );
+  // The start field checks itself without an end.
+  assert.equal(calendarTimeErrors('2099-01-01T09:00').start, undefined);
+  // No day follows this one, and the form must say so rather than stop.
+  for (const zone of ['UTC', 'America/Los_Angeles', 'Asia/Tokyo'])
+    assert.deepEqual(
+      calendarTimeErrors(
+        '2099-01-01T09:00',
+        '9999-12-31T23:59',
+        undefined,
+        zone,
+      ),
+      { end: 'Choose an end after the start.' },
+    );
 });
 
 void test('a future calendar day starts a new appointment at 9:00', () => {

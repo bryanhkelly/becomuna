@@ -206,7 +206,7 @@ const eventFields: readonly OperationField[] = [
     label: 'Start (local time)',
     type: 'datetime-local',
     required: true,
-    validate: (value) => calendarTimeErrors(value, '9999-12-31T23:59').start,
+    validate: (value) => calendarTimeErrors(value).start,
   },
   {
     name: 'end',

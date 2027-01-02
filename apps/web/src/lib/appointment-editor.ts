@@ -98,7 +98,7 @@ export function useAppointmentEditor(eventId: string | null) {
       validate: (value) =>
         calendarTimeErrors(
           value,
-          '9999-12-31T23:59',
+          undefined,
           event ? localDateTimeInput(event.startsAt) : undefined,
         ).start,
     },

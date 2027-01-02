@@ -95,6 +95,8 @@ export function momentAt(
   const wanted = Date.parse(`${date}T${time}:00Z`);
   const before = offsetAt(wanted - dayMs, timeZone);
   const after = offsetAt(wanted + dayMs, timeZone);
+  // The last days a date can hold have no day after them to compare with.
+  if (!Number.isFinite(before) || !Number.isFinite(after)) return null;
   const later = wanted - after;
   return new Date(
     before === after || offsetAt(later, timeZone) === after

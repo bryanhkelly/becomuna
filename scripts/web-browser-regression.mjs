@@ -4699,6 +4699,20 @@ try {
         });
         await appointment.getByLabel(/^Repeats/).waitFor();
         await inspect(page, persona.key + ' new appointment', 1440);
+        await appointment.getByLabel(/^Title/).fill('Browser appointment');
+        const added = page.waitForResponse(
+          (response) =>
+            response.request().method() === 'PUT' &&
+            new URL(response.url()).pathname.startsWith(
+              '/api/v1/me/calendar/events/',
+            ),
+        );
+        await appointment
+          .getByRole('button', { name: 'Add appointment', exact: true })
+          .click();
+        assert.equal((await added).status(), 200);
+        await page.waitForURL((url) => url.pathname === '/calendar');
+        await page.getByText('Browser appointment').first().waitFor();
         coverage.push({
           persona: persona.key,
           destination: '/calendar',

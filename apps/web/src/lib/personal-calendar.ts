@@ -152,10 +152,13 @@ export function appointmentSlot(
   };
 }
 
-/** Field messages for a start and end. A new start must still be ahead. */
+/**
+ * Field messages for a start and end. A new start must still be ahead. A field
+ * that checks only the start leaves out the end and reads only `start`.
+ */
 export function calendarTimeErrors(
   start: unknown,
-  end: unknown,
+  end?: unknown,
   previousStart?: string,
   timeZone?: string,
 ): { start?: string; end?: string } {
