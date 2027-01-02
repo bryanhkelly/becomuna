@@ -35,7 +35,7 @@ void test('opening a meeting shows the step before joining; access is requested 
   );
   fireEvent.click(room.getByRole('button', { name: 'Join meeting' }));
   const preview = within(
-    body().getByRole('dialog', { name: 'Planning meeting' }),
+    await body().findByRole('dialog', { name: 'Planning meeting' }),
   );
   assert.ok(preview.getByText('Today, 6:00 PM to 7:00 PM'));
   assert.equal(requests.length, 0);
@@ -63,7 +63,7 @@ void test('joining aborts when the page goes away', async () => {
     />,
   );
   fireEvent.click(room.getByRole('button', { name: 'Join meeting' }));
-  fireEvent.click(body().getByRole('button', { name: 'Join now' }));
+  fireEvent.click(await body().findByRole('button', { name: 'Join now' }));
   await waitFor(() => assert.ok(signal));
   room.unmount();
   assert.equal(signal?.aborted, true);
