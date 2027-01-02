@@ -23,6 +23,7 @@ const activity: ClassroomState['activities'][number] = {
   pollResults: [],
   releasedAt: period.startsAt,
   closedAt: null,
+  resultsShown: false,
   responseId: null,
   responseCount: 2,
 };
@@ -34,6 +35,9 @@ const state: ClassroomState = {
   state: 'ended',
   participantId: null,
   connectionId: null,
+  handRaisedAt: null,
+  raisedHands: [],
+  planned: [],
   openConnectionCount: 0,
   pairingExpiresAt: null,
   media: [],

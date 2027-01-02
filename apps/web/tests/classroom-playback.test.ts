@@ -34,6 +34,7 @@ void test('a newer activity takes presentation focus until new media control', (
     body: 'Answer the question.',
     releasedAt: '2026-12-05T11:00:01Z',
     closedAt: null,
+    resultsShown: false,
     responseId: null,
     responseCount: null,
     options: [],
