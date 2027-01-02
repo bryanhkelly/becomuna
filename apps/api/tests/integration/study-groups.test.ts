@@ -343,20 +343,7 @@ void test(
           ...atSession,
           body: { idempotencyKey },
         });
-      is(await client.POST(video, atSession), 422, 'video before activation');
       await signIn('staff-a', organizationId);
-      const account = {
-        headers: contextHeaders(organizationId),
-        params: { path: { organizationId } },
-      };
-      is(
-        await client.PUT(
-          '/api/v1/organizations/{organizationId}/native-media',
-          account,
-        ),
-        200,
-        'manager activates video',
-      );
       is(await client.POST(video, atSession), 404, 'a manager adds video');
       await signIn('learner-a');
       assert.deepEqual(await told(), ['Study group session scheduled']);

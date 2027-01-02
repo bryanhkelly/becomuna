@@ -118,7 +118,7 @@ void test(
       );
 
     try {
-      // Each organization turns video on for itself and joins its own event.
+      // Each organization has video without turning it on, and joins its own event.
       for (const organization of [harbor, fields]) {
         await as(organization);
         const event = {
@@ -156,14 +156,22 @@ void test(
         const path = { params: { path: { organizationId: organization.id } } };
         const before = await client.GET(account, path);
         assert.equal(before.data?.configured, true);
-        assert.equal(before.data.state, 'inactive');
-        assert.equal(
-          (await client.POST(video, at(organization))).response.status,
-          422,
-        );
-        const on = await client.PUT(account, path);
-        assert.equal(on.data?.state, 'active', JSON.stringify(on.error));
-        assert.equal((await client.PUT(account, path)).data?.state, 'active');
+        assert.equal(before.data.state, 'active');
+        const offered = async () =>
+          (await client.GET(video, at(organization))).data?.nativeAvailable;
+        assert.equal(await offered(), true);
+        // A manager may turn it off, also before the first meeting.
+        if (organization === fields) {
+          const off = await client.POST(`${account}/revoke`, path);
+          assert.equal(off.data?.state, 'revoked', JSON.stringify(off.error));
+          assert.equal(await offered(), false);
+          assert.equal(
+            (await client.POST(video, at(organization))).response.status,
+            422,
+          );
+          const on = await client.PUT(account, path);
+          assert.equal(on.data?.state, 'active', JSON.stringify(on.error));
+        }
         const added = await client.POST(video, at(organization));
         assert.equal(added.response.status, 200, JSON.stringify(added.error));
         const joined = await join(organization, `video-${organization.id}`);

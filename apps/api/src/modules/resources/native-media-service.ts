@@ -166,7 +166,8 @@ export function createNativeMediaService(
           return {
             organizationId,
             configured,
-            state: row?.state ?? 'inactive',
+            // Every organization has online video until a manager turns it off.
+            state: row?.state ?? (configured ? 'active' : 'inactive'),
             activatedAt: iso(row?.authorized_at),
             revokedAt: iso(row?.revoked_at),
           };
@@ -222,14 +223,17 @@ export function createNativeMediaService(
           const current = (
             await repository.readNativeMediaAccount(sql, command)
           ).rows[0];
+          // Turning it off before its first meeting needs a record to keep that.
+          const connectionId = current?.connection_id ?? randomUUID();
           if (!current) {
-            throw new ApiError(404, 'not_found', 'The resource was not found.');
+            const result = await repository.activateNativeMediaAccount(
+              sql,
+              command,
+              connectionId,
+            );
+            requireMutationReceipt(result.rows[0]?.id, connectionId);
           }
-          await repository.revokeNativeMediaAccount(
-            sql,
-            command,
-            current.connection_id,
-          );
+          await repository.revokeNativeMediaAccount(sql, command, connectionId);
           const row = (await repository.readNativeMediaAccount(sql, command))
             .rows[0];
           return {

@@ -1,0 +1,29 @@
+\echo 'Becomuna forward migration 0319-video-for-everyone'
+\set ON_ERROR_STOP on
+
+BEGIN;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM public.becomuna_migration_history
+    WHERE version='0318-platform-video'
+      AND model_sha256='1b2c5aa1632488c3d996faccdd06bb93b2157c79c2fd7d3bdb2dad5bb6640617'
+      AND schema_sha256='8eb7e99bd5d007e3e7847a84204477f6e65529114e00abf2cf25d03091fe3358'
+  ) THEN
+    RAISE EXCEPTION '0319-video-for-everyone requires the 0318-platform-video ledger row';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM public.becomuna_migration_history WHERE version='0319-video-for-everyone'
+  ) THEN
+    RAISE EXCEPTION '0319-video-for-everyone is already recorded; refusing to execute it again';
+  END IF;
+END
+$$;
+
+\ir ../forward/0319-video-for-everyone.sql
+
+INSERT INTO public.becomuna_migration_history(version,model_sha256,schema_sha256)
+VALUES ('0319-video-for-everyone',:'model_sha256',:'schema_sha256');
+
+COMMIT;

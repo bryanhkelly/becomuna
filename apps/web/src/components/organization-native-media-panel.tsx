@@ -16,15 +16,14 @@ import { MutationNotice } from './mutation-notice.js';
 import { OrganizationNativeMediaUsage } from './organization-native-media-usage.js';
 
 const stateLabel = {
-  inactive: 'Not activated',
-  active: 'Active',
-  revoked: 'Revoked',
+  inactive: 'Not available yet',
+  active: 'On',
+  revoked: 'Turned off',
 } as const;
 
 /**
- * Activation of Becomuna's hosted online video for one organization. The
- * hosting binding is deployment configuration; this panel only records the
- * organization's consent to use it, or revokes it.
+ * Becomuna's hosted online video for one organization. Every organization has
+ * it; a manager may turn it off, turn it on again and limit its use.
  */
 export function OrganizationNativeMediaPanel({
   organizationId,
@@ -97,7 +96,7 @@ export function OrganizationNativeMediaPanel({
 
   async function revoke() {
     const confirmed = await confirmation.ask(
-      'Revoke online video? Every open video room closes and every connection ends. Sessions keep their schedule and attendance.',
+      'Turn off online video? Every open video room closes and every connection ends. Sessions keep their schedule and attendance.',
     );
     if (!confirmed) return;
     await change.execute(
@@ -115,7 +114,7 @@ export function OrganizationNativeMediaPanel({
   return (
     <Panel
       title="Online video"
-      description="Becomuna-hosted video rooms for online and blended class sessions."
+      description="Video rooms hosted by Becomuna for classes, events, appointments and study groups. Every organization has them."
     >
       <QueryState
         loading={account.loading && !data ? 'Reading online video.' : undefined}
@@ -134,32 +133,31 @@ export function OrganizationNativeMediaPanel({
               </Notice>
             ) : null}
             <RecordFacts
-              columns={3}
+              columns={2}
               items={[
                 { id: 'state', label: 'State', value: stateLabel[data.state] },
-                {
-                  id: 'activated',
-                  label: 'Activated',
-                  value: formatDateTime(data.activatedAt),
-                },
-                {
-                  id: 'revoked',
-                  label: 'Revoked',
-                  value: formatDateTime(data.revokedAt),
-                },
+                ...(data.revokedAt
+                  ? [
+                      {
+                        id: 'revoked',
+                        label: 'Turned off',
+                        value: formatDateTime(data.revokedAt),
+                      },
+                    ]
+                  : []),
               ]}
             />
             <div className="action-row">
-              {data.state !== 'active' ? (
+              {data.state === 'revoked' ? (
                 <Button
                   type="button"
                   loading={change.pending}
                   disabled={change.pending || !data.configured}
                   onClick={activate}
                 >
-                  Activate online video
+                  Turn on online video
                 </Button>
-              ) : (
+              ) : data.state === 'active' ? (
                 <Button
                   type="button"
                   variant="outline"
@@ -167,9 +165,9 @@ export function OrganizationNativeMediaPanel({
                   disabled={change.pending}
                   onClick={() => void revoke()}
                 >
-                  Revoke online video
+                  Turn off online video
                 </Button>
-              )}
+              ) : null}
             </div>
             {usage.data ? (
               <OrganizationNativeMediaUsage

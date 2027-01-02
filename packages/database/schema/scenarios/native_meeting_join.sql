@@ -72,7 +72,7 @@ BEGIN
   IF (SELECT count(*) FROM becomuna_auth.class_session_meeting_status(
     'f3200000-0000-4000-8000-000000000040','fixture-resource-5','f3200000-0000-4000-8000-000000000060',
     'f3200000-0000-4000-8000-000000000002','f3200000-0000-4000-8000-000000000014',NULL) x
-    WHERE x.meeting_kind='external' AND x.can_join AND NOT x.can_manage AND NOT x.native_available)<>1 THEN
+    WHERE x.meeting_kind='external' AND x.can_join AND NOT x.can_manage AND x.native_available)<>1 THEN
     RAISE EXCEPTION 'learner external meeting status mismatch';
   END IF;
   BEGIN
