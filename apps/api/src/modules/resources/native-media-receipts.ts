@@ -59,11 +59,14 @@ export async function reconcileNativeMediaReceipt(
       authorization,
       account,
     );
-  } catch {
-    throw new ApiError(
-      401,
-      'unauthenticated',
-      'Media callback authentication failed.',
+  } catch (error) {
+    throw Object.assign(
+      new ApiError(
+        401,
+        'unauthenticated',
+        'Media callback authentication failed.',
+      ),
+      { cause: error },
     );
   }
   if (!observation) return undefined;

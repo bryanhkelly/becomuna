@@ -124,7 +124,14 @@ void test('native observation authenticates before interpreting event fields', a
       ...account,
       signingKey: { ...account.signingKey, apiKey: 'other-project' },
     }),
-    /LiveKit webhook verification failed/,
+    /LiveKit webhook verification failed: signed with another API key/,
+  );
+  await assert.rejects(
+    readNativeMediaObservation(bytes, token, {
+      ...account,
+      signingKey: { ...account.signingKey, apiSecret: 'x'.repeat(40) },
+    }),
+    /: signature does not match the API secret$/,
   );
   await assert.rejects(read({ ...event, createdAt: 'impossible' }));
   await assert.rejects(
@@ -135,6 +142,8 @@ void test('native observation authenticates before interpreting event fields', a
     undefined,
   );
   assert.equal(await read({ ...event, event: 'track_published' }), undefined);
+  // LiveKit's test event need not name a room.
+  assert.equal(await read({ ...event, room: undefined }), undefined);
   const finished = await read({ ...event, event: 'room_finished' });
   assert.ok(finished);
   assert.equal(finished.participantIdentity, null);

@@ -1,5 +1,5 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
-import { jwtVerify } from 'jose';
+import { errors, jwtVerify } from 'jose';
 
 export interface LiveKitWebhookSigningKey {
   apiKey: string;
@@ -14,6 +14,20 @@ export interface VerifiedLiveKitWebhook {
 }
 
 const maxBodyBytes = 1024 * 1024;
+
+/** Why a callback was refused, in fixed words that are safe to log. */
+function refusalReason(error: unknown): string {
+  if (error instanceof errors.JWTClaimValidationFailed)
+    return error.claim === 'iss'
+      ? 'signed with another API key'
+      : 'signature claims not accepted';
+  if (error instanceof errors.JWTExpired) return 'signature expired';
+  if (error instanceof errors.JWSSignatureVerificationFailed)
+    return 'signature does not match the API secret';
+  if (error instanceof errors.JOSEError) return 'signature not readable';
+  if (error instanceof SyntaxError) return 'body is not JSON';
+  return error instanceof Error ? error.message : 'unknown';
+}
 
 /**
  * Authenticate the exact received bytes before parsing. LiveKit signs a JWT
@@ -80,8 +94,10 @@ export async function verifyLiveKitWebhook(
       payloadDigest: digest.toString('hex'),
       payload,
     };
-  } catch {
+  } catch (error) {
     // Never expose credentials, signed headers or participant payloads.
-    throw new Error('LiveKit webhook verification failed');
+    throw new Error(
+      `LiveKit webhook verification failed: ${refusalReason(error)}`,
+    );
   }
 }
