@@ -144,7 +144,15 @@ export async function registerNativeMediaWebhookRoute(
           request.body,
           request.headers.authorization,
           target.account,
-        );
+        ).catch((error: unknown) => {
+          // The caller is told only that it was refused; the log says why.
+          if (error instanceof ApiError && error.cause instanceof Error)
+            request.log.warn(
+              { reason: error.cause.message },
+              'LiveKit callback refused',
+            );
+          throw error;
+        });
         return reply.code(204).send();
       },
     );

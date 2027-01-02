@@ -360,6 +360,13 @@ export async function createApp(
           url: urlForLog(request.url),
           host: request.host,
           remoteAddress: request.ip,
+          // How many addresses the proxies passed on: for a client that sends
+          // none itself, this is the hop count TRUST_PROXY needs.
+          forwardedHops: [request.headers['x-forwarded-for'] ?? []]
+            .flat()
+            .join(',')
+            .split(',')
+            .filter(Boolean).length,
           ...(request.socket.remotePort === undefined
             ? {}
             : { remotePort: request.socket.remotePort }),
@@ -732,6 +739,7 @@ export async function createApp(
   app.get(
     '/api/v1/health/live',
     {
+      logLevel: 'warn',
       schema: {
         operationId: 'getLiveness',
         summary: 'Report process liveness',
@@ -811,6 +819,8 @@ export async function createApp(
   app.get(
     '/api/v1/health/ready',
     {
+      // Asked every few seconds; the request summary still counts each one.
+      logLevel: 'warn',
       schema: {
         operationId: 'getReadiness',
         summary: 'Report process readiness',

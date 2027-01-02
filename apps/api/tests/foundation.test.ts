@@ -58,20 +58,23 @@ void test('trusts the configured proxies for the client address', async () => {
     const response = await app.inject({
       url: '/ip',
       remoteAddress: '10.1.1.1',
-      headers: { 'x-forwarded-for': '203.0.113.9, 198.51.100.4' },
+      headers: {
+        // What the client claims, the client, and two of Render's proxies.
+        'x-forwarded-for': '203.0.113.9, 198.51.100.4, 172.68.1.1, 10.193.1.1',
+      },
     });
     await app.close();
     return response.json<{ ip: string }>().ip;
   };
-  // Render alone: one proxy; the client cannot choose its address by
+  // Render's three proxies; the client cannot choose its address by
   // prefixing X-Forwarded-For.
   assert.equal(
     await addressFor(proxyTrust(loadConfig({ ...base, RENDER: 'true' }))),
     '198.51.100.4',
   );
   assert.equal(
-    await addressFor(proxyTrust(loadConfig({ ...base, TRUST_PROXY: '2' }))),
-    '203.0.113.9',
+    await addressFor(proxyTrust(loadConfig({ ...base, TRUST_PROXY: '1' }))),
+    '10.193.1.1',
   );
   assert.equal(await addressFor(proxyTrust(loadConfig(base))), '10.1.1.1');
 });

@@ -74,9 +74,8 @@ export async function readNativeMediaObservation(
   if (!eventKind(verified.eventType)) return undefined;
   const room = webhookObject(verified.payload['room']);
   const roomName = room?.['name'];
-  if (typeof roomName !== 'string') {
-    throw new Error('Invalid media observation');
-  }
+  // LiveKit's own test event need not name a room.
+  if (typeof roomName !== 'string') return undefined;
   if (!/^bc-room-[a-f0-9]{64}$/.test(roomName)) return undefined;
   const roomSid = room?.['sid'];
   if (!boundedSid(roomSid)) throw new Error('Invalid media observation');

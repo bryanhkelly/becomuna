@@ -60,7 +60,8 @@ void test('webhooks reject modified bytes, wrong project and expired JWT', async
     if (result.status === 'rejected') {
       assert.match(
         String(result.reason),
-        /^Error: LiveKit webhook verification failed$/,
+        // Only fixed words: never a key, header or payload.
+        /^Error: LiveKit webhook verification failed: (?:Invalid webhook input|Missing body digest|Invalid body digest|signed with another API key|signature expired|signature not readable|signature does not match the API secret)$/,
       );
     }
   }
