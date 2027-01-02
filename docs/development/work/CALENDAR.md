@@ -120,6 +120,9 @@ First slice: shared API occurrence UID, token-free portable calendar file,
 bounded single-occurrence REQUEST/CANCEL writer and REPLY parser. The
 scheduling codec is not registered for dispatch or inbound messages until
 the database command, provider identity and verified MIME delivery exist.
+Organizer downloads prefer the calendar occurrence ID already present in the
+organization event projection. The public website projection still needs its
+calendar occurrence ID exposed through the authorized public contract.
 No production migration or new API contract in this slice. The existing
 guest web response remains the working fallback.
 
