@@ -1,39 +1,58 @@
 import assert from 'node:assert/strict';
 import { after, afterEach, test } from 'node:test';
 import { installTestDom } from './dom.js';
-import { NativeMediaRoom } from '../src/components/native-media-room.js';
+import {
+  meetingElapsed,
+  NativeMediaRoom,
+} from '../src/components/native-media-room.js';
 import {
   mediaControlsFor,
   validateNativeMediaCredential,
 } from '../src/lib/use-native-media-room.js';
 
 const dom = installTestDom();
-const { cleanup, fireEvent, render, waitFor } =
+const { cleanup, fireEvent, render, waitFor, within } =
   await import('@testing-library/react');
 afterEach(cleanup);
 after(() => dom.window.close());
 
-void test('native media room requests access only after an explicit join', async () => {
+const body = () => within(document.body);
+
+void test('opening a meeting shows the step before joining; access is requested on Join now', async () => {
   const requests: string[] = [];
   const room = render(
     <NativeMediaRoom
+      meeting={{
+        title: 'Planning meeting',
+        when: 'Today, 6:00 PM to 7:00 PM',
+        name: 'Ada Example',
+      }}
       requestCredential={(key) => {
         requests.push(key);
         return Promise.reject(new Error('unavailable'));
       }}
     />,
   );
+  fireEvent.click(room.getByRole('button', { name: 'Join meeting' }));
+  const preview = within(
+    body().getByRole('dialog', { name: 'Planning meeting' }),
+  );
+  assert.ok(preview.getByText('Today, 6:00 PM to 7:00 PM'));
   assert.equal(requests.length, 0);
-  assert.equal(room.queryByRole('button', { name: 'Unmute microphone' }), null);
-  fireEvent.click(room.getByRole('button', { name: 'Join meeting' }));
+  // This browser has no camera or microphone: the person may still join.
+  await waitFor(() => assert.ok(preview.getByText(/join without them/)));
+  fireEvent.click(preview.getByRole('button', { name: 'Join now' }));
   await waitFor(() => assert.equal(requests.length, 1));
-  await waitFor(() => assert.ok(room.getByText(/could not be confirmed/)));
-  fireEvent.click(room.getByRole('button', { name: 'Join meeting' }));
+  await waitFor(() => assert.ok(preview.getByText(/could not join/)));
+  fireEvent.click(preview.getByRole('button', { name: 'Join now' }));
   await waitFor(() => assert.equal(requests.length, 2));
   assert.equal(requests[0], requests[1]);
+  await waitFor(() => assert.ok(preview.getByText(/could not join/)));
+  fireEvent.click(preview.getByRole('button', { name: 'Close' }));
+  assert.equal(body().queryByRole('dialog'), null);
 });
 
-void test('native media join aborts when the scoped experience unmounts', async () => {
+void test('joining aborts when the page goes away', async () => {
   let signal: AbortSignal | undefined;
   const room = render(
     <NativeMediaRoom
@@ -44,9 +63,16 @@ void test('native media join aborts when the scoped experience unmounts', async 
     />,
   );
   fireEvent.click(room.getByRole('button', { name: 'Join meeting' }));
+  fireEvent.click(body().getByRole('button', { name: 'Join now' }));
   await waitFor(() => assert.ok(signal));
   room.unmount();
   assert.equal(signal?.aborted, true);
+});
+
+void test('time in the meeting reads as a clock', () => {
+  assert.equal(meetingElapsed(0), '0:00');
+  assert.equal(meetingElapsed(724_900), '12:04');
+  assert.equal(meetingElapsed(3_729_000), '1:02:09');
 });
 
 void test('media controls and secure credential checks preserve authorized role', () => {

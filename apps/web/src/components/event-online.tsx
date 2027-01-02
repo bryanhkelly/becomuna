@@ -5,6 +5,7 @@ import type {
   EventOnlineMode,
 } from '../lib/use-event-online.js';
 import type { RequestNativeMediaCredential } from '../lib/use-native-media-room.js';
+import type { MeetingDetails } from './native-media-room.js';
 import {
   EventVideoPanel,
   type EventVideoRecording,
@@ -41,6 +42,7 @@ export function EventOnlineMeeting({
   open,
   pending,
   requestCredential,
+  meeting,
   onRequestAdmission,
   onSetUp,
   recording,
@@ -54,6 +56,7 @@ export function EventOnlineMeeting({
   open: boolean;
   pending: boolean;
   requestCredential: RequestNativeMediaCredential;
+  meeting?: Pick<MeetingDetails, 'title' | 'name' | 'waiting'>;
   onRequestAdmission: () => void;
   /** Absent for people who cannot change the online meeting. */
   onSetUp?: () => void;
@@ -69,6 +72,7 @@ export function EventOnlineMeeting({
         controls={false}
         onRequestAdmission={onRequestAdmission}
         requestCredential={requestCredential}
+        {...(meeting ? { meeting } : {})}
         {...(recording ? { recording } : {})}
         notice={notice}
         {...(now === undefined ? {} : { now })}

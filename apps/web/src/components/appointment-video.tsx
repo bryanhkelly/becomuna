@@ -5,6 +5,7 @@ import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { useMeetingStatusRefresh } from '../lib/use-visible-refresh.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import type { RequestNativeMediaCredential } from '../lib/use-native-media-room.js';
+import { useSignedInName } from '../lib/use-signed-in-name.js';
 import { MutationNotice } from './mutation-notice.js';
 import { EventVideoPanel } from './event-video-panel.js';
 import { useMeetingRecording } from '../lib/use-meeting-recording.js';
@@ -17,7 +18,14 @@ import { EventRecordingList, eventVideoRecording } from './event-recording.js';
  * organization event, or anyone the appointment does not involve, the API
  * answers 404 and nothing is shown.
  */
-export function AppointmentVideo({ eventId }: { eventId: string }) {
+export function AppointmentVideo({
+  eventId,
+  title,
+}: {
+  eventId: string;
+  title: string;
+}) {
+  const name = useSignedInName();
   const { client, scopeKey } = useScopedSdk();
   const path = { params: { path: { eventId } } };
   const status = useSdkQuery(
@@ -90,6 +98,7 @@ export function AppointmentVideo({ eventId }: { eventId: string }) {
       onAdd={add}
       onRemove={remove}
       requestCredential={requestCredential}
+      meeting={{ title, name }}
       audience="Invitees who have not declined"
       recording={eventVideoRecording(recording)}
       recordings={

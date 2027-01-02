@@ -1,5 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Room } from 'livekit-client';
+import type {
+  LocalAudioTrack,
+  LocalTrack,
+  LocalVideoTrack,
+  Room,
+} from 'livekit-client';
 
 export type NativeMediaParticipation = 'viewer' | 'participant' | 'presenter';
 export interface NativeMediaCredential {
@@ -14,7 +19,7 @@ export type RequestNativeMediaCredential = (
   signal: AbortSignal,
 ) => Promise<NativeMediaCredential>;
 
-type Phase = 'idle' | 'connecting' | 'connected' | 'reconnecting';
+type Phase = 'idle' | 'preview' | 'connecting' | 'connected' | 'reconnecting';
 type Control = 'camera' | 'microphone' | 'screen';
 interface Attempt {
   abort: AbortController;
@@ -53,6 +58,11 @@ export function validateNativeMediaCredential(
   }
 }
 
+function isCamera(track: LocalTrack): track is LocalVideoTrack {
+  const kind: string = track.kind;
+  return kind === 'video';
+}
+
 async function release(attempt: Attempt) {
   attempt.abort.abort();
   if (!attempt.room) return;
@@ -61,33 +71,176 @@ async function release(attempt: Attempt) {
   await attempt.room.dispose();
 }
 
+/** What a person brings into the meeting, chosen before they join. */
+type Captured = Partial<{
+  microphone: LocalAudioTrack;
+  camera: LocalVideoTrack;
+}>;
+type CaptureControl = 'camera' | 'microphone';
+export interface MediaDevice {
+  id: string;
+  label: string;
+}
+
+const blocked =
+  'Your browser did not turn on your camera or microphone. Allow them for this site, or join without them.';
+
 /** Session scope belongs to the parent: remount on occurrence/workspace change.
- * Media capture happens only on a distinct user action after authorization. */
+ * The browser asks for the camera and microphone when the person opens the
+ * meeting; nobody else sees or hears them until they join. */
 export function useNativeMediaRoom(
   requestCredential: RequestNativeMediaCredential,
 ) {
   const active = useRef<Attempt | undefined>(undefined);
   const retryKey = useRef<string | undefined>(undefined);
   const pendingControl = useRef(false);
+  // Changes whenever the preview opens or closes, so late captures are dropped.
+  const previewing = useRef<object | undefined>(undefined);
+  const captured = useRef<Captured>({});
+  const deviceIds = useRef<Partial<Record<CaptureControl, string>>>({});
   const [phase, setPhase] = useState<Phase>('idle');
   const [room, setRoom] = useState<Room>();
   const [participation, setParticipation] =
     useState<NativeMediaParticipation>();
   const [busy, setBusy] = useState(false);
-  const [leaving, setLeaving] = useState(false);
   const [notice, setNotice] = useState<string>();
+  const [joinedAt, setJoinedAt] = useState<number>();
+  const [devices, setDevices] = useState<
+    Record<'microphones' | 'cameras', MediaDevice[]>
+  >({ microphones: [], cameras: [] });
   const [, render] = useState(0);
+
+  function stopCapture() {
+    previewing.current = undefined;
+    for (const track of Object.values(captured.current)) track.stop();
+    captured.current = {};
+  }
   useEffect(
     () => () => {
       const attempt = active.current;
       active.current = undefined;
+      stopCapture();
       if (attempt) void release(attempt).catch(() => undefined);
     },
     [],
   );
 
+  async function listDevices() {
+    const list = async (kind: MediaDeviceKind, name: string) => {
+      const found = await navigator.mediaDevices.enumerateDevices();
+      return found
+        .filter((device) => device.kind === kind && device.deviceId)
+        .map((device, index) => ({
+          id: device.deviceId,
+          label: device.label || `${name} ${index + 1}`,
+        }));
+    };
+    setDevices({
+      microphones: await list('audioinput', 'Microphone'),
+      cameras: await list('videoinput', 'Camera'),
+    });
+  }
+
+  async function capture(wanted: CaptureControl[]) {
+    const opened = previewing.current;
+    const { createLocalTracks } = await import('livekit-client');
+    const options = (control: CaptureControl) => {
+      if (!wanted.includes(control)) return false;
+      const deviceId = deviceIds.current[control];
+      return deviceId ? { deviceId } : true;
+    };
+    const tracks = await createLocalTracks({
+      audio: options('microphone'),
+      video: options('camera'),
+    });
+    if (!opened || previewing.current !== opened) {
+      for (const track of tracks) track.stop();
+      return;
+    }
+    for (const track of tracks) {
+      if (isCamera(track)) captured.current.camera = track;
+      else captured.current.microphone = track as LocalAudioTrack;
+    }
+    render((current) => current + 1);
+  }
+
+  /** Shows the person themselves and their devices, before anyone else. */
+  async function open() {
+    if (previewing.current || active.current) return;
+    const opened = {};
+    previewing.current = opened;
+    setNotice(undefined);
+    setPhase('preview');
+    setBusy(true);
+    try {
+      await capture(['microphone', 'camera']);
+    } catch {
+      // One may be missing or refused while the other works.
+      const results = [];
+      for (const control of ['microphone', 'camera'] as const) {
+        results.push(
+          await capture([control]).then(
+            () => true,
+            () => false,
+          ),
+        );
+      }
+      if (previewing.current === opened && !results.includes(true)) {
+        setNotice(blocked);
+      }
+    } finally {
+      if (previewing.current === opened) setBusy(false);
+    }
+    if (previewing.current === opened) {
+      await listDevices().catch(() => undefined);
+    }
+  }
+
+  function close() {
+    const attempt = active.current;
+    active.current = undefined;
+    stopCapture();
+    setBusy(false);
+    setPhase('idle');
+    setNotice(undefined);
+    if (attempt) void release(attempt).catch(() => undefined);
+  }
+
+  async function togglePreview(control: CaptureControl) {
+    if (pendingControl.current) return;
+    setNotice(undefined);
+    const track = captured.current[control];
+    if (track) {
+      track.stop();
+      delete captured.current[control];
+      render((current) => current + 1);
+      return;
+    }
+    pendingControl.current = true;
+    setBusy(true);
+    try {
+      await capture([control]);
+      await listDevices();
+    } catch {
+      setNotice(blocked);
+    } finally {
+      pendingControl.current = false;
+      setBusy(false);
+    }
+  }
+
+  async function chooseDevice(control: CaptureControl, deviceId: string) {
+    deviceIds.current[control] = deviceId;
+    render((current) => current + 1);
+    try {
+      await captured.current[control]?.setDeviceId(deviceId);
+    } catch {
+      setNotice('That device could not be used. Choose another.');
+    }
+  }
+
   async function join() {
-    if (active.current || leaving) return;
+    if (active.current) return;
     const attempt: Attempt = { abort: new AbortController() };
     active.current = attempt;
     setPhase('connecting');
@@ -101,7 +254,15 @@ export function useNativeMediaRoom(
       validateNativeMediaCredential(credential);
       const sdk = await import('livekit-client');
       if (active.current !== attempt) return;
-      const nextRoom = new sdk.Room({ adaptiveStream: true, dynacast: true });
+      const { microphone, camera } = deviceIds.current;
+      const nextRoom = new sdk.Room({
+        adaptiveStream: true,
+        dynacast: true,
+        ...(microphone
+          ? { audioCaptureDefaults: { deviceId: microphone } }
+          : {}),
+        ...(camera ? { videoCaptureDefaults: { deviceId: camera } } : {}),
+      });
       attempt.room = nextRoom;
       attempt.participation = credential.participation;
       const refresh = () => {
@@ -117,6 +278,7 @@ export function useNativeMediaRoom(
         sdk.RoomEvent.LocalTrackPublished,
         sdk.RoomEvent.LocalTrackUnpublished,
         sdk.RoomEvent.ParticipantNameChanged,
+        sdk.RoomEvent.ActiveSpeakersChanged,
         sdk.RoomEvent.AudioPlaybackStatusChanged,
       ] as const) {
         nextRoom.on(event, refresh);
@@ -137,7 +299,7 @@ export function useNativeMediaRoom(
         setRoom(undefined);
         setParticipation(undefined);
         setPhase('idle');
-        setNotice('The media connection ended. Join again to request access.');
+        setNotice('The meeting connection ended. You can join again.');
         void release(attempt).catch(() => undefined);
       });
       await nextRoom.connect(credential.serverUrl, credential.participantToken);
@@ -145,9 +307,35 @@ export function useNativeMediaRoom(
         await release(attempt);
         return;
       }
+      // What was chosen before joining now belongs to the meeting.
+      const tracks = captured.current;
+      captured.current = {};
+      previewing.current = undefined;
+      const controls = mediaControlsFor(credential.participation);
       setRoom(nextRoom);
       setParticipation(credential.participation);
       setPhase('connected');
+      setJoinedAt(Date.now());
+      const started = await Promise.allSettled([
+        nextRoom.startAudio(),
+        ...(['microphone', 'camera'] as const).map(async (control) => {
+          const track = tracks[control];
+          if (!track) return;
+          if (controls[control]) {
+            await nextRoom.localParticipant.publishTrack(track);
+          } else track.stop();
+        }),
+      ]);
+      if (active.current !== attempt) {
+        for (const track of Object.values(tracks)) track.stop();
+        return;
+      }
+      // Blocked sound has its own button; the meeting shows it.
+      if (started.slice(1).some((result) => result.status === 'rejected')) {
+        setNotice(
+          'You joined, but your camera or microphone did not start. Try turning it on again.',
+        );
+      }
       refresh();
     } catch {
       if (active.current !== attempt) return;
@@ -155,10 +343,8 @@ export function useNativeMediaRoom(
       await release(attempt).catch(() => undefined);
       setRoom(undefined);
       setParticipation(undefined);
-      setPhase('idle');
-      setNotice(
-        'Meeting access or media connection could not be confirmed. Retry to request access.',
-      );
+      setPhase(previewing.current ? 'preview' : 'idle');
+      setNotice('You could not join the meeting. Try again.');
     }
   }
 
@@ -171,13 +357,10 @@ export function useNativeMediaRoom(
     setPhase('idle');
     setNotice(undefined);
     if (!attempt) return;
-    setLeaving(true);
     try {
       await release(attempt);
     } catch {
-      setNotice('Media disconnection could not be confirmed.');
-    } finally {
-      setLeaving(false);
+      setNotice('Leaving the meeting could not be confirmed.');
     }
   }
 
@@ -202,11 +385,21 @@ export function useNativeMediaRoom(
       if (control === 'microphone')
         await local.setMicrophoneEnabled(!local.isMicrophoneEnabled);
       if (control === 'screen')
-        await local.setScreenShareEnabled(!local.isScreenShareEnabled);
-    } catch {
-      if (active.current === attempt) {
+        // Sound from a shared video or tab goes with the picture.
+        await local.setScreenShareEnabled(!local.isScreenShareEnabled, {
+          audio: true,
+        });
+    } catch (error) {
+      // Closing the browser's own chooser is a choice, not a failure.
+      const declined =
+        control === 'screen' &&
+        error instanceof Error &&
+        error.name === 'NotAllowedError';
+      if (active.current === attempt && !declined) {
         setNotice(
-          'The requested media device could not be enabled or changed. Check browser permissions.',
+          control === 'screen'
+            ? 'Your screen could not be shared.'
+            : blocked.replace(', or join without them', ''),
         );
       }
     } finally {
@@ -224,7 +417,7 @@ export function useNativeMediaRoom(
       if (active.current === attempt) render((current) => current + 1);
     } catch {
       if (active.current === attempt)
-        setNotice('Audio playback is blocked by the browser.');
+        setNotice('Your browser is blocking sound from this site.');
     }
   }
 
@@ -233,8 +426,15 @@ export function useNativeMediaRoom(
     phase,
     participation,
     busy,
-    leaving,
     notice,
+    joinedAt,
+    preview: captured.current,
+    devices,
+    deviceIds: deviceIds.current,
+    open,
+    close,
+    togglePreview,
+    chooseDevice,
     join,
     leave,
     toggle,

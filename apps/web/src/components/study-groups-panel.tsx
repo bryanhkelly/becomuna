@@ -742,6 +742,7 @@ function GroupWorkspace({
                     classId={classId}
                     groupId={groupId}
                     occurrenceId={item.occurrenceId}
+                    title={item.title}
                   />
                 ) : null}
                 {manage && item.state === 'scheduled' && item.headEventId ? (

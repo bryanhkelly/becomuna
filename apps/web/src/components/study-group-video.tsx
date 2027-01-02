@@ -8,6 +8,7 @@ import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { useMeetingStatusRefresh } from '../lib/use-visible-refresh.js';
 import { requestErrorMessage } from '../lib/api-error.js';
 import { EventVideoPanel } from './event-video-panel.js';
+import { useSignedInName } from '../lib/use-signed-in-name.js';
 import { MutationNotice } from './mutation-notice.js';
 
 /**
@@ -19,11 +20,14 @@ export function StudyGroupVideo({
   classId,
   groupId,
   occurrenceId,
+  title,
 }: {
   classId: string;
   groupId: string;
   occurrenceId: string;
+  title: string;
 }) {
+  const name = useSignedInName();
   const { client, context, scopeKey } = useScopedSdk();
   const request = {
     headers: apiHeaders(context),
@@ -114,6 +118,7 @@ export function StudyGroupVideo({
         )
       }
       requestCredential={requestCredential}
+      meeting={{ title, name }}
       audience="Group members"
       notice={
         <MutationNotice

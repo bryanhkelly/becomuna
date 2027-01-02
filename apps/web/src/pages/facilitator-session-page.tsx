@@ -162,6 +162,7 @@ function RoomSession({
                     <ClassSessionMeeting
                       occurrenceId={occurrenceId}
                       schedule={data}
+                      title={data.title}
                     />
                   ),
                 }),
@@ -873,6 +874,7 @@ function FacilitatorSession({
               <ClassSessionMeeting
                 occurrenceId={occurrenceId}
                 schedule={session}
+                title={session.title || 'Online class'}
               />
             ),
             facts: [

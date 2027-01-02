@@ -141,8 +141,11 @@ export function PersonalCalendarEventPage() {
           <>
             <EventTutoring eventId={eventId} />
             <MeetingLinkPanel eventId={eventId} open={editor.open} />
-            <EventVideo eventId={eventId} />
-            <AppointmentVideo eventId={eventId} />
+            <EventVideo eventId={eventId} title={event?.title ?? 'Event'} />
+            <AppointmentVideo
+              eventId={eventId}
+              title={event?.title ?? 'Appointment'}
+            />
           </>
         ) : null
       }

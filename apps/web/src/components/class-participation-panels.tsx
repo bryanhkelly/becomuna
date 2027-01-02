@@ -87,6 +87,7 @@ export function SchedulePanel({
           <ClassSessionMeeting
             occurrenceId={session.id}
             schedule={session}
+            title={session.title || 'Online class'}
             audience="learner"
           />
         </Panel>

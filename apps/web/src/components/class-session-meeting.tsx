@@ -11,11 +11,14 @@ import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import type { RequestNativeMediaCredential } from '../lib/use-native-media-room.js';
 import { MeetingLaunchButton } from './meeting-launch-button.js';
+import { formatDateTimeRange } from '../lib/format.js';
+import { useSignedInName } from '../lib/use-signed-in-name.js';
 import { MutationNotice } from './mutation-notice.js';
 import { useMeetingRecording } from '../lib/use-meeting-recording.js';
 import {
   EventRecordingList,
   MeetingRecordingStatus,
+  eventVideoRecording,
 } from './event-recording.js';
 import { NativeMediaRoom } from './native-media-room.js';
 
@@ -27,9 +30,12 @@ import { NativeMediaRoom } from './native-media-room.js';
 export function ClassSessionMeeting({
   occurrenceId,
   schedule,
+  title,
   audience = 'staff',
 }: {
   occurrenceId: string;
+  /** What the live meeting is called. */
+  title?: string;
   schedule?: MeetingSchedule;
   audience?: 'learner' | 'staff';
 }) {
@@ -44,6 +50,7 @@ export function ClassSessionMeeting({
       occurrenceId={occurrenceId}
       audience={audience}
       {...(schedule ? { schedule } : {})}
+      {...(title ? { title } : {})}
     />
   );
 }
@@ -51,13 +58,16 @@ export function ClassSessionMeeting({
 function OnlineMeeting({
   occurrenceId,
   schedule,
+  title,
   audience,
 }: {
+  title?: string;
   occurrenceId: string;
   schedule?: MeetingSchedule;
   audience: 'learner' | 'staff';
 }) {
   const { client, headers } = useScopedSdk();
+  const name = useSignedInName();
   const status = useSessionMeeting(occurrenceId, schedule);
   const change = useSdkMutation<unknown>(occurrenceId);
   const requestCredential = useCallback<RequestNativeMediaCredential>(
@@ -83,6 +93,7 @@ function OnlineMeeting({
     native,
     Boolean(meeting?.canManage),
   );
+  const recordingView = eventVideoRecording(recording);
 
   function provision() {
     void change.execute(
@@ -126,7 +137,26 @@ function OnlineMeeting({
         <div className="page-stack">
           {native ? <MeetingRecordingStatus recording={recording} /> : null}
           {meeting.meetingKind === 'native' && meeting.canJoin ? (
-            <NativeMediaRoom requestCredential={requestCredential} />
+            <NativeMediaRoom
+              requestCredential={requestCredential}
+              meeting={{
+                title: title ?? 'Online class',
+                name,
+                ...(schedule?.startsAt && schedule.endsAt
+                  ? {
+                      when: formatDateTimeRange(
+                        schedule.startsAt,
+                        schedule.endsAt,
+                      ),
+                    }
+                  : {}),
+                recording: Boolean(recordingView.state),
+                ...(recordingView.control
+                  ? { recordingControl: recordingView.control }
+                  : {}),
+                recordingNotice: recordingView.notice,
+              }}
+            />
           ) : null}
           {meeting.meetingKind === 'native' && !meeting.canJoin ? (
             <Notice tone="info">

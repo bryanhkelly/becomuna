@@ -24,7 +24,10 @@ import {
   eventOnlineLabel,
   eventVideoAudience,
 } from '../components/event-online.js';
-import { EventOnlineNotice } from '../components/event-video.js';
+import {
+  EventOnlineNotice,
+  useEventMeeting,
+} from '../components/event-video.js';
 import { EventVideoParticipantList } from '../components/event-video-participant-list.js';
 import { useEventOnline } from '../lib/use-event-online.js';
 import { useMeetingRecording } from '../lib/use-meeting-recording.js';
@@ -39,7 +42,11 @@ import {
   calendarOccurrence,
   downloadCalendar,
 } from '../lib/calendar-download.js';
-import { formatDateTime } from '../lib/format.js';
+import {
+  formatDateTime,
+  formatDateTimeRange,
+  viewerTimeZone,
+} from '../lib/format.js';
 import {
   eventPurposeLabel,
   eventStatus,
@@ -206,6 +213,7 @@ export function OrganizationEventPage() {
   const open =
     event?.state === 'scheduled' && Date.parse(event.endsAt) > Date.now();
   const online = useEventOnline(event?.calendarEventId ?? null);
+  const meeting = useEventMeeting(event?.title ?? 'Event', online);
   const recording = useMeetingRecording(
     event?.calendarEventId
       ? { kind: 'event', eventId: event.calendarEventId }
@@ -279,6 +287,15 @@ export function OrganizationEventPage() {
                 }),
               },
               { label: 'Time zone', value: timeZoneLabel(event.timezone) },
+              // Saved as the event's zone, read in the organizer's own.
+              ...(event.timezone === viewerTimeZone()
+                ? []
+                : [
+                    {
+                      label: 'Your time',
+                      value: formatDateTimeRange(event.startsAt, event.endsAt),
+                    },
+                  ]),
               ...(series.data
                 ? [
                     {
@@ -387,6 +404,7 @@ export function OrganizationEventPage() {
           open={open}
           pending={online.change.pending}
           requestCredential={online.requestCredential}
+          meeting={meeting}
           onRequestAdmission={online.requestAdmission}
           {...(configuresOnline ? { onSetUp: () => setTab('online') } : {})}
           recording={eventVideoRecording(recording)}

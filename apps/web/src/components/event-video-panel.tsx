@@ -5,9 +5,10 @@ import {
   type OnlineMeetingView,
   type OnlineMeetingWaitReason,
 } from '@becomuna/brentwood';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
+import { formatDateTimeRange } from '../lib/format.js';
 import type { RequestNativeMediaCredential } from '../lib/use-native-media-room.js';
-import { NativeMediaRoom } from './native-media-room.js';
+import { NativeMediaRoom, type MeetingDetails } from './native-media-room.js';
 
 export type EventVideoAdmission =
   'none' | 'waiting' | 'admitted' | 'denied' | 'removed';
@@ -80,6 +81,7 @@ export function EventVideoPanel({
   onRequestAdmission,
   onSetAdmission,
   requestCredential,
+  meeting,
   participants,
   recording,
   recordings,
@@ -97,6 +99,9 @@ export function EventVideoPanel({
   onRequestAdmission?: () => void;
   onSetAdmission?: (required: boolean) => void;
   requestCredential: RequestNativeMediaCredential;
+  /** The meeting's own name, the signed-in person's and, for organizers,
+   * the people waiting to come in. */
+  meeting?: Pick<MeetingDetails, 'title' | 'name' | 'waiting'>;
   participants?: ReactNode;
   recording?: EventVideoRecording;
   /** The meeting's recordings, for those who manage it. */
@@ -109,6 +114,8 @@ export function EventVideoPanel({
   controls?: boolean;
   now?: number;
 }) {
+  // People finish talking after the scheduled end; only joining closes then.
+  const [inMeeting, setInMeeting] = useState(false);
   const native = video.meetingKind === 'native';
   const manage = controls && video.canManage;
   const canAdd =
@@ -131,8 +138,25 @@ export function EventVideoPanel({
             description: `Video hosted by Becomuna. ${audience} join from 15 minutes before it starts.`,
           }
         : {})}
-      meeting={eventVideoView(video, now)}
-      room={<NativeMediaRoom requestCredential={requestCredential} />}
+      meeting={
+        native && inMeeting ? { kind: 'room' } : eventVideoView(video, now)
+      }
+      room={
+        <NativeMediaRoom
+          requestCredential={requestCredential}
+          onActive={setInMeeting}
+          meeting={{
+            title: 'Online video',
+            ...meeting,
+            when: formatDateTimeRange(video.startsAt, video.endsAt),
+            recording: Boolean(recording?.state),
+            ...(recording?.control
+              ? { recordingControl: recording.control }
+              : {}),
+            recordingNotice: recording?.notice,
+          }}
+        />
+      }
       pending={pending}
       recording={recording?.state ?? null}
       {...(recording?.control ? { recordingControl: recording.control } : {})}
