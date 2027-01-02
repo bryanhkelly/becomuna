@@ -128,41 +128,33 @@ export function createStudyGroupVideoService(
       path: repository.StudyGroupSessionPath,
       idempotencyKey: string,
     ) {
-      return command(
-        credential,
-        false,
-        async (sql, eventCommand, { actorPersonId }) => {
-          const requestId = deterministicId([
-            'study-group-video-join',
-            actorPersonId,
-            path.occurrenceId,
-            idempotencyKey,
-          ]);
-          // An unavailable provider or a reached usage cap aborts the
-          // transaction rather than commit a connection for a credential that
-          // was never issued.
-          const row = requireSingleMutationRow(
-            (
-              await repository.authorizeStudyGroupSessionMeetingJoin(
-                sql,
-                eventCommand,
-                path,
-                requestId,
-              )
-            ).rows,
-          );
-          await repository.requireNativeMediaUsageAvailable(
-            sql,
-            eventCommand,
-            row.connection_id,
-          );
-          return prepareNativeMeetingJoin(
-            row,
-            actorPersonId,
-            binding?.configuration,
-          );
-        },
-      );
+      return command(credential, false, async (sql, eventCommand, person) => {
+        const requestId = deterministicId([
+          'study-group-video-join',
+          person.actorPersonId,
+          path.occurrenceId,
+          idempotencyKey,
+        ]);
+        // An unavailable provider or a reached usage cap aborts the
+        // transaction rather than commit a connection for a credential that
+        // was never issued.
+        const row = requireSingleMutationRow(
+          (
+            await repository.authorizeStudyGroupSessionMeetingJoin(
+              sql,
+              eventCommand,
+              path,
+              requestId,
+            )
+          ).rows,
+        );
+        await repository.requireNativeMediaUsageAvailable(
+          sql,
+          eventCommand,
+          row.connection_id,
+        );
+        return prepareNativeMeetingJoin(row, person, binding?.configuration);
+      });
     },
   };
 }

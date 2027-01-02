@@ -2,6 +2,7 @@ import type { Database } from '../../foundation/database.js';
 import {
   requireResourceInWorkspace,
   withAttributedPrincipal,
+  type SessionPrincipal,
 } from '../../foundation/context.js';
 import { ApiError, requireSingleMutationRow } from '../../foundation/errors.js';
 import { deterministicId } from '../../foundation/identity.js';
@@ -13,12 +14,18 @@ import {
 } from '../../foundation/livekit.js';
 import * as repository from './repository.js';
 
+/** Who joins. Everyone in the meeting sees this name, so LiveKit gets it too. */
+export type MeetingPerson = Pick<
+  SessionPrincipal,
+  'actorPersonId' | 'givenName' | 'familyName'
+>;
+
 /** Issues the join credential for the room and person the database authorized.
  * The room's name derives from its own organization, so the one platform
  * project keeps organizations apart. */
 export async function prepareNativeMeetingJoin(
   row: repository.NativeMeetingJoinRow,
-  authenticatedActorId: string,
+  person: MeetingPerson,
   configuration: LiveKitConfiguration | undefined,
 ) {
   try {
@@ -31,7 +38,7 @@ export async function prepareNativeMeetingJoin(
     };
     const claims = liveKitJoinClaims(join);
     if (
-      authenticatedActorId !== join.actorPersonId ||
+      person.actorPersonId !== join.actorPersonId ||
       claims.video.room !== row.provider_room_name ||
       claims.identity !== row.provider_identity
     ) {
@@ -41,7 +48,11 @@ export async function prepareNativeMeetingJoin(
     return {
       connectionId: join.connectionId,
       participation: join.participation,
-      ...(await issueLiveKitJoinCredential(configuration, join)),
+      ...(await issueLiveKitJoinCredential(
+        configuration,
+        join,
+        `${person.givenName} ${person.familyName}`.trim(),
+      )),
     };
   } catch {
     // Neither provider configuration nor a token may enter an error response.
@@ -92,11 +103,7 @@ export function createNativeMeetingJoinService(
             { sessionId: principal.sessionId, digest: principal.digest },
             row.connection_id,
           );
-          return prepareNativeMeetingJoin(
-            row,
-            principal.actorPersonId,
-            configuration,
-          );
+          return prepareNativeMeetingJoin(row, principal, configuration);
         },
       );
     },

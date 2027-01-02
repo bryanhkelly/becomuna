@@ -17,7 +17,10 @@ import {
   type LiveKitRoomService,
 } from '../../foundation/livekit-room-service.js';
 import type { NativeLiveKitBinding } from './native-livekit-account.js';
-import { prepareNativeMeetingJoin } from './native-meeting-join.js';
+import {
+  prepareNativeMeetingJoin,
+  type MeetingPerson,
+} from './native-meeting-join.js';
 import * as repository from './repository.js';
 import type { SchemaTypes } from '../../foundation/schema-types.js';
 
@@ -44,7 +47,7 @@ export function createOrganizationEventVideoService(
     work: (
       sql: Sql,
       command: repository.EventCommand,
-      actorPersonId: string,
+      person: MeetingPerson,
     ) => Promise<T>,
   ) {
     // The status read calls the volatile eligibility resolver, so every
@@ -57,7 +60,7 @@ export function createOrganizationEventVideoService(
         work(
           sql,
           { sessionId: principal.sessionId, digest: principal.digest },
-          principal.actorPersonId,
+          principal,
         ),
     );
   }
@@ -130,10 +133,10 @@ export function createOrganizationEventVideoService(
     },
 
     join(credential: string, eventId: string, idempotencyKey: string) {
-      return command(credential, async (sql, eventCommand, actorPersonId) => {
+      return command(credential, async (sql, eventCommand, person) => {
         const requestId = deterministicId([
           'native-event-meeting-join',
-          actorPersonId,
+          person.actorPersonId,
           eventId,
           idempotencyKey,
         ]);
@@ -152,11 +155,7 @@ export function createOrganizationEventVideoService(
           eventCommand,
           row.connection_id,
         );
-        return prepareNativeMeetingJoin(
-          row,
-          actorPersonId,
-          binding?.configuration,
-        );
+        return prepareNativeMeetingJoin(row, person, binding?.configuration);
       });
     },
 

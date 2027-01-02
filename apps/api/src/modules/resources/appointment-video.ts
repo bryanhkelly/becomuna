@@ -13,7 +13,10 @@ import {
   deterministicId,
 } from '../../foundation/identity.js';
 import type { NativeLiveKitBinding } from './native-livekit-account.js';
-import { prepareNativeMeetingJoin } from './native-meeting-join.js';
+import {
+  prepareNativeMeetingJoin,
+  type MeetingPerson,
+} from './native-meeting-join.js';
 import * as repository from './repository.js';
 import type { SchemaTypes } from '../../foundation/schema-types.js';
 
@@ -33,7 +36,7 @@ export function createAppointmentVideoService(
     work: (
       sql: Sql,
       command: repository.EventCommand,
-      actorPersonId: string,
+      person: MeetingPerson,
     ) => Promise<T>,
   ) {
     return withCommandAttributionBoundary(
@@ -44,7 +47,7 @@ export function createAppointmentVideoService(
         work(
           sql,
           { sessionId: principal.sessionId, digest: principal.digest },
-          principal.actorPersonId,
+          principal,
         ),
     );
   }
@@ -113,10 +116,10 @@ export function createAppointmentVideoService(
     },
 
     join(credential: string, eventId: string, idempotencyKey: string) {
-      return command(credential, async (sql, eventCommand, actorPersonId) => {
+      return command(credential, async (sql, eventCommand, person) => {
         const requestId = deterministicId([
           'appointment-video-join',
-          actorPersonId,
+          person.actorPersonId,
           eventId,
           idempotencyKey,
         ]);
@@ -135,11 +138,7 @@ export function createAppointmentVideoService(
           eventCommand,
           row.connection_id,
         );
-        return prepareNativeMeetingJoin(
-          row,
-          actorPersonId,
-          binding?.configuration,
-        );
+        return prepareNativeMeetingJoin(row, person, binding?.configuration);
       });
     },
   };

@@ -32,7 +32,7 @@ Files, scanning, video, recording, email, web push, the AI assistant, payments, 
 | `LIVEKIT_API_SECRET` | Its secret, at least 32 characters                                                                     |
 | `RECORDING_R2_*`     | Optional: `ACCOUNT_ID`, `BUCKET`, `ACCESS_KEY_ID` and `SECRET_ACCESS_KEY` of the bucket for recordings |
 
-One LiveKit project serves the whole platform. Every organization has video from the start; whoever manages it can turn it off in Organization settings. Its rooms, people, usage cap and recordings stay its own: the names of a room and a person derive from the organization that holds the meeting, and every join is authorized by the database.
+One LiveKit project serves the whole platform. Every organization has video from the start; whoever manages it can turn it off in Organization settings. Its rooms, people, usage cap and recordings stay its own: the names of a room and a person derive from the organization that holds the meeting, and every join is authorized by the database. The join credential carries the person's given and family name, because everyone in a meeting sees who is in it; LiveKit receives that name and no email address, organization or record.
 
 In the LiveKit project, set the webhook address to `/api/v1/provider-callbacks/livekit` on the API. The API verifies each event with the project's secret and finds the organization from the room it stored, never from the event. In the same process it closes rooms, removes people and, with recording storage, follows, stops and deletes recordings. It does so soon after a request or a LiveKit event, every few seconds while there is work, and otherwise every 15 minutes so the database can sleep.
 

@@ -40,12 +40,14 @@ const unavailable = {
   message: 'Meeting access is unavailable.',
 };
 
+const person = {
+  actorPersonId: join.actorPersonId,
+  givenName: 'Ada',
+  familyName: 'Example',
+};
+
 void test('native join binds the authorized provider, room and actor', async () => {
-  const receipt = await prepareNativeMeetingJoin(
-    row,
-    join.actorPersonId,
-    configuration,
-  );
+  const receipt = await prepareNativeMeetingJoin(row, person, configuration);
   assert.equal(receipt.connectionId, join.connectionId);
   assert.equal(receipt.participation, 'participant');
   assert.equal(receipt.serverUrl, configuration.serverUrl);
@@ -54,6 +56,7 @@ void test('native join binds the authorized provider, room and actor', async () 
     Buffer.from(configuration.apiSecret),
     { issuer: configuration.apiKey, algorithms: ['HS256'] },
   );
+  assert.equal(payload['name'], 'Ada Example');
   assert.equal(payload.sub, claims.identity);
   assert.deepEqual(payload['video'], claims.video);
   assert.equal(
@@ -71,7 +74,7 @@ void test('an invalid authorization never yields a credential', async () => {
     { ...row, owner_organization_id: id('6') },
   ]) {
     await assert.rejects(
-      prepareNativeMeetingJoin(invalid, join.actorPersonId, configuration),
+      prepareNativeMeetingJoin(invalid, person, configuration),
       unavailable,
     );
   }
@@ -79,7 +82,7 @@ void test('an invalid authorization never yields a credential', async () => {
 
 void test('joining answers 503 while the platform has no video settings', async () => {
   await assert.rejects(
-    prepareNativeMeetingJoin(row, join.actorPersonId, undefined),
+    prepareNativeMeetingJoin(row, person, undefined),
     unavailable,
   );
 });

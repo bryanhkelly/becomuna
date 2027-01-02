@@ -74,12 +74,17 @@ void test('media grants do not delegate administration or data publication', () 
 void test('join credential is signed, short lived and restricted to one room', async () => {
   const configuration = loadLiveKitConfiguration(environment);
   assert.ok(configuration);
-  const receipt = await issueLiveKitJoinCredential(configuration, join);
+  const receipt = await issueLiveKitJoinCredential(
+    configuration,
+    join,
+    'Ada Example',
+  );
   const { payload } = await jwtVerify(
     receipt.participantToken,
     Buffer.from(configuration.apiSecret),
     { issuer: configuration.apiKey, algorithms: ['HS256'] },
   );
+  assert.equal(payload['name'], 'Ada Example');
   assert.equal(payload.sub, liveKitJoinClaims(join).identity);
   assert.deepEqual(payload['video'], liveKitJoinClaims(join).video);
   assert.equal((payload.exp ?? 0) - (payload.iat ?? 0), 120);

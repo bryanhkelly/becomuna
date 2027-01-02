@@ -123,11 +123,13 @@ export function liveKitJoinClaims(join: AuthorizedMediaJoin) {
 export async function issueLiveKitJoinCredential(
   configuration: LiveKitConfiguration,
   join: AuthorizedMediaJoin,
+  /** What the others in the meeting see. */
+  name: string,
 ) {
   const { identity, video } = liveKitJoinClaims(join);
   const now = Math.floor(Date.now() / 1000);
   const expiresAt = now + ttlSeconds;
-  const participantToken = await new SignJWT({ video })
+  const participantToken = await new SignJWT({ name, video })
     .setProtectedHeader({ alg: 'HS256', typ: 'JWT' })
     .setIssuer(configuration.apiKey)
     .setSubject(identity)
