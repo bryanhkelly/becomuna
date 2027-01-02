@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import test from 'node:test';
 import { reconcileResendReceipt } from '../src/modules/communications/dispatch-receipts.js';
-import { readResendWebhook } from '../src/modules/communications/resend-webhook.js';
+import {
+  readResendCalendarReplyCandidate,
+  readResendWebhook,
+} from '../src/modules/communications/resend-webhook.js';
 
 const now = Date.parse('2026-12-04T18:00:00Z');
 const secret = Buffer.alloc(32, 5);
@@ -109,4 +112,120 @@ void test('authenticated sent events reconcile without treating send as delivery
     /authentication failed/,
   );
   assert.equal(calls, 1);
+});
+
+const received = {
+  type: 'email.received',
+  created_at: new Date(now).toISOString(),
+  data: {
+    email_id: 'incoming-email',
+    created_at: new Date(now).toISOString(),
+    from: 'Forged Display <guest@example.test>',
+    to: ['calendar@example.test'],
+    attachments: [
+      {
+        id: 'attachment-1',
+        filename: 'response.ics',
+        content_type: 'text/calendar; method=REPLY',
+      },
+    ],
+  },
+};
+const mailbox = 'calendar@example.test';
+
+void test('signed inbound notification selects one candidate part without treating From as verified', () => {
+  const { body, headers } = signed(received);
+  const result = readResendCalendarReplyCandidate(
+    body,
+    headers,
+    signingSecret,
+    mailbox,
+    now,
+  );
+  assert.deepEqual(result, {
+    providerEventId: 'msg_example',
+    emailId: 'incoming-email',
+    attachmentId: 'attachment-1',
+    receivedAt: new Date(now).toISOString(),
+  });
+  assert.equal(readResendWebhook(body, headers, signingSecret, now), undefined);
+});
+
+void test('ambiguous or wrong-mailbox envelopes and wrong media types are ignored', () => {
+  const cases = [
+    { ...received, type: 'email.delivered' },
+    { ...received, data: { ...received.data, created_at: 'invalid' } },
+    {
+      ...received,
+      data: {
+        ...received.data,
+        created_at: new Date(now + 301_000).toISOString(),
+      },
+    },
+    ...[
+      'text/calendar; method=REQUEST',
+      'text/calendar; method=REPLY; method=CANCEL',
+    ].map((content_type) => ({
+      ...received,
+      data: {
+        ...received.data,
+        attachments: [{ ...received.data.attachments[0], content_type }],
+      },
+    })),
+    { ...received, data: { ...received.data, to: ['other@example.test'] } },
+    {
+      ...received,
+      data: { ...received.data, to: [mailbox, 'other@example.test'] },
+    },
+    {
+      ...received,
+      data: {
+        ...received.data,
+        attachments: [
+          ...received.data.attachments,
+          ...received.data.attachments,
+        ],
+      },
+    },
+    {
+      ...received,
+      data: {
+        ...received.data,
+        attachments: [
+          {
+            ...received.data.attachments[0],
+            content_type: 'application/octet-stream',
+          },
+        ],
+      },
+    },
+  ];
+  for (const candidate of cases) {
+    const { body, headers } = signed(candidate);
+    assert.equal(
+      readResendCalendarReplyCandidate(
+        body,
+        headers,
+        signingSecret,
+        mailbox,
+        now,
+      ),
+      undefined,
+    );
+  }
+});
+
+void test('an inbound event must authenticate exact bytes before selecting metadata', () => {
+  const { body, headers } = signed(received);
+  assert.throws(
+    () =>
+      readResendCalendarReplyCandidate(
+        Buffer.concat([body, Buffer.from(' ')]),
+        headers,
+        signingSecret,
+        mailbox,
+        now,
+      ),
+    /authentication failed/,
+  );
 });

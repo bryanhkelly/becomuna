@@ -1,6 +1,10 @@
 import type { Database } from '../../foundation/database.js';
 import { optionalWorkerRow, workerRecorded } from '../../foundation/errors.js';
 import { calendarFileDocument } from '../../foundation/calendar-file.js';
+import {
+  calendarSchedulingDocument,
+  type CalendarSchedulingEvent,
+} from '../../foundation/calendar-scheduling.js';
 import type { CampaignReceiptRepository } from './dispatch-receipts.js';
 import type { CampaignDispatchRepository } from './dispatch-worker.js';
 import {
@@ -46,13 +50,76 @@ export function guestEmailStopUrl(origin: string, token: string): string {
   return `${origin}/unsubscribe/invitations/${encodeURIComponent(token)}`;
 }
 
-/** Subject, text and calendar file of one email to an outside guest. */
+function escapeHtml(value: string): string {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
+/** Neutral, accessible message presentation; institutional branding belongs
+ * to the website-template/brand work, not scheduling transport. */
+function guestEmailHtml(
+  title: string,
+  lead: string,
+  details: readonly string[],
+  action: { label: string; url: string } | undefined,
+  note: string,
+  reason: string,
+  stop: string,
+): string {
+  const h = escapeHtml;
+  return [
+    '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>',
+    '<body style="margin:0;padding:24px;font-family:Arial,sans-serif;font-size:16px;line-height:1.5;color:#222;background:#fff">',
+    '<main style="max-width:600px;margin:0 auto">',
+    `<h1 style="font-size:24px;margin:0 0 16px">${h(title)}</h1>`,
+    `<p>${h(lead)}</p>`,
+    '<dl style="margin:24px 0">',
+    ...details.map((line) => {
+      const separator = line.indexOf(': ');
+      return `<dt style="font-weight:bold">${h(line.slice(0, separator))}</dt><dd style="margin:0 0 12px">${h(line.slice(separator + 2))}</dd>`;
+    }),
+    '</dl>',
+    ...(action
+      ? [
+          `<p><a href="${h(action.url)}" style="display:inline-block;padding:12px 18px;border:1px solid #222;color:#222;font-weight:bold">${h(action.label)}</a></p>`,
+        ]
+      : []),
+    `<p>${h(note)}</p>`,
+    '<hr style="border:0;border-top:1px solid #ddd;margin:24px 0">',
+    `<p>${h(reason)}</p>`,
+    `<p><a href="${h(stop)}">Stop invitation email</a></p>`,
+    '</main></body></html>',
+  ].join('');
+}
+
+/**
+ * Immutable, authorized scheduling facts from the canonical delivery snapshot.
+ * Only pass this after the transport has proven native scheduling MIME and
+ * a verified REPLY route is configured for this organizer mailbox. Neither an
+ * email attempt number nor the external recipient's name is a revision.
+ */
+export type GuestSchedulingSnapshot = Pick<
+  CalendarSchedulingEvent,
+  | 'revision'
+  | 'organizerEmail'
+  | 'attendeeEmail'
+  | 'response'
+  | 'description'
+  | 'location'
+>;
+
+/** Subject, equivalent text and neutral HTML, and calendar file. */
 export function guestEmail(
   kind: GuestEmailKind,
   content: GuestEmailContent,
   sequence: number,
   token: string,
   origin: string,
+  scheduling?: Readonly<GuestSchedulingSnapshot>,
 ) {
   const title = oneLine(content.title);
   const organizer = oneLine(content.organizerName ?? '') || 'The organizer';
@@ -79,45 +146,74 @@ export function guestEmail(
       ? 'No longer signed up'
       : 'Invitation withdrawn',
   }[kind];
+  const details = [
+    `Starts: ${eventTime(content.startsAt, content.timezone)}`,
+    `Ends: ${eventTime(content.endsAt, content.timezone)}`,
+    `Time zone: ${content.timezone}`,
+  ];
+  const action = open
+    ? {
+        label: content.registered
+          ? 'View registration or cancel'
+          : 'View details and respond',
+        url: link,
+      }
+    : undefined;
+  // Registration is a different intent. Do not turn a signup confirmation
+  // into a scheduling request that asks the recipient to accept again.
+  const native = !content.registered && scheduling;
+  const note = native
+    ? open
+      ? 'Respond in your calendar if it supports invitations, or use the link above.'
+      : 'Your calendar may update automatically. If it does not, remove the event manually.'
+    : open
+      ? content.registered
+        ? 'Use the attached calendar file to add or update this event. Manage your registration using the link above.'
+        : 'Use the attached calendar file to add or update this event. Respond using the link above.'
+      : 'The event is no longer on your invitation list. If you previously imported it, remove it from your calendar if necessary.';
+  const reason = content.registered
+    ? 'You received this because someone signed up with your email address. You do not need an account.'
+    : 'You received this because someone using Becomuna entered your email address. You do not need an account.';
+  const stop = guestEmailStopUrl(origin, token);
   return {
     subject: `${subject}: ${title}`,
     text: [
       lead,
       '',
-      `Starts: ${eventTime(content.startsAt, content.timezone)}`,
-      `Ends: ${eventTime(content.endsAt, content.timezone)}`,
-      `Time zone: ${content.timezone}`,
-      ...(open
-        ? [
-            '',
-            content.registered
-              ? `See the details, or say you cannot come: ${link}`
-              : `See the details and accept or decline: ${link}`,
-          ]
-        : []),
+      ...details,
+      ...(action ? ['', `${action.label}: ${action.url}`] : []),
       '',
-      open
-        ? 'Open the attached file to add this to your calendar.'
-        : 'Open the attached file to take this off your calendar.',
+      note,
       '',
-      content.registered
-        ? 'You received this because someone signed up with your email address. You do not need an account.'
-        : 'You received this because someone using Becomuna entered your email address. You do not need an account.',
-      `Stop invitation email from Becomuna: ${guestEmailStopUrl(origin, token)}`,
+      reason,
+      `Stop invitation email from Becomuna: ${stop}`,
     ].join('\n'),
+    html: guestEmailHtml(title, lead, details, action, note, reason, stop),
     attachments: [
       {
         filename: 'invitation.ics',
-        contentType: 'text/calendar; charset=utf-8; method=PUBLISH',
-        content: calendarFileDocument({
-          id: content.eventId,
-          title,
-          startsAt: new Date(content.startsAt),
-          endsAt: new Date(content.endsAt),
-          preparedAt: new Date(content.preparedAt),
-          sequence,
-          cancelled: !open,
-        }),
+        ...(native
+          ? calendarSchedulingDocument({
+              ...native,
+              id: content.eventId,
+              title,
+              startsAt: new Date(content.startsAt),
+              endsAt: new Date(content.endsAt),
+              preparedAt: new Date(content.preparedAt),
+              method: open ? 'REQUEST' : 'CANCEL',
+            })
+          : {
+              contentType: 'text/calendar; charset=utf-8; method=PUBLISH',
+              content: calendarFileDocument({
+                id: content.eventId,
+                title,
+                startsAt: new Date(content.startsAt),
+                endsAt: new Date(content.endsAt),
+                preparedAt: new Date(content.preparedAt),
+                sequence: scheduling?.revision ?? sequence,
+                cancelled: !open,
+              }),
+            }),
       },
     ],
   };
