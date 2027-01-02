@@ -1,19 +1,32 @@
-import { Notice, type PresentationDisplayState } from '@becomuna/brentwood';
-import { ClassroomDisplayPage as BrentwoodClassroomDisplayPage } from '@becomuna/brentwood/pages';
-import { useEffect, useRef, useState } from 'react';
+import {
+  Notice,
+  Stack,
+  type PresentationDisplayState,
+} from '@becomuna/brentwood';
+import {
+  ClassroomDisplayPage as BrentwoodClassroomDisplayPage,
+  ClassRoomActivity,
+  type MeetingRoomPerson,
+} from '@becomuna/brentwood/pages';
+import { useEffect, useState, type ReactElement } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useClassroomState } from '../lib/classroom-state.js';
 import { useClassroomPresentationState } from '../lib/classroom-presentation-state.js';
 import { useClassroomJoinQr } from '../components/classroom-join-qr.js';
-import { ClassroomPollResults } from '../components/classroom-poll-results.js';
+import { RoomScreenVideo } from '../components/room-screen-video.js';
 import { ClassroomVideo } from '../components/classroom-video.js';
-import { classFocus } from '../lib/class-activity.js';
+import {
+  classFocus,
+  classResults,
+  handsInVideo,
+} from '../lib/class-activity.js';
 import { formatDateTime as dateTime } from '../lib/format.js';
 import {
   classroomDisplayPairing,
   parseClassroomCode,
 } from '../lib/classroom-code.js';
 import { useSession } from '../lib/session.js';
+import { useSessionTitle } from '../lib/session-meeting.js';
 
 export function ClassroomDisplayPage() {
   const { runId } = useParams();
@@ -76,8 +89,13 @@ function ClassroomDisplay({
     if (pairingToken) void presentation.refetch();
   };
 
-  const displayRef = useRef<HTMLDivElement>(null);
   const [fullscreenError, setFullscreenError] = useState(false);
+  const [filled, setFilled] = useState(Boolean(document.fullscreenElement));
+  useEffect(() => {
+    const change = () => setFilled(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', change);
+    return () => document.removeEventListener('fullscreenchange', change);
+  }, []);
   const showPairing =
     !error &&
     state?.state === 'running' &&
@@ -88,14 +106,18 @@ function ClassroomDisplay({
 
   async function fullscreen() {
     try {
-      if (!displayRef.current?.requestFullscreen) throw new Error();
-      await displayRef.current.requestFullscreen();
+      await document.documentElement.requestFullscreen();
       setFullscreenError(false);
     } catch {
       setFullscreenError(true);
     }
   }
 
+  const title = useSessionTitle(
+    classroom.data?.role === 'facilitator'
+      ? classroom.data.occurrenceId
+      : undefined,
+  );
   const displayState: PresentationDisplayState =
     error || (!loading && !state)
       ? {
@@ -111,64 +133,79 @@ function ClassroomDisplay({
           : { kind: 'ready' };
 
   const { activity, video } = state ? classFocus(state) : {};
-  const pollResults = activity?.pollResults ?? [];
-  const showResults =
-    pollResults.length > 0 && Boolean(activity?.options.length);
   const joinQr = useClassroomJoinQr(
     showPairing && pairingCode ? pairing.code : undefined,
   );
 
-  return (
-    <div id="main-content" tabIndex={-1} ref={displayRef}>
-      {fullscreenError && (
-        <Notice tone="attention">
-          Fullscreen is unavailable in this browser.
-        </Notice>
-      )}
-      <BrentwoodClassroomDisplayPage
-        state={displayState}
-        scale="projector"
-        onRecheck={refetch}
-        onFullscreen={() => void fullscreen()}
-        {...(video && state
-          ? {
-              media: (
-                <ClassroomVideo
-                  key={video.assetId}
-                  runId={state.runId}
-                  playback={video}
-                  presentation
-                  {...(pairingToken ? { pairingToken } : {})}
-                />
-              ),
-            }
-          : {})}
-        {...(activity && !video
-          ? {
-              activityTitle: activity.title,
-              prompt: {
-                text: activity.body,
-                ...(showResults ? {} : { choices: activity.options }),
-              },
-            }
-          : {})}
-        {...(activity && !video && showResults
-          ? {
-              results: (
-                <ClassroomPollResults results={pollResults} presentation />
-              ),
-            }
-          : {})}
-        {...(showPairing && pairing
-          ? {
-              join: {
-                code: pairing.code,
-                expiresLabel: dateTime(new Date(pairing.expiresAt)),
-                qr: joinQr,
-              },
-            }
-          : {})}
+  const shown = (people: MeetingRoomPerson[]): ReactElement => {
+    const shared = people.find((item) => Boolean(item.screen))?.screen;
+    return video && state ? (
+      <ClassroomVideo
+        key={video.assetId}
+        runId={state.runId}
+        playback={video}
+        presentation
+        {...(pairingToken ? { pairingToken } : {})}
       />
-    </div>
+    ) : activity ? (
+      <ClassRoomActivity
+        title={activity.title}
+        text={activity.body}
+        choices={activity.options}
+        results={classResults(activity)}
+        closed={Boolean(activity.closedAt)}
+        large
+      />
+    ) : (
+      <>
+        {shared ?? (
+          <ClassRoomActivity title="Nothing is being shown right now." large />
+        )}
+      </>
+    );
+  };
+  const display = (people: MeetingRoomPerson[]) => (
+    <BrentwoodClassroomDisplayPage
+      frameId="main-content"
+      state={displayState}
+      title={title}
+      scale="projector"
+      onRecheck={refetch}
+      {...(filled ? {} : { onFullscreen: () => void fullscreen() })}
+      people={people}
+      content={{
+        label: 'What the class is looking at',
+        content: fullscreenError ? (
+          <Stack>
+            <Notice tone="attention">
+              Fullscreen is unavailable in this browser.
+            </Notice>
+            {shown(people)}
+          </Stack>
+        ) : (
+          shown(people)
+        ),
+      }}
+      {...(showPairing && pairing
+        ? {
+            join: {
+              code: pairing.code,
+              expiresLabel: dateTime(new Date(pairing.expiresAt)),
+              qr: joinQr,
+            },
+          }
+        : {})}
+    />
+  );
+  // The room's code is also what learners scan, so it never opens the video.
+  return state?.role === 'facilitator' && state.state === 'running' ? (
+    <RoomScreenVideo
+      occurrenceId={state.occurrenceId}
+      hands={handsInVideo(state)}
+    >
+      {display}
+    </RoomScreenVideo>
+  ) : (
+    display([])
   );
 }

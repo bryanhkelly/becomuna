@@ -44,6 +44,9 @@ const { ClassroomConnectPage } =
 
 const { ClassSessionMeeting } =
   await import('../src/components/class-session-meeting.js');
+const { ClassroomDisplayPage } =
+  await import('../src/pages/classroom-display-page.js');
+const { Route, Routes } = await import('react-router-dom');
 const { teacherTools } =
   await import('../src/components/teacher-class-room.js');
 
@@ -556,4 +559,47 @@ void test('a teacher shows, asks, lowers hands and marks attendance inside the c
   assert.equal(ended, false);
   await press('End for everyone');
   assert.equal(ended, true);
+});
+
+void test('the room screen shows the class and its question, without controls', async () => {
+  const { view, calls } = open(
+    <Routes>
+      <Route
+        path="/classroom/display/:runId"
+        element={<ClassroomDisplayPage />}
+      />
+    </Routes>,
+    {
+      ...meeting('none', false),
+      [`GET /class-sessions/${SESSION}`]: () => Response.json(session),
+      [`GET /class-runs/${RUN}/classroom`]: () =>
+        Response.json({
+          role: 'facilitator',
+          runId: RUN,
+          occurrenceId: SESSION,
+          classId: CLASS,
+          state: 'running',
+          raisedHands: [],
+          planned: [],
+          connections: [],
+          media: [],
+          sites: [],
+          activities: [question],
+          playback: null,
+        }),
+    },
+    `/classroom/display/${RUN}`,
+  );
+  assert.ok(view);
+  const screen = within(
+    await within(document.body).findByRole('dialog', { name: 'Live algebra' }),
+  );
+  await screen.findByRole('heading', { name: question.title });
+  await screen.findByText('Rest first');
+  assert.equal(screen.queryByRole('button', { name: 'Send answer' }), null);
+  // Without Becomuna video there is nothing to watch, so it never asks.
+  assert.equal(
+    calls.some((call) => call.key.endsWith('/native-media-join')),
+    false,
+  );
 });

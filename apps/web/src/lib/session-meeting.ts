@@ -28,3 +28,21 @@ export function useSessionMeeting(
   useMeetingStatusRefresh(occurrenceId !== undefined, status, schedule, 0);
   return status;
 }
+
+/** The title of a class session, for a reader who may see the session. */
+export function useSessionTitle(occurrenceId: string | undefined) {
+  const { client, headers, scopeKey } = useScopedSdk();
+  const session = useOptionalSdkQuery(
+    occurrenceId !== undefined,
+    `${scopeKey}:class-session-title:${occurrenceId ?? ''}`,
+    async (signal) =>
+      unwrap(
+        await client.GET('/api/v1/class-sessions/{occurrenceId}', {
+          headers,
+          signal,
+          params: { path: { occurrenceId: occurrenceId ?? '' } },
+        }),
+      ),
+  );
+  return session.data?.title || 'Live class';
+}
