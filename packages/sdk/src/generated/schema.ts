@@ -92319,13 +92319,11 @@ export interface operations {
                         /** @description What an answer may offer to do, and how it is said. The person does it, with its button. */
                         actions: {
                             /** @enum {string} */
-                            kind: "add_appointment";
+                            kind: "add_appointment" | "move_appointment" | "cancel_appointment" | "reply_to_invitation";
                             button: string;
                             /** @description Said before the button is pressed. */
                             confirm: string;
                             canUndo: boolean;
-                            /** @enum {string} */
-                            affects: "only_the_person" | "people_invited" | "a_group";
                             /** @description Services it uses that are not set up on this server. One that is set up may still fail. */
                             missing: "email"[];
                         }[];
@@ -92482,6 +92480,8 @@ export interface operations {
                                 deploymentId: string | null;
                                 siteId: string | null;
                                 launchId: string | null;
+                                /** @description What the person could do with it when it was read. Read it again before offering that. */
+                                actions: ("add_appointment" | "move_appointment" | "cancel_appointment" | "reply_to_invitation")[];
                             }[];
                             /** @description What was read for the answer. refused: the person may not read it here. */
                             readings: {
@@ -92495,8 +92495,8 @@ export interface operations {
                             /** @description Something the person may now do themself. Nothing has been done. */
                             action: {
                                 /** @enum {string} */
-                                kind: "add_appointment";
-                                /** @description Null while the answer asks for something missing. */
+                                kind: "add_appointment" | "move_appointment" | "cancel_appointment" | "reply_to_invitation";
+                                /** @description A new appointment. Null while the answer asks for something missing, and for the other kinds. */
                                 appointment: {
                                     /** @description The id to create it under with createMyCalendarEvent, so that it is added once. getMyCalendarEvent says whether it was. */
                                     eventId: string;
@@ -92507,6 +92507,25 @@ export interface operations {
                                     endsAt: string;
                                     timeZone: string;
                                 } | null;
+                                /** @description The appointment a move, cancellation or reply is about, as it was when it was offered; several when the person still has to choose. Read it again before doing anything. */
+                                found: {
+                                    eventId: string;
+                                    title: string;
+                                    /** Format: date-time */
+                                    startsAt: string;
+                                    /** Format: date-time */
+                                    endsAt: string;
+                                    timeZone: string;
+                                    /** @description The new time of a move, once it is known. */
+                                    to: {
+                                        /** Format: date-time */
+                                        startsAt: string;
+                                        /** Format: date-time */
+                                        endsAt: string;
+                                    } | null;
+                                    /** @enum {string|null} */
+                                    response: "accepted" | "declined" | "tentative" | null;
+                                }[];
                             } | null;
                         } | null;
                         /**
@@ -92808,6 +92827,8 @@ export interface operations {
                                     deploymentId: string | null;
                                     siteId: string | null;
                                     launchId: string | null;
+                                    /** @description What the person could do with it when it was read. Read it again before offering that. */
+                                    actions: ("add_appointment" | "move_appointment" | "cancel_appointment" | "reply_to_invitation")[];
                                 }[];
                                 /** @description What was read for the answer. refused: the person may not read it here. */
                                 readings: {
@@ -92821,8 +92842,8 @@ export interface operations {
                                 /** @description Something the person may now do themself. Nothing has been done. */
                                 action: {
                                     /** @enum {string} */
-                                    kind: "add_appointment";
-                                    /** @description Null while the answer asks for something missing. */
+                                    kind: "add_appointment" | "move_appointment" | "cancel_appointment" | "reply_to_invitation";
+                                    /** @description A new appointment. Null while the answer asks for something missing, and for the other kinds. */
                                     appointment: {
                                         /** @description The id to create it under with createMyCalendarEvent, so that it is added once. getMyCalendarEvent says whether it was. */
                                         eventId: string;
@@ -92833,6 +92854,25 @@ export interface operations {
                                         endsAt: string;
                                         timeZone: string;
                                     } | null;
+                                    /** @description The appointment a move, cancellation or reply is about, as it was when it was offered; several when the person still has to choose. Read it again before doing anything. */
+                                    found: {
+                                        eventId: string;
+                                        title: string;
+                                        /** Format: date-time */
+                                        startsAt: string;
+                                        /** Format: date-time */
+                                        endsAt: string;
+                                        timeZone: string;
+                                        /** @description The new time of a move, once it is known. */
+                                        to: {
+                                            /** Format: date-time */
+                                            startsAt: string;
+                                            /** Format: date-time */
+                                            endsAt: string;
+                                        } | null;
+                                        /** @enum {string|null} */
+                                        response: "accepted" | "declined" | "tentative" | null;
+                                    }[];
                                 } | null;
                             } | null;
                             /**
@@ -93226,6 +93266,8 @@ export interface operations {
                                 deploymentId: string | null;
                                 siteId: string | null;
                                 launchId: string | null;
+                                /** @description What the person could do with it when it was read. Read it again before offering that. */
+                                actions: ("add_appointment" | "move_appointment" | "cancel_appointment" | "reply_to_invitation")[];
                             }[];
                             /** @description What was read for the answer. refused: the person may not read it here. */
                             readings: {
@@ -93239,8 +93281,8 @@ export interface operations {
                             /** @description Something the person may now do themself. Nothing has been done. */
                             action: {
                                 /** @enum {string} */
-                                kind: "add_appointment";
-                                /** @description Null while the answer asks for something missing. */
+                                kind: "add_appointment" | "move_appointment" | "cancel_appointment" | "reply_to_invitation";
+                                /** @description A new appointment. Null while the answer asks for something missing, and for the other kinds. */
                                 appointment: {
                                     /** @description The id to create it under with createMyCalendarEvent, so that it is added once. getMyCalendarEvent says whether it was. */
                                     eventId: string;
@@ -93251,6 +93293,25 @@ export interface operations {
                                     endsAt: string;
                                     timeZone: string;
                                 } | null;
+                                /** @description The appointment a move, cancellation or reply is about, as it was when it was offered; several when the person still has to choose. Read it again before doing anything. */
+                                found: {
+                                    eventId: string;
+                                    title: string;
+                                    /** Format: date-time */
+                                    startsAt: string;
+                                    /** Format: date-time */
+                                    endsAt: string;
+                                    timeZone: string;
+                                    /** @description The new time of a move, once it is known. */
+                                    to: {
+                                        /** Format: date-time */
+                                        startsAt: string;
+                                        /** Format: date-time */
+                                        endsAt: string;
+                                    } | null;
+                                    /** @enum {string|null} */
+                                    response: "accepted" | "declined" | "tentative" | null;
+                                }[];
                             } | null;
                         } | null;
                         /**

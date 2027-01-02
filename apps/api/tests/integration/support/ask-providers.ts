@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 
+type Proposal = { kind: string } & Record<string, unknown>;
+
 interface Sent {
   taskDigest: string;
   schema: string;
@@ -13,6 +15,11 @@ interface Sent {
     records?: { key: string; title: string }[];
   }[];
 }
+
+const keysOf = ({ read = [] }: Sent, titles: string[]) =>
+  read.flatMap(({ records = [] }) =>
+    records.flatMap(({ key, title }) => (titles.includes(title) ? [key] : [])),
+  );
 
 /** Stands in for the providers' servers: plans what the test says to read. */
 export function scriptedProviders() {
@@ -30,7 +37,11 @@ export function scriptedProviders() {
     status: number;
     text?: string;
     /** What the answer proposes to do. */
-    action?: { kind: string } & Record<string, unknown>;
+    action?: Proposal;
+    /** The titles of the records that proposal is about. */
+    about?: string[];
+    /** The action the plan names, when it is not the one proposed. */
+    skill?: string;
   } = {
     read: [],
     status: 200,
@@ -70,12 +81,21 @@ export function scriptedProviders() {
             schema,
             taskDigest,
             read: script.read,
-            skill: script.action?.kind ?? null,
+            skill: script.skill ?? script.action?.kind ?? null,
           }
         : {
             schema,
             taskDigest,
-            ...(script.action ? { action: script.action } : {}),
+            ...(script.action
+              ? {
+                  action: {
+                    ...script.action,
+                    ...(script.about
+                      ? { records: keysOf(sent, script.about) }
+                      : {}),
+                  },
+                }
+              : {}),
             blocks: [
               {
                 kind: 'paragraph',

@@ -10,9 +10,20 @@ import {
   projectionCursor,
   readProjectionCursor,
 } from '../../foundation/projection-page.js';
-import { understoodAction } from './ask-action.js';
-import type { AskDraftAction } from './ask-skills.js';
+import { newAppointment } from './ask-action.js';
 import {
+  changedAppointment,
+  type ChangeDraft,
+  type ReadAppointment,
+} from './ask-appointment.js';
+import {
+  askActions,
+  type AskActionSkill,
+  type AskDraft,
+  type AskDraftAction,
+} from './ask-skills.js';
+import {
+  CALENDAR_DAYS,
   fitReadings,
   longestQuestion,
   prepareAnswer,
@@ -25,6 +36,8 @@ import {
 } from './ask-task.js';
 import {
   askFailures,
+  isIncomplete,
+  wholeAnswer,
   type AskAnswer,
   type AskFailure,
   type AskRatingReason,
@@ -44,6 +57,8 @@ export interface AskFoundRecord {
   personIds: string[];
   /** It may be about someone who is not among those people. */
   mayConcernOthers: boolean;
+  /** When it ends, for what may be offered; it is not sent from here. */
+  endsAt?: string;
 }
 export interface AskFound {
   records: AskFoundRecord[];
@@ -56,7 +71,12 @@ export interface AskFound {
 export type ReadAskSource = (
   credential: string,
   step: AskPlanStep,
-  scope: { today: string; timeZone: string; organizationId: string | null },
+  scope: {
+    actorId: string;
+    today: string;
+    timeZone: string;
+    organizationId: string | null;
+  },
 ) => Promise<AskFound>;
 
 export interface AskDispatch {
@@ -122,7 +142,7 @@ function turnView(conversationId: string, row: repository.TurnRow) {
             : ('failed' as const),
     stage: row.state === 'pending' ? row.stage : null,
     failure: failure && { code: failure, message: askFailures[failure] },
-    answer: row.answer && { ...row.answer, action: row.answer.action ?? null },
+    answer: row.answer && wholeAnswer(row.answer),
     rating: row.rating,
     ratingReasons: row.rating_reasons,
     ratingNote: row.rating_note,
@@ -258,7 +278,7 @@ export function createAskService(
       question: row.question,
       answer: plainAnswer(row.answer),
       // It asked for something missing, so the next question may complete it.
-      isIncomplete: row.answer.action?.appointment === null,
+      isIncomplete: isIncomplete(row.answer),
     }));
     let history = earlier;
     if (!childDetails) {
@@ -335,11 +355,29 @@ export function createAskService(
 
     const references = new Map<string, AskReference>();
     const readings: AskSentReading[] = [];
-    for (const step of plan.read) {
+    const appointments: ReadAppointment[] = [];
+    const skill: AskActionSkill | null = plan.skill && askActions[plan.skill];
+    const find = skill?.find;
+    const steps: { step: AskPlanStep; only?: string }[] = plan.read.map(
+      (step) => ({ step }),
+    );
+    // What an action is about is looked for in all that is ahead, whatever the
+    // plan reads, so that another that fits is not missed.
+    if (find)
+      steps.push({
+        step: {
+          source: 'calendar',
+          from: today,
+          to: dayAfter(today, CALENDAR_DAYS - 1),
+        },
+        only: find.kind,
+      });
+    for (const { step, only } of steps) {
       await begin(step.source);
       let found: AskFound;
       try {
         found = await readSource(credential, step, {
+          actorId: turn.actorId,
           today,
           timeZone,
           organizationId: turn.organizationId,
@@ -362,6 +400,15 @@ export function createAskService(
         }
         throw error;
       }
+      if (only) {
+        const before = new Set(
+          appointments.map(({ reference }) => reference.id),
+        );
+        found.records = found.records.filter(
+          ({ reference }) =>
+            reference.kind === only && !before.has(reference.id),
+        );
+      }
       if (!childDetails)
         found = await withoutChildren(credential, turn.actorId, found);
       readings.push({
@@ -373,6 +420,12 @@ export function createAskService(
         records: found.records.map((item) => {
           const key = `r${references.size + 1}`;
           references.set(key, item.reference);
+          if (item.endsAt && item.reference.kind === find?.kind)
+            appointments.push({
+              key,
+              reference: item.reference,
+              endsAt: item.endsAt,
+            });
           return {
             key,
             what: item.what,
@@ -390,11 +443,18 @@ export function createAskService(
       prepareAnswer({ ...context, todayLabel }, sent, plan.skill),
     );
     const answer = recordedAnswer(blocks, references, sent);
-    return action
-      ? withAction(answer, action, context, {
-          asking: asking(turn.question, history),
-          eventId: deterministicId(['ask-appointment', turnId]),
-        })
+    if (action)
+      return withAction(answer, action, context, {
+        asking: asking(turn.question, history),
+        eventId: deterministicId(['ask-appointment', turnId]),
+        appointments,
+      });
+    // Something was asked for and nothing came of it, whatever the words say.
+    return plan.skill
+      ? {
+          ...answer,
+          blocks: [...answer.blocks, ours('I have not changed anything.')],
+        }
       : answer;
   }
 
@@ -726,32 +786,62 @@ function asking(
   ];
 }
 
+const dayAfter = (day: string, days: number) =>
+  new Date(Date.parse(day) + days * 86_400_000).toISOString().slice(0, 10);
+
+const ours = (text: string, records: number[] = []) => ({
+  kind: 'paragraph' as const,
+  text,
+  records,
+});
+
+const isNew = (draft: AskDraftAction): draft is AskDraft<'add_appointment'> =>
+  askActions[draft.kind].rules === 'new_appointment';
+
 /**
- * Puts what Ask offers to do into the answer, in our own words. The model's
- * words stay only when something was read, for the rest of the question: with
- * nothing read they could only repeat the offer, or claim that it was done.
+ * Puts what Ask offers to do into the answer, in our own words. Beside a new
+ * appointment the model's words stay only when something was read, for the rest
+ * of the question: with nothing read they could only repeat the offer, or claim
+ * that it was done. About an appointment that is there they are left out, as
+ * they could name another than the one found.
  */
 function withAction(
   answer: AskAnswer,
   draft: AskDraftAction,
   { question, earlier, today, timeZone }: AskQuestion,
-  known: { asking: string[]; eventId: string },
+  known: {
+    asking: string[];
+    eventId: string;
+    appointments: readonly ReadAppointment[];
+  },
 ): AskAnswer {
-  const { texts, action } = understoodAction(draft, {
-    ...known,
+  const context = {
+    asking: known.asking,
     written: [question, ...earlier.map((item) => item.question)],
     today,
     timeZone,
     now: new Date(),
-  });
+  };
+  if (!isNew(draft)) {
+    const { texts, action, about } = changedAppointment(
+      draft satisfies ChangeDraft,
+      known.appointments,
+      context,
+    );
+    return {
+      readings: answer.readings,
+      blocks: texts.map((text, index) =>
+        ours(text, index ? [] : about.map((_, position) => position)),
+      ),
+      records: about,
+      ...(action ? { action } : {}),
+    };
+  }
+  const { texts, action } = newAppointment(draft, context, known.eventId);
   return {
     ...answer,
     blocks: [
-      ...texts.map((text) => ({
-        kind: 'paragraph' as const,
-        text,
-        records: [],
-      })),
+      ...texts.map((text) => ours(text)),
       ...(answer.readings.length ? answer.blocks : []),
     ],
     action,

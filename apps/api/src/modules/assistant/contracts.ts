@@ -1,5 +1,6 @@
 import {
   collectionSchemaOf,
+  invitationReplySchema,
   recordSchemaOf,
   uuidSchema,
 } from '../../foundation/http.js';
@@ -36,6 +37,8 @@ export interface AskReference {
   deploymentId: string | null;
   siteId: string | null;
   launchId: string | null;
+  /** What the person could do with it when it was read. */
+  actions: AskActionKind[];
 }
 
 export const blockKinds = ['heading', 'paragraph', 'item'] as const;
@@ -54,6 +57,20 @@ export interface AskReading {
   partial: boolean;
 }
 
+/** An appointment that is already there, and what would be done with it. */
+export interface AskOffer {
+  eventId: string;
+  title: string;
+  /** When it was, as the offer was made. */
+  startsAt: string;
+  endsAt: string;
+  timeZone: string;
+  /** The new time of a move, once it is known. */
+  to: { startsAt: string; endsAt: string } | null;
+  /** The reply to an invitation, once it is known. */
+  response: 'accepted' | 'declined' | 'tentative' | null;
+}
+
 /** What Ask offers to do. The person does it, with their own button. */
 export interface AskAction {
   kind: AskActionKind;
@@ -66,6 +83,11 @@ export interface AskAction {
     endsAt: string;
     timeZone: string;
   } | null;
+  /**
+   * The appointment it is about; several when the person still has to choose.
+   * Left out in answers from before this could be offered.
+   */
+  found?: AskOffer[];
 }
 
 export interface AskAnswer {
@@ -75,6 +97,31 @@ export interface AskAnswer {
   /** Left out when there is none, as in answers from before 2027-01-02. */
   action?: AskAction;
 }
+
+/** An answer as it is now, also one kept from before a part was added. */
+export const wholeAnswer = (answer: AskAnswer) => ({
+  ...answer,
+  records: answer.records.map((record) => ({
+    ...record,
+    actions: (record as Partial<AskReference>).actions ?? [],
+  })),
+  action: answer.action
+    ? { ...answer.action, found: answer.action.found ?? [] }
+    : null,
+});
+
+/** The answer asks for something, which the next question may give. */
+export const isIncomplete = ({ action }: AskAnswer): boolean => {
+  if (!action) return false;
+  if (action.kind === 'add_appointment') return action.appointment === null;
+  const [only, ...others] = action.found ?? [];
+  return (
+    !only ||
+    others.length > 0 ||
+    (action.kind === 'move_appointment' && only.to === null) ||
+    (action.kind === 'reply_to_invitation' && only.response === null)
+  );
+};
 
 /** What is being done for a question while the person waits. */
 export const askStages = ['understanding', ...askSources, 'writing'] as const;
@@ -126,6 +173,12 @@ const reference = recordSchemaOf({
   deploymentId: nullableUuid,
   siteId: nullableUuid,
   launchId: nullableUuid,
+  actions: {
+    type: 'array',
+    items: { type: 'string', enum: askActionKinds },
+    description:
+      'What the person could do with it when it was read. Read it again before offering that.',
+  },
 });
 
 const stage = { type: 'string', enum: askStages } as const;
@@ -236,7 +289,26 @@ export const turnSchema = recordSchemaOf({
               timeZone: text,
             }),
             nullable: true,
-            description: 'Null while the answer asks for something missing.',
+            description:
+              'A new appointment. Null while the answer asks for something missing, and for the other kinds.',
+          },
+          found: {
+            type: 'array',
+            description:
+              'The appointment a move, cancellation or reply is about, as it was when it was offered; several when the person still has to choose. Read it again before doing anything.',
+            items: recordSchemaOf({
+              eventId: uuidSchema,
+              title: text,
+              startsAt: moment,
+              endsAt: moment,
+              timeZone: text,
+              to: {
+                ...recordSchemaOf({ startsAt: moment, endsAt: moment }),
+                nullable: true,
+                description: 'The new time of a move, once it is known.',
+              },
+              response: { ...invitationReplySchema, nullable: true },
+            }),
           },
         }),
         nullable: true,
@@ -284,10 +356,6 @@ export const statusSchema = recordSchemaOf({
         description: 'Said before the button is pressed.',
       },
       canUndo: { type: 'boolean' },
-      affects: {
-        type: 'string',
-        enum: ['only_the_person', 'people_invited', 'a_group'],
-      },
       missing: {
         type: 'array',
         items: { type: 'string', enum: askNeeds },
@@ -301,14 +369,12 @@ export const statusSchema = recordSchemaOf({
 /** The actions as people see them, with the services this server lacks. */
 export const offeredActions = (isConfigured: (service: AskNeed) => boolean) =>
   askActionKinds.map((kind) => {
-    const { button, confirm, undo, affects, needs }: AskActionSkill =
-      askActions[kind];
+    const { button, confirm, undo, needs }: AskActionSkill = askActions[kind];
     return {
       kind,
       button,
       confirm,
       canUndo: undo !== null,
-      affects,
       missing: needs.filter((need) => !isConfigured(need)),
     };
   });

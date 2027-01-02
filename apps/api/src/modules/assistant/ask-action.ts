@@ -1,4 +1,4 @@
-import { askActions, type AskDraftAction } from './ask-skills.js';
+import { askActions, type AskDraft } from './ask-skills.js';
 import type { AskAction } from './contracts.js';
 
 /**
@@ -7,7 +7,8 @@ import type { AskAction } from './contracts.js';
  * does it through the command their pages already use.
  */
 const { add_appointment: adding } = askActions;
-type Extra = AskDraftAction['extras'][number];
+type Draft = AskDraft<'add_appointment'>;
+type Extra = Draft['extras'][number];
 
 const weekdays = [
   ['sunday', /\bsundays?\b/i],
@@ -26,11 +27,11 @@ const hourWords =
   );
 
 /** Whether the person named a day at all. */
-const saysDay = (words: string) =>
+export const saysDay = (words: string) =>
   dayWords.test(words) || weekdays.some(([, name]) => name.test(words));
 
 /** Whether the person's words hold this hour, so that a guess is not taken. */
-function saysHour(words: string, time: string): boolean {
+export function saysHour(words: string, time: string): boolean {
   const [hour = 0, minute = 0] = time.split(':').map(Number);
   const said = new Set(
     [...words.matchAll(/\d+/g)].map(([digits]) =>
@@ -87,6 +88,31 @@ export function momentsAt(date: string, time: string, timeZone: string) {
     .map((at) => new Date(at));
 }
 
+/** The days of the week the words name, Sunday as 0. */
+export const weekdaysSaid = (words: string) =>
+  weekdays.flatMap(([, name], index) => (name.test(words) ? [index] : []));
+const weekdayNames = weekdays.map(
+  ([name]) => `${name.charAt(0).toUpperCase()}${name.slice(1)}`,
+);
+
+const full = { dateStyle: 'full' } as const;
+/** A calendar day in words. */
+const dayWordsOf = (
+  value: string,
+  options: Intl.DateTimeFormatOptions = full,
+) =>
+  new Intl.DateTimeFormat('en-US', { ...options, timeZone: 'UTC' }).format(
+    new Date(`${value}T00:00:00Z`),
+  );
+const clockOf = (at: Date, timeZone: string) =>
+  new Intl.DateTimeFormat('en-US', { timeZone, timeStyle: 'short' })
+    .format(at)
+    .replace(/\s/g, ' ');
+
+/** A moment as a person says it: a day at a time, on their own clock. */
+export const momentWords = (at: Date, timeZone: string) =>
+  `${new Intl.DateTimeFormat('en-US', { ...full, timeZone }).format(at)} at ${clockOf(at, timeZone)}`;
+
 const plural = (count: number, one: string) =>
   `${count} ${one}${count === 1 ? '' : 's'}`;
 const lengthWords = (minutes: number) =>
@@ -97,16 +123,6 @@ const lengthWords = (minutes: number) =>
     .filter(Boolean)
     .join(' and ');
 
-const extraWords: Record<Extra, string> = {
-  people: 'I can’t invite people yet, so nobody is invited.',
-  repeats: 'I can’t repeat an appointment yet, so this is for one time only.',
-  related:
-    'I can’t link an appointment to a class, program or organization yet.',
-  change: 'I can’t change or cancel an appointment yet.',
-  other:
-    'I can set only the title, day, time and length, one appointment at a time. I left out the rest of what you asked.',
-};
-
 export interface AskActionContext {
   /** The question, and the ones it completes, latest first. */
   asking: readonly string[];
@@ -115,44 +131,98 @@ export interface AskActionContext {
   today: string;
   timeZone: string;
   now: Date;
-  /** The same for the same question, so that it is added once. */
-  eventId: string;
+}
+
+/** The day and time the model gave, as far as the person said them. */
+export function saidOf(
+  { date, time }: { date: string | null; time: string | null },
+  { written }: AskActionContext,
+) {
+  const words = written.join('\n');
+  return {
+    date: date !== null && saysDay(words) ? date : null,
+    time: time !== null && saysHour(words, time) ? time : null,
+  };
 }
 
 /**
- * What Becomuna makes of a proposal: an appointment the person may add, or
- * what it still needs to know. All words and moments are ours.
+ * The moment a day and time mean, or what to ask when they do not mean one
+ * moment that is still ahead.
  */
-export function understoodAction(
-  draft: AskDraftAction,
-  context: AskActionContext,
-): { texts: string[]; action: AskAction } {
-  const { asking, written, today, timeZone, now, eventId } = context;
-  const title = draft.title.trim();
-  const words = written.join('\n');
-  const { date: day } = draft;
-  const date = day !== null && saysDay(words) ? day : null;
-  const time =
-    draft.time !== null && saysHour(words, draft.time) ? draft.time : null;
-  const dayWordsOf = (value: string, options: Intl.DateTimeFormatOptions) =>
-    new Intl.DateTimeFormat('en-US', { ...options, timeZone: 'UTC' }).format(
-      new Date(`${value}T00:00:00Z`),
-    );
+export function startOf(
+  date: string,
+  time: string | null,
+  { asking, today, timeZone, now }: AskActionContext,
+  ask: { time: string; dateAndTime: string },
+  /** A day of the week named for another reason, such as the day it is on. */
+  otherDay?: number,
+): { startsAt: Date } | { questions: string[] } {
+  const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
+  const named = weekdaysSaid(asking[0] ?? '').filter((day) => day !== otherDay);
+  const [other] = named;
+  if (other !== undefined && !named.includes(weekday) && weekday !== otherDay)
+    return {
+      questions: [
+        `${dayWordsOf(date, { dateStyle: 'long' })} is a ${weekdayNames[weekday]}, not a ${weekdayNames[other]}. Which day do you mean?`,
+        ...(time ? [] : [ask.time]),
+      ],
+    };
+  const passed = (when: string) => ({
+    questions: [`${when} has already passed. ${ask.dateAndTime}`],
+  });
+  if (date < today) return passed(dayWordsOf(date));
+  if (!time) return { questions: [ask.time] };
+  const moments = momentsAt(date, time, timeZone);
+  const [startsAt] = moments;
+  const timeSaid = clockOf(new Date(`${date}T${time}:00Z`), 'UTC');
+  if (!startsAt || moments.length > 1)
+    return {
+      questions: [
+        `Clocks change on ${dayWordsOf(date)}, so ${timeSaid} ${startsAt ? 'comes twice' : 'does not exist'} that day. What other time should it start?`,
+      ],
+    };
+  return startsAt <= now
+    ? passed(`${dayWordsOf(date)} at ${timeSaid}`)
+    : { startsAt };
+}
 
-  const request = asking.join('\n');
+/** Words for doing something again and again. */
+export const saysRepeats = (words: string) =>
+  /\b(?:every|each|daily|weekly|biweekly|monthly|yearly|recurring|repeat(?:s|ing)?)\b/i.test(
+    words,
+  );
+
+const extraWords: Record<Extra, string> = {
+  people: 'I can’t invite people yet, so nobody is invited.',
+  repeats: 'I can’t repeat an appointment yet, so this is for one time only.',
+  related:
+    'I can’t link an appointment to a class, program or organization yet.',
+  change:
+    'I can do one thing at a time, so ask me on its own to move or cancel an appointment.',
+  other:
+    'I can set only the title, day, time and length, one appointment at a time. I left out the rest of what you asked.',
+};
+
+/**
+ * What Becomuna makes of a new appointment: one the person may add, or what it
+ * still needs to know. All words and moments are ours.
+ */
+export function newAppointment(
+  draft: Draft,
+  context: AskActionContext,
+  /** The same for the same question, so that it is added once. */
+  eventId: string,
+): { texts: string[]; action: AskAction } {
+  const title = draft.title.trim();
+  const request = context.asking.join('\n');
   const extras = new Set<Extra>(draft.extras);
   if (/\b(?:invit(?:e|es|ing)|with)\b/i.test(request)) extras.add('people');
-  if (
-    /\b(?:every|each|daily|weekly|biweekly|monthly|yearly|recurring|repeat(?:s|ing)?)\b/i.test(
-      request,
-    )
-  )
-    extras.add('repeats');
+  if (saysRepeats(request)) extras.add('repeats');
   const cannot = [...extras].map((extra) => extraWords[extra]);
 
-  const needs = (...texts: string[]) => ({
+  const needs = (questions: string[]) => ({
     texts: [
-      [`I can’t add “${title}” yet.`, ...texts].join(' '),
+      [`I can’t add “${title}” yet.`, ...questions].join(' '),
       ...(cannot.length
         ? [[...cannot, `You can do that yourself in ${adding.page}.`].join(' ')]
         : []),
@@ -160,46 +230,22 @@ export function understoodAction(
     action: { kind: draft.kind, appointment: null },
   });
 
-  if (!date) return needs(time ? adding.ask.date : adding.ask.dateAndTime);
-  const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
-  const named = weekdays.flatMap(([, name], index) =>
-    name.test(asking[0] ?? '') ? [index] : [],
-  );
-  const full = { dateStyle: 'full' } as const;
-  if (named.length && !named.includes(weekday)) {
-    const other = weekdays[named[0] ?? 0]?.[0] ?? '';
-    return needs(
-      `${dayWordsOf(date, { dateStyle: 'long' })} is a ${dayWordsOf(date, { weekday: 'long' })}, not a ${other.charAt(0).toUpperCase()}${other.slice(1)}. Which day do you mean?`,
-      ...(time ? [] : [adding.ask.time]),
-    );
-  }
-  if (date < today)
-    return needs(
-      `${dayWordsOf(date, full)} has already passed. What day and time should it be?`,
-    );
-  if (!time) return needs(adding.ask.time);
-  const moments = momentsAt(date, time, timeZone);
-  const [startsAt] = moments;
-  const clock = (at: Date, zone = timeZone) =>
-    new Intl.DateTimeFormat('en-US', { timeZone: zone, timeStyle: 'short' })
-      .format(at)
-      .replace(/\s/g, ' ');
-  const timeSaid = clock(new Date(`${date}T${time}:00Z`), 'UTC');
-  if (!startsAt || moments.length > 1)
-    return needs(
-      `Clocks change on ${dayWordsOf(date, full)}, so ${timeSaid} ${startsAt ? 'comes twice' : 'does not exist'} that day. What other time should it start?`,
-    );
-  if (startsAt <= now)
-    return needs(
-      `${dayWordsOf(date, full)} at ${timeSaid} has already passed. What day and time should it be?`,
-    );
+  const { date, time } = saidOf(draft, context);
+  if (!date) return needs([time ? adding.ask.date : adding.ask.dateAndTime]);
+  const start = startOf(date, time, context, {
+    time: adding.ask.time,
+    dateAndTime: 'What day and time should it be?',
+  });
+  if ('questions' in start) return needs(start.questions);
 
+  const { startsAt } = start;
+  const { timeZone } = context;
   const usual = adding.defaults.minutes;
   const minutes = draft.minutes ?? usual.value;
   return {
     texts: [
       [
-        `I can add “${title}” on ${dayWordsOf(date, full)} at ${timeSaid} for ${lengthWords(minutes)}.`,
+        `I can add “${title}” on ${momentWords(startsAt, timeZone)} for ${lengthWords(minutes)}.`,
         ...(draft.minutes === null ? [usual.words] : []),
         adding.confirm,
       ].join(' '),

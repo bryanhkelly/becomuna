@@ -1739,6 +1739,13 @@
       "note": "A parent and a site founder ask about work, the calendar, learning and records; what reaches the provider for each is compared word for word, apart from instructions and dates."
     },
     {
+      "path": "apps/api/tests/integration/ask-appointments.test.ts",
+      "layer": "business_workflow",
+      "rawWriteBaseline": 0,
+      "ownHarness": false,
+      "note": "An organizer, an invitee and a stranger ask to move, cancel and answer appointments; answering changes nothing, several that fit are listed, and the person's own commands apply once and refuse a stale move."
+    },
+    {
       "path": "apps/api/tests/integration/ask-children.test.ts",
       "layer": "business_workflow",
       "rawWriteBaseline": 0,

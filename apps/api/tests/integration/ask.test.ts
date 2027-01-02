@@ -482,6 +482,7 @@ void test(
       assert.deepEqual(unclear.answer?.action, {
         kind: 'add_appointment',
         appointment: null,
+        found: [],
       });
       script.action = proposal;
       const offer = await asked(`${weekday} ${day} at 9am for 1 hour`, {

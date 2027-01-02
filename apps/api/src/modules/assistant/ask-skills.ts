@@ -1,5 +1,8 @@
 import { z } from 'zod';
-import { appointmentTitleSchema } from '../../foundation/http.js';
+import {
+  appointmentTitleSchema,
+  invitationReplySchema,
+} from '../../foundation/http.js';
 
 /**
  * Everything Ask can look up or offer to do, as one list. An entry only
@@ -52,14 +55,19 @@ export interface AskActionSkill extends AskSkill {
     kind: string;
     role: 'organizer' | 'invitee';
   };
-  /** The rules in `ask-action.ts` that decide what a proposal means. */
-  rules: 'new_appointment';
+  /**
+   * The rules in code that decide what a proposal means: `ask-action.ts` for a
+   * new appointment, `ask-appointment.ts` for one that is already there.
+   */
+  rules: 'new_appointment' | 'existing_appointment';
   /** One question for each field that may be missing and has no default. */
   ask: Readonly<Record<string, string>>;
   /** What is taken when a field is missing, and how the person is told. */
   defaults: Readonly<Record<string, { value?: number; words: string }>>;
-  affects: 'only_the_person' | 'people_invited' | 'a_group';
+  /** Who notices: the person alone, people named or invited, or a group. */
+  affects: 'only_the_person' | 'people_involved' | 'a_group';
   button: string;
+  /** Said before it, by the answer or beside the button. */
   confirm: string;
   /** The command that undoes it, or null when nothing can. */
   undo: string | null;
@@ -258,6 +266,31 @@ const length = {
 };
 const date = { shape: z.iso.date().nullable(), like: '"YYYY-MM-DD" or null' };
 
+/** Which appointment is meant, by the keys of records that were read. */
+const which = {
+  records: {
+    shape: z.array(z.string().max(10)).max(20),
+    like: '["r1"]',
+    means:
+      'the keys of every Appointment in read that they may mean, or [] when none fits; never choose one of several that fit',
+  },
+  day: {
+    ...date,
+    means:
+      'the day they say the appointment is on now, or null when they do not say',
+  },
+};
+const alsoAsked = {
+  shape: z.array(z.enum(['series', 'people', 'other'])).max(3),
+  like: '[]',
+  means:
+    'what else they asked that you cannot do: series for more than one date of a repeating appointment; people to invite, remove or write to anyone; other for anything else, such as a new title, a second appointment or another question',
+};
+const askWhich = {
+  records: 'Which appointment do you mean? Give its name and day.',
+  day: 'Which one do you mean?',
+};
+
 /** What Ask can offer. The person does it, with their own button. */
 export const askActions = {
   add_appointment: {
@@ -294,7 +327,7 @@ export const askActions = {
           .max(5),
         like: '[]',
         means:
-          'what else they asked that you cannot do: people to invite anyone, including someone the meeting is with; repeats; related to tie it to a class, program or organization; change to change or cancel an appointment; other for anything else, such as a place, a reminder, a second appointment or another question you leave unanswered',
+          'what else they asked that you cannot do: people to invite anyone, including someone the meeting is with; repeats; related to tie it to a class, program or organization; change to move, change or cancel an appointment that is already there; other for anything else, such as a place, a reminder, a second appointment or another question you leave unanswered',
       },
     },
     find: null,
@@ -319,6 +352,103 @@ export const askActions = {
     page: 'Calendar',
     needs: [],
   },
+  move_appointment: {
+    command: 'changeMyCalendarEvent',
+    does: 'move an appointment on their own calendar to another time',
+    say: [
+      'Move my dentist appointment to Thursday at 3',
+      'Push the budget meeting back to 4pm',
+    ],
+    not: ['When is my dentist appointment?', 'Move me to another class'],
+    fields: {
+      ...which,
+      date: {
+        ...date,
+        means:
+          'the new day, counted from today; null when they name no new day',
+      },
+      time: {
+        ...clock,
+        means:
+          'the new start on a 24-hour clock, or null when they name no new time or morning or evening is not clear',
+      },
+      minutes: {
+        ...length,
+        means: 'the new length, or null when they name none',
+      },
+      extras: alsoAsked,
+    },
+    find: { lookup: 'calendar', kind: 'personal', role: 'organizer' },
+    rules: 'existing_appointment',
+    ask: {
+      ...askWhich,
+      time: 'What time should it start? Say morning or afternoon if it could be either.',
+      dateAndTime: 'What day and time should it move to?',
+    },
+    defaults: {
+      date: {
+        words: 'You did not say another day, so the day stays the same.',
+      },
+      time: {
+        words: 'You did not say another time, so the time stays the same.',
+      },
+      minutes: { words: 'The length stays the same.' },
+    },
+    affects: 'people_involved',
+    button: 'Move appointment',
+    confirm: 'Nothing changes until you press Move appointment.',
+    undo: 'changeMyCalendarEvent',
+    verify: 'getMyCalendarEvent',
+    page: 'Calendar',
+    needs: ['email'],
+  },
+  cancel_appointment: {
+    command: 'cancelMyCalendarEvent',
+    does: 'cancel an appointment on their own calendar',
+    say: ['Cancel my dentist appointment', 'Call off Friday’s budget meeting'],
+    not: ['Was my appointment cancelled?', 'Cancel my registration'],
+    fields: { ...which, extras: alsoAsked },
+    find: { lookup: 'calendar', kind: 'personal', role: 'organizer' },
+    rules: 'existing_appointment',
+    ask: askWhich,
+    defaults: {},
+    affects: 'people_involved',
+    button: 'Cancel appointment',
+    confirm: 'Nothing changes until you press Cancel appointment.',
+    undo: null,
+    verify: 'getMyCalendarEvent',
+    page: 'Calendar',
+    needs: ['email'],
+  },
+  reply_to_invitation: {
+    command: 'respondMyCalendarInvitation',
+    does: 'answer an invitation to an appointment that someone else made',
+    say: [
+      'Accept the invitation to the budget meeting',
+      'Say I can’t make it to the planning meeting on Friday',
+    ],
+    not: ['Who is coming to my meeting?', 'Accept the seat in the class'],
+    fields: {
+      ...which,
+      response: {
+        shape: z.enum(invitationReplySchema.enum).nullable(),
+        like: '"accepted" or "tentative" or "declined" or null',
+        means: 'tentative for maybe; null when they do not say which',
+      },
+      extras: alsoAsked,
+    },
+    find: { lookup: 'calendar', kind: 'personal', role: 'invitee' },
+    rules: 'existing_appointment',
+    ask: { ...askWhich, response: 'How would you like to answer?' },
+    defaults: {},
+    affects: 'people_involved',
+    button: 'Reply',
+    confirm: 'Nothing is answered until you press your reply.',
+    undo: 'respondMyCalendarInvitation',
+    verify: 'getMyCalendarEvent',
+    page: 'Calendar',
+    needs: [],
+  },
 } as const satisfies Record<string, AskActionSkill>;
 
 const namesOf = <List extends object>(list: List) =>
@@ -330,8 +460,8 @@ export type AskActionKind = keyof typeof askActions;
 export const askActionKinds = namesOf(askActions);
 
 /** What the model proposes: the fields of one action, as its entry lists them. */
-export type AskDraftAction = {
-  [Kind in AskActionKind]: { kind: Kind } & {
+export type AskDraft<Kinds extends AskActionKind> = {
+  [Kind in Kinds]: { kind: Kind } & {
     [
       Field in keyof (typeof askActions)[Kind]['fields']
     ]: (typeof askActions)[Kind]['fields'][Field] extends {
@@ -340,7 +470,15 @@ export type AskDraftAction = {
       ? Value
       : never;
   };
-}[AskActionKind];
+}[Kinds];
+export type AskDraftAction = AskDraft<AskActionKind>;
+
+/** The actions that fit a record, by the person's part in it. */
+export const actionsFor = (source: AskSource, kind: string, role: string) =>
+  askActionKinds.filter((action) => {
+    const { find }: AskActionSkill = askActions[action];
+    return find?.lookup === source && find.kind === kind && find.role === role;
+  });
 
 /** An entry's fields as one exact shape: nothing more and nothing less. */
 export const shapeOf = <Head extends z.ZodRawShape>(

@@ -179,6 +179,34 @@ void test(
         }
         assert.doesNotMatch(JSON.stringify(next.data), /lena/i);
       }
+
+      // An appointment that names her is not looked up for an action either.
+      as(family.parent);
+      const startsAt = new Date(Date.now() + 5 * 86_400_000);
+      const made = await client.PUT('/api/v1/me/calendar/events/{eventId}', {
+        params: { path: { eventId: randomUUID() } },
+        body: {
+          title: 'Dentist for Lena',
+          startsAt: startsAt.toISOString(),
+          endsAt: new Date(startsAt.getTime() + 3_600_000).toISOString(),
+          timezone: 'America/New_York',
+          inviteePersonIds: [],
+        },
+      });
+      assert.equal(made.response.status, 200);
+      script.read = [];
+      script.action = { kind: 'cancel_appointment', day: null, extras: [] };
+      script.about = ['Dentist for Lena'];
+      const before = calls.length;
+      const { data } = await ask('Cancel the dentist');
+      assert.match(
+        data?.answer?.blocks[0]?.text ?? '',
+        /could not find that appointment/,
+      );
+      assert.equal(calls.length, before + 2);
+      assert.equal(calls.at(-1)?.sent.read?.[0]?.partial, true);
+      for (const { wire } of calls.slice(before))
+        assert.doesNotMatch(wire, /lena/i);
     } finally {
       await api.close();
     }

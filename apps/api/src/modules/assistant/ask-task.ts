@@ -29,7 +29,7 @@ export const longestQuestion = 2000;
 const LONGEST_INPUT = 56_000;
 const LONGEST_EARLIER = 1500;
 const LONGEST_VALUE = 300;
-const CALENDAR_DAYS = 92;
+export const CALENDAR_DAYS = 92;
 
 /** Output that is not accepted; the reason is a fixed word, never its text. */
 export class AskOutputError extends Error {
@@ -155,7 +155,7 @@ const planRules = [
       `"${kind}" to ${actions[kind].does}, as in ${quoted(actions[kind].say)}, but not ${quoted(actions[kind].not)}`,
   ),
   'Use today and timeZone to work out dates. Use earlier to understand what the question refers to.',
-  'Leave read empty when none of these can help, and for a plain request to add an appointment.',
+  'Leave read empty when none of these can help, and for a plain request to have something done; what that needs is read anyway.',
 ].join(' ');
 
 const planOutput = z.strictObject({
@@ -369,7 +369,10 @@ export function prepareAnswer(
         if (unsupportedFigures(text, given).length)
           throw new AskOutputError('unsupported_figure');
       };
-      if (action) check(action.title);
+      if (action && 'title' in action) check(action.title);
+      if (action && 'records' in action)
+        if (action.records.some((key) => !keys.has(key)))
+          throw new AskOutputError('unknown_record');
       return {
         blocks: blocks.map((block) => {
           const text = readable(block);

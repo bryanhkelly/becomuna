@@ -2,16 +2,17 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   momentsAt,
-  understoodAction,
+  newAppointment,
 } from '../src/modules/assistant/ask-action.js';
-import type { AskDraftAction } from '../src/modules/assistant/ask-skills.js';
+import type { AskDraft } from '../src/modules/assistant/ask-skills.js';
 import {
   AskOutputError,
   prepareAnswer,
 } from '../src/modules/assistant/ask-task.js';
 
+type Draft = AskDraft<'add_appointment'>;
 const eventId = '00000000-0000-4000-8000-000000000009';
-const draft = (change: Partial<AskDraftAction> = {}): AskDraftAction => ({
+const draft = (change: Partial<Draft> = {}): Draft => ({
   kind: 'add_appointment',
   title: 'Private meeting',
   date: '2027-01-11',
@@ -23,18 +24,21 @@ const draft = (change: Partial<AskDraftAction> = {}): AskDraftAction => ({
 /** What Becomuna makes of a proposal on Saturday, January 2, 2027 at 7 AM. */
 function understood(
   question: string,
-  change: Partial<AskDraftAction> = {},
+  change: Partial<Draft> = {},
   timeZone = 'America/New_York',
   earlier: string[] = [],
 ) {
-  const { texts, action } = understoodAction(draft(change), {
-    asking: [question, ...earlier],
-    written: [question, ...earlier],
-    today: '2027-01-02',
-    timeZone,
-    now: new Date('2027-01-02T12:00:00Z'),
+  const { texts, action } = newAppointment(
+    draft(change),
+    {
+      asking: [question, ...earlier],
+      written: [question, ...earlier],
+      today: '2027-01-02',
+      timeZone,
+      now: new Date('2027-01-02T12:00:00Z'),
+    },
     eventId,
-  });
+  );
   return { text: texts.join('\n'), appointment: action.appointment };
 }
 const asks = (words: RegExp, ...input: Parameters<typeof understood>) => {

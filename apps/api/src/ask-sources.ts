@@ -1,6 +1,7 @@
 import type { Database } from './foundation/database.js';
 import type { AskPlanStep } from './modules/assistant/ask-task.js';
 import {
+  actionsFor,
   askLookups,
   type AskLookup,
   type AskSource,
@@ -136,6 +137,7 @@ function reference(
     deploymentId: null,
     siteId: null,
     launchId: null,
+    actions: [],
     ...known,
   };
 }
@@ -315,6 +317,10 @@ export function createAskSources(database: Database): ReadAskSource {
         const kind = kindOf('calendar', item.source);
         if (!kind) return [];
         const lasts = Date.parse(item.endsAt) > Date.parse(item.startsAt);
+        const isAhead =
+          item.state === 'scheduled' && Date.parse(item.endsAt) > Date.now();
+        const role =
+          item.organizerPersonId === scope.actorId ? 'organizer' : 'invitee';
         return [
           {
             what: kind.what,
@@ -326,7 +332,9 @@ export function createAskSources(database: Database): ReadAskSource {
               participantId: item.participantId,
               organizationId: item.organizationId,
               operationId: item.operationId,
+              actions: isAhead ? actionsFor('calendar', item.source, role) : [],
             }),
+            endsAt: item.endsAt,
             details: given('calendar', {
               [lasts ? 'starts' : 'at']: moment(item.startsAt),
               ends: lasts ? moment(item.endsAt) : null,
