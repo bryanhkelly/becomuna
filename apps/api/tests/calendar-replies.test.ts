@@ -19,6 +19,7 @@ const calendar = [
   'BEGIN:VEVENT',
   `UID:${eventId}@becomuna`,
   'SEQUENCE:3',
+  'DTSTAMP:20270102T120000Z',
   'ORGANIZER:mailto:calendar@example.test',
   'ATTENDEE;PARTSTAT=ACCEPTED:mailto:guest@example.test',
   'END:VEVENT',
@@ -28,6 +29,7 @@ const envelope: AuthenticatedCalendarReply = {
   provider: configured.provider,
   accountId: configured.accountId,
   eventId: 'delivery-one',
+  receivedAt: '2027-01-02T12:01:00Z',
   verifiedSender: 'GUEST@example.test',
   recipient: 'calendar@example.test',
   calendar,
@@ -46,12 +48,14 @@ void test('authenticated reply reaches the atomic repository with normalized ide
     {
       eventId,
       revision: 3,
+      repliedAt: '2027-01-02T12:00:00.000Z',
       organizerEmail: 'calendar@example.test',
       attendeeEmail: 'guest@example.test',
       response: 'accepted',
       provider: 'test',
       accountId: 'account-one',
       providerEventId: 'delivery-one',
+      receivedAt: '2027-01-02T12:01:00.000Z',
     },
   ]);
 });
@@ -64,6 +68,8 @@ void test('unverified sender, wrong envelope recipient, account, organizer and m
     { provider: 'other' },
     { accountId: 'account-two' },
     { eventId: '' },
+    { receivedAt: 'invalid' },
+    { receivedAt: '2027-01-02T11:00:00Z' },
     {
       calendar: calendar.replace(
         'ORGANIZER:mailto:calendar',
