@@ -11,7 +11,11 @@ Since the calendar time change of 2026-12-31 (`4a0a8277e` and `8213bbf05`), pres
 
 - Reproduced in a browser against the local production build: "Invalid time value" and no request. After the change, a learner, a platform administrator and a registrar each saved an appointment and saw it on the calendar.
 - The browser regression opened this form but never submitted it. It now adds the appointment and looks for it on the calendar.
-- Passed: the web calendar unit tests, typecheck and lint of the changed files. Editing an appointment and the organization event forms were not pressed in a browser.
+- Passed: the web calendar unit tests, typecheck and lint of the changed files.
+
+## Remaining work
+
+- Editing an appointment and the organization event forms use the corrected check but were not pressed in a browser.
 
 ## References
 
