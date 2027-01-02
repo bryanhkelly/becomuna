@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { storedBytes } from '../../foundation/request-signing.js';
 import type { FileStorage, StoredObject } from './storage.js';
 
 /** Reads a stored object's bytes, whole and unaltered, or fails. */
@@ -9,6 +10,7 @@ export async function retrieveObject(
 ): Promise<Uint8Array> {
   const response = await fetch(storage.createDownload(object, 60), {
     method: 'GET',
+    headers: storedBytes,
     redirect: 'error',
     signal: AbortSignal.timeout(30_000),
   });

@@ -81,12 +81,14 @@ export async function clearUpload(
   const object = storedObject(row);
   try {
     await provider.verifyUpload(object);
-  } catch {
-    throw new ApiError(
+  } catch (error) {
+    const refusal = new ApiError(
       422,
       'invalid_precondition',
       'The uploaded file could not be verified.',
     );
+    refusal.cause = error;
+    throw refusal;
   }
   return requireCleanObject(scanner, object).catch(() => {
     throw new ApiError(

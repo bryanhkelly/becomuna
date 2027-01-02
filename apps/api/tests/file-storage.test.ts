@@ -1,11 +1,16 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { once } from 'node:events';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { test } from 'node:test';
+import { gzipSync } from 'node:zlib';
 import { savedFileName } from '../src/foundation/file-names.js';
 import {
   createR2Storage,
   type StoredObject,
 } from '../src/modules/files/storage.js';
+import { readVerifiedJson } from '../src/modules/files/verified-json.js';
 
 const credentials = {
   accountId: 'a'.repeat(32),
@@ -97,6 +102,45 @@ void test('verification streams the actual object and checks size and SHA-256', 
     clock,
   );
   await storage.verifyUpload(object);
+});
+
+void test('a JSON file verifies at storage that compresses for whoever accepts it', async () => {
+  const json = Buffer.from(JSON.stringify({ lessons: 'abc '.repeat(900) }));
+  const stored = {
+    ...object,
+    contentType: 'application/json',
+    size: json.length,
+    sha256: createHash('sha256').update(json).digest('hex'),
+  };
+  const server = createServer((request, response) => {
+    response.setHeader('Content-Type', 'application/json');
+    if (/gzip/.test(request.headers['accept-encoding'] ?? '')) {
+      response.setHeader('Content-Encoding', 'gzip');
+      response.end(gzipSync(json));
+    } else {
+      response.setHeader('Content-Length', json.length);
+      response.end(json);
+    }
+  }).listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const address = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  try {
+    const compressed = await fetch(address);
+    assert.equal(compressed.headers.get('content-encoding'), 'gzip');
+    await compressed.body?.cancel();
+    const storage = createR2Storage(
+      credentials,
+      (_input, options) => fetch(address, options),
+      clock,
+    );
+    await storage.verifyUpload(stored);
+    const read = await readVerifiedJson(storage, stored, (_input, options) =>
+      fetch(address, options),
+    );
+    assert.deepEqual(read, JSON.parse(json.toString()));
+  } finally {
+    server.close();
+  }
 });
 
 void test('missing, truncated, oversized and modified objects never verify', async () => {

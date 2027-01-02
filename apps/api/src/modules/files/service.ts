@@ -541,12 +541,14 @@ export function createFileUploadService(
       const provider = requireStorage();
       try {
         await provider.verifyUpload(object(row));
-      } catch {
-        throw new ApiError(
+      } catch (error) {
+        const refusal = new ApiError(
           422,
           'invalid_precondition',
           'The uploaded object could not be verified.',
         );
+        refusal.cause = error;
+        throw refusal;
       }
       // Reauthorize after the external read. The database checks expiry and
       // serializes concurrent completion, never relying on stale session state.

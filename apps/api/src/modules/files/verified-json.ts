@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { storedBytes } from '../../foundation/request-signing.js';
 import type { FileStorage, StoredObject } from './storage.js';
 
 const maximumManifestBytes = 8_000_000;
@@ -33,6 +34,7 @@ export async function readVerifiedText(
   }
   const response = await request(storage.createDownload(declared, 60), {
     method: 'GET',
+    headers: storedBytes,
     redirect: 'error',
     signal: AbortSignal.timeout(60_000),
   });

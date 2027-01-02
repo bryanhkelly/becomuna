@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { ApiError } from '../../foundation/errors.js';
+import { storedBytes } from '../../foundation/request-signing.js';
 import type { SiteMediaObject, SiteMediaSigner } from './contracts.js';
 
 const rasterTypes = new Set([
@@ -90,6 +91,7 @@ async function read(
       throw failed();
     response = await request(url, {
       method: 'GET',
+      headers: storedBytes,
       redirect: 'error',
       signal: AbortSignal.timeout(30_000),
     });

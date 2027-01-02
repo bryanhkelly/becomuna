@@ -1,5 +1,5 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
-import { encode, hmac } from '../../foundation/request-signing.js';
+import { encode, hmac, storedBytes } from '../../foundation/request-signing.js';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const mime = /^[a-z0-9][a-z0-9.+-]*\/[a-z0-9][a-z0-9.+-]*$/;
@@ -193,6 +193,7 @@ export function createR2Storage(
       const declared = { ...object };
       const response = await request(sign('GET', declared, 180), {
         method: 'GET',
+        headers: storedBytes,
         redirect: 'error',
         signal: AbortSignal.timeout(120_000),
       });
@@ -209,7 +210,10 @@ export function createR2Storage(
           response.headers.get('content-type') !== declared.contentType ||
           response.headers.has('content-encoding')
         ) {
-          throw new Error('Storage object metadata mismatch');
+          const found = (name: string) => response.headers.get(name) ?? 'none';
+          throw new Error(
+            `Storage object metadata mismatch: status ${response.status}, length ${found('content-length')} of ${declared.size}, type ${found('content-type')} for ${declared.contentType}, encoding ${found('content-encoding')}`,
+          );
         }
         while (true) {
           const chunk = await reader.read();

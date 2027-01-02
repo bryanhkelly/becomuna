@@ -5,6 +5,7 @@ import {
   type FileScanner,
   type ScanDecision,
 } from './quarantine.js';
+import { storedBytes } from '../../foundation/request-signing.js';
 import type { FileStorage, StoredObject } from './storage.js';
 
 export interface ClearedMedia {
@@ -202,6 +203,7 @@ export async function thumbnailStoredImage(
   const clearance = await requireCleanObject(scanner, source);
   const response = await request(storage.createDownload(source), {
     method: 'GET',
+    headers: storedBytes,
     redirect: 'error',
     signal: AbortSignal.timeout(30_000),
   }).catch(() => {

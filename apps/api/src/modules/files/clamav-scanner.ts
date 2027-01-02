@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { connect as connectTcp, type Socket } from 'node:net';
 import { connect as connectTls } from 'node:tls';
 import type { FileScanner, ScanDecision } from './quarantine.js';
+import { storedBytes } from '../../foundation/request-signing.js';
 import type { FileStorage, StoredObject } from './storage.js';
 import {
   filledSettings,
@@ -106,6 +107,7 @@ export function createClamavScanner(
         storage.createDownload({ ...object }, 180),
         {
           method: 'GET',
+          headers: storedBytes,
           redirect: 'error',
           signal: AbortSignal.timeout(config.timeoutMs),
         },

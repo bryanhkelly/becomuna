@@ -675,6 +675,15 @@ export async function createApp(
           { err: failureForLog(error.cause ?? error), code: error.code },
           'Request failed on the server',
         );
+      } else if (
+        error.statusCode === 422 &&
+        error.cause instanceof Error &&
+        !('code' in error.cause)
+      ) {
+        request.log.warn(
+          { err: failureForLog(error.cause), code: error.code },
+          'Request refused for a reason found on the server',
+        );
       }
       if (error.headers) {
         void reply.headers(error.headers);
