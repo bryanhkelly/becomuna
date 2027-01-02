@@ -6,14 +6,16 @@
 - A correctly signed event that names no room is now ignored like any other event that is not about a Becomuna room. It was refused before.
 - Each logged request carries `forwardedHops`, the number of addresses the proxies passed on. The live API logs an internal address for outside clients, so the one hop trusted by default on Render is too few; for a client that sends no `X-Forwarded-For` itself, this number is the one `TRUST_PROXY` needs.
 
+- The signature is checked before the key it names, so the first wording blamed the secret for another key as well. The log now compares the named key and tells the two apart.
+
 ## Verification
 
 - Unit tests cover the other-key and wrong-secret reasons and the signed event without a room.
-- Not proven: why the live test event was refused. That needs another test event after release.
+- Live test events on 2027-01-02 were refused because the signature did not match. Whether another key signed them is not known yet.
 
 ## Remaining work
 
-- Send another LiveKit test event, and set `TRUST_PROXY` from the logged number.
+- Send another LiveKit test event.
 
 ## References
 

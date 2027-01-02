@@ -9,10 +9,11 @@
 
 - The count comes from the live log: requests sent to the live API from outside showed `forwardedHops` 3 and an internal address.
 - Unit tests cover the client address behind three proxies, a client that claims another address, and which requests are logged.
+- In the live log after release, outside requests show public addresses, and a request that claimed `203.0.113.9` was logged under its real one.
 
 ## Remaining work
 
-- After release, confirm in the live log that a request from a browser shows that visitor's own address, and that a claimed address is not believed.
+- None.
 
 ## References
 

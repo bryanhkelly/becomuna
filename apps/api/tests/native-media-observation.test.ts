@@ -133,6 +133,13 @@ void test('native observation authenticates before interpreting event fields', a
     }),
     /: signature does not match the API secret$/,
   );
+  await assert.rejects(
+    readNativeMediaObservation(bytes, token, {
+      ...account,
+      signingKey: { apiKey: 'other-project', apiSecret: 'x'.repeat(40) },
+    }),
+    /: signed with another API key$/,
+  );
   await assert.rejects(read({ ...event, createdAt: 'impossible' }));
   await assert.rejects(
     read({ ...event, participant: { ...event.participant, identity: 'fake' } }),
