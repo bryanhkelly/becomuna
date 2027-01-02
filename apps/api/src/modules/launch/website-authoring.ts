@@ -417,7 +417,6 @@ export function compileReferenceWebsiteCandidate(
       id,
       version: '1.0.0',
       name,
-      notice: 'Program details and availability must be confirmed.',
       items,
       pages,
       nav: pages.map((page) => ({ id: page.id })),

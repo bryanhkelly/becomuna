@@ -17251,7 +17251,7 @@ export interface paths {
         };
         /**
          * Offerings a published website may present
-         * @description Public offering contract for website rendering. Lists deployments of the website operation that anyone can register or apply for today, with current prices. A program by invitation is not listed. The action path is a Becomuna application route where a signed-in person buys or registers; listing is not availability, eligibility or enrollment.
+         * @description Public offering contract for website rendering. Lists the deployments of the website operation that are announced to the public, with current prices: first those a visitor can join, apply for or ask a place in today, then those that are closed or not open yet, as entry.step says. A program by invitation is not listed. The action path is a Becomuna application route where a signed-in person goes on; listing is not availability, eligibility or enrollment.
          */
         get: operations["listPublicWebsiteOfferings"];
         put?: never;
@@ -191792,16 +191792,14 @@ export interface operations {
                                 validTo: string | null;
                             }[];
                             action: {
-                                /** @enum {string} */
-                                kind: "purchase" | "register";
                                 path: string;
                             };
-                            /** @description How a visitor gets in under the registration policy, decided here. Show the label on a link to the action path. action.kind stays purchase or register for renderers that know no other step. */
+                            /** @description How a visitor gets in under the registration policy, decided here. Show the label on a link to the action path. With wait_until_open, wait_for_class or closed nobody can get in today: say so, and never present the link as a way in. */
                             entry: {
                                 /** @enum {string|null} */
                                 policy: "open" | "admission" | "approval" | "invitation" | null;
                                 /** @enum {string} */
-                                step: "register" | "join_waitlist" | "purchase" | "apply" | "ask_for_place";
+                                step: "register" | "join_waitlist" | "purchase" | "apply" | "ask_for_place" | "wait_until_open" | "wait_for_class" | "closed";
                                 label: string;
                                 /** Format: date-time */
                                 opensAt: string | null;

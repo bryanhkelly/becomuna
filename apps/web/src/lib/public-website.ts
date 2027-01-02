@@ -1,3 +1,4 @@
+import { formatDate } from './format.js';
 import { formatPrice } from './learner-purchase.js';
 import { recordPath } from './record-routes.js';
 
@@ -63,6 +64,48 @@ export function publicOfferingDestination(offering: {
     : undefined;
 }
 
+const entryWords = {
+  admission: ['Applications open', 'Applications close', 'Applications closed'],
+  approval: ['Requests open', 'Requests close', 'Requests closed'],
+  open: ['Registration opens', 'Registration closes', 'Registration closed'],
+} as const;
+
+/** Whether a visitor can get in today, and the date or state that says so, in
+ * the same words as the website's own program cards. */
+export function publicOfferingEntry(
+  offering: {
+    registrationClosesAt: string | null;
+    entry: { policy: string | null; step: string; opensAt: string | null };
+  },
+  timeZone: string,
+): { open: boolean; text: string | null } {
+  const { policy, step, opensAt } = offering.entry;
+  const [opens, closes, closed] =
+    policy === 'approval'
+      ? entryWords.approval
+      : policy === 'admission' || step === 'apply'
+        ? entryWords.admission
+        : entryWords.open;
+  const on = (value: string) => formatDate(value, { timeZone });
+  switch (step) {
+    case 'closed':
+      return { open: false, text: closed };
+    case 'wait_for_class':
+    case 'wait_until_open':
+      return {
+        open: false,
+        text: opensAt ? `${opens} ${on(opensAt)}` : 'Not open yet',
+      };
+    default:
+      return {
+        open: true,
+        text: offering.registrationClosesAt
+          ? `${closes} ${on(offering.registrationClosesAt)}`
+          : null,
+      };
+  }
+}
+
 /** Display the lowest known price only within one currency, independently of
  * API ordering. An absent price is not a promise of free registration. */
 export function publicOfferingPriceSummary(
@@ -99,7 +142,7 @@ export function publicOfferingPriceSummary(
 }
 
 /** Whether the server-rendered site document already presents live
- * offerings inside the site's own design (renderer 1.16.0 page binding, carried into 1.25.0). */
+ * offerings inside the site's own design (renderer 1.16.0 page binding, carried into 1.26.0). */
 export function renderedSiteEmbedsOfferings(
   content: Record<string, unknown>,
 ): boolean {

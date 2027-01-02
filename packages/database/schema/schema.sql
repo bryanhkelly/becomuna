@@ -148690,4 +148690,376 @@ BEGIN
  RETURN result;
 END $presentation$;
 
+-- forward/0323-website-program-listing.sql
+-- 0323 Website program listing. The published website and its previews list the
+-- same programs, and a program stays listed while nobody can enter it.
+--
+-- Until now the published website kept its own older query: it left out every
+-- program people apply for or ask a place in, and showed a program by invitation
+-- as open to anyone. It now resolves its website and reads the one listing that
+-- the editor and the previews read. That listing holds every program announced to
+-- the public, except one by invitation, with those open today first; the way in,
+-- or that it is closed, comes from public_program_steps.
+--
+-- Registration that staff opened and then closed still counts as announced, as
+-- registration whose closing date has passed already did. Registration saved as
+-- closed without ever opening does not. Cancelling the class, ending it, taking
+-- the program page down or retiring the offering still takes the program away.
+-- Changes no stored row.
+
+-- 1. Announced ------------------------------------------------------------------
+
+-- Closing registration sets its closing time to that moment, so a window that
+-- was open before then has an earlier opening time.
+CREATE FUNCTION becomuna_auth.registration_was_open(p_state text, p_opens timestamptz, p_closes timestamptz)
+RETURNS boolean LANGUAGE sql STABLE SET search_path=public, pg_temp AS $$
+  SELECT p_state = 'closed' AND p_opens < p_closes AND p_closes <= now()
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.registration_was_open(text,timestamptz,timestamptz) FROM PUBLIC, becomuna_app;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.deployment_announced(p_deployment uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM deployments d
+    JOIN operations op ON op.id = d.operation_id AND op.status = 'active'
+    JOIN offering_versions ov ON ov.id = d.offering_version_id AND ov.state = 'published'
+    JOIN offerings f ON f.id = ov.offering_id AND f.status = 'available'
+    WHERE d.id = p_deployment AND d.state = 'active' AND (d.ends_at IS NULL OR d.ends_at > now())
+      AND (EXISTS (SELECT 1 FROM registration_windows w JOIN classes c ON c.id = w.class_id
+          WHERE w.deployment_id = d.id AND w.audience = 'open' AND (w.state = 'open' OR becomuna_auth.registration_was_open(w.state, w.opens_at, w.closes_at))
+            AND c.state = 'active' AND (c.ends_at IS NULL OR c.ends_at > now()))
+        OR (becomuna_auth.deployment_takes_applications(d.id)
+          AND (EXISTS (SELECT 1 FROM program_version_releases r WHERE r.program_version_id = ov.program_version_id AND r.page_live AND r.registration_open)
+            OR (becomuna_auth.registration_policy(d.id) IS NOT NULL
+              AND NOT EXISTS (SELECT 1 FROM program_version_releases r WHERE r.program_version_id = ov.program_version_id))))
+        -- Its page says that it is by invitation.
+        OR (becomuna_auth.registration_policy(d.id) = 'invitation' AND EXISTS (SELECT 1 FROM program_version_releases r
+          WHERE r.program_version_id = ov.program_version_id AND r.page_live AND r.registration_open))))
+$$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.program_next_step(p_deployment uuid, p_person uuid)
+RETURNS TABLE (policy text, step text, opens_at timestamptz, closes_at timestamptz)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+#variable_conflict use_column
+DECLARE
+  dep deployments%ROWTYPE; win record; aw application_windows%ROWTYPE;
+  v_may boolean; v_paid boolean; v_application text; v_offer boolean; v_applies boolean;
+BEGIN
+  SELECT d.* INTO dep FROM deployments d JOIN operations o ON o.id = d.operation_id AND o.status = 'active'
+  WHERE d.id = p_deployment AND d.state = 'active' AND (d.ends_at IS NULL OR d.ends_at > now());
+  policy := becomuna_auth.registration_policy(p_deployment);
+  IF dep.id IS NULL THEN step := 'closed'; RETURN NEXT; RETURN; END IF;
+  SELECT * INTO aw FROM application_windows w WHERE w.deployment_id = dep.id;
+  -- Classes open to this rule. Without a rule, only those open to anyone.
+  SELECT count(*) FILTER (WHERE w.opens_at <= now() AND (w.closes_at IS NULL OR w.closes_at > now())) > 0 AS open,
+    CASE WHEN bool_or(w.closes_at IS NULL) FILTER (WHERE w.opens_at <= now()) THEN NULL
+      ELSE max(w.closes_at) FILTER (WHERE w.opens_at <= now() AND w.closes_at > now()) END AS closes,
+    min(w.opens_at) FILTER (WHERE w.opens_at > now()) AS next,
+    max(w.closes_at) FILTER (WHERE w.closes_at <= now()) AS closed INTO win
+  FROM registration_windows w JOIN classes c ON c.id = w.class_id AND c.state = 'active' AND (c.ends_at IS NULL OR c.ends_at > now())
+  WHERE w.deployment_id = dep.id
+    AND (w.state = 'open' OR becomuna_auth.registration_was_open(w.state, w.opens_at, w.closes_at)) AND (w.audience = 'open' OR (w.audience = 'invited' AND policy IS NOT NULL AND policy <> 'open'));
+  -- Without a rule: whoever was admitted chooses a class, others apply where
+  -- applications are taken, and everyone else registers.
+  v_applies := becomuna_auth.deployment_applications_open(dep.id) OR (policy IS NULL
+    AND NOT becomuna_auth.deployment_applications_closed(dep.id) AND EXISTS (SELECT 1 FROM offering_versions ov
+      WHERE ov.id = dep.offering_version_id AND ov.configuration->>'creditEligible' = 'true'));
+  v_may := CASE WHEN policy IS NULL THEN NOT v_applies OR (p_person IS NOT NULL
+      AND (becomuna_auth.in_program(p_person, dep.id) OR becomuna_auth.program_entry_offer(p_person, dep.id) IS NOT NULL))
+    WHEN p_person IS NULL THEN policy = 'open'
+    ELSE becomuna_auth.program_entry_refusal(p_person, dep.id, NULL) IS NULL END;
+  IF v_may THEN
+    SELECT NOT EXISTS (SELECT 1 FROM prices pr WHERE pr.offering_version_id = dep.offering_version_id AND pr.amount > 0
+        AND pr.valid_from <= now() AND (pr.valid_to IS NULL OR pr.valid_to > now()))
+      OR (p_person IS NOT NULL AND EXISTS (SELECT 1 FROM entitlements e JOIN operations o ON o.id = dep.operation_id
+        WHERE e.offering_version_id = dep.offering_version_id AND e.state = 'active' AND e.valid_from <= now()
+          AND (e.valid_to IS NULL OR e.valid_to > now()) AND (e.person_id = p_person OR e.organization_id = o.operator_id))) INTO v_paid;
+    opens_at := win.next;
+    closes_at := CASE WHEN win.open THEN win.closes ELSE win.closed END;
+    step := CASE WHEN win.open AND NOT v_paid THEN 'purchase'
+      WHEN win.open AND NOT becomuna_auth.deployment_open_seat(dep.id) THEN 'join_waitlist'
+      WHEN win.open THEN 'register'
+      WHEN win.next IS NOT NULL THEN 'wait_until_open'
+      WHEN win.closed IS NOT NULL THEN 'closed'
+      ELSE 'wait_for_class' END;
+    RETURN NEXT; RETURN;
+  END IF;
+  IF p_person IS NOT NULL THEN
+    SELECT a.state INTO v_application FROM applications a WHERE a.deployment_id = dep.id AND a.person_id = p_person
+      AND a.state IN ('draft', 'submitted', 'under_review') ORDER BY a.created_at DESC, a.id DESC LIMIT 1;
+    SELECT EXISTS (SELECT 1 FROM applications a JOIN admission_decisions y ON y.application_id = a.id JOIN admission_offers f ON f.decision_id = y.id
+      WHERE a.deployment_id = dep.id AND a.person_id = p_person AND a.state = 'decided' AND f.state = 'pending'
+        AND (f.expires_at IS NULL OR f.expires_at > now())) INTO v_offer;
+    IF v_offer THEN step := 'answer_offer'; RETURN NEXT; RETURN; END IF;
+    IF v_application IN ('submitted', 'under_review') THEN step := 'wait_for_decision'; RETURN NEXT; RETURN; END IF;
+  END IF;
+  IF policy = 'invitation' THEN
+    step := CASE WHEN p_person IS NOT NULL AND becomuna_auth.my_open_invitation(dep.id) IS NOT NULL
+      THEN 'accept_invitation' ELSE 'needs_invitation' END;
+    RETURN NEXT; RETURN;
+  END IF;
+  opens_at := CASE WHEN aw.opens_at > now() THEN aw.opens_at END;
+  closes_at := aw.closes_at;
+  step := CASE WHEN v_applies OR v_application = 'draft'
+      THEN CASE WHEN policy = 'approval' THEN 'ask_for_place' ELSE 'apply' END
+    WHEN aw.opens_at > now() THEN 'wait_until_open' ELSE 'closed' END;
+  RETURN NEXT;
+END $$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.public_program_page(p_program uuid)
+RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT jsonb_build_object(
+    'programId', p.id, 'title', p.title,
+    'organizationName', o.name,
+    'registrationOpen', r.registration_open,
+    'offerings', CASE WHEN r.registration_open THEN COALESCE((
+      SELECT jsonb_agg(jsonb_build_object(
+          'deploymentId', x.id, 'organizationName', x.organization_name,
+          'siteNames', x.site_names, 'startsAt', x.starts_at, 'endsAt', x.ends_at,
+          'registrationClosesAt', x.closes_at,
+          'registrationOpen', x.open_windows > 0, 'registrationOpensAt', x.next_opens_at,
+          'takesApplications', x.takes_applications, 'applicationsOpen', x.applications_open,
+          'applicationsOpenAt', x.applications_open_at, 'applicationsCloseAt', x.applications_close_at,
+          'timeZone', x.time_zone) ORDER BY x.starts_at NULLS LAST, x.organization_name, x.id)
+        FROM (
+          SELECT d.id, org.name AS organization_name, d.starts_at, d.ends_at,
+                 CASE WHEN w.open_windows > 0 THEN w.closes_at ELSE dates.last_closed_at END AS closes_at,
+                 COALESCE(w.open_windows, 0) AS open_windows, dates.next_opens_at,
+                 v_settings.admission IS NOT DISTINCT FROM 'application' AS takes_applications,
+                 becomuna_auth.deployment_applications_open(d.id) AS applications_open,
+                 aw.opens_at AS applications_open_at, aw.closes_at AS applications_close_at,
+                 becomuna_auth.school_office_timezone(d.operation_id) AS time_zone,
+                 COALESCE((SELECT jsonb_agg(s.name ORDER BY s.name) FROM becomuna_auth.delivery_sites(d.id) ds(site_id)
+                             JOIN sites s ON s.id = ds.site_id AND s.status = 'active'), '[]'::jsonb) AS site_names
+            FROM offering_versions ov
+            JOIN offerings f ON f.id = ov.offering_id AND f.status = 'available'
+            JOIN deployments d ON d.offering_version_id = ov.id AND d.state = 'active'
+             AND (d.ends_at IS NULL OR d.ends_at > now())
+            JOIN operations op ON op.id = d.operation_id AND op.status = 'active'
+            JOIN organizations org ON org.id = op.operator_id AND org.status = 'active'
+            LEFT JOIN LATERAL (
+              SELECT count(*) AS open_windows, CASE WHEN bool_or(c.closes_at IS NULL) THEN NULL ELSE max(c.closes_at) END AS closes_at
+                FROM registration_windows c
+               WHERE c.deployment_id = d.id AND c.state = 'open' AND c.audience = 'open'
+                 AND c.opens_at <= now() AND (c.closes_at IS NULL OR c.closes_at > now())
+              HAVING count(*) > 0
+            ) w ON true
+            LEFT JOIN LATERAL (
+              SELECT min(c.opens_at) FILTER (WHERE c.opens_at > now()) AS next_opens_at,
+                     max(c.closes_at) FILTER (WHERE c.closes_at <= now()) AS last_closed_at
+                FROM registration_windows c
+               WHERE c.deployment_id = d.id AND c.audience = 'open'
+                 AND (c.state = 'open' OR becomuna_auth.registration_was_open(c.state, c.opens_at, c.closes_at))
+            ) dates ON true
+            LEFT JOIN application_windows aw ON aw.deployment_id = d.id
+            LEFT JOIN program_version_settings v_settings ON v_settings.program_version_id = ov.program_version_id
+           WHERE ov.program_version_id = v.id AND ov.state = 'published'
+             AND (w.open_windows > 0 OR becomuna_auth.deployment_announced(d.id))
+           ORDER BY d.starts_at NULLS LAST, org.name, d.id LIMIT 50
+        ) x), '[]'::jsonb) ELSE '[]'::jsonb END,
+    'settings', becomuna_auth.program_settings_json(v.id) - 'review' - 'blueprintVersionId' - 'revision')
+  FROM programs p
+  JOIN program_versions v ON v.program_id = p.id AND v.state = 'published'
+  JOIN program_version_releases r ON r.program_version_id = v.id AND r.page_live
+  JOIN organizations o ON o.id = p.publisher_id
+  WHERE p.id = p_program AND p.status = 'active'
+  ORDER BY v.revision DESC LIMIT 1
+$$;
+
+-- 2. Websites -------------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION becomuna_auth.website_open_offerings(
+  p_organization uuid, p_operation uuid, p_site uuid, p_limit integer
+) RETURNS TABLE(
+  deployment_id uuid, title text, description text, credit_eligible boolean,
+  starts_at timestamptz, ends_at timestamptz, registration_closes_at timestamptz,
+  prices jsonb
+)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+ SELECT d.id,o.title,pv.description,COALESCE((ov.configuration->>'creditEligible')::boolean,false),
+  d.starts_at,d.ends_at,
+  -- Applying comes first where a program takes applications.
+  CASE WHEN applying.open
+    THEN (SELECT aw.closes_at FROM application_windows aw WHERE aw.deployment_id=d.id) ELSE rw.closes_at END,
+  COALESCE((SELECT jsonb_agg(jsonb_build_object('amount',pr.amount::text,'currency',pr.currency,'validTo',pr.valid_to)
+     ORDER BY pr.amount,pr.id)
+   FROM prices pr WHERE pr.offering_version_id=ov.id
+     AND pr.valid_from<=now() AND (pr.valid_to IS NULL OR pr.valid_to>now())),'[]'::jsonb)
+ FROM organizations org
+ JOIN operations op ON op.operator_id=org.id AND op.status='active'
+ JOIN deployments d ON d.operation_id=op.id AND d.state='active' AND (d.ends_at IS NULL OR d.ends_at>now())
+ JOIN offering_versions ov ON ov.id=d.offering_version_id AND ov.state='published'
+ JOIN offerings o ON o.id=ov.offering_id AND o.status='available'
+ JOIN programs pg ON pg.id=o.program_id AND pg.status='active'
+ JOIN program_versions pv ON pv.id=ov.program_version_id
+ CROSS JOIN LATERAL (SELECT coalesce(becomuna_auth.registration_policy(d.id),'open') AS policy) rule
+ CROSS JOIN LATERAL (SELECT becomuna_auth.deployment_applications_open(d.id) AS open) applying
+ LEFT JOIN LATERAL (
+  SELECT count(*) AS open_windows, CASE WHEN bool_or(x.closes_at IS NULL) THEN NULL ELSE max(x.closes_at) END AS closes_at
+  FROM registration_windows x
+  LEFT JOIN classes c ON c.id=x.class_id
+  WHERE x.deployment_id=d.id AND x.state='open' AND x.audience='open'
+    AND x.opens_at<=now() AND (x.closes_at IS NULL OR x.closes_at>now())
+    AND (x.class_id IS NULL OR (c.state='active' AND (c.ends_at IS NULL OR c.ends_at>now())))
+  HAVING count(*)>0
+ ) rw ON rule.policy='open'
+ WHERE org.id=p_organization AND org.status='active'
+   AND rule.policy<>'invitation'
+   AND (rw.open_windows>0 OR applying.open OR becomuna_auth.deployment_announced(d.id))
+   AND (
+     (p_operation IS NOT NULL AND op.id=p_operation)
+     OR (p_operation IS NULL AND p_site IS NOT NULL AND EXISTS (
+       SELECT 1 FROM operation_sites os
+       WHERE os.site_id=p_site AND os.operation_id=op.id
+         AND os.valid_from<=now() AND (os.valid_to IS NULL OR os.valid_to>now())
+     ))
+   )
+ -- What a visitor can act on today comes first and is never crowded out.
+ ORDER BY (coalesce(rw.open_windows,0)>0 OR applying.open) DESC,d.starts_at NULLS LAST,o.title,d.id
+ LIMIT least(greatest(coalesce(p_limit,24),1),48)
+$$;
+
+-- The website represents its bound operation, or every operation currently
+-- serving its bound site, exactly as its previews do.
+CREATE OR REPLACE FUNCTION becomuna_auth.public_website_offerings(p_hostname text, p_limit integer)
+RETURNS TABLE(
+  deployment_id uuid, title text, description text, credit_eligible boolean,
+  starts_at timestamptz, ends_at timestamptz, registration_closes_at timestamptz,
+  prices jsonb
+)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_owner uuid; v_operation uuid; v_site uuid;
+BEGIN
+  SELECT w.owner_id, er.operation_id, er.site_id INTO v_owner, v_operation, v_site
+  FROM website_domains wd
+  JOIN websites w ON w.id=wd.website_id AND w.status='active'
+  JOIN website_bindings b ON b.website_id=w.id
+  JOIN entity_refs er ON er.id=b.entity_id
+  WHERE wd.hostname=lower(p_hostname) AND wd.state='active'
+    AND EXISTS(SELECT 1 FROM website_publications p JOIN website_revisions r ON r.id=p.website_revision_id
+      WHERE p.website_id=w.id AND p.withdrawn_at IS NULL AND r.state='published')
+  ORDER BY er.operation_id NULLS LAST, er.site_id NULLS LAST LIMIT 1;
+  IF v_owner IS NULL THEN RETURN; END IF;
+  RETURN QUERY SELECT * FROM becomuna_auth.website_open_offerings(v_owner, v_operation, v_site, p_limit);
+END $$;
+
+-- The button on a website leads to the program's page. It still does after
+-- registration closes, when the page says so, instead of asking to sign in.
+CREATE OR REPLACE FUNCTION becomuna_auth.public_deployment_program(p_deployment uuid) RETURNS uuid
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT f.program_id FROM deployments d JOIN offering_versions ov ON ov.id = d.offering_version_id JOIN offerings f ON f.id = ov.offering_id
+  WHERE d.id = p_deployment AND (
+    EXISTS (SELECT 1 FROM becomuna_auth.program_public_deployments(f.program_id) x WHERE x.deployment_id = d.id)
+    OR (becomuna_auth.deployment_announced(d.id) AND becomuna_auth.public_program_page(f.program_id) IS NOT NULL))
+$$;
+
+-- forward/0324-website-renderer-1-26.sql
+-- 0324: trust the website-templates reference renderer 1.26.0.
+--
+-- Becomuna pins renderer 1.26.0 (website-templates 99c31138, reference-1.26.0
+-- manifest f5120400), which shows each program's own way in, keeps a closed
+-- program listed with its state, and leaves blank sections out. The API installs
+-- packs only byte-identical to its pinned bundle; this function independently
+-- refuses any other release identity. The releases trusted before stay trusted.
+-- It only widens the trusted set.
+
+CREATE OR REPLACE FUNCTION becomuna_auth.ws06_trusted_template_release(p_contract jsonb)
+RETURNS boolean
+LANGUAGE sql IMMUTABLE SET search_path TO public, pg_temp
+AS $$
+  SELECT p_contract->>'kind' = 'becomuna-website-pack/v2'
+    AND (p_contract->'release'->>'id',
+         p_contract->'release'->>'version',
+         p_contract->'release'->>'sourceRevision',
+         p_contract->'release'->>'manifestSha256') IN (
+      ('website-templates-reference', '1.16.0',
+       '136004abd40d73dac6a9a5d7161ecd9b95c68056',
+       '6c2c37eb46eb1c7e17e0155fd171b12a2525c02234313d9f8aaa5604eea4415e'),
+      ('website-templates-reference', '1.17.0',
+       '2ccf1ac2ace1f0824f1a5d01f057e051bf7895c7',
+       '3aac4173fd40de622f1fbfe4cca10f99a9ce853a313db4da23c77809fcf00791'),
+      ('website-templates-reference', '1.20.0',
+       'f4b5cd7daabae4f3c84bc7f1a54b7feabf604a97',
+       '3df74a32a5c46ddfb59a3593e94586cd5353213fc63f80754194b9367b89e7de'),
+      ('website-templates-reference', '1.21.0',
+       '3026418718dab26fa213e72db58c9809946b1940',
+       '26ae29804e9cc7a88152aa78761808d1ef2ebb01e855c83bb88e2d574f57ffa3'),
+      ('website-templates-reference', '1.22.0',
+       '19eb501d21c74a76cf2f1bb914b1127518167657',
+       '85dfdf823bd04e02b7443b277988b38c4a699c7457baf1890afa64148eb983cf'),
+      ('website-templates-reference', '1.23.0',
+       '57b05ebbd3709ebe3d98f7087b194b39a1589e00',
+       'd6a158cc1dba9a9c57906a6ff1e10494c88a253a14cea505356e6857093c8cd5'),
+      ('website-templates-reference', '1.25.0',
+       '69524dbeaba31d94b905d6bcb967a100cf26050d',
+       'd42fe116e5a564f8afdd21fe091e37c9508414ef90502ae2009aa7f734ce3cf2'),
+      ('website-templates-reference', '1.26.0',
+       '99c31138e082b56e583ff574ab12b6a63f4283ee',
+       'f5120400d24a22646a5c8dea63cc237d06b995f04400d6f34d50828fab2bfae8')
+    )
+    AND coalesce(p_contract->'release'->>'fileSha256', '') ~ '^[a-f0-9]{64}$'
+    AND coalesce(p_contract->>'packSha256', '') ~ '^[a-f0-9]{64}$'
+$$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.ws06_trusted_template_release(jsonb) FROM PUBLIC;
+
+-- forward/0325-website-design-catalog-1-26.sql
+-- 0325-website-design-catalog-1-26: the website design catalog ships with the release.
+--
+-- Registers the 11 becomuna-website-pack/v2 design packs of the pinned
+-- website-templates-reference 1.26.0 release (manifest f5120400,
+-- source 99c31138) as published templates, so Launch Studio's
+-- Choose Wireframe step offers them without a separate install. Each pack is the
+-- contract the install route accepts, generated by scripts/website-design-catalog.mjs,
+-- and must pass ws06_trusted_template_release. As in ws06_register_installed_template_pack
+-- (0108), a pack already published for the same file, renderer and release is left as it
+-- is, so a later install of this release replays; a newly registered version retires
+-- the pack's other published becomuna-website-pack/v2 versions. Ids derive from the
+-- pack and its contract. No existing row is removed.
+
+DO $$
+DECLARE
+  pack record;
+  template uuid;
+  next_revision integer;
+BEGIN
+  FOR pack IN
+    SELECT * FROM jsonb_to_recordset($catalog$[{"code":"atlas","displayName":"Atlas","contract":{"kind":"becomuna-website-pack/v2","renderer":{"version":"1.26.0","bundleManifestSha256":"f5120400d24a22646a5c8dea63cc237d06b995f04400d6f34d50828fab2bfae8","adapterSha256":"988286a8a2b2e942e9b6a12ebf7f68964e7c346ce32545bdcb7b90919002243b","verifierSha256":"821adc79bc9bb874794e2821c6df9769e84eabb36e3f95c5bc1c1fe97fc8cb61","identitySha256":"a4f9b5ba953ccbfa412e9430fc1e32f805e440ef147a92ffadb38161e515c51d"},"release":{"id":"website-templates-reference","version":"1.26.0","sourceRevision":"99c31138e082b56e583ff574ab12b6a63f4283ee","manifestSha256":"f5120400d24a22646a5c8dea63cc237d06b995f04400d6f34d50828fab2bfae8","fileSha256":"a57ffc353a2805df54758d17dda25bb14c21ae00462185c5d83f23ca035ad8a5"},"pack":{"format":"website-templates-pack/v1","id":"atlas","version":"1.1.0","displayName":"Atlas","principle":"Discovery and retrieval","origin":"extension","patterns":{"home":"home-atlas","landing":"landing-conversion","category":"category-index","collection":"collection-list","detail":"detail-structured","editorial":"editorial-longform","directory":"directory-list","contact":"contact-directory","form":"form-single","schedule":"schedule-agenda","search":"search-scoped","comparison":"comparison-matrix","multimedia":"multimedia-library","information":"information-faq","campaign":"campaign-seasonal"},"contractVersion":"reference-1.1.0","recommendationMetadata":{"purpose":"recommendation-only","note":"Advisory DNA tags; does not control rendering or page dispatch.","personality":["practical","restrained"],"priorities":["discovery","wayfinding","decision"],"conversionGoals":["informational","enrollment"]},"presentation":{"fonts":["Inter","Inter"],"masthead":"search","heroTone":"discovery","card":"rows","radius":"6px","spacing":"1","displayScale":"1","variants":{"search":"prominent","heroHeading":"compact","list":"centered"}}},"packSha256":"f5dbdb57338faaf8ce622f2edb125845e459cd76875026d6ce0196897779a84a"}},{"code":"bright","displayName":"Bright Futures","contract":{"kind":"becomuna-website-pack/v2","renderer":{"version":"1.26.0","bundleManifestSha256":"f5120400d24a22646a5c8dea63cc237d06b995f04400d6f34d50828fab2bfae8","adapterSha256":"988286a8a2b2e942e9b6a12ebf7f68964e7c346ce32545bdcb7b90919002243b","verifierSha256":"821adc79bc9bb874794e2821c6df9769e84eabb36e3f95c5bc1c1fe97fc8cb61","identitySha256":"a4f9b5ba953ccbfa412e9430fc1e32f805e440ef147a92ffadb38161e515c51d"},"release":{"id":"website-templates-reference","version":"1.26.0","sourceRevision":"99c31138e082b56e583ff574ab12b6a63f4283ee","manifestSha256":"f5120400d24a22646a5c8dea63cc237d06b995f04400d6f34d50828fab2bfae8","fileSha256":"c164c78aae0125d05260fc728fa746abf13b4a461d89c99e8abebda70b593477"},"pack":{"format":"website-templates-pack/v1","id":"bright","version":"1.1.0","displayName":"Bright Futures","principle":"Expressive and approachable","origin":"incumbent-inspired","patterns":{"home":"home-bright","landing":"landing-split","category":"category-tiles","collection":"collection-grid","detail":"detail-split","editorial":"editorial-feature","directory":"directory-portrait","contact":"contact-split","form":"form-single","schedule":"schedule-agenda","search":"search-scoped","comparison":"comparison-cards","multimedia":"multimedia-library","information":"information-faq","campaign":"campaign-seasonal"},"contractVersion":"reference-1.1.0","recommendationMetadata":{"purpose":"recommendation-only","note":"Advisory DNA tags; does not control rendering or page dispatch.","personality":["welcoming","expressive","energetic"],"priorities":["participation","discovery"],"conversionGoals":["participation","enrollment","inquiry"]},"presentation":{"fonts":["Fredoka","Inter"],"masthead":"expressive","heroTone":"playful","card":"tiles","radius":"24px","spacing":"1.25","displayScale":"1.12","variants":{"button":"pill-accent","heroHeading":"large","cardSurface":"elevated"}}},"packSha256":"048fbb4b6df1b0a1b12a522820bac6fe398db1625e71840b17c650fe4b6a1575"}},{"code":"campus","displayName":"Campus","contract":{"kind":"becomuna-website-pack/v2","renderer":{"version":"1.26.0","bundleManifestSha256":"f5120400d24a22646a5c8dea63cc237d06b995f04400d6f34d50828fab2bfae8","adapterSha256":"988286a8a2b2e942e9b6a12ebf7f68964e7c346ce32545bdcb7b90919002243b","verifierSha256":"821adc79bc9bb874794e2821c6df9769e84eabb36e3f95c5bc1c1fe97fc8cb61","identitySha256":"a4f9b5ba953ccbfa412e9430fc1e32f805e440ef147a92ffadb38161e515c51d"},"release":{"id":"website-templates-reference","version":"1.26.0","sourceRevision":"99c31138e082b56e583ff574ab12b6a63f4283ee","manifestSha256":"f5120400d24a22646a5c8dea63cc237d06b995f04400d6f34d50828fab2bfae8","fileSha256":"9b41a8df550e6d49b7cf1e9b6ce208c4858d0d21fbbd3cbe2b7d6cdb15aa0581"},"pack":{"format":"website-templates-pack/v1","id":"campus","version":"1.1.0","displayName":"Campus","principle":"Visual journal","origin":"incumbent-inspired","patterns":{"home":"home-campus","landing":"landing-narrative","category":"category-editorial","collection":"collection-editorial","detail":"detail-editorial","editorial":"editorial-magazine","directory":"directory-portrait","contact":"contact-location","form":"form-single","schedule":"schedule-calendar","search":"search-unified","comparison":"comparison-cards","multimedia":"multimedia-library","information":"information-resource","campaign":"campaign-seasonal"},"contractVersion":"reference-1.1.0","recommendationMetadata":{"purpose":"recommendation-only","note":"Advisory DNA tags; does not control rendering or page dispatch.","personality":["welcoming","expressive"],"priorities":["storytelling","media","reading"],"conversionGoals":["informational","participation"]},"presentation":{"fonts":["Merriweather","Lato"],"masthead":"journal","heroTone":"mosaic","card":"mosaic","radius":"8px","spacing":"1.1","displayScale":"1.06","variants":{"width":"journal","heroGrid":"balanced","collection":"mosaic"}}},"packSha256":"28cd0b01e3e2604c09ff84f40961f639d2dbd544c8d361a25638914a5b3acde0"}},{"code":"classic","displayName":"Classic","contract":{"kind":"becomuna-website-pack/v2","renderer":{"version":"1.26.0","bundleManifestSha256":"f5120400d24a22646a5c8dea63cc237d06b995f04400d6f34d50828fab2bfae8","adapterSha256":"988286a8a2b2e942e9b6a12ebf7f68964e7c346ce32545bdcb7b90919002243b","verifierSha256":"821adc79bc9bb874794e2821c6df9769e84eabb36e3f95c5bc1c1fe97fc8cb61","identitySha256":"a4f9b5ba953ccbfa412e9430fc1e32f805e440ef147a92ffadb38161e515c51d"},"release":{"id":"website-templates-reference","version":"1.26.0","sourceRevision":"99c31138e082b56e583ff574ab12b6a63f4283ee","manifestSha256":"f5120400d24a22646a5c8dea63cc237d06b995f04400d6f34d50828fab2bfae8","fileSha256":"2e0dbab29e6ccfc1bdc14db0b45f5d76cfcb252ade11ccedbe148a3c756a1af6"},"pack":{"format":"website-templates-pack/v1","id":"classic","version":"1.1.0","displayName":"Classic","principle":"Formal and structured","origin":"incumbent-inspired","patterns":{"home":"home-classic","landing":"landing-conversion","category":"category-index","collection":"collection-grouped","detail":"detail-structured","editorial":"editorial-longform","directory":"directory-grouped","contact":"contact-directory","form":"form-single","schedule":"schedule-calendar","search":"search-scoped","comparison":"comparison-matrix","multimedia":"multimedia-library","information":"information-resource","campaign":"campaign-impact"},"contractVersion":"reference-1.1.0","recommendationMetadata":{"purpose":"recommendation-only","note":"Advisory DNA tags; does not control rendering or page dispatch.","personality":["formal","scholarly","restrained"],"priorities":["credibility","wayfinding"],"conversionGoals":["informational","inquiry","enrollment"]},"presentation":{"fonts":["Libre Baskerville","Libre Franklin"],"masthead":"classic","heroTone":"institutional","card":"pillars","radius":"4px","spacing":"1.05","displayScale":"1.02","variants":{"mastheadEdge":"accent","intro":"centered-ruled","pillar":"centered"}}},"packSha256":"c8c7c4b684264ca4da1a42ad4e442a7195af973b0a5ed80f14b79217db6e28fd"}},{"code":"commons","displayName":"Commons","contract":{"kind":"becomuna-website-pack/v2","renderer":{"version":"1.26.0","bundleManifestSha256":"f5120400d24a22646a5c8dea63cc237d06b995f04400d6f34d50828fab2bfae8","adapterSha256":"988286a8a2b2e942e9b6a12ebf7f68964e7c346ce32545bdcb7b90919002243b","verifierSha256":"821adc79bc9bb874794e2821c6df9769e84eabb36e3f95c5bc1c1fe97fc8cb61","identitySha256":"a4f9b5ba953ccbfa412e9430fc1e32f805e440ef147a92ffadb38161e515c51d"},"release":{"id":"website-templates-reference","version":"1.26.0","sourceRevision":"99c31138e082b56e583ff574ab12b6a63f4283ee","manifestSha256":"f5120400d24a22646a5c8dea63cc237d06b995f04400d6f34d50828fab2bfae8","fileSha256":"5169aeedb636035caf6bbbc9886877fd5b691bff315b0a2c902adbf7f14367d0"},"pack":{"format":"website-templates-pack/v1","id":"commons","version":"1.1.0","displayName":"Commons","principle":"Destinations and hierarchy","origin":"extension","patterns":{"home":"home-commons","landing":"landing-split","category":"category-index","collection":"collection-grouped","detail":"detail-structured","editorial":"editorial-magazine","directory":"directory-grouped","contact":"contact-location","form":"form-split","schedule":"schedule-calendar","search":"search-unified","comparison":"comparison-cards","multimedia":"multimedia-library","information":"information-resource","campaign":"campaign-impact"},"contractVersion":"reference-1.1.0","recommendationMetadata":{"purpose":"recommendation-only","note":"Advisory DNA tags; does not control rendering or page dispatch.","personality":["welcoming","practical"],"priorities":["wayfinding","discovery","participation"],"conversionGoals":["participation","inquiry","informational"]},"presentation":{"fonts":["Public Sans","Public Sans"],"masthead":"hub","heroTone":"hub","card":"destinations","radius":"12px","spacing":"1.15","displayScale":"1.03","variants":{"support":"destination","collection":"grouped-grid"}}},"packSha256":"e7d8f1edb256f15f174e386531e8b6c76f7f83a3a4f78c80c251df91a4bac011"}},{"code":"community","displayName":"Community","contract":{"kind":"becomuna-website-pack/v2","renderer":{"version":"1.26.0","bundleManifestSha256":"f5120400d24a22646a5c8dea63cc237d06b995f04400d6f34d50828fab2bfae8","adapterSha256":"988286a8a2b2e942e9b6a12ebf7f68964e7c346ce32545bdcb7b90919002243b","verifierSha256":"821adc79bc9bb874794e2821c6df9769e84eabb36e3f95c5bc1c1fe97fc8cb61","identitySha256":"a4f9b5ba953ccbfa412e9430fc1e32f805e440ef147a92ffadb38161e515c51d"},"release":{"id":"website-templates-reference","version":"1.26.0","sourceRevision":"99c31138e082b56e583ff574ab12b6a63f4283ee","manifestSha256":"f5120400d24a22646a5c8dea63cc237d06b995f04400d6f34d50828fab2bfae8","fileSha256":"6921a12d573e007be608b50da694ba052cc51b6a1216c27914ea78390d89ddce"},"pack":{"format":"website-templates-pack/v1","id":"community","version":"1.1.0","displayName":"Community","principle":"Relational and welcoming","origin":"incumbent-inspired","patterns":{"home":"home-community","landing":"landing-narrative","category":"category-featured","collection":"collection-grouped","detail":"detail-split","editorial":"editorial-feature","directory":"directory-featured","contact":"contact-split","form":"form-split","schedule":"schedule-agenda","search":"search-unified","comparison":"comparison-cards","multimedia":"multimedia-library","information":"information-faq","campaign":"campaign-impact"},"contractVersion":"reference-1.1.0","recommendationMetadata":{"purpose":"recommendation-only","note":"Advisory DNA tags; does not control rendering or page dispatch.","personality":["welcoming","expressive"],"priorities":["participation","storytelling"],"conversionGoals":["participation","inquiry","enrollment"]},"presentation":{"fonts":["Nunito Sans","Nunito"],"masthead":"community","heroTone":"warm","card":"soft","radius":"16px","spacing":"1.2","displayScale":"1.05","variants":{"alignment":"centered","cardSurface":"tinted"}}},"packSha256":"3d30fc4dbe69da5ed3556da959ba68b9ee2524b12473c3f64650b2b1aa17e096"}},{"code":"focus","displayName":"Focus","contract":{"kind":"becomuna-website-pack/v2","renderer":{"version":"1.26.0","bundleManifestSha256":"f5120400d24a22646a5c8dea63cc237d06b995f04400d6f34d50828fab2bfae8","adapterSha256":"988286a8a2b2e942e9b6a12ebf7f68964e7c346ce32545bdcb7b90919002243b","verifierSha256":"821adc79bc9bb874794e2821c6df9769e84eabb36e3f95c5bc1c1fe97fc8cb61","identitySha256":"a4f9b5ba953ccbfa412e9430fc1e32f805e440ef147a92ffadb38161e515c51d"},"release":{"id":"website-templates-reference","version":"1.26.0","sourceRevision":"99c31138e082b56e583ff574ab12b6a63f4283ee","manifestSha256":"f5120400d24a22646a5c8dea63cc237d06b995f04400d6f34d50828fab2bfae8","fileSha256":"434eb566c06212e5c918bf2e7f546609e6dc9be935836d485d69a6636dc1c2e0"},"pack":{"format":"website-templates-pack/v1","id":"focus","version":"1.1.0","displayName":"Focus","principle":"Decision and action","origin":"extension","patterns":{"home":"home-focus","landing":"landing-conversion","category":"category-tiles","collection":"collection-grid","detail":"detail-product","editorial":"editorial-multimedia","directory":"directory-featured","contact":"contact-split","form":"form-guided","schedule":"schedule-agenda","search":"search-scoped","comparison":"comparison-matrix","multimedia":"multimedia-player","information":"information-faq","campaign":"campaign-seasonal"},"contractVersion":"reference-1.1.0","recommendationMetadata":{"purpose":"recommendation-only","note":"Advisory DNA tags; does not control rendering or page dispatch.","personality":["practical","energetic"],"priorities":["decision","participation","discovery"],"conversionGoals":["enrollment","participation","inquiry"]},"presentation":{"fonts":["DM Sans","DM Sans"],"masthead":"action","heroTone":"offering","card":"product","radius":"8px","spacing":"1","displayScale":"1.04","variants":{"detail":"top-aligned","button":"block","factSurface":"accent"}}},"packSha256":"08543a5effdbb329cc917ab7c519d71e60596829f7f3f7f7d6ab2b8a643de228"}},{"code":"folio","displayName":"Folio","contract":{"kind":"becomuna-website-pack/v2","renderer":{"version":"1.26.0","bundleManifestSha256":"f5120400d24a22646a5c8dea63cc237d06b995f04400d6f34d50828fab2bfae8","adapterSha256":"988286a8a2b2e942e9b6a12ebf7f68964e7c346ce32545bdcb7b90919002243b","verifierSha256":"821adc79bc9bb874794e2821c6df9769e84eabb36e3f95c5bc1c1fe97fc8cb61","identitySha256":"a4f9b5ba953ccbfa412e9430fc1e32f805e440ef147a92ffadb38161e515c51d"},"release":{"id":"website-templates-reference","version":"1.26.0","sourceRevision":"99c31138e082b56e583ff574ab12b6a63f4283ee","manifestSha256":"f5120400d24a22646a5c8dea63cc237d06b995f04400d6f34d50828fab2bfae8","fileSha256":"52fa5d57c64f04f700c9eb75b06e809bb5475d2603f72cf6d23976b01c4d1209"},"pack":{"format":"website-templates-pack/v1","id":"folio","version":"1.1.0","displayName":"Folio","principle":"Reading and curation","origin":"extension","patterns":{"home":"home-folio","landing":"landing-narrative","category":"category-editorial","collection":"collection-editorial","detail":"detail-editorial","editorial":"editorial-longform","directory":"directory-list","contact":"contact-directory","form":"form-single","schedule":"schedule-agenda","search":"search-unified","comparison":"comparison-cards","multimedia":"multimedia-library","information":"information-resource","campaign":"campaign-impact"},"contractVersion":"reference-1.1.0","recommendationMetadata":{"purpose":"recommendation-only","note":"Advisory DNA tags; does not control rendering or page dispatch.","personality":["scholarly","restrained"],"priorities":["reading","storytelling","credibility"],"conversionGoals":["informational","inquiry"]},"presentation":{"fonts":["Newsreader","Inter"],"masthead":"minimal","heroTone":"typographic","card":"typographic","radius":"0","spacing":"1.2","displayScale":"1.1","variants":{"width":"reading","article":"reading","itemHeading":"display"}}},"packSha256":"862fe987c9d5316c82b314a288cfa284cf03505d48224f063c24109cdc5aa593"}},{"code":"heritage","displayName":"Heritage","contract":{"kind":"becomuna-website-pack/v2","renderer":{"version":"1.26.0","bundleManifestSha256":"f5120400d24a22646a5c8dea63cc237d06b995f04400d6f34d50828fab2bfae8","adapterSha256":"988286a8a2b2e942e9b6a12ebf7f68964e7c346ce32545bdcb7b90919002243b","verifierSha256":"821adc79bc9bb874794e2821c6df9769e84eabb36e3f95c5bc1c1fe97fc8cb61","identitySha256":"a4f9b5ba953ccbfa412e9430fc1e32f805e440ef147a92ffadb38161e515c51d"},"release":{"id":"website-templates-reference","version":"1.26.0","sourceRevision":"99c31138e082b56e583ff574ab12b6a63f4283ee","manifestSha256":"f5120400d24a22646a5c8dea63cc237d06b995f04400d6f34d50828fab2bfae8","fileSha256":"6cd02180e068f5609fcd477ccd1201899d72fd1d1205b6ba1bf08f1040959e57"},"pack":{"format":"website-templates-pack/v1","id":"heritage","version":"1.1.0","displayName":"Heritage","principle":"Editorial institutional","origin":"incumbent-inspired","patterns":{"home":"home-heritage","landing":"landing-split","category":"category-editorial","collection":"collection-editorial","detail":"detail-editorial","editorial":"editorial-longform","directory":"directory-featured","contact":"contact-split","form":"form-single","schedule":"schedule-agenda","search":"search-unified","comparison":"comparison-cards","multimedia":"multimedia-library","information":"information-resource","campaign":"campaign-impact"},"contractVersion":"reference-1.1.0","recommendationMetadata":{"purpose":"recommendation-only","note":"Advisory DNA tags; does not control rendering or page dispatch.","personality":["formal","scholarly","restrained"],"priorities":["credibility","storytelling","reading"],"conversionGoals":["informational","inquiry","enrollment"]},"presentation":{"fonts":["Lora","Source Sans 3"],"masthead":"heritage","heroTone":"editorial","card":"editorial","radius":"2px","spacing":"1.15","displayScale":"1.08","variants":{"width":"editorial","heroGrid":"ruled","display":"semibold","cardSurface":"accent-edge"}}},"packSha256":"f5554838df7089ce0eb224ff06637606c784f0a549122010c36501112fc4c40d"}},{"code":"modern","displayName":"Modern","contract":{"kind":"becomuna-website-pack/v2","renderer":{"version":"1.26.0","bundleManifestSha256":"f5120400d24a22646a5c8dea63cc237d06b995f04400d6f34d50828fab2bfae8","adapterSha256":"988286a8a2b2e942e9b6a12ebf7f68964e7c346ce32545bdcb7b90919002243b","verifierSha256":"821adc79bc9bb874794e2821c6df9769e84eabb36e3f95c5bc1c1fe97fc8cb61","identitySha256":"a4f9b5ba953ccbfa412e9430fc1e32f805e440ef147a92ffadb38161e515c51d"},"release":{"id":"website-templates-reference","version":"1.26.0","sourceRevision":"99c31138e082b56e583ff574ab12b6a63f4283ee","manifestSha256":"f5120400d24a22646a5c8dea63cc237d06b995f04400d6f34d50828fab2bfae8","fileSha256":"a7db1248ecb597fa074d8a0af74b0c1a3e6484d95f8f834524e6835c1a6604b1"},"pack":{"format":"website-templates-pack/v1","id":"modern","version":"1.1.0","displayName":"Modern","principle":"Task-first workspace","origin":"incumbent-inspired","patterns":{"home":"home-modern","landing":"landing-conversion","category":"category-index","collection":"collection-faceted","detail":"detail-structured","editorial":"editorial-multimedia","directory":"directory-list","contact":"contact-directory","form":"form-guided","schedule":"schedule-calendar","search":"search-scoped","comparison":"comparison-matrix","multimedia":"multimedia-player","information":"information-resource","campaign":"campaign-seasonal"},"contractVersion":"reference-1.1.0","recommendationMetadata":{"purpose":"recommendation-only","note":"Advisory DNA tags; does not control rendering or page dispatch.","personality":["practical","energetic"],"priorities":["discovery","decision","wayfinding"],"conversionGoals":["informational","enrollment"]},"presentation":{"fonts":["IBM Plex Sans","IBM Plex Sans"],"masthead":"compact","heroTone":"workspace","card":"dense","radius":"4px","spacing":"1","displayScale":"1","variants":{"width":"wide","heroGrid":"sidebar","support":"three-column","itemSurface":"outlined"}}},"packSha256":"7cd78f012517cbe758fca5c68641c34976d988bdba2ae640cbc8b2a4209995de"}},{"code":"summit","displayName":"Summit","contract":{"kind":"becomuna-website-pack/v2","renderer":{"version":"1.26.0","bundleManifestSha256":"f5120400d24a22646a5c8dea63cc237d06b995f04400d6f34d50828fab2bfae8","adapterSha256":"988286a8a2b2e942e9b6a12ebf7f68964e7c346ce32545bdcb7b90919002243b","verifierSha256":"821adc79bc9bb874794e2821c6df9769e84eabb36e3f95c5bc1c1fe97fc8cb61","identitySha256":"a4f9b5ba953ccbfa412e9430fc1e32f805e440ef147a92ffadb38161e515c51d"},"release":{"id":"website-templates-reference","version":"1.26.0","sourceRevision":"99c31138e082b56e583ff574ab12b6a63f4283ee","manifestSha256":"f5120400d24a22646a5c8dea63cc237d06b995f04400d6f34d50828fab2bfae8","fileSha256":"f9258482c1dc9cf36e0c9aab5f1c45c8a2da46fcf2e435e00a5c7e7f29916544"},"pack":{"format":"website-templates-pack/v1","id":"summit","version":"1.1.0","displayName":"Summit","principle":"Immersive narrative","origin":"incumbent-inspired","patterns":{"home":"home-summit","landing":"landing-immersive","category":"category-featured","collection":"collection-cinematic","detail":"detail-immersive","editorial":"editorial-feature","directory":"directory-featured","contact":"contact-location","form":"form-split","schedule":"schedule-agenda","search":"search-unified","comparison":"comparison-cards","multimedia":"multimedia-player","information":"information-faq","campaign":"campaign-impact"},"contractVersion":"reference-1.1.0","recommendationMetadata":{"purpose":"recommendation-only","note":"Advisory DNA tags; does not control rendering or page dispatch.","personality":["aspirational","expressive"],"priorities":["storytelling","media","credibility"],"conversionGoals":["participation","enrollment"]},"presentation":{"fonts":["Playfair Display","Inter"],"masthead":"immersive","heroTone":"cinematic","card":"cinematic","radius":"0","spacing":"1.1","displayScale":"1.15","variants":{"width":"bleed","heroFrame":"immersive"}}},"packSha256":"7cbabc6856088923366cb7ad89d9df5b73a98ab17d93589d87046c2b5918176e"}}]$catalog$::jsonb)
+      AS p(code text, "displayName" text, contract jsonb)
+  LOOP
+    IF NOT becomuna_auth.ws06_trusted_template_release(pack.contract)
+      OR pack.contract->'pack'->>'id' IS DISTINCT FROM pack.code THEN
+      RAISE EXCEPTION 'untrusted design pack %', pack.code USING ERRCODE = '23514';
+    END IF;
+    IF EXISTS (
+      SELECT 1 FROM website_template_versions v
+      JOIN website_templates t ON t.id = v.template_id
+      WHERE t.code = pack.code AND v.state = 'published'
+        AND v.contract->'release'->>'fileSha256' = pack.contract->'release'->>'fileSha256'
+        AND v.contract->'renderer' = pack.contract->'renderer'
+        AND v.contract->'release' = pack.contract->'release'
+    ) THEN
+      CONTINUE;
+    END IF;
+    INSERT INTO website_templates(id, code, name)
+    VALUES (md5('becomuna-design:' || pack.code)::uuid, pack.code, pack."displayName")
+    ON CONFLICT (code) DO NOTHING;
+    SELECT id INTO template FROM website_templates WHERE code = pack.code;
+    SELECT coalesce(max(revision), 0) + 1 INTO next_revision
+    FROM website_template_versions WHERE template_id = template;
+    INSERT INTO website_template_versions(id, template_id, revision, contract, state)
+    VALUES (
+      md5('becomuna-design:' || pack.code || ':' || md5(pack.contract::text))::uuid,
+      template, next_revision, pack.contract, 'published'
+    );
+    UPDATE website_template_versions v
+    SET state = 'retired'
+    WHERE v.template_id = template
+      AND v.id <> md5('becomuna-design:' || pack.code || ':' || md5(pack.contract::text))::uuid
+      AND v.state = 'published'
+      AND v.contract->>'kind' = 'becomuna-website-pack/v2';
+  END LOOP;
+END
+$$;
+
 COMMIT;

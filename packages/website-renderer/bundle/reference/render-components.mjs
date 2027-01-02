@@ -17,6 +17,12 @@ import { mediaHtml } from './media.mjs';
 import { pageForIntent, itemDestination } from './links.mjs';
 import { HOME_COLLECTIONS, HOME_LINK_LAYOUTS, groupByKind } from './home-layouts.mjs';
 
+/** A home page titled with the institution's own name already appears beside it in the masthead,
+ * so navigation calls it Home. */
+function pageLabel(website, page) {
+  return page.intent === 'home' && page.title === website.name ? 'Home' : page.title ?? page.id;
+}
+
 function navHtml(ctx) {
   const { website, activePageId } = ctx;
   const pagesById = new Map((website.pages ?? []).map((p) => [p.id, p]));
@@ -31,12 +37,12 @@ function navHtml(ctx) {
       .join('');
     // Only the first level opens as a menu. Without JavaScript the toggle stays hidden and the list stays visible.
     const menuId = children && depth === 0 ? `wt-subnav-${++menus}` : '';
-    const toggle = menuId ? `<button class="wt-subnav-toggle" type="button" data-wt-subnav-toggle data-activity-action="website.navigation.toggle" aria-controls="${menuId}" aria-expanded="true" hidden><span class="wt-sr">More in ${escapeHtml(page.title)}</span></button>` : '';
+    const toggle = menuId ? `<button class="wt-subnav-toggle" type="button" data-wt-subnav-toggle data-activity-action="website.navigation.toggle" aria-controls="${menuId}" aria-expanded="true" hidden><span class="wt-sr">More in ${escapeHtml(pageLabel(website, page))}</span></button>` : '';
     const sub = children ? `${toggle}<ul class="wt-subnav"${menuId ? ` id="${menuId}"` : ''}>${children}</ul>` : '';
     const active = node.id === activePageId ? ' aria-current="page"' : '';
     const href = ctx.pageHref ? ctx.pageHref(node.id) : `?page=${escapeHtml(node.id)}`;
     const section = menuId && contains(node, activePageId) ? ' class="is-current-section"' : '';
-    return `<li${section}><a href="${href}" data-activity-action="website.navigation.select" data-activity-target="${escapeHtml(node.id)}"${active}>${escapeHtml(page.title)}</a>${sub}</li>`;
+    return `<li${section}><a href="${href}" data-activity-action="website.navigation.select" data-activity-target="${escapeHtml(node.id)}"${active}>${escapeHtml(pageLabel(website, page))}</a>${sub}</li>`;
   }
   const items = (website.nav ?? []).map((n) => link(n)).join('');
   return `<ul class="wt-nav">${items}</ul>`;
@@ -95,7 +101,7 @@ function masthead(variant, _node, ctx) {
 }
 
 function footer(_variant, _node, ctx) {
-  const note = ctx.website.notice ?? (ctx.linkMode === 'host' ? '' : 'Synthetic demonstration content.');
+  const note = ctx.website.notice ?? (['host', 'embedded'].includes(ctx.linkMode) ? '' : 'Synthetic demonstration content.');
   const groups = [
     ['Explore', ['home','landing','category','collection','detail','search','comparison','schedule']],
     ['People and stories', ['directory','editorial','multimedia']],
@@ -106,7 +112,7 @@ function footer(_variant, _node, ctx) {
   const columns = all.map(([label, intents]) => {
     const pages = (ctx.website.pages ?? []).filter(p => p.footerNavigation !== false && (intents ? intents.includes(p.intent) : !assigned.has(p.intent)));
     if (!pages.length) return '';
-    return `<section><h2>${label}</h2><ul>${pages.map(p => `<li><a href="${ctx.pageHref(p.id)}" data-activity-action="website.footer.navigate" data-activity-target="${escapeHtml(p.id)}"${p.id === ctx.activePageId ? ' aria-current="page"' : ''}>${escapeHtml(p.title ?? p.id)}</a></li>`).join('')}</ul></section>`;
+    return `<section><h2>${label}</h2><ul>${pages.map(p => `<li><a href="${ctx.pageHref(p.id)}" data-activity-action="website.footer.navigate" data-activity-target="${escapeHtml(p.id)}"${p.id === ctx.activePageId ? ' aria-current="page"' : ''}>${escapeHtml(pageLabel(ctx.website, p))}</a></li>`).join('')}</ul></section>`;
   }).join('');
   return `<div class="wt-footer"><div class="wt-footer__inner">
   <nav class="wt-footer__nav" aria-label="All website pages">${columns}</nav>
@@ -190,6 +196,8 @@ export function itemCollection(variant, node, ctx) {
   const items = allItems.slice(0, LIMITS.maxCollectionItems);
   if (items.length === 0 && !isSearch) {
     if (node?.bind?.scope === 'related' || variant === 'editorial-related' || spotlighted) return '';
+    // A home page introduces the site in its hero; with no entries it needs no empty state.
+    if (page.intent === 'home') return '';
     if (page.offerings === 'open-registration') {
       return '<section class="wt-empty" role="status"><p class="wt-display">Programs are being planned</p><p class="wt-muted">Details and availability will be confirmed before registration opens.</p></section>';
     }
@@ -198,6 +206,8 @@ export function itemCollection(variant, node, ctx) {
   const cardCls = `wt-item wt-item--${escapeHtml(variant)} wt-item--card-${packSkin(ctx.pack).card}`;
   const sectionIds = new Set(page.items ?? []);
   const level = variant === 'kinds' ? 'h3' : 'h2';
+  // A kind tells entries apart; a home page holding only the institution's own words needs no 'article' label.
+  const ownWords = page.intent === 'home' && items.every((item) => item.kind === 'article');
   const cardList = items.map((item) => {
     const destination = itemLink(ctx, item);
     const href = destination && itemDestination(website, item, ctx.websiteIndex)?.id !== page.id ? destination : null;
@@ -207,7 +217,7 @@ export function itemCollection(variant, node, ctx) {
     return `<article class="${cardCls}" data-wt-entry data-kind="${escapeHtml(item.kind)}" data-in-scope="${sectionIds.has(item.id)}" data-text="${escapeHtml([item.title, item.summary, item.kind, duration, offerText(item)].filter(Boolean).join(' ').slice(0, LIMITS.maxStringLength))}">
         ${image ? `<div class="wt-item__media">${image}</div>` : ''}
         <div class="wt-item__body">
-          <p class="wt-item__meta"><span>${escapeHtml(item.kind)}</span>${duration ? `<span class="wt-item__duration">${escapeHtml(duration)}</span>` : ''}</p>
+          ${ownWords && !duration ? '' : `<p class="wt-item__meta">${ownWords ? '' : `<span>${escapeHtml(item.kind)}</span>`}${duration ? `<span class="wt-item__duration">${escapeHtml(duration)}</span>` : ''}</p>`}
           <${level} class="wt-display">${href ? `<a href="${href}" data-activity-action="website.content.open">${escapeHtml(item.title)}</a>` : escapeHtml(item.title)}</${level}>
           ${summary ? `<p class="wt-item__summary">${escapeHtml(summary)}</p>` : ''}
           ${offerHtml(item)}
@@ -330,6 +340,7 @@ function filterChips(variant, _node, ctx) {
   if (ctx.page.intent === 'schedule') return ''; // schedule owns its date/format controls
   const isSearch = ctx.page.intent === 'search';
   const items = (isSearch ? ctx.website.items ?? [] : pageItems(ctx.page, ctx.website, ctx.websiteIndex)).slice(0, LIMITS.maxCollectionItems);
+  if (!isSearch && !items.length) return ''; // nothing to filter
   const kinds = [...new Set(items.map(i => i.kind))].filter(Boolean).sort();
   if (variant === 'scope' && isSearch && !hasSearchSection(ctx)) return '';
   const choices = variant === 'scope' && isSearch

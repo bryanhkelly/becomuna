@@ -9,7 +9,14 @@ import { escapeHtml } from './util.mjs';
  * action is an absolute HTTPS destination that opens at the top level.
  */
 export const OFFER_LIMITS = Object.freeze({ facts: 4, labelLength: 40, valueLength: 80 });
-export const OFFER_ACTIONS = Object.freeze({ purchase: 'Buy', register: 'Register' });
+export const OFFER_ACTIONS = Object.freeze({
+  purchase: 'Buy',
+  register: 'Register',
+  waitlist: 'Join the waitlist',
+  apply: 'Apply',
+  request: 'Ask for a place',
+  details: 'See details',
+});
 
 const plain = (value) => value !== null && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype;
 const text = (value, max) => typeof value === 'string' && value.trim() !== '' && value.length <= max && !/[\u0000-\u001f]/.test(value);
@@ -45,7 +52,9 @@ export function offerHtml(item) {
   const facts = (offer.facts ?? []).map((fact) =>
     `<div><dt>${escapeHtml(fact.label)}</dt><dd>${escapeHtml(fact.value)}</dd></div>`).join('');
   const label = OFFER_ACTIONS[offer.action.kind];
-  return `${facts ? `<dl class="wt-offer">${facts}</dl>` : ''}<p class="wt-offer__actions"><a class="wt-btn wt-offer__action" href="${escapeHtml(offerHref(offer.action.href))}" target="_top" rel="noopener noreferrer" data-activity-action="website.offer.${offer.action.kind}">${escapeHtml(label)}<span class="wt-sr"> ${escapeHtml(item.title)}</span></a></p>`;
+  // Nothing can be started from a details link, so it never looks like the page's main action.
+  const tone = offer.action.kind === 'details' ? 'wt-btn wt-btn--ghost' : 'wt-btn';
+  return `${facts ? `<dl class="wt-offer">${facts}</dl>` : ''}<p class="wt-offer__actions"><a class="${tone} wt-offer__action" href="${escapeHtml(offerHref(offer.action.href))}" target="_top" rel="noopener noreferrer" data-activity-action="website.offer.${offer.action.kind}">${escapeHtml(label)}<span class="wt-sr"> ${escapeHtml(item.title)}</span></a></p>`;
 }
 
 /** Text for the bounded search index. */
@@ -62,7 +71,7 @@ export function offerStyles() {
 .wt-offer dt{color:var(--wt-muted);font-size:.72rem;font-weight:600;letter-spacing:.04em;text-transform:uppercase}
 .wt-offer dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}
 .wt-item__body>.wt-offer__actions{margin:auto 0 0;padding-top:.65rem}
-.wt-item:has(>.wt-item__body>.wt-offer__actions){display:flex;flex-direction:column}
+.wt-item:not(.wt-collection--list>.wt-item):has(>.wt-item__body>.wt-offer__actions){display:flex;flex-direction:column}
 .wt-item>.wt-item__body:has(>.wt-offer__actions){flex:1 1 auto}
 .wt-item__body:has(>.wt-offer__actions){display:flex;flex-direction:column;gap:.4rem}
 .wt-collection--tiles .wt-offer,.wt-collection--tiles .wt-offer__actions{justify-content:center;text-align:center}

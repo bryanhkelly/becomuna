@@ -197,7 +197,7 @@ void test(
         body.packs.map((pack) => pack.code),
       );
       // Installing the release that shipped changes nothing.
-      assert.ok(rows.every((row) => row.replayed && row.revision === 7));
+      assert.ok(rows.every((row) => row.replayed && row.revision === 8));
       assert.deepEqual(
         rows.map((row) => row.versionId),
         shippedVersions,
@@ -239,7 +239,7 @@ void test(
           `SELECT count(*) FROM website_template_versions
            WHERE contract->>'kind' = 'becomuna-website-pack/v2'`,
         ),
-        '77',
+        '88',
       );
       // The migration is the record of the shipped designs; a replay writes
       // no audit event.
@@ -313,7 +313,7 @@ void test(
       for (const row of upgraded.data?.installed ?? []) {
         if (row.code === 'classic') {
           assert.equal(row.replayed, false);
-          assert.equal(row.revision, 8);
+          assert.equal(row.revision, 9);
           assert.notEqual(row.versionId, stale);
         } else {
           assert.equal(row.replayed, true, row.code);

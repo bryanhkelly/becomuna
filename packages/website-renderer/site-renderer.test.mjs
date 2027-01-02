@@ -35,7 +35,7 @@ const clone = (value) => globalThis.structuredClone(value);
 const evidence = JSON.parse(
   readFileSync(
     new URL(
-      './evidence/reference-1.25.0-consumer-evidence.json',
+      './evidence/reference-1.26.0-consumer-evidence.json',
       import.meta.url,
     ),
     'utf8',
@@ -190,7 +190,7 @@ test('vendored bundle is byte-identical to the pinned release manifest', () => {
     bundleManifestPath,
     bundleManifestSha256,
   );
-  assert.equal(result.manifest.version, 'reference-1.25.0');
+  assert.equal(result.manifest.version, 'reference-1.26.0');
   assert.equal(result.manifest.inventoryDigest, evidence.inventoryDigest);
   assert.equal(result.manifest.rendererDigest, evidence.rendererDigest);
 });
@@ -380,7 +380,7 @@ test('unknown, private, unsupported or incomplete definitions fail closed', () =
     (w) => (w.pages[0].syntheticSessions = []),
     (w) => (w.items[0].url = 'https://example.org'),
     (w) => (w.nav[0].href = '/'),
-    (w) => delete w.notice,
+    (w) => (w.notice = ' '),
     (w) => (w.format = 'becomuna-website/v1'),
     (w) => {
       w.pages = w.pages.filter((p) => p.id !== 'home');
@@ -502,7 +502,8 @@ const liveOfferings = {
         endsAt: null,
         registrationClosesAt: '2027-01-29T07:00:00.000Z',
         prices: [{ amount: '149.00', currency: 'USD', validTo: null }],
-        action: { kind: 'purchase', path: '/discover/' + offeringId },
+        action: { path: '/discover/' + offeringId },
+        entry: { policy: 'open', step: 'purchase', opensAt: null },
       },
       { deploymentId: 'not-a-uuid', title: 'Omitted' },
     ],
@@ -565,7 +566,7 @@ const offeringsOf = (count) => ({
         ...liveOfferings.response.items[0],
         deploymentId,
         title: 'Class ' + index,
-        action: { kind: 'purchase', path: '/discover/' + deploymentId },
+        action: { path: '/discover/' + deploymentId },
       };
     }),
   },
@@ -672,6 +673,52 @@ test('a large site keeps its own pages and offers, then what class pages fit', (
     classes,
   );
   assert.match(html, /id="site-page-offering-[0-9a-f-]*0000"/);
+});
+
+test('a program shows its own way in, or its state when nobody can enter', () => {
+  const rows = [
+    ['apply', 'admission', 'apply', 'Apply'],
+    ['ask_for_place', 'approval', 'request', 'Ask for a place'],
+    ['join_waitlist', 'open', 'waitlist', 'Join the waitlist'],
+    ['register', 'open', 'register', 'Register'],
+    ['closed', 'open', 'details', 'See details'],
+  ];
+  const offerings = offeringsOf(rows.length);
+  offerings.response.items.forEach((item, index) => {
+    const [step, policy] = rows[index];
+    item.entry = { policy, step, opensAt: null };
+  });
+  for (const pack of listReleasePacks()) {
+    const { html } = renderSiteSnapshot(snapshot(pack, harborWithOfferings), {
+      offerings,
+    });
+    const programs = pageHtml(html, 'programs');
+    for (const [, , kind, label] of rows) {
+      assert.match(
+        programs,
+        new RegExp(
+          'data-activity-action="website\\.offer\\.' +
+            kind +
+            '">' +
+            label +
+            '<',
+        ),
+        pack,
+      );
+    }
+    assert.match(programs, /<dt>Registration<\/dt><dd>Closed<\/dd>/, pack);
+    assert.match(programs, /<dt>Applications close<\/dt>/, pack);
+  }
+});
+
+test('a website without a notice publishes none, and names itself once', () => {
+  const website = clone(harbor);
+  delete website.notice;
+  website.pages[0].title = website.name;
+  const { html } = renderSiteSnapshot(snapshot('classic', website));
+  assert.doesNotMatch(html, /Synthetic demonstration content/);
+  assert.ok(!html.includes(website.name + ' · ' + website.name));
+  assert.match(html, /data-activity-target="home"[^>]*>Home</);
 });
 
 test('offerings without a bound page, or for an unbound site, change nothing', () => {

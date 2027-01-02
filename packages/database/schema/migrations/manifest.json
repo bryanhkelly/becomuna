@@ -3295,6 +3295,39 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0322-class-tools-in-the-meeting and recorded its artifact checksum",
       "skippedMessage": "skipped 0322-class-tools-in-the-meeting; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0323-website-program-listing",
+      "sql": "0323-website-program-listing.sql",
+      "modelSha256": "1b2c5aa1632488c3d996faccdd06bb93b2157c79c2fd7d3bdb2dad5bb6640617",
+      "schemaSha256": "3c492b21a109622890cde0ea6e0669b1a49f7f62c83f14166dd2a0786cba0ddf",
+      "artifact": "../forward/0323-website-program-listing.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0323-website-program-listing and recorded its artifact checksum",
+      "skippedMessage": "skipped 0323-website-program-listing; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0324-website-renderer-1-26",
+      "sql": "0324-website-renderer-1-26.sql",
+      "modelSha256": "1b2c5aa1632488c3d996faccdd06bb93b2157c79c2fd7d3bdb2dad5bb6640617",
+      "schemaSha256": "ee0129ff74b9c60ca46702ec0aec7080272545c314175de348d6dd7d40e5f125",
+      "artifact": "../forward/0324-website-renderer-1-26.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0324-website-renderer-1-26 and recorded its artifact checksum",
+      "skippedMessage": "skipped 0324-website-renderer-1-26; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0325-website-design-catalog-1-26",
+      "sql": "0325-website-design-catalog-1-26.sql",
+      "modelSha256": "1b2c5aa1632488c3d996faccdd06bb93b2157c79c2fd7d3bdb2dad5bb6640617",
+      "schemaSha256": "5734c2c81a3154d7c43c5bdbfadab4adc5f306c7afa2e21f2fb9cb215015c07c",
+      "artifact": "../forward/0325-website-design-catalog-1-26.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0325-website-design-catalog-1-26 and recorded its artifact checksum",
+      "skippedMessage": "skipped 0325-website-design-catalog-1-26; recorded checksum matches the forward artifact"
     }
   ]
 }

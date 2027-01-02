@@ -1746,8 +1746,8 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
     });
     assert.deepEqual(publishedMedia.data?.templateContract, template.contract);
     assert.deepEqual(publishedMedia.data?.brandTokens, brandBody.tokens);
-    // Public offering contract: only the bound operation's deployments with
-    // an open, open-audience registration window are disclosed.
+    // Public offering contract: only the bound operation's announced
+    // deployments are disclosed.
     const harborDeployment = 'f1000000-0000-4000-8000-000000000010';
     const fieldsDeployment = 'f1000000-0000-4000-8000-000000000011';
     const fieldsHeaders = { 'X-Becomuna-Organization': IDS.otherOrganization };
@@ -1802,6 +1802,17 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
     );
     assert.equal(zonedOfferings.data?.timeZone, 'America/Phoenix');
     await setRegistration(false);
+    // A program stays on the website after registration closes, and says so.
+    const closedOfferings = await client.GET(
+      '/api/v1/public/websites/{hostname}/offerings',
+      { params: { path: { hostname: includedAddress } } },
+    );
+    const closedEntry = closedOfferings.data?.items.find(
+      (item) => item.deploymentId === harborDeployment,
+    )?.entry;
+    assert.equal(closedEntry?.step, 'closed');
+    assert.equal(closedEntry?.label, 'See details');
+    assert.ok(Date.parse(closedEntry?.closesAt ?? '') <= Date.now());
     assert.equal(publicOfferings.response.status, 200);
     assert.equal(publicOfferings.data?.timeZone, 'UTC');
     assert.equal(unknownOfferings.response.status, 404);

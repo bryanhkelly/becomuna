@@ -13,7 +13,12 @@ export interface PublicOfferingFacts {
   registrationClosesAt: string | null;
   prices: { amount: string; currency: string; validTo: string | null }[];
   action: { path: string };
+  entry: { step: string };
 }
+
+/** A program nobody can enter today keeps its course and dates; a price there
+ * would tell search engines that it can be bought. */
+const notOffered = new Set(['wait_until_open', 'wait_for_class', 'closed']);
 
 /** Decimal text without trailing fractional zeros: "120.000000" -> "120". */
 function decimal(amount: string): string {
@@ -40,7 +45,8 @@ export function offeringStructuredData(
     const instance: Record<string, unknown> = { '@type': 'CourseInstance' };
     if (offering.startsAt) instance['startDate'] = offering.startsAt;
     if (offering.endsAt) instance['endDate'] = offering.endsAt;
-    const offers = offering.prices.map((price) => {
+    const sold = notOffered.has(offering.entry.step) ? [] : offering.prices;
+    const offers = sold.map((price) => {
       const offer: Record<string, unknown> = {
         '@type': 'Offer',
         price: decimal(price.amount),

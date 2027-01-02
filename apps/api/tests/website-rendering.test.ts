@@ -199,9 +199,13 @@ void test('composition preview binds live offerings without a published origin',
           endsAt: null,
           registrationClosesAt: null,
           prices: [],
-          action: {
-            kind: 'register',
-            path: '/discover/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
+          action: { path: '/discover/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee' },
+          entry: {
+            policy: 'admission',
+            step: 'apply',
+            label: 'Apply',
+            opensAt: null,
+            closesAt: null,
           },
         },
       ],
@@ -210,6 +214,7 @@ void test('composition preview binds live offerings without a published origin',
   const rendered = preview?.['renderedWebsite'] as { html: string } | undefined;
   assert.ok(rendered);
   assert.match(rendered.html, /Harbor offering/);
+  assert.match(rendered.html, /website\.offer\.apply">Apply</);
   assert.match(
     rendered.html,
     /https:\/\/preview\.becomuna\.invalid\/discover\/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee/,
@@ -227,7 +232,7 @@ void test('composition renderer serves identical preview and published readback'
     version: string;
     definitionDigest: string;
   };
-  assert.equal(rendered.version, '1.25.0');
+  assert.equal(rendered.version, '1.26.0');
   assert.equal(rendered.title, 'Synthetic Learning Commons');
   assert.match(rendered.html, /about:srcdoc#site-page-programs/);
   assert.match(rendered.html, /Content-Security-Policy/);

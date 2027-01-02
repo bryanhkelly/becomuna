@@ -126,6 +126,52 @@ void test('compiled pages use the matching intents without new studio fields', (
   );
 });
 
+void test('required copy alone publishes no placeholder, blank page or repeated name', () => {
+  const draft: WebsiteBrandDraft = {
+    ...initialStudioDraft('Harbor Learning Collective', 'version-atlas'),
+    about: 'Community-rooted learning.',
+    contact: 'learning@example.org',
+  };
+  const content = compileStudioWebsite(draft, websiteId);
+  assert.deepEqual(
+    content.website.pages.map((page) => page.id),
+    ['home', 'about', 'programs', 'contact'],
+  );
+  assert.deepEqual(content.website.pages[0]?.items, []);
+  assert.doesNotMatch(JSON.stringify(content), /must be confirmed/);
+  for (const pack of packs) {
+    const rendered = renderWebsiteSnapshot({
+      templateContract: pack.contract,
+      brandTokens: studioBrandTokens(draft, websiteId),
+      content,
+    });
+    assert.ok(rendered, pack.code);
+    assert.doesNotMatch(
+      rendered.html,
+      /must be confirmed|No items listed|No directory entries|Synthetic|class="wt-item__meta"/,
+      pack.code,
+    );
+    assert.match(rendered.html, /data-activity-target="home"[^>]*>Home</);
+    assert.match(rendered.html, /<title>Harbor Learning Collective<\/title>/);
+  }
+  // The studio still offers the blank page, in its usual place.
+  assert.deepEqual(
+    restoreStudioDraft(
+      content,
+      studioBrandTokens(draft, websiteId),
+      draft.designId,
+    ),
+    draft,
+  );
+  // One line of leadership text is enough to publish the page.
+  assert.ok(
+    compileStudioWebsite(
+      { ...draft, leadershipWelcome: 'Welcome.' },
+      websiteId,
+    ).website.pages.some((page) => page.id === 'leadership'),
+  );
+});
+
 void test('a saved revision restores the draft it was made from', () => {
   for (const draft of [full, minimal]) {
     const restored = restoreStudioDraft(
@@ -133,7 +179,14 @@ void test('a saved revision restores the draft it was made from', () => {
       studioBrandTokens(draft, websiteId),
       draft.designId,
     );
-    assert.deepEqual(restored, draft);
+    // Leadership comes back to its place, unpublished while it is blank.
+    assert.deepEqual(restored, {
+      ...draft,
+      pageOrder:
+        draft === minimal
+          ? ['home', 'leadership', 'contact', 'about']
+          : draft.pageOrder,
+    });
   }
   assert.equal(restoreStudioDraft({ identity: 'legacy' }, {}, 'x'), null);
   const legacy = compileStudioWebsite(full, websiteId);
@@ -208,7 +261,7 @@ void test('every design draws a grayscale wireframe of every page, empty or writ
         );
         // The chosen page, when the draft has it, is the one the document opens on.
         const included = (draft.pageOrder ?? []).includes(page.id);
-        const intent = compileStudioWebsite(draft, 'w').website.pages.find(
+        const intent = compileStudioWebsite(full, 'w').website.pages.find(
           (item) => item.id === (included ? page.id : 'home'),
         )?.intent;
         assert.match(

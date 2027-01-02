@@ -13,6 +13,14 @@ import { validateActivityMarkup } from '../bundle/reference/validate-activity-ma
 
 const first = '0a000000-0000-4000-8000-000000000001';
 const second = '0a000000-0000-4000-8000-000000000002';
+const way = (step, overrides = {}) => ({
+  policy: 'open',
+  step,
+  label: 'Shown by Becomuna',
+  opensAt: null,
+  closesAt: null,
+  ...overrides,
+});
 const entry = (deploymentId, overrides = {}) => ({
   deploymentId,
   title: 'Illustrative workshop',
@@ -22,11 +30,13 @@ const entry = (deploymentId, overrides = {}) => ({
   endsAt: null,
   registrationClosesAt: '2027-01-05T00:00:00.000Z',
   prices: [{ amount: '1250.500000', currency: 'USD', validTo: null }],
-  action: { kind: 'purchase', path: '/discover/' + deploymentId },
+  action: { path: '/discover/' + deploymentId },
+  entry: way('purchase'),
   ...overrides,
 });
 
 test('contract identifies the Becomuna public operation', () => {
+  assert.equal(PUBLIC_OFFERINGS_CONTRACT.version, 2);
   assert.equal(
     PUBLIC_OFFERINGS_CONTRACT.operationId,
     'listPublicWebsiteOfferings',
@@ -42,10 +52,7 @@ test('offerings bind to reference items carrying governed offers', () => {
     {
       items: [
         entry(first, { creditEligible: true }),
-        entry(second, {
-          prices: [],
-          action: { kind: 'register', path: '/discover/' + second },
-        }),
+        entry(second, { prices: [], entry: way('register') }),
       ],
     },
     { appOrigin: 'https://app.example.test', timeZone: 'America/Los_Angeles' },
@@ -97,18 +104,17 @@ test('malformed or ungoverned entries are omitted, never repaired', () => {
     {
       items: [
         entry(first, {
-          action: {
-            kind: 'purchase',
-            path: 'https://evil.example/discover/' + first,
-          },
+          action: { path: 'https://evil.example/discover/' + first },
         }),
+        entry(first, { action: { path: '/discover/' + second } }),
+        entry(first, { prices: [] }),
+        entry(first, { entry: undefined }),
         entry(first, {
-          action: { kind: 'purchase', path: '/discover/' + second },
+          entry: way('needs_invitation', { policy: 'invitation' }),
         }),
-        entry(first, {
-          prices: [],
-          action: { kind: 'purchase', path: '/discover/' + first },
-        }),
+        entry(first, { entry: way('donate') }),
+        entry(first, { entry: way('toString') }),
+        entry(first, { entry: way('wait_until_open', { opensAt: 'soon' }) }),
         entry(first, {
           prices: [{ amount: '1e3', currency: 'USD', validTo: null }],
         }),
@@ -123,7 +129,7 @@ test('malformed or ungoverned entries are omitted, never repaired', () => {
     bound.items.map((item) => item.id),
     ['offering-' + second],
   );
-  assert.equal(bound.omitted, 6);
+  assert.equal(bound.omitted, 11);
 });
 
 test('application origin must be a bare HTTPS origin', () => {
@@ -173,10 +179,7 @@ test('bound paid and free offerings share classified, top-level actions across p
     {
       items: [
         entry(first),
-        entry(second, {
-          prices: [],
-          action: { kind: 'register', path: '/discover/' + second },
-        }),
+        entry(second, { prices: [], entry: way('register') }),
       ],
     },
     { appOrigin: 'https://app.example.test' },
@@ -252,4 +255,113 @@ test('price facts compare exact amounts independently of API response order', ()
     'See pricing options by currency',
   );
   assert.equal(priceLabel(12, 'USD'), undefined);
+});
+
+test('each way in has its own action and wording', () => {
+  const bind = (step, overrides = {}, item = {}) =>
+    bindPublicOfferings(
+      {
+        items: [
+          entry(first, {
+            prices: [],
+            startsAt: null,
+            entry: way(step, overrides),
+            ...item,
+          }),
+        ],
+      },
+      { appOrigin: 'https://app.example.test', timeZone: 'UTC' },
+    ).items[0].offer;
+  const opensAt = '2027-02-01T12:00:00.000Z';
+  const cases = [
+    ['register', {}, 'register', 'Registration closes', 'Jan 5, 2027'],
+    ['join_waitlist', {}, 'waitlist', 'Registration closes', 'Jan 5, 2027'],
+    [
+      'apply',
+      { policy: 'admission' },
+      'apply',
+      'Applications close',
+      'Jan 5, 2027',
+    ],
+    ['apply', { policy: null }, 'apply', 'Applications close', 'Jan 5, 2027'],
+    [
+      'ask_for_place',
+      { policy: 'approval' },
+      'request',
+      'Requests close',
+      'Jan 5, 2027',
+    ],
+    ['closed', {}, 'details', 'Registration', 'Closed'],
+    ['closed', { policy: 'admission' }, 'details', 'Applications', 'Closed'],
+    [
+      'wait_until_open',
+      { opensAt },
+      'details',
+      'Registration opens',
+      'Feb 1, 2027',
+    ],
+    [
+      'wait_until_open',
+      { policy: 'approval', opensAt },
+      'details',
+      'Requests open',
+      'Feb 1, 2027',
+    ],
+    ['wait_until_open', {}, 'details', 'Registration', 'Not open yet'],
+    ['wait_for_class', {}, 'details', 'Registration', 'Not open yet'],
+  ];
+  for (const [step, overrides, kind, label, value] of cases) {
+    const offer = bind(step, overrides);
+    assert.equal(offer.action.kind, kind, step);
+    assert.deepEqual(offer.facts, [{ label, value }], step);
+  }
+  // A program that takes applications may also have a price.
+  assert.equal(
+    bind(
+      'apply',
+      { policy: 'admission' },
+      { prices: [{ amount: '20', currency: 'USD', validTo: null }] },
+    ).action.kind,
+    'apply',
+  );
+});
+
+test('a program nobody can enter today stays listed with a quiet details link', () => {
+  const { items } = bindPublicOfferings(
+    {
+      items: [entry(first, { entry: way('closed') })],
+    },
+    { appOrigin: 'https://app.example.test' },
+  );
+  const page = {
+    id: 'programs',
+    intent: 'collection',
+    title: 'Programs',
+    items: items.map((item) => item.id),
+  };
+  const registry = loadReferenceRegistry();
+  for (const pack of registry
+    .listPacks()
+    .filter((pack) => !pack.acceptanceOnly)) {
+    const html = itemCollection(
+      'default',
+      {},
+      { pack, website: { items, pages: [page] }, page, pageHref: () => null },
+    );
+    assert.match(html, /<dt>Registration<\/dt><dd>Closed<\/dd>/, pack.id);
+    assert.match(
+      html,
+      /class="wt-btn wt-btn--ghost wt-offer__action"[^>]*data-activity-action="website\.offer\.details">See details</,
+      pack.id,
+    );
+    assert.doesNotMatch(html, />(?:Buy|Register)</, pack.id);
+    assert.deepEqual(
+      validateActivityMarkup(
+        '<body data-activity-page="programs">' + html + '</body>',
+        { pageId: 'programs', pageIds: ['programs'] },
+      ).errors,
+      [],
+      pack.id,
+    );
+  }
 });

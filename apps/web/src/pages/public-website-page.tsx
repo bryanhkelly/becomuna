@@ -22,6 +22,7 @@ import { organizationEventEntry } from '../lib/organization-events.js';
 import {
   normalizePublicHostname,
   publicOfferingDestination,
+  publicOfferingEntry,
   publicOfferingPriceSummary,
   publicWebsitePath,
   renderedSiteEmbedsOfferings,
@@ -293,8 +294,8 @@ function PublicOfferingContent({
   );
 }
 
-/** Offerings the website's organization has opened to the public. Buying or
- * registering happens in Becomuna after sign-in; Becomuna is the merchant of
+/** Programs the website's organization has announced to the public, with how to
+ * get in or that nobody can today. Buying, applying or registering happens in Becomuna after sign-in; Becomuna is the merchant of
  * record. Rendered outside the sandboxed partner document so actions work
  * without loosening its sandbox. */
 function PublicOfferings({
@@ -307,8 +308,8 @@ function PublicOfferings({
   if (!offerings.loading && !offerings.error && items.length === 0) return null;
   return (
     <Panel
-      title="Programs open for registration"
-      description="Sign in to Becomuna to buy or register. Becomuna processes payment and issues your receipt."
+      title="Programs"
+      description="Sign in to Becomuna to register, apply or buy. Becomuna processes payment and issues your receipt."
     >
       <QueryState
         loading={offerings.loading ? 'Loading programs.' : undefined}
@@ -319,6 +320,7 @@ function PublicOfferings({
           {items.map((offering) => {
             const destination = publicOfferingDestination(offering);
             const price = publicOfferingPriceSummary(offering.prices);
+            const entry = publicOfferingEntry(offering, timeZone);
             return (
               <li key={offering.deploymentId}>
                 <strong>{offering.title}</strong>
@@ -331,16 +333,18 @@ function PublicOfferings({
                     offering.startsAt
                       ? `Starts ${formatDate(offering.startsAt, { timeZone })}`
                       : null,
-                    offering.registrationClosesAt
-                      ? `Registration closes ${formatDate(offering.registrationClosesAt, { timeZone })}`
-                      : null,
+                    entry.text,
                     price,
                   ]
                     .filter(Boolean)
                     .join(' · ')}
                 </small>
                 {destination ? (
-                  <Button asChild size="sm">
+                  <Button
+                    asChild
+                    size="sm"
+                    variant={entry.open ? 'default' : 'outline'}
+                  >
                     <Link to={destination}>{offering.entry.label}</Link>
                   </Button>
                 ) : null}

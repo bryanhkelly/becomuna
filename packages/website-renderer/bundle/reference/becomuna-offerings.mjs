@@ -4,12 +4,15 @@
  * content items that carry a governed offer (facts and one action). Pure and deterministic: no requests,
  * persistence or authorization. Becomuna owns the data, the disclosure rule
  * and every purchase or registration; a website only links to the Becomuna
- * application route the contract names. Listing is not availability,
- * eligibility or enrollment, so no binding claims seats or success.
+ * application route the contract names. Becomuna also decides how a visitor
+ * gets in (`entry.step`); the binding only chooses the matching governed
+ * action. A program nobody can enter today stays listed with its state and a
+ * details link. Listing is not availability, eligibility or enrollment, so no
+ * binding claims seats or success.
  */
 
 export const PUBLIC_OFFERINGS_CONTRACT = Object.freeze({
-  version: 1,
+  version: 2,
   operationId: 'listPublicWebsiteOfferings',
   method: 'GET',
   path: '/api/v1/public/websites/{hostname}/offerings',
@@ -21,6 +24,18 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const actionPath = /^\/discover\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const decimal = /^(\d{1,18})(?:\.(\d{1,6}))?$/;
 const currency = /^[A-Z]{3}$/;
+/** Becomuna entry step -> governed offer action. */
+const entryActions = Object.freeze({
+  register: 'register',
+  join_waitlist: 'waitlist',
+  purchase: 'purchase',
+  apply: 'apply',
+  ask_for_place: 'request',
+  wait_until_open: 'details',
+  wait_for_class: 'details',
+  closed: 'details',
+});
+const policies = new Set(['open', 'admission', 'approval', null]);
 
 const record = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 const text = (value, max) => typeof value === 'string' && value.trim() !== '' && value.length <= max;
@@ -66,20 +81,49 @@ function offeringPrices(prices) {
 
 function offering(value) {
   if (!record(value)) return undefined;
-  const { deploymentId, title, description, creditEligible, startsAt, endsAt, registrationClosesAt, action } = value;
+  const { deploymentId, title, description, creditEligible, startsAt, endsAt, registrationClosesAt, action, entry } = value;
   if (typeof deploymentId !== 'string' || !uuid.test(deploymentId)) return undefined;
   if (!text(title, 200) || typeof description !== 'string' || description.length > 4000) return undefined;
   if (typeof creditEligible !== 'boolean' || ![startsAt, endsAt, registrationClosesAt].every(instantOrNull)) return undefined;
-  if (!record(action) || !['purchase', 'register'].includes(action.kind) || typeof action.path !== 'string') return undefined;
+  if (!record(action) || typeof action.path !== 'string') return undefined;
   if (!actionPath.test(action.path) || action.path !== '/discover/' + deploymentId) return undefined;
+  // An unknown step or policy is omitted, never guessed: a wrong action misleads.
+  if (!record(entry) || typeof entry.step !== 'string' || !Object.hasOwn(entryActions, entry.step)) return undefined;
+  if (!policies.has(entry.policy) || !instantOrNull(entry.opensAt)) return undefined;
   const prices = offeringPrices(value.prices);
   if (!prices) return undefined;
-  if ((action.kind === 'purchase') !== (prices.length > 0)) return undefined;
-  return { deploymentId, title: title.trim(), description: description.trim(), creditEligible, startsAt, endsAt, registrationClosesAt, prices, action };
+  if (entry.step === 'purchase' && !prices.length) return undefined;
+  return { deploymentId, title: title.trim(), description: description.trim(), creditEligible, startsAt, endsAt, registrationClosesAt, prices, action, entry };
 }
 
 function dateLabel(value, timeZone) {
   return new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone }).format(new Date(value));
+}
+
+/** What a program calls the way in, so an application is never shown as registration. */
+function entryNoun({ policy, step }) {
+  if (policy === 'approval' || step === 'ask_for_place') return 'Requests';
+  return policy === 'admission' || step === 'apply' ? 'Applications' : 'Registration';
+}
+
+/** When the way in closes, or why nobody can enter today. */
+function entryFact(value, timeZone) {
+  const noun = entryNoun(value.entry);
+  const plural = noun !== 'Registration';
+  switch (value.entry.step) {
+    case 'closed':
+      return { label: noun, value: 'Closed' };
+    case 'wait_for_class':
+      return { label: noun, value: 'Not open yet' };
+    case 'wait_until_open':
+      return value.entry.opensAt
+        ? { label: noun + (plural ? ' open' : ' opens'), value: dateLabel(value.entry.opensAt, timeZone) }
+        : { label: noun, value: 'Not open yet' };
+    default:
+      return value.registrationClosesAt
+        ? { label: noun + (plural ? ' close' : ' closes'), value: dateLabel(value.registrationClosesAt, timeZone) }
+        : null;
+  }
 }
 
 function offerFacts(value, timeZone) {
@@ -98,7 +142,8 @@ function offerFacts(value, timeZone) {
     }
   }
   if (value.startsAt) facts.push({ label: 'Starts', value: dateLabel(value.startsAt, timeZone) });
-  if (value.registrationClosesAt) facts.push({ label: 'Registration closes', value: dateLabel(value.registrationClosesAt, timeZone) });
+  const entry = entryFact(value, timeZone);
+  if (entry) facts.push(entry);
   if (value.creditEligible) facts.push({ label: 'Credit', value: 'Credit eligible' });
   return facts;
 }
@@ -125,7 +170,7 @@ export function bindPublicOfferings(response, { appOrigin, limit = PUBLIC_OFFERI
       ...(value.description ? { summary: value.description } : {}),
       offer: {
         facts: offerFacts(value, timeZone),
-        action: { kind: value.action.kind, href: origin + value.action.path },
+        action: { kind: entryActions[value.entry.step], href: origin + value.action.path },
       },
     });
   }

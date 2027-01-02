@@ -90,7 +90,7 @@ function publicOffering(
   row: repository.PublicOfferingRow,
   steps: ReadonlyMap<string, PublicStep>,
 ) {
-  const kind = row.prices.length ? 'purchase' : 'register';
+  const step = steps.get(row.deployment_id);
   return {
     deploymentId: row.deployment_id,
     title: row.title,
@@ -98,17 +98,16 @@ function publicOffering(
     creditEligible: row.credit_eligible,
     startsAt: instant(row.starts_at),
     endsAt: instant(row.ends_at),
-    registrationClosesAt: instant(row.registration_closes_at),
+    registrationClosesAt: instant(
+      step ? step.closesAt : row.registration_closes_at,
+    ),
     prices: row.prices.map((price) => ({
       amount: numericText(price.amount),
       currency: price.currency,
       validTo: instant(price.validTo),
     })),
-    action: {
-      kind,
-      path: `/discover/${row.deployment_id}`,
-    },
-    entry: publicEntry(steps.get(row.deployment_id), kind),
+    action: { path: `/discover/${row.deployment_id}` },
+    entry: publicEntry(step, row.prices.length ? 'purchase' : 'register'),
   };
 }
 

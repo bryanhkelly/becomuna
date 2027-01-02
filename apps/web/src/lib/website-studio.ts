@@ -231,14 +231,18 @@ export function compileStudioWebsite(
   };
   for (const id of pageOrder(draft)) {
     if (id === 'home') {
+      // Without a headline or welcome the home page has nothing to add to the
+      // site's name, so it carries no card.
       const headline = text(draft.heroHeadline);
+      const welcome = text(draft.welcomeMessage);
       pages.push({
         id,
         intent: starterPage('home').intent,
         title: identity,
-        items: [
-          article('welcome', headline || identity, text(draft.welcomeMessage)),
-        ],
+        items:
+          headline || welcome
+            ? [article('welcome', headline || identity, welcome)]
+            : [],
       });
     } else if (id === 'about') {
       const about = [article('about', 'About', text(draft.about))];
@@ -259,6 +263,8 @@ export function compileStudioWebsite(
         items: about,
       });
     } else if (id === 'leadership') {
+      // Published once it has something to say; restoring offers it again.
+      if (!text(draft.faculty) && !text(draft.leadershipWelcome)) continue;
       const leadership: string[] = [];
       if (text(draft.faculty)) {
         items.push({
@@ -278,12 +284,11 @@ export function compileStudioWebsite(
         items: leadership,
       });
     } else if (id === 'programs') {
-      // Live open-registration offerings are merged in at public delivery.
+      // The site's current programs are merged in at public delivery.
       pages.push({
         id,
         intent: starterPage('programs').intent,
         title: starterPage('programs').title ?? 'Programs',
-        description: 'Program details and availability must be confirmed.',
         items: [],
         offerings: 'open-registration',
       });
@@ -304,12 +309,24 @@ export function compileStudioWebsite(
       id: 'site-' + websiteId.toLowerCase(),
       version: '1.0.0',
       name: identity,
-      notice: 'Program details and availability must be confirmed.',
       items,
       pages,
       nav: pages.map((page) => ({ id: page.id })),
     },
   };
+}
+
+/** The saved pages in order, with Leadership back in its usual place when it was
+ * left out. It is left out while blank, and a blank page publishes nothing, so
+ * text written later is never lost to an unselected page. */
+function restoredPageOrder(pages: readonly Page[]): string[] {
+  const order = pages.map((page) => page.id);
+  if (order.includes('leadership')) return order;
+  const usual: string[] = studioPages.map((page) => page.id);
+  const following = usual.slice(usual.indexOf('leadership') + 1);
+  const at = order.findIndex((id) => following.includes(id));
+  order.splice(at < 0 ? order.length : at, 0, 'leadership');
+  return order;
 }
 
 /** The draft a saved revision was made from, or null when it is not one. */
@@ -362,7 +379,7 @@ export function restoreStudioDraft(
     faculty: items.get('faculty')?.title ?? '',
     templateCode: '',
     designId,
-    pageOrder: pages.map((page) => page.id),
+    pageOrder: restoredPageOrder(pages),
   };
   const optional = {
     heroHeadline: headline === website.name ? '' : headline,

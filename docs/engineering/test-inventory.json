@@ -518,6 +518,13 @@
       "note": "Commands and projections under the application role; rolls back."
     },
     {
+      "path": "packages/database/schema/scenarios/website_program_listing.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Published listing, its steps and the private helper; rolls back."
+    },
+    {
       "path": "packages/database/schema/scenarios/website_site_brand.sql",
       "layer": "database_function",
       "disposition": "keep",

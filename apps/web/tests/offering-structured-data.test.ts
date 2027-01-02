@@ -22,6 +22,7 @@ const offering = {
     },
   ],
   action: { path: `/discover/${id}` },
+  entry: { step: 'purchase' },
 };
 
 void test('offerings map to schema.org courses with dated instances and offers', () => {
@@ -97,4 +98,16 @@ void test('serialized data cannot close its script element', () => {
   const json = structuredDataJson(data);
   assert.equal(json.includes('<'), false);
   assert.deepEqual(JSON.parse(json), data);
+});
+
+void test('a program nobody can enter today is listed without a price to buy', () => {
+  for (const step of ['closed', 'wait_until_open', 'wait_for_class']) {
+    const data = offeringStructuredData(
+      [{ ...offering, entry: { step } }],
+      'https://app.example.test',
+    );
+    const [course] = data?.['@graph'] as Record<string, unknown>[];
+    assert.equal(course?.['name'], offering.title);
+    assert.equal(course?.['offers'], undefined, step);
+  }
 });

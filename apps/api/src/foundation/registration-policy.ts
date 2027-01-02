@@ -32,13 +32,17 @@ export const nextSteps = [
 export type NextStep = (typeof nextSteps)[number];
 export const nextStepSchema = { type: 'string', enum: nextSteps } as const;
 
-/** The steps a website can act on, in the words of the button. */
+/** The steps a website shows, in the words of the button. Where nobody can enter
+ * today the program stays listed, and its button only opens its details. */
 export const entrySteps = [
   'register',
   'join_waitlist',
   'purchase',
   'apply',
   'ask_for_place',
+  'wait_until_open',
+  'wait_for_class',
+  'closed',
 ] as const satisfies readonly NextStep[];
 const entryLabels: Readonly<Record<(typeof entrySteps)[number], string>> = {
   register: 'Register',
@@ -46,9 +50,14 @@ const entryLabels: Readonly<Record<(typeof entrySteps)[number], string>> = {
   purchase: 'Buy',
   apply: 'Apply',
   ask_for_place: 'Ask for a place',
+  wait_until_open: 'See details',
+  wait_for_class: 'See details',
+  closed: 'See details',
 };
 
-/** How a visitor gets into a listed program: decided here, only shown there. */
+/** How a visitor gets into a listed program, or that nobody can today: decided
+ * here, only shown there. The fallback serves registration without a class,
+ * which has no step of its own. */
 export function publicEntry(
   step: PublicStep | undefined,
   fallback: 'purchase' | 'register',

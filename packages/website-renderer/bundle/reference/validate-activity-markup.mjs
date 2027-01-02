@@ -11,6 +11,7 @@ const actions = new Set([
   'website.schedule.date', 'website.schedule.month', 'website.schedule.clear',
   'website.schedule.format', 'website.schedule.open', 'website.search.use',
   'website.inquiry.validate', 'website.inquiry.submit', 'website.offer.purchase', 'website.offer.register',
+  'website.offer.waitlist', 'website.offer.apply', 'website.offer.request', 'website.offer.details',
 ]);
 
 const attr = (tag, name) => tag.match(new RegExp('\\s' + name + '="([^"]*)"','i'))?.[1];

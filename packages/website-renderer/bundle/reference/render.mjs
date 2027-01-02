@@ -101,7 +101,7 @@ function renderValidatedPage({
     .join(';');
   const html = `<!DOCTYPE html><html lang="en"><head>
 <meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
-<title>${escapeHtml(page.title)} · ${escapeHtml(website.name)}</title>
+<title>${escapeHtml(page.title === website.name ? website.name : page.title + ' · ' + website.name)}</title>
 ${canonical ? `<link rel="canonical" href="${escapeHtml(canonical)}"/>${page.description ? `<meta name="description" content="${escapeHtml(page.description)}"/>` : ''}` : ''}
 ${hosted ? '' : `<link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link rel="stylesheet" href="${fontLinkForPack(pack, brand)}"/>`}

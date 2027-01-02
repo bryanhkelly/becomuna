@@ -9,7 +9,7 @@ import { verifyReferenceBundle } from './verify-reference-bundle.mjs';
  *
  * The executable modules, governed compositions, component vocabulary and
  * design packs live in ./bundle, imported byte-for-byte from the
- * website-templates reference release 1.25.0 and pinned by the manifest
+ * website-templates reference release 1.26.0 and pinned by the manifest
  * digest below. Becomuna owns this copy; this adapter owns the production
  * delivery boundary: strict tenant input, no scripts or remote resources,
  * one sandboxed embedded document, and fail-closed handling of reference
@@ -23,13 +23,13 @@ import { verifyReferenceBundle } from './verify-reference-bundle.mjs';
  * content can never author an offer or an external link.
  */
 export const installedSiteKind = 'becomuna-website-pack/v2';
-export const siteRendererVersion = '1.25.0';
+export const siteRendererVersion = '1.26.0';
 export const bundleManifestPath =
-  'releases/candidate/reference-1.25.0/manifest.json';
+  'releases/candidate/reference-1.26.0/manifest.json';
 export const bundleManifestSha256 =
-  'd42fe116e5a564f8afdd21fe091e37c9508414ef90502ae2009aa7f734ce3cf2';
+  'f5120400d24a22646a5c8dea63cc237d06b995f04400d6f34d50828fab2bfae8';
 /** Upstream website-templates commit the bundle bytes were imported from. */
-export const bundleSourceRevision = '69524dbeaba31d94b905d6bcb967a100cf26050d';
+export const bundleSourceRevision = '99c31138e082b56e583ff574ab12b6a63f4283ee';
 export const bundleReleaseId = 'website-templates-reference';
 export const bundleRoot = fileURLToPath(new URL('./bundle/', import.meta.url));
 
@@ -330,7 +330,7 @@ export function validateSiteWebsite(website) {
     website.format !== 'website-templates-website/v1' ||
     !semver.test(website.version ?? '') ||
     !isText(website.name, 200) ||
-    !isText(website.notice, 1000)
+    (website.notice !== undefined && !isText(website.notice, 1000))
   ) {
     throw new Error('Invalid website');
   }
@@ -698,9 +698,11 @@ export function renderSiteDocument(
     '<meta name="viewport" content="width=device-width, initial-scale=1"/>' +
     '<meta http-equiv="Content-Security-Policy" content="default-src &apos;none&apos;; style-src &apos;unsafe-inline&apos;; base-uri &apos;none&apos;; form-action &apos;none&apos;"/>' +
     '<title>' +
-    rt.escapeHtml(home.title) +
-    ' · ' +
-    rt.escapeHtml(website.name) +
+    rt.escapeHtml(
+      home.title === website.name
+        ? website.name
+        : home.title + ' · ' + website.name,
+    ) +
     '</title><style>[hidden]{display:none!important} :root{' +
     vars +
     '} ' +

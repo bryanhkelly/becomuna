@@ -1,7 +1,8 @@
 import { escapeHtml } from './util.mjs';
 
 export function peopleGridInnerHtml(variant, people, mediaForItem, itemHref = () => null) {
-  if (!people.length) return '<p class="wt-muted" role="status">No directory entries listed.</p>';
+  // The page's own title and welcome stand alone until someone is listed.
+  if (!people.length) return '';
   const cards = people.map((p) => {
     const avatar = mediaForItem(p);
     const href = itemHref(p);

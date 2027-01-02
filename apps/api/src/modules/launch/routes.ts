@@ -1435,7 +1435,7 @@ export function registerLaunchRoutes(
         tags,
         summary: 'Offerings a published website may present',
         description:
-          'Public offering contract for website rendering. Lists deployments of the website operation that anyone can register or apply for today, with current prices. A program by invitation is not listed. The action path is a Becomuna application route where a signed-in person buys or registers; listing is not availability, eligibility or enrollment.',
+          'Public offering contract for website rendering. Lists the deployments of the website operation that are announced to the public, with current prices: first those a visitor can join, apply for or ask a place in today, then those that are closed or not open yet, as entry.step says. A program by invitation is not listed. The action path is a Becomuna application route where a signed-in person goes on; listing is not availability, eligibility or enrollment.',
         security: [],
         params: record({
           hostname: { type: 'string', minLength: 4, maxLength: 253 },
@@ -1473,7 +1473,6 @@ export function registerLaunchRoutes(
                   }),
                 },
                 action: record({
-                  kind: { type: 'string', enum: ['purchase', 'register'] },
                   path: {
                     type: 'string',
                     pattern:
@@ -1492,7 +1491,7 @@ export function registerLaunchRoutes(
                     closesAt: { type: ['string', 'null'], format: 'date-time' },
                   }),
                   description:
-                    'How a visitor gets in under the registration policy, decided here. Show the label on a link to the action path. action.kind stays purchase or register for renderers that know no other step.',
+                    'How a visitor gets in under the registration policy, decided here. Show the label on a link to the action path. With wait_until_open, wait_for_class or closed nobody can get in today: say so, and never present the link as a way in.',
                 },
               }),
             },

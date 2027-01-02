@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { publicOfferingPriceSummary } from '../src/lib/public-website.js';
+import {
+  publicOfferingEntry,
+  publicOfferingPriceSummary,
+} from '../src/lib/public-website.js';
 
 const price = (amount: string, currency = 'USD') => ({ amount, currency });
 
@@ -57,4 +60,40 @@ void test('invalid prices do not create misleading discounts', () => {
     publicOfferingPriceSummary([price('5', 'usd')]),
     'See pricing options',
   );
+});
+
+void test('a listed program says how long the way in is open, or that it is not', () => {
+  const entry = (
+    step: string,
+    policy: string | null = 'open',
+    opensAt: string | null = null,
+  ) =>
+    publicOfferingEntry(
+      {
+        registrationClosesAt: '2027-02-01T12:00:00Z',
+        entry: { policy, step, opensAt },
+      },
+      'UTC',
+    );
+  assert.deepEqual(entry('register'), {
+    open: true,
+    text: 'Registration closes Feb 1, 2027',
+  });
+  assert.equal(entry('apply', null).text, 'Applications close Feb 1, 2027');
+  assert.equal(
+    entry('ask_for_place', 'approval').text,
+    'Requests close Feb 1, 2027',
+  );
+  assert.deepEqual(entry('closed', 'admission'), {
+    open: false,
+    text: 'Applications closed',
+  });
+  assert.deepEqual(entry('wait_until_open', 'open', '2027-03-01T12:00:00Z'), {
+    open: false,
+    text: 'Registration opens Mar 1, 2027',
+  });
+  assert.deepEqual(entry('wait_for_class'), {
+    open: false,
+    text: 'Not open yet',
+  });
 });
