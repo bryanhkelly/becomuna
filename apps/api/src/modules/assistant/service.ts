@@ -10,7 +10,8 @@ import {
   projectionCursor,
   readProjectionCursor,
 } from '../../foundation/projection-page.js';
-import { understoodAction, type AskDraftAction } from './ask-action.js';
+import { understoodAction } from './ask-action.js';
+import type { AskDraftAction } from './ask-skills.js';
 import {
   fitReadings,
   longestQuestion,
@@ -386,7 +387,7 @@ export function createAskService(
     const sent = fitReadings(readings);
     const { blocks, action } = await send(
       'answer',
-      prepareAnswer({ ...context, todayLabel }, sent),
+      prepareAnswer({ ...context, todayLabel }, sent, plan.skill),
     );
     const answer = recordedAnswer(blocks, references, sent);
     return action

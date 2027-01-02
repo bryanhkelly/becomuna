@@ -942,6 +942,7 @@ export async function createApp(
     database,
     overrides.askProviders ?? createAskProviders(),
     createAskSources(database),
+    (service) => stateOf(service) === 'configured',
   );
   // Launch Studio and writing help share one provider and model; Ask reads
   // the keys alone.

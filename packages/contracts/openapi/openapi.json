@@ -195729,7 +195729,7 @@
     "/api/v1/me/ask": {
       "get": {
         "operationId": "getAskStatus",
-        "summary": "Whether you can use Ask",
+        "summary": "Whether you can use Ask, and what it may offer to do",
         "tags": [
           "Ask"
         ],
@@ -195777,7 +195777,8 @@
                   "additionalProperties": false,
                   "required": [
                     "access",
-                    "available"
+                    "available",
+                    "actions"
                   ],
                   "properties": {
                     "access": {
@@ -195792,6 +195793,58 @@
                     "available": {
                       "type": "boolean",
                       "description": "A question can be asked now."
+                    },
+                    "actions": {
+                      "type": "array",
+                      "description": "What an answer may offer to do, and how it is said. The person does it, with its button.",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "kind",
+                          "button",
+                          "confirm",
+                          "canUndo",
+                          "affects",
+                          "missing"
+                        ],
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "add_appointment"
+                            ]
+                          },
+                          "button": {
+                            "type": "string"
+                          },
+                          "confirm": {
+                            "type": "string",
+                            "description": "Said before the button is pressed."
+                          },
+                          "canUndo": {
+                            "type": "boolean"
+                          },
+                          "affects": {
+                            "type": "string",
+                            "enum": [
+                              "only_the_person",
+                              "people_invited",
+                              "a_group"
+                            ]
+                          },
+                          "missing": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "email"
+                              ]
+                            },
+                            "description": "Services it uses that are not set up on this server. One that is set up may still fail."
+                          }
+                        }
+                      }
                     }
                   }
                 }

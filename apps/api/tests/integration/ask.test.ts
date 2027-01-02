@@ -116,10 +116,10 @@ void test(
         body: { birthDate: '1985-02-03' },
       });
       assert.equal(dated.response.status, 200);
-      assert.deepEqual((await client.GET('/api/v1/me/ask')).data, {
-        access: 'adult',
-        available: true,
-      });
+      const { actions, ...ready } =
+        (await client.GET('/api/v1/me/ask')).data ?? {};
+      assert.deepEqual(ready, { access: 'adult', available: true });
+      assert.equal(actions?.[0]?.button, 'Add appointment');
       assert.equal(calls.length, 0);
 
       // It starts without children's details; an administrator allows them.

@@ -1,44 +1,13 @@
-import { z } from 'zod';
+import { askActions, type AskDraftAction } from './ask-skills.js';
 import type { AskAction } from './contracts.js';
 
 /**
- * What Ask can offer to do. The model only proposes, in this exact shape; the
- * rules here decide what it means, and the person's own button does it through
- * the command their pages already use. An action is added to this list, with
- * its own rules, and nowhere else.
+ * What a proposal means. The model only proposes, in the exact shape its entry
+ * in `ask-skills.ts` gives; the rules here decide, and the person's own button
+ * does it through the command their pages already use.
  */
-export const actionOutput = z.discriminatedUnion('kind', [
-  z.strictObject({
-    kind: z.literal('add_appointment'),
-    title: z
-      .string()
-      .trim()
-      .min(1)
-      .max(200)
-      .regex(/^\P{Cc}+$/u),
-    /** Null when the person did not say, or not clearly. */
-    date: z.iso.date().nullable(),
-    time: z
-      .string()
-      .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
-      .nullable(),
-    minutes: z.number().int().min(1).max(1440).nullable(),
-    /** Parts of the request that Ask cannot do. */
-    extras: z
-      .array(z.enum(['people', 'repeats', 'related', 'change', 'other']))
-      .max(5),
-  }),
-]);
-export type AskDraftAction = z.infer<typeof actionOutput>;
+const { add_appointment: adding } = askActions;
 type Extra = AskDraftAction['extras'][number];
-
-export const actionRules = [
-  'You can offer one thing: a new appointment on the person’s own calendar. Only when they ask for one in this question, or answer your question about one, add action: {"kind":"add_appointment","title":"...","date":"YYYY-MM-DD" or null,"time":"HH:MM" or null,"minutes":60 or null,"extras":[]}. Otherwise leave action out.',
-  'You only offer it. The person adds it with a button, so never say that anything was added, booked, changed or sent. Becomuna itself writes what the appointment is and what is missing, so leave that out of blocks; with an action, blocks may be empty.',
-  'In action, title is a short name in the person’s own words. time is on a 24-hour clock. date is the day they mean, counted from today; give it even when it is past or its weekday looks wrong. Never guess: date is null without a clear day, time is null without a clear time or when morning or evening is not clear, and minutes is null without a length or an end.',
-  'extras lists what else they asked that you cannot do: people to invite anyone, including someone the meeting is with; repeats; related to tie it to a class, program or organization; change to change or cancel an appointment; other for anything else, such as a place, a reminder, a second appointment or another question you leave unanswered.',
-  'You cannot change or cancel an appointment that is already there: say so and point to Calendar.',
-].join(' ');
 
 const weekdays = [
   ['sunday', /\bsundays?\b/i],
@@ -185,20 +154,13 @@ export function understoodAction(
     texts: [
       [`I can’t add “${title}” yet.`, ...texts].join(' '),
       ...(cannot.length
-        ? [[...cannot, 'You can do that yourself in Calendar.'].join(' ')]
+        ? [[...cannot, `You can do that yourself in ${adding.page}.`].join(' ')]
         : []),
     ],
     action: { kind: draft.kind, appointment: null },
   });
 
-  const askTime =
-    'What time should it start? Say morning or afternoon if it could be either.';
-  if (!date)
-    return needs(
-      time
-        ? 'What day should it be?'
-        : 'What day and time should it be? Say morning or afternoon if it could be either.',
-    );
+  if (!date) return needs(time ? adding.ask.date : adding.ask.dateAndTime);
   const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
   const named = weekdays.flatMap(([, name], index) =>
     name.test(asking[0] ?? '') ? [index] : [],
@@ -208,14 +170,14 @@ export function understoodAction(
     const other = weekdays[named[0] ?? 0]?.[0] ?? '';
     return needs(
       `${dayWordsOf(date, { dateStyle: 'long' })} is a ${dayWordsOf(date, { weekday: 'long' })}, not a ${other.charAt(0).toUpperCase()}${other.slice(1)}. Which day do you mean?`,
-      ...(time ? [] : [askTime]),
+      ...(time ? [] : [adding.ask.time]),
     );
   }
   if (date < today)
     return needs(
       `${dayWordsOf(date, full)} has already passed. What day and time should it be?`,
     );
-  if (!time) return needs(askTime);
+  if (!time) return needs(adding.ask.time);
   const moments = momentsAt(date, time, timeZone);
   const [startsAt] = moments;
   const clock = (at: Date, zone = timeZone) =>
@@ -232,21 +194,20 @@ export function understoodAction(
       `${dayWordsOf(date, full)} at ${timeSaid} has already passed. What day and time should it be?`,
     );
 
-  const minutes = draft.minutes ?? 60;
+  const usual = adding.defaults.minutes;
+  const minutes = draft.minutes ?? usual.value;
   return {
     texts: [
       [
         `I can add “${title}” on ${dayWordsOf(date, full)} at ${timeSaid} for ${lengthWords(minutes)}.`,
-        ...(draft.minutes === null
-          ? ['You did not say how long, so I chose 1 hour.']
-          : []),
-        'It goes on your calendar only when you press Add appointment.',
+        ...(draft.minutes === null ? [usual.words] : []),
+        adding.confirm,
       ].join(' '),
       ...(cannot.length
         ? [
             [
               ...cannot,
-              'You can do that yourself in Calendar, or with Change details.',
+              `You can do that yourself in ${adding.page}, or with Change details.`,
             ].join(' '),
           ]
         : []),

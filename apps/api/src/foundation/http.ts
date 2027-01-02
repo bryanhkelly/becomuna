@@ -40,6 +40,19 @@ export const learnerIdSchema = {
     'The learner the record is about. A guardian the school has verified names their child. Without it, the signed-in person or the one they act for.',
 } as const;
 
+/** An appointment's title, wherever it is given. */
+export const appointmentTitleSchema = {
+  type: 'string',
+  minLength: 1,
+  maxLength: 200,
+} as const;
+
+/** The replies an invitation to an appointment or event takes. */
+export const invitationReplySchema = {
+  type: 'string',
+  enum: ['accepted', 'declined', 'tentative'],
+} as const;
+
 const nullableUuidSchema = {
   type: 'string',
   pattern: uuidPattern.source,

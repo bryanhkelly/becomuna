@@ -30,7 +30,7 @@ export function scriptedProviders() {
     status: number;
     text?: string;
     /** What the answer proposes to do. */
-    action?: unknown;
+    action?: { kind: string } & Record<string, unknown>;
   } = {
     read: [],
     status: 200,
@@ -66,7 +66,12 @@ export function scriptedProviders() {
     const { schema, taskDigest } = sent;
     const text = JSON.stringify(
       schema === 'ask-plan/v1'
-        ? { schema, taskDigest, read: script.read }
+        ? {
+            schema,
+            taskDigest,
+            read: script.read,
+            skill: script.action?.kind ?? null,
+          }
         : {
             schema,
             taskDigest,

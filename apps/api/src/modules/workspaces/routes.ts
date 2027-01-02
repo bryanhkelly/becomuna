@@ -2,7 +2,9 @@ import type { FastifyInstance } from 'fastify';
 import type { Database } from '../../foundation/database.js';
 import { bearerCredential } from '../../foundation/identity.js';
 import {
+  appointmentTitleSchema,
   errorSchema,
+  invitationReplySchema,
   pageQuerySchema,
   uuidSchema,
 } from '../../foundation/http.js';
@@ -172,7 +174,7 @@ export function registerWorkspaceRoutes(
           properties: {
             operationId: appointmentOperation,
             relatedTo: appointmentRelation,
-            title: { type: 'string', minLength: 1, maxLength: 200 },
+            title: appointmentTitleSchema,
             startsAt: { type: 'string', format: 'date-time' },
             endsAt: { type: 'string', format: 'date-time' },
             timezone: { type: 'string', minLength: 1, maxLength: 100 },
@@ -321,7 +323,7 @@ export function registerWorkspaceRoutes(
           properties: {
             expectedStartsAt: { type: 'string', format: 'date-time' },
             expectedEndsAt: { type: 'string', format: 'date-time' },
-            title: { type: 'string', minLength: 1, maxLength: 200 },
+            title: appointmentTitleSchema,
             startsAt: { type: 'string', format: 'date-time' },
             endsAt: { type: 'string', format: 'date-time' },
           },
@@ -500,10 +502,7 @@ export function registerWorkspaceRoutes(
           additionalProperties: false,
           required: ['response'],
           properties: {
-            response: {
-              type: 'string',
-              enum: ['accepted', 'declined', 'tentative'],
-            },
+            response: invitationReplySchema,
           },
         },
         response: {
@@ -557,10 +556,7 @@ export function registerWorkspaceRoutes(
           additionalProperties: false,
           required: ['response'],
           properties: {
-            response: {
-              type: 'string',
-              enum: ['accepted', 'declined', 'tentative'],
-            },
+            response: invitationReplySchema,
           },
         },
         response: {
@@ -784,7 +780,7 @@ export function registerWorkspaceRoutes(
           properties: {
             operationId: appointmentOperation,
             relatedTo: appointmentRelation,
-            title: { type: 'string', minLength: 1, maxLength: 200 },
+            title: appointmentTitleSchema,
             startsAt: { type: 'string', format: 'date-time' },
             endsAt: { type: 'string', format: 'date-time' },
             timezone: { type: 'string', minLength: 1, maxLength: 100 },
@@ -858,7 +854,7 @@ export function registerWorkspaceRoutes(
           additionalProperties: false,
           required: ['title', 'startsAt', 'endsAt'],
           properties: {
-            title: { type: 'string', minLength: 1, maxLength: 200 },
+            title: appointmentTitleSchema,
             startsAt: { type: 'string', format: 'date-time' },
             endsAt: { type: 'string', format: 'date-time' },
           },

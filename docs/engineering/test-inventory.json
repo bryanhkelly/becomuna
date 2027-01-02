@@ -1732,6 +1732,13 @@
       "note": "Adults ask about their own records from scripted providers; minors, unknown ages, other people and refused reads stay out; settings apply at once and only for platform administrators; children's details switched both ways."
     },
     {
+      "path": "apps/api/tests/integration/ask-sent.test.ts",
+      "layer": "business_workflow",
+      "rawWriteBaseline": 0,
+      "ownHarness": false,
+      "note": "A parent and a site founder ask about work, the calendar, learning and records; what reaches the provider for each is compared word for word, apart from instructions and dates."
+    },
+    {
       "path": "apps/api/tests/integration/ask-children.test.ts",
       "layer": "business_workflow",
       "rawWriteBaseline": 0,

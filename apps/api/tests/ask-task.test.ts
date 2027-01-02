@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { askKinds, dayStart } from '../src/ask-sources.js';
+import { dayStart, mayConcernOthers } from '../src/ask-sources.js';
+import { askLookups, askSources } from '../src/modules/assistant/ask-skills.js';
 import {
   AskOutputError,
   fitReadings,
@@ -58,8 +59,13 @@ void test('a question becomes lookups, and nothing else is accepted', () => {
   const week = { source: 'calendar', from: '2026-12-31', to: '2027-01-06' };
   assert.deepEqual(plan([{ source: 'work' }, week, { source: 'work' }]), {
     read: [{ source: 'work' }, week],
+    skill: null,
   });
-  assert.deepEqual(plan([]), { read: [] });
+  assert.deepEqual(plan([], { skill: 'add_appointment' }), {
+    read: [],
+    skill: 'add_appointment',
+  });
+  refuses(() => plan([], { skill: 'send_message' }), 'wrong_shape');
   refuses(() => plan([{ source: 'health' }]), 'wrong_shape');
   refuses(() => plan([{ source: 'records', text: 'x' }]), 'wrong_shape');
   refuses(() => plan([{ ...week, to: '2027-06-01' }]), 'wrong_dates');
@@ -131,7 +137,7 @@ void test('a long list never hides the others and says that there is more', () =
 
 void test('only named kinds are read; health, custody and support are not', () => {
   assert.deepEqual(
-    workItemKinds.filter((kind) => !askKinds.work.includes(kind)),
+    workItemKinds.filter((kind) => !(kind in askLookups.work.send.kinds)),
     [
       'absence-calls',
       'absence-notices',
@@ -146,7 +152,30 @@ void test('only named kinds are read; health, custody and support are not', () =
       'guardian-requests',
     ],
   );
-  assert.ok(!askKinds.calendar.includes('supervision'));
+  assert.ok(!('supervision' in askLookups.calendar.send.kinds));
+});
+
+void test('the list of skills cannot loosen what is kept back about children', () => {
+  const others = askSources.flatMap((source) =>
+    Object.keys(askLookups[source].send.kinds).filter((kind) =>
+      mayConcernOthers(source, kind),
+    ),
+  );
+  assert.deepEqual(others, [
+    'grade-reviews',
+    'session-attendance',
+    'record-corrections',
+    'attendance-gaps',
+    'learning-hours',
+    'age-exceptions',
+    'conference',
+    'family',
+    'conversation',
+    'invoice',
+  ]);
+  // A kind that is new to the list is kept back until the code says otherwise.
+  for (const source of askSources)
+    assert.ok(mayConcernOthers(source, 'something-new'));
 });
 
 void test('days start where the person is, also when the clocks change', () => {

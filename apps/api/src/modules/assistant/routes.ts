@@ -9,11 +9,13 @@ import {
 } from '../../foundation/http.js';
 import { bearerCredential } from '../../foundation/identity.js';
 import type { SchemaTypes } from '../../foundation/schema-types.js';
+import type { AskNeed } from './ask-skills.js';
 import { longestQuestion } from './ask-task.js';
 import {
   conversationListSchema,
   conversationSchema,
   currentTurnSchema,
+  offeredActions,
   ratedSchema,
   ratingChangeSchema,
   settingsChangeSchema,
@@ -44,6 +46,8 @@ export function registerAskRoutes(
   database: Database,
   providers: AskProviders,
   readSource: ReadAskSource,
+  /** Whether the settings of a service are present, as readiness reports it. */
+  isConfigured: (service: AskNeed) => boolean,
 ): void {
   const app = server.withTypeProvider<SchemaTypes>();
   const service = createAskService(database, providers, readSource);
@@ -55,12 +59,15 @@ export function registerAskRoutes(
     {
       schema: {
         operationId: 'getAskStatus',
-        summary: 'Whether you can use Ask',
+        summary: 'Whether you can use Ask, and what it may offer to do',
         ...shared,
         response: { 200: statusSchema, ...errors },
       },
     },
-    (request) => service.status(credential(request)),
+    async (request) => ({
+      ...(await service.status(credential(request))),
+      actions: offeredActions(isConfigured),
+    }),
   );
 
   app.post(

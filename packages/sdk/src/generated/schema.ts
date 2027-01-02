@@ -7430,7 +7430,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Whether you can use Ask */
+        /** Whether you can use Ask, and what it may offer to do */
         get: operations["getAskStatus"];
         put?: never;
         post?: never;
@@ -92316,6 +92316,19 @@ export interface operations {
                         access: "adult" | "minor" | "birth_date_needed";
                         /** @description A question can be asked now. */
                         available: boolean;
+                        /** @description What an answer may offer to do, and how it is said. The person does it, with its button. */
+                        actions: {
+                            /** @enum {string} */
+                            kind: "add_appointment";
+                            button: string;
+                            /** @description Said before the button is pressed. */
+                            confirm: string;
+                            canUndo: boolean;
+                            /** @enum {string} */
+                            affects: "only_the_person" | "people_invited" | "a_group";
+                            /** @description Services it uses that are not set up on this server. One that is set up may still fail. */
+                            missing: "email"[];
+                        }[];
                     };
                 };
             };

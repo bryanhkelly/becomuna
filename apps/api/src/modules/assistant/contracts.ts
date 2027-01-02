@@ -3,10 +3,16 @@ import {
   recordSchemaOf,
   uuidSchema,
 } from '../../foundation/http.js';
-
-/** Where Ask reads: each is an existing read of the signed-in person's own. */
-export const askSources = ['work', 'calendar', 'learning', 'records'] as const;
-export type AskSource = (typeof askSources)[number];
+import {
+  askActionKinds,
+  askActions,
+  askNeeds,
+  askSources,
+  type AskActionKind,
+  type AskActionSkill,
+  type AskNeed,
+  type AskSource,
+} from './ask-skills.js';
 
 /**
  * A record an answer was made from. It names the record as its own read does;
@@ -48,10 +54,9 @@ export interface AskReading {
   partial: boolean;
 }
 
-/** What Ask may offer to do. The person does it, with their own button. */
-export const askActionKinds = ['add_appointment'] as const;
+/** What Ask offers to do. The person does it, with their own button. */
 export interface AskAction {
-  kind: (typeof askActionKinds)[number];
+  kind: AskActionKind;
   /** Null while something is missing; the answer asks for it. */
   appointment: {
     /** The id it is saved under, so that it is added only once. */
@@ -267,7 +272,46 @@ export const statusSchema = recordSchemaOf({
       'Only adults may ask. birth_date_needed: none is known; setMyBirthDate records it.',
   },
   available: { type: 'boolean', description: 'A question can be asked now.' },
+  actions: {
+    type: 'array',
+    description:
+      'What an answer may offer to do, and how it is said. The person does it, with its button.',
+    items: recordSchemaOf({
+      kind: { type: 'string', enum: askActionKinds },
+      button: text,
+      confirm: {
+        ...text,
+        description: 'Said before the button is pressed.',
+      },
+      canUndo: { type: 'boolean' },
+      affects: {
+        type: 'string',
+        enum: ['only_the_person', 'people_invited', 'a_group'],
+      },
+      missing: {
+        type: 'array',
+        items: { type: 'string', enum: askNeeds },
+        description:
+          'Services it uses that are not set up on this server. One that is set up may still fail.',
+      },
+    }),
+  },
 });
+
+/** The actions as people see them, with the services this server lacks. */
+export const offeredActions = (isConfigured: (service: AskNeed) => boolean) =>
+  askActionKinds.map((kind) => {
+    const { button, confirm, undo, affects, needs }: AskActionSkill =
+      askActions[kind];
+    return {
+      kind,
+      button,
+      confirm,
+      canUndo: undo !== null,
+      affects,
+      missing: needs.filter((need) => !isConfigured(need)),
+    };
+  });
 
 const providerName = {
   type: 'string',

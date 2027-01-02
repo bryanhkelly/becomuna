@@ -16,6 +16,7 @@ import {
   useAppointment,
 } from '../../lib/appointment-editor.js';
 import { askAppointmentWords, type AskAppointment } from '../../lib/ask.js';
+import { useAskAction } from '../../lib/ask-resources.js';
 import { localDateTimeInput } from '../../lib/personal-calendar.js';
 import { isPersonalContext } from '../../lib/personal-context.js';
 import { recordPath } from '../../lib/record-routes.js';
@@ -34,6 +35,7 @@ export function AppointmentOffer({ offer }: { offer: AskAppointment }) {
   const { eventId } = offer;
   const { client, scopeKey, session } = useScopedSdk();
   const navigate = useGuardedNavigate();
+  const adds = useAskAction('add_appointment');
   const saved = useAppointment(eventId);
   const adding = useSdkMutation<NonNullable<typeof saved.data>>();
   const event = saved.data;
@@ -149,7 +151,7 @@ export function AppointmentOffer({ offer }: { offer: AskAppointment }) {
               </Typography>
             )}
             <Inline gap="compact">
-              {!isPast && (
+              {!isPast && adds && (
                 <Button
                   type="button"
                   size="sm"
@@ -157,7 +159,7 @@ export function AppointmentOffer({ offer }: { offer: AskAppointment }) {
                   disabled={!canAdd}
                   onClick={add}
                 >
-                  Add appointment
+                  {adds.button}
                 </Button>
               )}
               <Button

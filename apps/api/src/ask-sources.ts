@@ -1,6 +1,11 @@
 import type { Database } from './foundation/database.js';
 import type { AskPlanStep } from './modules/assistant/ask-task.js';
-import type { AskReference, AskSource } from './modules/assistant/contracts.js';
+import {
+  askLookups,
+  type AskLookup,
+  type AskSource,
+} from './modules/assistant/ask-skills.js';
+import type { AskReference } from './modules/assistant/contracts.js';
 import type {
   AskFound,
   AskFoundRecord,
@@ -13,92 +18,76 @@ import { createWorkspaceService } from './modules/workspaces/service.js';
 /**
  * What Ask reads, through the same reads the person's own pages use: their
  * work, calendar, learning and record search. Each checks the person's access
- * itself, in their own transaction and workspace. Kinds are named one by one,
- * so a kind added to a source is not sent until it is added here. Health,
- * safeguarding, custody and support records are not among them.
+ * itself, in their own transaction and workspace. Kinds and details are named
+ * one by one in `ask-skills.ts`, so one added to a source is not sent until it
+ * is added there. Health, safeguarding, custody and support records are not
+ * among them.
  */
 
 /**
- * How a kind of work reads. Left out on purpose: absence calls, absence
- * notices and excuses, which can say why someone was away; guardian
- * confirmations and requests, which say who has charge of a child; check-ins,
- * attendance letters, returns from leave, message reports and student services
- * requests, which are about support or conduct; and staff qualifications.
+ * Kinds whose records name everyone they are about. Any other may be about
+ * someone unnamed, so it is left out while children's details are off. This is
+ * held here and not in the list of what Ask can do, so that an entry there
+ * cannot loosen it.
  */
-const workKinds: Record<string, { what: string; aboutOthers?: true }> = {
-  grade: { what: 'Work to grade' },
-  release: { what: 'Grade to release' },
-  'grade-reviews': { what: 'Grade questions to answer', aboutOthers: true },
-  'session-attendance': {
-    what: 'Session without attendance',
-    aboutOthers: true,
-  },
-  'room-duties': { what: 'Room duty' },
-  'tutoring-sessions': { what: 'Tutoring session to mark as held' },
-  applications: { what: 'Application to review' },
-  'course-changes': { what: 'Class change to decide' },
-  tutoring: { what: 'Tutoring to arrange' },
-  transfers: { what: 'Records transfer to send' },
-  'record-corrections': {
-    what: 'Record corrections to decide',
-    aboutOthers: true,
-  },
-  'site-setup': { what: 'Site to set up' },
-  websites: { what: 'Website to publish' },
-  'attendance-gaps': { what: 'Day with attendance missing', aboutOthers: true },
-  'learning-hours': { what: 'Learning hours to confirm', aboutOthers: true },
-  'launch-approvals': { what: 'Site waiting for launch approval' },
-  assignments: { what: 'Assignment to hand in' },
-  'my-applications': { what: 'Application that needs the person' },
-  'field-trips': { what: 'Field trip to decide' },
-  'family-course-changes': { what: 'Class change to decide for a child' },
-  'program-approvals': { what: 'Program to approve for a child' },
-  'study-groups': { what: 'Study group to decide for a child' },
-  'role-invitations': { what: 'Role to accept' },
-  assessments: { what: 'Quiz or test to take' },
-  'seat-offers': { what: 'Seat held until it expires' },
-  scoring: { what: 'Quiz or test to score' },
-  results: { what: 'Results to review, add or release' },
-  'study-group-requests': { what: 'Class with study groups to decide' },
-  'earlier-learning': { what: 'Earlier learning to decide' },
-  'seats-to-offer': { what: 'Class with a free seat to offer' },
-  inquiries: { what: 'People who asked about programs' },
-  'age-exceptions': { what: 'Age exceptions to decide', aboutOthers: true },
-  'site-documents': { what: 'Site document to renew' },
-  disputes: { what: 'Payment dispute to answer' },
-  'supplier-payables': { what: 'Supplier payments to approve' },
-};
-
-/** Supervision duties are left out: their titles are written by staff. */
-const calendarSources: Record<string, { what: string; aboutOthers?: true }> = {
-  learning: { what: 'Class session' },
-  teaching: { what: 'Session the person teaches' },
-  event: { what: 'Community event' },
-  conference: { what: 'Conference', aboutOthers: true },
-  personal: { what: 'Appointment' },
-  closure: { what: 'No classes' },
-  due: { what: 'Due date' },
-  family: { what: 'A child’s session or due date', aboutOthers: true },
-};
-
-const recordKinds: Record<string, { what: string; aboutOthers?: true }> = {
-  child: { what: 'The person’s child' },
-  person: { what: 'Person' },
-  contact: { what: 'Person' },
-  class: { what: 'Class' },
-  assignment: { what: 'Assignment' },
-  class_assignment: { what: 'Assignment the person teaches' },
-  program: { what: 'Program' },
-  site: { what: 'Site' },
-  application: { what: 'Application' },
-  my_application: { what: 'The person’s application' },
-  event: { what: 'Event' },
-  personal_event: { what: 'Calendar entry' },
-  conversation: { what: 'Conversation', aboutOthers: true },
-  credential: { what: 'The person’s certificate or badge' },
-  child_credential: { what: 'A child’s certificate or badge' },
-  purchase: { what: 'The person’s purchase' },
-  invoice: { what: 'Invoice', aboutOthers: true },
+const namesEveryone: Record<AskSource, ReadonlySet<string>> = {
+  work: new Set([
+    'grade',
+    'release',
+    'room-duties',
+    'tutoring-sessions',
+    'applications',
+    'course-changes',
+    'tutoring',
+    'transfers',
+    'site-setup',
+    'websites',
+    'launch-approvals',
+    'assignments',
+    'my-applications',
+    'field-trips',
+    'family-course-changes',
+    'program-approvals',
+    'study-groups',
+    'role-invitations',
+    'assessments',
+    'seat-offers',
+    'scoring',
+    'results',
+    'study-group-requests',
+    'earlier-learning',
+    'seats-to-offer',
+    'inquiries',
+    'site-documents',
+    'disputes',
+    'supplier-payables',
+  ]),
+  calendar: new Set([
+    'learning',
+    'teaching',
+    'event',
+    'personal',
+    'closure',
+    'due',
+  ]),
+  learning: new Set(['assessment', 'assignment', 'session', 'class', 'award']),
+  records: new Set([
+    'child',
+    'person',
+    'contact',
+    'class',
+    'assignment',
+    'class_assignment',
+    'program',
+    'site',
+    'application',
+    'my_application',
+    'event',
+    'personal_event',
+    'credential',
+    'child_credential',
+    'purchase',
+  ]),
 };
 const peopleKinds = new Set(['child', 'person', 'contact']);
 /** Kinds that are always about someone, named by their person id. */
@@ -108,16 +97,21 @@ const personalKinds = new Set([
   'child_credential',
 ]);
 
-/** Every kind Ask may read, by source. */
-export const askKinds = {
-  work: Object.keys(workKinds),
-  calendar: Object.keys(calendarSources),
-  records: Object.keys(recordKinds),
-};
-
 const words = (value: string) => value.replaceAll(/[_-]/g, ' ');
-const kindOf = <T>(kinds: Record<string, T>, kind: string) =>
-  Object.hasOwn(kinds, kind) ? kinds[kind] : undefined;
+const lookups: Readonly<Record<AskSource, AskLookup>> = askLookups;
+
+/** Whether a record of this kind may be about someone it does not name. */
+export const mayConcernOthers = (source: AskSource, kind: string) =>
+  !namesEveryone[source].has(kind);
+
+/** A kind as it is sent, or nothing when it may not be. */
+function kindOf(source: AskSource, kind: string) {
+  const { kinds } = lookups[source].send;
+  const what = Object.hasOwn(kinds, kind) ? kinds[kind] : undefined;
+  return what === undefined
+    ? undefined
+    : { what, mayConcernOthers: mayConcernOthers(source, kind) };
+}
 
 function reference(
   source: AskSource,
@@ -146,11 +140,17 @@ function reference(
   };
 }
 
-/** The details that have a value. */
-const given = (details: Record<string, string | number | null | undefined>) =>
+/** The details that may be sent and have a value. */
+const given = (
+  source: AskSource,
+  details: Record<string, string | number | null | undefined>,
+) =>
   Object.fromEntries(
     Object.entries(details).flatMap(([name, value]) =>
-      value === null || value === undefined || value === ''
+      value === null ||
+      value === undefined ||
+      value === '' ||
+      !lookups[source].send.details.includes(name)
         ? []
         : [[name, String(value)]],
     ),
@@ -228,7 +228,7 @@ export function createAskSources(database: Database): ReadAskSource {
       endsAt: dayStart(nextDay(scope.today), scope.timeZone).toISOString(),
       limit: 99,
     });
-    const counted = page.kinds.filter((item) => kindOf(workKinds, item.kind));
+    const counted = page.kinds.filter((item) => kindOf('work', item.kind));
     const sum = (urgency: 'overdue' | 'today' | 'upcoming' | 'waiting') =>
       String(counted.reduce((total, item) => total + item[urgency], 0));
     return {
@@ -241,7 +241,7 @@ export function createAskSources(database: Database): ReadAskSource {
       factsConcernOthers: true,
       partial: page.nextCursor !== null,
       records: page.items.flatMap((item): AskFoundRecord[] => {
-        const kind = kindOf(workKinds, item.kind);
+        const kind = kindOf('work', item.kind);
         if (!kind) return [];
         return [
           {
@@ -263,7 +263,7 @@ export function createAskSources(database: Database): ReadAskSource {
                 launchId: item.launchId,
               },
             ),
-            details: given({
+            details: given('work', {
               about: item.context,
               person: item.personName,
               state: item.state && words(item.state),
@@ -275,7 +275,7 @@ export function createAskSources(database: Database): ReadAskSource {
               organization: item.organizationName,
             }),
             personIds: item.personId ? [item.personId] : [],
-            mayConcernOthers: kind.aboutOthers === true,
+            mayConcernOthers: kind.mayConcernOthers,
           },
         ];
       }),
@@ -312,7 +312,7 @@ export function createAskSources(database: Database): ReadAskSource {
       factsConcernOthers: false,
       partial: cursor !== null,
       records: items.flatMap((item): AskFoundRecord[] => {
-        const kind = kindOf(calendarSources, item.source);
+        const kind = kindOf('calendar', item.source);
         if (!kind) return [];
         const lasts = Date.parse(item.endsAt) > Date.parse(item.startsAt);
         return [
@@ -327,7 +327,7 @@ export function createAskSources(database: Database): ReadAskSource {
               organizationId: item.organizationId,
               operationId: item.operationId,
             }),
-            details: given({
+            details: given('calendar', {
               [lasts ? 'starts' : 'at']: moment(item.startsAt),
               ends: lasts ? moment(item.endsAt) : null,
               state: item.state === 'scheduled' ? null : words(item.state),
@@ -336,7 +336,7 @@ export function createAskSources(database: Database): ReadAskSource {
               organization: item.organizationName,
             }),
             personIds: [],
-            mayConcernOthers: kind.aboutOthers === true,
+            mayConcernOthers: kind.mayConcernOthers,
           },
         ];
       }),
@@ -348,16 +348,14 @@ export function createAskSources(database: Database): ReadAskSource {
     const found = await readMyLearning(database, credential);
     const { totals } = found;
     const own = (
-      what: string,
       record: AskReference,
       details: Record<string, string>,
-    ): AskFoundRecord => ({
-      what,
-      reference: record,
-      details,
-      personIds: [],
-      mayConcernOthers: false,
-    });
+    ): AskFoundRecord[] => {
+      const kind = kindOf('learning', record.kind);
+      return kind
+        ? [{ ...kind, reference: record, details, personIds: [] }]
+        : [];
+    };
     return {
       facts: {
         Classes: String(totals.classes),
@@ -376,17 +374,14 @@ export function createAskSources(database: Database): ReadAskSource {
         totals.sessions > found.sessions.length ||
         totals.awards > found.awards.length,
       records: [
-        ...found.work.map((item) =>
+        ...found.work.flatMap((item) =>
           own(
-            item.kind === 'assessment'
-              ? 'Assessment to take'
-              : 'Assignment to hand in',
             reference('learning', item.kind, item.title, {
               id: item.id,
               classId: item.classId,
               state: item.need,
             }),
-            given({
+            given('learning', {
               class: item.classTitle,
               state: words(item.need),
               overdue: item.overdue ? 'yes' : null,
@@ -395,15 +390,14 @@ export function createAskSources(database: Database): ReadAskSource {
             }),
           ),
         ),
-        ...found.sessions.map((item) =>
+        ...found.sessions.flatMap((item) =>
           own(
-            'Next session',
             reference('learning', 'session', item.title, {
               id: item.id,
               classId: item.classId,
               startsAt: item.startsAt,
             }),
-            given({
+            given('learning', {
               class: item.classTitle,
               starts: moment(item.startsAt),
               ends: moment(item.endsAt),
@@ -412,16 +406,15 @@ export function createAskSources(database: Database): ReadAskSource {
             }),
           ),
         ),
-        ...found.classes.map((item) =>
+        ...found.classes.flatMap((item) =>
           own(
-            'Class the person learns in',
             reference('learning', 'class', item.title, {
               id: item.classId,
               classId: item.classId,
               organizationId: item.organizationId,
               state: item.state,
             }),
-            given({
+            given('learning', {
               program: item.programTitle,
               state: words(item.state),
               activitiesDone: item.completedActivityCount,
@@ -435,13 +428,12 @@ export function createAskSources(database: Database): ReadAskSource {
             }),
           ),
         ),
-        ...found.awards.map((item) =>
+        ...found.awards.flatMap((item) =>
           own(
-            'Certificate or badge',
             reference('learning', 'award', item.title ?? 'Certificate', {
               id: item.issuanceId,
             }),
-            given({
+            given('learning', {
               kind: words(item.kind),
               from: item.issuerName,
               // The day it says at the school that gave it.
@@ -476,7 +468,7 @@ export function createAskSources(database: Database): ReadAskSource {
         (group) => (group?.length ?? 0) >= 5,
       ),
       records: items.flatMap((item): AskFoundRecord[] => {
-        const kind = kindOf(recordKinds, item.kind);
+        const kind = kindOf('records', item.kind);
         if (!kind) return [];
         const personId = peopleKinds.has(item.kind) ? item.id : item.personId;
         return [
@@ -489,10 +481,10 @@ export function createAskSources(database: Database): ReadAskSource {
               deploymentId: item.deploymentId,
               personId: item.personId,
             }),
-            details: given({ about: item.detail }),
+            details: given('records', { about: item.detail }),
             personIds: personId ? [personId] : [],
             mayConcernOthers:
-              kind.aboutOthers === true ||
+              kind.mayConcernOthers ||
               (personalKinds.has(item.kind) && !personId),
           },
         ];

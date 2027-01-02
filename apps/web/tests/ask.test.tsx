@@ -61,6 +61,16 @@ afterEach(() => {
 });
 after(() => dom.window.close());
 
+const actions = [
+  {
+    kind: 'add_appointment',
+    button: 'Add appointment',
+    confirm: 'It goes on your calendar only when you press Add appointment.',
+    canUndo: true,
+    affects: 'only_the_person',
+    missing: [],
+  },
+];
 const ADA = '11111111-0000-4000-8000-000000000000';
 const TALK = '22222222-0000-4000-8000-000000000000';
 
@@ -170,7 +180,7 @@ function open(address: string, shown: ReactNode, reply: Reply) {
     const own = await reply(call);
     if (own) return own;
     if (call.path === '/me/ask')
-      return Response.json({ access: 'adult', available: true });
+      return Response.json({ access: 'adult', available: true, actions });
     return Response.json({ items: [], nextCursor: null });
   };
   const router = createMemoryRouter(
@@ -611,7 +621,7 @@ void test('a known minor is not offered Ask', async () => {
     </Shell>,
     ({ path }) =>
       path === '/me/ask'
-        ? Response.json({ access: 'minor', available: true })
+        ? Response.json({ access: 'minor', available: true, actions })
         : undefined,
   );
   await view.findByText('Home');
@@ -630,6 +640,7 @@ void test('a missing birth date is asked for once', async () => {
       ? Response.json({
           access: saved ? 'adult' : 'birth_date_needed',
           available: true,
+          actions,
         })
       : undefined;
   });

@@ -3,8 +3,8 @@ import test from 'node:test';
 import {
   momentsAt,
   understoodAction,
-  type AskDraftAction,
 } from '../src/modules/assistant/ask-action.js';
+import type { AskDraftAction } from '../src/modules/assistant/ask-skills.js';
 import {
   AskOutputError,
   prepareAnswer,
@@ -163,6 +163,7 @@ void test('only a proposal in the exact shape is accepted', () => {
       timeZone: 'America/New_York',
     },
     [],
+    'add_appointment',
   );
   const given = (action: unknown, blocks: unknown[] = []) =>
     task.validate(
