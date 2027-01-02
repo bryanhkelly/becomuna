@@ -9,6 +9,7 @@ import {
 import { FacilitatorSessionPage as FacilitatorSessionView } from '@becomuna/brentwood/pages';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { requestErrorMessage } from '../lib/api-error.js';
 import { createApi, requestId, unwrap } from '../lib/api.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { useApiContext } from '../lib/api-context.js';
@@ -23,7 +24,10 @@ import {
   classroomDisplayPath,
   createClassroomPairingToken,
 } from '../lib/classroom-code.js';
-import { useClassroomState } from '../lib/classroom-state.js';
+import {
+  useClassroomState,
+  type ClassroomState,
+} from '../lib/classroom-state.js';
 import { ClassroomAssistedResponse } from '../components/classroom-assisted-response.js';
 import { ClassroomMediaControls } from '../components/classroom-media-controls.js';
 import { useClassroomJoinQr } from '../components/classroom-join-qr.js';
@@ -37,6 +41,7 @@ import {
 } from '../components/classroom-supervision-panel.js';
 import { SessionRoomsPanel } from '../components/session-rooms-panel.js';
 import { needsAbsenceReason, useSessionRooms } from '../lib/session-rooms.js';
+import { teacherTools } from '../components/teacher-class-room.js';
 import { ClassSessionMeeting } from '../components/class-session-meeting.js';
 import {
   classRecordLink,
@@ -224,6 +229,9 @@ function FacilitatorSession({
   const [pairingExpiry, setPairingExpiry] = useState<number>();
   const [now, setNow] = useState(() => Date.now());
   const [finished, setFinished] = useState(false);
+  // Starting an online class opens it; nobody has to choose twice.
+  const [endProblem, setEndProblem] = useState<string>();
+  const [openedHere, setOpenedHere] = useState(false);
   const [releaseAttempt, setReleaseAttempt] = useState<{
     runId: string;
     releaseId: string;
@@ -536,6 +544,7 @@ function FacilitatorSession({
         }),
       );
       setRunId(result.runId);
+      setOpenedHere(true);
       setOpenAttempt(undefined);
       setNotice(`Instructional run ${result.runId} is open.`);
       // Opening adds the Class's active learners as session participants.
@@ -562,6 +571,7 @@ function FacilitatorSession({
         : { runId: activeRunId, eventId: requestId(), requestId: requestId() };
     setFinishAttempt(attempt);
     setPending('finish');
+    setEndProblem(undefined);
     setError(undefined);
     setNotice(undefined);
     try {
@@ -580,10 +590,13 @@ function FacilitatorSession({
       await classroom.refetch();
       setNotice(`Instructional run ${result.runId} is finished.`);
       await Promise.all([sessionQuery.refetch(), rooms.refetch()]);
-    } catch {
-      setError(
-        'Run closure was not confirmed. Check the refreshed session or retry the same request.',
+    } catch (cause) {
+      const problem = requestErrorMessage(
+        cause,
+        'The class did not end. Try again.',
       );
+      setError(problem);
+      setEndProblem(problem);
       await sessionQuery.refetch();
       await classroom.refetch();
     } finally {
@@ -841,6 +854,47 @@ function FacilitatorSession({
     }
   }
 
+  // A short network loss must not take the class's tools away.
+  const lastState = useRef<ClassroomState | undefined>(undefined);
+  if (state) lastState.current = state;
+  const live = finished
+    ? undefined
+    : (state ?? (classroom.error ? lastState.current : undefined));
+  const tools =
+    live?.state === 'running' && session
+      ? teacherTools({
+          state: live,
+          attendance: {
+            people: participants.data?.items ?? [],
+            recorded: currentAttendance,
+            runId: verification.data?.requiresVerification
+              ? verification.data.runId
+              : null,
+            refresh: async () => {
+              await Promise.all([
+                attendanceHistory.refetch(),
+                verification.refetch(),
+                rooms.refetch(),
+              ]);
+            },
+            ...(verification.data?.verificationOpen &&
+            attendanceHistory.data &&
+            participants.data &&
+            !(
+              verification.data.requiresVerification && !verification.data.runId
+            )
+              ? {}
+              : { closed: 'Attendance cannot be recorded right now.' }),
+          },
+          current: running,
+          openNow: openedHere,
+          ending: pending === 'finish',
+          ...(endProblem ? { endProblem } : {}),
+          refresh: classroom.refetch,
+          onEnd: () => void finishSession(),
+        })
+      : undefined;
+
   const openBlocked = (planEditingEnabled && !planReady) || !runReadiness.ready;
   const attendanceBusy = attendanceMutation.pending
     ? attendanceTarget
@@ -872,9 +926,12 @@ function FacilitatorSession({
         ? {
             meeting: (
               <ClassSessionMeeting
+                // Ending the class closes its window.
+                key={finished ? 'finished' : 'open'}
                 occurrenceId={occurrenceId}
                 schedule={session}
                 title={session.title || 'Online class'}
+                {...(tools ? { tools } : {})}
               />
             ),
             facts: [

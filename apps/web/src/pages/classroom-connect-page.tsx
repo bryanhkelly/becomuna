@@ -2,10 +2,11 @@ import { SessionConversation } from '../components/internal-messages-panel.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { Button, type ClassroomConnectionState } from '@becomuna/brentwood';
 import { ClassroomConnectPage as ClassroomConnectView } from '@becomuna/brentwood/pages';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { requestId, unwrap } from '../lib/api.js';
 import { useSession } from '../lib/session.js';
+import { LearnerClassRoom } from '../components/learner-class-room.js';
 import { ClassroomPollResults } from '../components/classroom-poll-results.js';
 import { readClassroomDevice } from '../lib/classroom-device.js';
 import { ClassroomVideo } from '../components/classroom-video.js';
@@ -140,6 +141,11 @@ function ClassroomConnect() {
     : selectedSite?.allowedCategories.length === 1
       ? selectedSite.allowedCategories[0]
       : undefined;
+  // Joined with a code: the learner is in the room, with no camera or sound.
+  const inRoom = new URLSearchParams(location.search).get('place') === 'room';
+  // The connection this page opened opens the class with it.
+  const [joinedNow, setJoinedNow] = useState<string>();
+  const [inside, setInside] = useState(false);
   const connected = Boolean(state?.connectionId && state.state === 'running');
   const connectionId = connected ? state?.connectionId : undefined;
   const [heartbeat, setHeartbeat] = useState<{
@@ -173,6 +179,17 @@ function ClassroomConnect() {
         : runId && !state && classroom.loading
           ? { kind: 'checking' }
           : { kind: 'not-connected' };
+
+  // A short network loss must not close the class over somebody.
+  const lastJoined = useRef<ClassroomState | undefined>(undefined);
+  if (state) lastJoined.current = connected ? state : undefined;
+  const joined = state
+    ? connected
+      ? state
+      : undefined
+    : classroom.error
+      ? lastJoined.current
+      : undefined;
 
   useEffect(() => {
     if (!connectionId) return;
@@ -292,8 +309,9 @@ function ClassroomConnect() {
         clientId: next.clientId,
         pairingToken: parsed.pairingToken,
       };
+      let accepted: { connectionId: string };
       if (mode === 'personal' && selectedSite && selectedCategory) {
-        unwrap(
+        accepted = unwrap(
           await client.POST(
             '/api/v1/class-runs/{runId}/personal-device-connections',
             {
@@ -308,7 +326,7 @@ function ClassroomConnect() {
           ),
         );
       } else if (mode === 'registered' && device) {
-        unwrap(
+        accepted = unwrap(
           await client.POST('/api/v1/class-runs/{runId}/device-connections', {
             headers,
             params: { path: { runId: parsed.runId } },
@@ -322,9 +340,10 @@ function ClassroomConnect() {
       } else {
         return;
       }
-      await navigate(`${location.pathname}?run=${parsed.runId}`, {
+      await navigate(`${location.pathname}?run=${parsed.runId}&place=room`, {
         replace: true,
       });
+      setJoinedNow(accepted.connectionId);
       setCode('');
       setAttempt(undefined);
       setNotice('Device connection accepted. Checking classroom state.');
@@ -353,13 +372,18 @@ function ClassroomConnect() {
         : { identity, connectionId: requestId(), clientId: requestId() };
     setAttempt(next);
     try {
-      unwrap(
+      const accepted = unwrap(
         await client.POST('/api/v1/class-runs/{runId}/online-connections', {
           headers,
           params: { path: { runId: waiting.runId } },
           body: { connectionId: next.connectionId, clientId: next.clientId },
         }),
       );
+      if (inRoom)
+        await navigate(`${location.pathname}?run=${waiting.runId}`, {
+          replace: true,
+        });
+      setJoinedNow(accepted.connectionId);
       setCode('');
       setAttempt(undefined);
       setNotice('You joined the class.');
@@ -372,6 +396,18 @@ function ClassroomConnect() {
       setPending(false);
     }
   }
+
+  // Join class on the class page is the one choice; it is not asked twice.
+  const [arrivedToJoin] = useState(
+    (location.state as { join?: boolean } | null)?.join === true,
+  );
+  const chosen = useRef(arrivedToJoin);
+  const canJoinNow = online && Boolean(waiting?.participantId);
+  useEffect(() => {
+    if (!chosen.current || !canJoinNow) return;
+    chosen.current = false;
+    void joinOnline();
+  });
 
   async function disconnect() {
     if (!state?.connectionId || pending) return;
@@ -390,6 +426,11 @@ function ClassroomConnect() {
       setCode('');
       setAttempt(undefined);
       setNotice('You are disconnected.');
+      // Reloading after leaving must not join again.
+      await navigate(location.pathname + location.search, {
+        replace: true,
+        state: null,
+      });
       await classroom.refetch();
     } catch {
       setError(
@@ -405,15 +446,53 @@ function ClassroomConnect() {
     () => void classroom.refetch(),
   );
   const participantId = state?.participantId;
+  const title = 'Live class';
 
   return (
     <ClassroomConnectView
       frameId="main-content"
       title="Join a facilitator-led classroom and participate on your own device."
       actions={
-        <Button asChild variant="secondary">
-          <Link to="/learning">My Learning</Link>
-        </Button>
+        <>
+          {joined?.connectionId ? (
+            <LearnerClassRoom
+              key={joined.connectionId}
+              state={joined}
+              title={title}
+              inRoom={inRoom}
+              openNow={arrivedToJoin || joinedNow === joined.connectionId}
+              current={contactConfirmed && !classroom.error}
+              answerOf={(activity) => {
+                const answer = activityResponses.responses[activity.id];
+                return {
+                  value: answer?.answer ?? '',
+                  onChange: (value) =>
+                    activityResponses.update(activity.id, { answer: value }),
+                  onSend: () =>
+                    void activityResponses.submit(
+                      activity,
+                      joined.participantId ?? '',
+                      contactConfirmed &&
+                        !activity.closedAt &&
+                        !classroom.error,
+                    ),
+                  sent: Boolean(activity.responseId || answer?.accepted),
+                  pending: Boolean(answer?.pending),
+                  disabled: !contactConfirmed || Boolean(classroom.error),
+                  ...(answer?.error && !activity.responseId
+                    ? { error: answer.error }
+                    : {}),
+                };
+              }}
+              refresh={classroom.refetch}
+              onLeave={() => void disconnect()}
+              onActive={setInside}
+            />
+          ) : null}
+          <Button asChild variant="secondary">
+            <Link to="/learning">My Learning</Link>
+          </Button>
+        </>
       }
       connection={{
         code,
@@ -543,7 +622,10 @@ function ClassroomConnect() {
             })
           : []
       }
-      {...(state && participantId && (connected || state.state === 'ended')
+      {...(state &&
+      participantId &&
+      !(inside && joined) &&
+      (connected || state.state === 'ended')
         ? {
             conversation: (
               <SessionConversation

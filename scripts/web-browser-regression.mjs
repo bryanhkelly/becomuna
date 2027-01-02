@@ -2496,7 +2496,7 @@ try {
           });
           // One open connection per participant: free it for the later join.
           await learnerPage
-            .getByRole('button', { name: 'Leave classroom', exact: true })
+            .getByRole('button', { name: 'Leave class', exact: true })
             .click();
           await learnerPage
             .getByText('You are disconnected.', {
@@ -2870,7 +2870,9 @@ try {
         await page
           .getByText('Recent device contact confirmed.', { exact: true })
           .waitFor({ timeout: 90_000 });
-        await page.getByText(classroomActivityPrompt, { exact: true }).waitFor({
+        // Joining opens the class over the page, with its question to answer.
+        const room = page.getByRole('dialog');
+        await room.getByText(classroomActivityPrompt, { exact: true }).waitFor({
           timeout: 60_000,
         });
         const responded = page.waitForResponse(
@@ -2879,16 +2881,31 @@ try {
             response.url().includes('/api/v1/activity-releases/') &&
             response.url().endsWith('/responses'),
         );
-        await page
-          .getByLabel(/^Your response/)
-          .selectOption({ label: 'Harbor Hall' });
-        await page
-          .getByRole('button', { name: 'Submit response', exact: true })
+        await room.getByRole('radio', { name: 'Harbor Hall' }).check();
+        await room
+          .getByRole('button', { name: 'Send answer', exact: true })
           .click();
         assert.equal((await responded).status(), 200);
-        await page.getByText('Response recorded.', { exact: true }).waitFor();
-        await page
-          .getByRole('button', { name: 'Leave classroom', exact: true })
+        await room
+          .getByRole('button', { name: 'Answer sent', exact: true })
+          .waitFor();
+        const handRaised = page.waitForResponse(
+          (response) =>
+            response.request().method() === 'PUT' &&
+            response.url().endsWith('/hand'),
+        );
+        await room
+          .getByRole('button', { name: 'Raise hand', exact: true })
+          .click();
+        assert.equal((await handRaised).status(), 200);
+        await room
+          .getByRole('button', { name: 'Lower hand', exact: true })
+          .waitFor();
+        await page.screenshot({
+          path: evidence + '/learner-class-room.png',
+        });
+        await room
+          .getByRole('button', { name: 'Leave class', exact: true })
           .click();
         await page
           .getByText('You are disconnected.', {
@@ -2952,6 +2969,32 @@ try {
             ).toString(),
           );
           await assertWorkspace(teacherPage);
+          // The teacher shows the counts from inside the class.
+          await teacherPage
+            .getByRole('button', { name: 'Open class', exact: true })
+            .click();
+          const teaching = teacherPage.getByRole('dialog');
+          const counted = teacherPage.waitForResponse(
+            (response) =>
+              response.request().method() === 'PUT' &&
+              response.url().endsWith('/results'),
+          );
+          await teaching
+            .getByRole('button', { name: 'Show results', exact: true })
+            .click();
+          assert.equal((await counted).status(), 200);
+          await teaching
+            .getByRole('button', { name: 'Hide results', exact: true })
+            .waitFor();
+          await teacherPage.screenshot({
+            path: evidence + '/teacher-class-room.png',
+          });
+          await teaching
+            .getByRole('button', {
+              name: 'Leave without ending the class',
+              exact: true,
+            })
+            .click();
           const closeActivity = teacherPage.waitForResponse(
             (response) =>
               response.request().method() === 'POST' &&

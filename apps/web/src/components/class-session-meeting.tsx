@@ -1,5 +1,6 @@
 import { Button, Notice, QueryState, Typography } from '@becomuna/brentwood';
-import { useCallback } from 'react';
+import { MeetingRoom } from '@becomuna/brentwood/pages';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { unwrap } from '../lib/api.js';
 import {
   meetingAvailability,
@@ -20,7 +21,11 @@ import {
   MeetingRecordingStatus,
   eventVideoRecording,
 } from './event-recording.js';
-import { NativeMediaRoom } from './native-media-room.js';
+import {
+  NativeMediaRoom,
+  roomTools,
+  type MeetingTools,
+} from './native-media-room.js';
 
 /**
  * The class session's online meeting. The canonical status read decides
@@ -32,7 +37,8 @@ export function ClassSessionMeeting({
   schedule,
   title,
   audience = 'staff',
-}: {
+  ...live
+}: LiveClass & {
   occurrenceId: string;
   /** What the live meeting is called. */
   title?: string;
@@ -51,7 +57,75 @@ export function ClassSessionMeeting({
       audience={audience}
       {...(schedule ? { schedule } : {})}
       {...(title ? { title } : {})}
+      {...live}
     />
+  );
+}
+
+interface LiveClass {
+  /** The running class's own tools. The meeting then opens even without
+   * Becomuna video, with the activity, hand and messages. */
+  tools?: MeetingTools;
+  /** The person is in the room, so they need no camera or sound. */
+  inRoom?: boolean;
+  onActive?: (active: boolean) => void;
+}
+
+/** A class without Becomuna video: the same window without people's pictures. */
+function ClassWindow({
+  title,
+  tools,
+  elsewhere,
+  onActive,
+}: {
+  title: string;
+  tools: MeetingTools;
+  /** The way into a meeting held elsewhere, such as Zoom. */
+  elsewhere?: ReactNode;
+  onActive?: (active: boolean) => void;
+}) {
+  const [open, setOpen] = useState(tools.openNow ?? false);
+  useEffect(() => {
+    onActive?.(open);
+  }, [open, onActive]);
+  return (
+    <>
+      <div className="action-row">
+        <Button type="button" onClick={() => setOpen(true)}>
+          {tools.joinLabel}
+        </Button>
+      </div>
+      {open ? (
+        <MeetingRoom
+          title={title}
+          people={[]}
+          controls={tools.hand ? { hand: tools.hand } : {}}
+          {...roomTools(tools)}
+          content={
+            tools.content ?? {
+              label: 'Class activity',
+              content: (
+                <Typography as="p">
+                  Nothing is being shown right now.
+                </Typography>
+              ),
+            }
+          }
+          notice={
+            tools.notice || elsewhere ? (
+              <>
+                {tools.notice}
+                {elsewhere}
+              </>
+            ) : null
+          }
+          onLeave={() => {
+            setOpen(false);
+            tools.onLeave?.();
+          }}
+        />
+      ) : null}
+    </>
   );
 }
 
@@ -60,7 +134,10 @@ function OnlineMeeting({
   schedule,
   title,
   audience,
-}: {
+  tools,
+  inRoom = false,
+  onActive,
+}: LiveClass & {
   title?: string;
   occurrenceId: string;
   schedule?: MeetingSchedule;
@@ -87,7 +164,8 @@ function OnlineMeeting({
   );
 
   const meeting = status.data;
-  const native = meeting?.meetingKind === 'native';
+  const native = meeting?.meetingKind === 'native' && !inRoom;
+  const className = title ?? 'Online class';
   const recording = useMeetingRecording(
     { kind: 'session', occurrenceId },
     native,
@@ -136,11 +214,13 @@ function OnlineMeeting({
       {meeting ? (
         <div className="page-stack">
           {native ? <MeetingRecordingStatus recording={recording} /> : null}
-          {meeting.meetingKind === 'native' && meeting.canJoin ? (
+          {native && meeting.canJoin ? (
             <NativeMediaRoom
+              {...(tools ? { tools } : {})}
+              {...(onActive ? { onActive } : {})}
               requestCredential={requestCredential}
               meeting={{
-                title: title ?? 'Online class',
+                title: className,
                 name,
                 ...(schedule?.startsAt && schedule.endsAt
                   ? {
@@ -158,19 +238,44 @@ function OnlineMeeting({
               }}
             />
           ) : null}
-          {meeting.meetingKind === 'native' && !meeting.canJoin ? (
+          {tools && !(native && meeting.canJoin) ? (
+            <ClassWindow
+              title={className}
+              // A teacher in the room still needs the page, for its code.
+              tools={{
+                ...tools,
+                openNow:
+                  Boolean(tools.openNow) && audience === 'learner' && !native,
+              }}
+              {...(meeting.meetingKind === 'external' && !inRoom
+                ? {
+                    elsewhere: (
+                      <MeetingLaunchButton
+                        occurrenceId={occurrenceId}
+                        {...(schedule ? { schedule } : {})}
+                        audience={audience}
+                      />
+                    ),
+                  }
+                : {})}
+              {...(onActive ? { onActive } : {})}
+            />
+          ) : null}
+          {native && !meeting.canJoin && !tools ? (
             <Notice tone="info">
               Online video opens when the session is in progress.
             </Notice>
           ) : null}
-          {meeting.meetingKind === 'external' ? (
+          {meeting.meetingKind === 'external' && !tools ? (
             <MeetingLaunchButton
               occurrenceId={occurrenceId}
               {...(schedule ? { schedule } : {})}
               audience={audience}
             />
           ) : null}
-          {audience === 'learner' && meeting.meetingKind === 'none' ? (
+          {audience === 'learner' &&
+          meeting.meetingKind === 'none' &&
+          !tools ? (
             <Typography as="p" variant="caption" tone="muted" role="status">
               {(schedule &&
                 meetingAvailability(schedule, Date.now(), audience).message) ||

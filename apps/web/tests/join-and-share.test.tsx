@@ -30,7 +30,7 @@ registerHooks({
         }
       : next(url, context),
 });
-const { cleanup, fireEvent, render, waitFor } =
+const { cleanup, fireEvent, render, waitFor, within } =
   await import('@testing-library/react');
 const { MemoryRouter } = await import('react-router-dom');
 const { ApiContextProvider } = await import('../src/lib/api-context.js');
@@ -41,6 +41,11 @@ const { OnlineClassPanel } =
   await import('../src/components/online-class-panel.js');
 const { ClassroomConnectPage } =
   await import('../src/pages/classroom-connect-page.js');
+
+const { ClassSessionMeeting } =
+  await import('../src/components/class-session-meeting.js');
+const { teacherTools } =
+  await import('../src/components/teacher-class-room.js');
 
 const realFetch = globalThis.fetch;
 afterEach(() => {
@@ -228,6 +233,19 @@ void test('someone the API refuses sees no sharing controls', async () => {
   assert.equal(view.queryByRole('button', { name: 'Share record' }), null);
 });
 
+const question = {
+  id: id(5),
+  title: 'What do you do before you measure?',
+  body: 'What do you do before you measure?',
+  options: ['Rest first', 'Drink coffee'],
+  pollResults: [],
+  releasedAt: hours(-1),
+  closedAt: null,
+  resultsShown: false,
+  responseId: null,
+  responseCount: null,
+};
+
 const session = {
   id: SESSION,
   title: 'Live algebra',
@@ -270,9 +288,9 @@ void test('Join class leads to the live class, else to its room, else says so', 
     ),
     `/learning/classroom-connect?run=${RUN}`,
   );
-  fireEvent.click(await live.findByRole('button', { name: 'Open video' }));
-  assert.equal(opened, 1);
-  opened = 0;
+  // The live class holds the video, so there is no second way in.
+  assert.equal(live.queryByRole('button', { name: 'Open video' }), null);
+  assert.equal(opened, 0);
   cleanup();
   clearQueryCache();
 
@@ -312,6 +330,8 @@ void test('Join class leads to the live class, else to its room, else says so', 
 void test('an enrolled learner joins a running online class without a code', async () => {
   let connectionId: string | null = null;
   let refuse = true;
+  let handRaisedAt: string | null = null;
+  let answered: string | null = null;
   const { view, calls } = open(
     <ClassroomConnectPage />,
     {
@@ -324,11 +344,32 @@ void test('an enrolled learner joins a running online class without a code', asy
           state: 'running',
           participantId: id(9),
           connectionId,
+          handRaisedAt,
+          raisedHands: [],
+          planned: [],
+          connections: [],
+          media: [],
           sites: [],
-          activities: [],
+          activities: [{ ...question, responseId: answered }],
           playback: null,
         }),
       ...onlineRun(),
+      [`GET /class-sessions/${SESSION}/meeting`]: () =>
+        Response.json({
+          occurrenceId: SESSION,
+          meetingKind: 'none',
+          canJoin: false,
+          canManage: false,
+          nativeAvailable: true,
+        }),
+      [`PUT /session-device-connections/${CONNECTION}/hand`]: (body) => {
+        handRaisedAt = body['raised'] ? hours(0) : null;
+        return Response.json({ connectionId: CONNECTION });
+      },
+      [`POST /activity-releases/${question.id}/responses`]: () => {
+        answered = id(4);
+        return Response.json({ responseId: answered });
+      },
       [`POST /session-device-connections/${CONNECTION}/heartbeat`]: () =>
         Response.json({ connectionId: CONNECTION }),
       [`POST /class-runs/${RUN}/online-connections`]: (body) => {
@@ -364,4 +405,155 @@ void test('an enrolled learner joins a running online class without a code', asy
   );
   assert.equal(joins.length, 2);
   assert.deepEqual(joins[0]?.body, joins[1]?.body);
+
+  // Joining opens the class itself: the question, a hand and messages.
+  const room = within(
+    await within(document.body).findByRole('dialog', { name: 'Live class' }),
+  );
+  const send = await room.findByRole('button', { name: 'Send answer' });
+  fireEvent.click(send);
+  await room.findByText('Give an answer first.');
+  fireEvent.click(room.getByRole('radio', { name: 'Rest first' }));
+  await waitFor(() => assert.equal(send.hasAttribute('disabled'), false));
+  fireEvent.click(send);
+  await room.findByRole('button', { name: 'Answer sent' });
+  const response = calls.find((call) => call.key.endsWith('/responses'));
+  assert.deepEqual(response?.body['response'], { answer: 'Rest first' });
+  fireEvent.click(room.getByRole('button', { name: 'Raise hand' }));
+  await room.findByRole('button', { name: 'Lower hand' });
+  assert.ok(room.getByRole('button', { name: 'Chat' }));
+  assert.equal(room.queryByRole('button', { name: /microphone/ }), null);
+});
+
+void test('a teacher shows, asks, lowers hands and marks attendance inside the class', async () => {
+  const state = {
+    runId: RUN,
+    occurrenceId: SESSION,
+    classId: CLASS,
+    state: 'running',
+    role: 'facilitator',
+    participantId: null,
+    connectionId: null,
+    handRaisedAt: null,
+    raisedHands: [
+      {
+        connectionId: CONNECTION,
+        name: 'Ana Reyes',
+        mediaIdentity: null,
+        raisedAt: hours(0),
+      },
+    ],
+    planned: [
+      {
+        sessionActivityId: id(3),
+        title: 'My health plan',
+        kind: 'assignment',
+        instructions: 'Write one goal.',
+        assetId: null,
+        releasedAt: null,
+      },
+    ],
+    openConnectionCount: 1,
+    pairingExpiresAt: null,
+    connections: [],
+    media: [],
+    playback: null,
+    sites: [],
+    activities: [{ ...question, responseCount: 2 }],
+  };
+  let ended = false;
+  const person = { id: id(9), givenName: 'Ruth', familyName: 'Simmons' };
+  const ok = () => Response.json({});
+  const { calls } = open(
+    <ClassSessionMeeting
+      occurrenceId={SESSION}
+      title="Community Health"
+      tools={teacherTools({
+        state,
+        attendance: {
+          people: [person],
+          recorded: new Map(),
+          runId: RUN,
+          refresh: () => Promise.resolve(),
+        },
+        current: true,
+        openNow: false,
+        ending: false,
+        refresh: () => Promise.resolve(),
+        onEnd: () => {
+          ended = true;
+        },
+      })}
+    />,
+    {
+      ...meeting('none', false),
+      [`POST /class-runs/${RUN}/activities`]: (body) =>
+        Response.json({ releaseId: body['releaseId'] }),
+      [`POST /activity-releases/${question.id}/close`]: ok,
+      [`PUT /activity-releases/${question.id}/results`]: ok,
+      [`PUT /session-device-connections/${CONNECTION}/hand`]: ok,
+      [`POST /session-participants/${person.id}/attendance`]: ok,
+    },
+  );
+  fireEvent.click(
+    await within(document.body).findByRole('button', { name: 'Open class' }),
+  );
+  const room = within(
+    await within(document.body).findByRole('dialog', {
+      name: 'Community Health',
+    }),
+  );
+  await room.findByText('2 of 1 people have answered');
+  const sent = async (key: string) => {
+    await waitFor(() => assert.ok(calls.some((call) => call.key === key)));
+    const call = calls.find((item) => item.key === key);
+    return call?.body ?? {};
+  };
+  const press = async (name: string) => {
+    const button = await room.findByRole('button', { name });
+    await waitFor(() => assert.equal(button.hasAttribute('disabled'), false));
+    fireEvent.click(button);
+  };
+  await press('Show results');
+  assert.deepEqual(
+    await sent(`PUT /activity-releases/${question.id}/results`),
+    {
+      shown: true,
+    },
+  );
+  await press('Lower hand of Ana Reyes');
+  assert.deepEqual(
+    await sent(`PUT /session-device-connections/${CONNECTION}/hand`),
+    { raised: false },
+  );
+  await press('Show My health plan');
+  const shown = await sent(`POST /class-runs/${RUN}/activities`);
+  assert.equal(shown['sessionActivityId'], id(3));
+  assert.deepEqual(shown['prompt'], {
+    title: 'My health plan',
+    body: 'Write one goal.',
+  });
+  // Everyone looks at one thing at a time.
+  await sent(`POST /activity-releases/${question.id}/close`);
+
+  await press('Attendance');
+  await press('Absent');
+  await press('Save attendance');
+  await room.findByText('An absence needs a reason.');
+  assert.equal(calls.filter((c) => c.key.endsWith('/attendance')).length, 0);
+  fireEvent.change(room.getByRole('textbox', { name: /Reason for Ruth/ }), {
+    target: { value: 'Called ahead' },
+  });
+  await press('Save attendance');
+  const mark = await sent(`POST /session-participants/${person.id}/attendance`);
+  assert.equal(mark['state'], 'absent');
+  assert.equal(mark['explanation'], 'Called ahead');
+  assert.equal(mark['runId'], RUN);
+  await room.findByText('Attendance saved.');
+
+  await press('Activities, 1 new');
+  await press('End class');
+  assert.equal(ended, false);
+  await press('End for everyone');
+  assert.equal(ended, true);
 });

@@ -14,7 +14,7 @@ import { useMeetingLaunch } from './meeting-launch-button.js';
 /**
  * The learner's way into the class's online session. Join class shows only
  * while the API says this learner can join: it opens the live class, where
- * activities and chat are, with the video room beside it when there is one. A
+ * video, activities and chat are together. A
  * session that is not being run live has only its video room to join.
  * A class with no online session under way or ahead shows nothing.
  */
@@ -70,13 +70,17 @@ export function OnlineClassPanel({
         <Inline>
           {live ? (
             <Button asChild>
-              <Link to={classroomJoinPathForRun(live.runId)}>Join class</Link>
+              <Link
+                to={classroomJoinPathForRun(live.runId)}
+                state={{ join: true }}
+              >
+                Join class
+              </Link>
             </Button>
           ) : null}
-          {room ? (
+          {room && !live ? (
             <Button
               type="button"
-              variant={live ? 'outline' : 'default'}
               loading={launch.pending}
               disabled={launch.pending}
               onClick={() =>
@@ -85,7 +89,7 @@ export function OnlineClassPanel({
                   : onOpenRoom()
               }
             >
-              {live ? 'Open video' : 'Join class'}
+              Join class
             </Button>
           ) : null}
         </Inline>

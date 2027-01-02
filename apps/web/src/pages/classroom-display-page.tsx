@@ -7,7 +7,7 @@ import { useClassroomPresentationState } from '../lib/classroom-presentation-sta
 import { useClassroomJoinQr } from '../components/classroom-join-qr.js';
 import { ClassroomPollResults } from '../components/classroom-poll-results.js';
 import { ClassroomVideo } from '../components/classroom-video.js';
-import { classroomMediaInFocus } from '../lib/classroom-playback.js';
+import { classFocus } from '../lib/class-activity.js';
 import { formatDateTime as dateTime } from '../lib/format.js';
 import {
   classroomDisplayPairing,
@@ -110,16 +110,7 @@ function ClassroomDisplay({
           ? { kind: 'ended', detail: 'This instructional session has ended.' }
           : { kind: 'ready' };
 
-  const activity =
-    state?.state === 'running'
-      ? state.activities.find((item) => !item.closedAt)
-      : undefined;
-  const video =
-    state?.state === 'running' &&
-    state.playback &&
-    classroomMediaInFocus(state.playback, activity)
-      ? state.playback
-      : undefined;
+  const { activity, video } = state ? classFocus(state) : {};
   const pollResults = activity?.pollResults ?? [];
   const showResults =
     pollResults.length > 0 && Boolean(activity?.options.length);

@@ -250,11 +250,9 @@ export async function runJoinAndShareJourney({
   await atClassroom();
   await visit(learner, classPath);
   await enter.waitFor();
-  await own.getByRole('button', { name: 'Open video', exact: true }).waitFor();
   await capture(learner, 'learner', 'online-class-live');
   await enter.click();
   await atClassroom();
-  await join.click();
   await own.getByText('Recent device contact confirmed.').waitFor();
   assert.equal(connections('AND last_contact_at IS NOT NULL'), '1');
   await learner.reload();

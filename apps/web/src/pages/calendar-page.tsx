@@ -1004,7 +1004,10 @@ export function CalendarPage() {
           {
             id: 'join',
             label: 'Join class',
-            onSelect: () => void navigate(classroomJoinPathForRun(live.runId)),
+            onSelect: () =>
+              void navigate(classroomJoinPathForRun(live.runId), {
+                state: { join: true },
+              }),
           },
         ],
       };

@@ -9,6 +9,9 @@ import {
 import {
   MeetingRoom,
   MeetingRoomPreview,
+  type MeetingRoomContent,
+  type MeetingRoomControl,
+  type MeetingRoomPanel,
   type MeetingRoomPerson,
 } from '@becomuna/brentwood/pages';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -157,6 +160,40 @@ export interface MeetingDetails {
   recordingNotice?: ReactNode;
 }
 
+/** What a live class adds to the meeting: its activity, its side panels and
+ * the viewer's hand. */
+export interface MeetingTools {
+  /** What everyone looks at together instead of a shared screen. */
+  content?: MeetingRoomContent;
+  panels?: readonly MeetingRoomPanel[];
+  /** The panel open at first. */
+  initialPanel?: string;
+  /** Where the viewer is, such as in the room. */
+  note?: string;
+  hand?: MeetingRoomControl;
+  /** The media identities of people whose hands are up. */
+  hands?: ReadonlySet<string>;
+  notice?: ReactNode;
+  joinLabel: string;
+  leaveLabel: string;
+  /** Opens the meeting at once, for someone who just chose to join. */
+  openNow?: boolean;
+  /** Told when the person chooses to leave. */
+  onLeave?: () => void;
+}
+
+/** A class's tools as the meeting takes them. */
+export function roomTools(tools: MeetingTools) {
+  const { content, panels, initialPanel, note, leaveLabel } = tools;
+  return {
+    leaveLabel,
+    ...(content ? { content } : {}),
+    ...(panels ? { panels } : {}),
+    ...(initialPanel ? { initialPanel } : {}),
+    ...(note ? { note } : {}),
+  };
+}
+
 /** The ways an organizer may start recording, as their event page names them. */
 function recordingChoices(control: OnlineMeetingRecordingControl) {
   return [
@@ -191,10 +228,12 @@ function recordingChoices(control: OnlineMeetingRecordingControl) {
 export function NativeMediaRoom({
   requestCredential,
   meeting = { title: 'Meeting' },
+  tools,
   onActive,
 }: {
   requestCredential: RequestNativeMediaCredential;
   meeting?: MeetingDetails;
+  tools?: MeetingTools;
   /** Told when the person enters and leaves the meeting. */
   onActive?: (active: boolean) => void;
 }) {
@@ -205,6 +244,14 @@ export function NativeMediaRoom({
   useEffect(() => {
     onActive?.(joined);
   }, [joined, onActive]);
+  const opened = useRef(false);
+  const openNow = tools?.openNow ?? false;
+  const { open } = media;
+  useEffect(() => {
+    if (!openNow || opened.current) return;
+    opened.current = true;
+    void open();
+  }, [openNow, open]);
   const notice = media.notice ? (
     <Notice tone="attention">{media.notice}</Notice>
   ) : null;
@@ -220,23 +267,36 @@ export function NativeMediaRoom({
     const shares =
       allowed.screen &&
       typeof navigator.mediaDevices?.getDisplayMedia === 'function';
+    const handUp = (participant: Participant) =>
+      tools?.hands?.has(participant.identity) ? { handRaised: true } : {};
     return (
       <>
         <MeetingSound participants={others} />
         <MeetingRoom
           title={meeting.title}
           people={[
-            person(local, true),
-            ...others.map((participant) => person(participant, false)),
+            {
+              ...person(local, true),
+              ...(tools?.hand?.on ? { handRaised: true } : {}),
+            },
+            ...others.map((participant) => ({
+              ...person(participant, false),
+              ...handUp(participant),
+            })),
           ]}
+          {...(tools ? roomTools(tools) : {})}
           {...(elapsed ? { elapsed } : {})}
           recording={meeting.recording ?? false}
           reconnecting={phase === 'reconnecting'}
           {...(waiting ? { waiting } : {})}
           notice={
-            notice || !room.canPlaybackAudio || meeting.recordingNotice ? (
+            notice ||
+            tools?.notice ||
+            !room.canPlaybackAudio ||
+            meeting.recordingNotice ? (
               <Stack gap="compact">
                 {notice}
+                {tools?.notice}
                 {meeting.recordingNotice}
                 {room.canPlaybackAudio ? null : (
                   <Notice tone="attention">
@@ -255,6 +315,7 @@ export function NativeMediaRoom({
             ) : null
           }
           controls={{
+            ...(tools?.hand ? { hand: tools.hand } : {}),
             ...(allowed.microphone
               ? {
                   microphone: {
@@ -294,7 +355,10 @@ export function NativeMediaRoom({
                 }
               : {}),
           }}
-          onLeave={() => void media.leave()}
+          onLeave={() => {
+            void media.leave();
+            tools?.onLeave?.();
+          }}
         />
       </>
     );
@@ -304,7 +368,9 @@ export function NativeMediaRoom({
     <Stack gap="compact">
       {phase === 'idle' ? notice : null}
       <Inline>
-        <Button onClick={() => void media.open()}>Join meeting</Button>
+        <Button onClick={() => void media.open()}>
+          {tools?.joinLabel ?? 'Join meeting'}
+        </Button>
       </Inline>
       {phase === 'idle' ? null : (
         <MeetingRoomPreview
