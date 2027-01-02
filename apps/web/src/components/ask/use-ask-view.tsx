@@ -23,6 +23,7 @@ import {
 import { useScopedSdk } from '../../lib/use-scoped-sdk.js';
 import { useSdkMutation } from '../../lib/use-sdk-mutation.js';
 import { useVisibleRefresh } from '../../lib/use-visible-refresh.js';
+import { AppointmentOffer } from './appointment-offer.js';
 
 type Conversation = Extract<
   AssistantWorkspacePageProps,
@@ -161,6 +162,7 @@ export function useAskView({
   const written = turns.flatMap((turn, index): Message[] => {
     const { answer, failure, question, state } = turn;
     const limits = answer && askLimits(answer);
+    const offer = answer?.action?.appointment;
     const last = index === turns.length - 1;
     return [
       { id: `${turn.turnId}:question`, author: 'user', body: question },
@@ -175,12 +177,17 @@ export function useAskView({
               evidenceLabel: 'Records used',
               copyText: askCopyText(answer),
               feedback: feedback(turn),
-              ...(limits
+              ...(offer || limits
                 ? {
                     children: (
-                      <Typography as="p" variant="caption" tone="muted">
-                        {limits}
-                      </Typography>
+                      <>
+                        {offer && <AppointmentOffer offer={offer} />}
+                        {limits && (
+                          <Typography as="p" variant="caption" tone="muted">
+                            {limits}
+                          </Typography>
+                        )}
+                      </>
                     ),
                   }
                 : {}),

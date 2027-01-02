@@ -38,7 +38,7 @@ const shared = { tags: ['Ask'], security: [{ bearerAuth: [] }] };
 const turnParams = recordSchemaOf({ turnId: uuidSchema });
 const conversationParams = recordSchemaOf({ conversationId: uuidSchema });
 
-/** Questions a signed-in adult asks about their own Becomuna. Read-only. */
+/** Questions a signed-in adult asks about their own Becomuna. Asking changes no record. */
 export function registerAskRoutes(
   server: FastifyInstance,
   database: Database,
@@ -70,7 +70,7 @@ export function registerAskRoutes(
         operationId: 'askQuestion',
         summary: 'Ask a question about your own Becomuna',
         description:
-          'Reads what the signed-in person can already see and answers from it, naming the records it used. It changes no record. The question, what was read and the last turns of the conversation go to the AI provider. Sending the same request again returns the same turn and sends nothing. An answer can take over a minute; if the connection ends, the turn is in its conversation.',
+          'Reads what the signed-in person can already see and answers from it, naming the records it used. Asked to add an appointment, the answer offers one in action; it changes no record, and the person adds it with createMyCalendarEvent. The question, what was read and the last turns of the conversation go to the AI provider. Sending the same request again returns the same turn and sends nothing. An answer can take over a minute; if the connection ends, the turn is in its conversation.',
         ...shared,
         body: recordSchemaOf(
           {

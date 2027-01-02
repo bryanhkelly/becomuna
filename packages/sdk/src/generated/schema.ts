@@ -7451,7 +7451,7 @@ export interface paths {
         put?: never;
         /**
          * Ask a question about your own Becomuna
-         * @description Reads what the signed-in person can already see and answers from it, naming the records it used. It changes no record. The question, what was read and the last turns of the conversation go to the AI provider. Sending the same request again returns the same turn and sends nothing. An answer can take over a minute; if the connection ends, the turn is in its conversation.
+         * @description Reads what the signed-in person can already see and answers from it, naming the records it used. Asked to add an appointment, the answer offers one in action; it changes no record, and the person adds it with createMyCalendarEvent. The question, what was read and the last turns of the conversation go to the AI provider. Sending the same request again returns the same turn and sends nothing. An answer can take over a minute; if the connection ends, the turn is in its conversation.
          */
         post: operations["askQuestion"];
         delete?: never;
@@ -92479,6 +92479,22 @@ export interface operations {
                                 found: number;
                                 partial: boolean;
                             }[];
+                            /** @description Something the person may now do themself. Nothing has been done. */
+                            action: {
+                                /** @enum {string} */
+                                kind: "add_appointment";
+                                /** @description Null while the answer asks for something missing. */
+                                appointment: {
+                                    /** @description The id to create it under with createMyCalendarEvent, so that it is added once. getMyCalendarEvent says whether it was. */
+                                    eventId: string;
+                                    title: string;
+                                    /** Format: date-time */
+                                    startsAt: string;
+                                    /** Format: date-time */
+                                    endsAt: string;
+                                    timeZone: string;
+                                } | null;
+                            } | null;
                         } | null;
                         /**
                          * @description What the person thought of the answer.
@@ -92789,6 +92805,22 @@ export interface operations {
                                     found: number;
                                     partial: boolean;
                                 }[];
+                                /** @description Something the person may now do themself. Nothing has been done. */
+                                action: {
+                                    /** @enum {string} */
+                                    kind: "add_appointment";
+                                    /** @description Null while the answer asks for something missing. */
+                                    appointment: {
+                                        /** @description The id to create it under with createMyCalendarEvent, so that it is added once. getMyCalendarEvent says whether it was. */
+                                        eventId: string;
+                                        title: string;
+                                        /** Format: date-time */
+                                        startsAt: string;
+                                        /** Format: date-time */
+                                        endsAt: string;
+                                        timeZone: string;
+                                    } | null;
+                                } | null;
                             } | null;
                             /**
                              * @description What the person thought of the answer.
@@ -93191,6 +93223,22 @@ export interface operations {
                                 found: number;
                                 partial: boolean;
                             }[];
+                            /** @description Something the person may now do themself. Nothing has been done. */
+                            action: {
+                                /** @enum {string} */
+                                kind: "add_appointment";
+                                /** @description Null while the answer asks for something missing. */
+                                appointment: {
+                                    /** @description The id to create it under with createMyCalendarEvent, so that it is added once. getMyCalendarEvent says whether it was. */
+                                    eventId: string;
+                                    title: string;
+                                    /** Format: date-time */
+                                    startsAt: string;
+                                    /** Format: date-time */
+                                    endsAt: string;
+                                    timeZone: string;
+                                } | null;
+                            } | null;
                         } | null;
                         /**
                          * @description What the person thought of the answer.

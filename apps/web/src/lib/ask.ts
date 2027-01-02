@@ -4,6 +4,8 @@ import {
   accountCalendarDestination,
   type AccountCalendarSource,
 } from './personal-calendar.js';
+import { timeZoneLabel } from './calendar-time.js';
+import { formatDate, formatTime } from './format.js';
 import { matchPath, type RecordMatch } from './record-matches.js';
 import { recordPath } from './record-routes.js';
 import { workKindIds, workTask, type WorkItem } from './work-items.js';
@@ -20,6 +22,9 @@ export type AskTurn = AskConversation['turns'][number];
 export type AskStage = NonNullable<AskTurn['stage']>;
 export type AskAnswer = NonNullable<AskTurn['answer']>;
 export type AskReference = AskAnswer['records'][number];
+export type AskAppointment = NonNullable<
+  NonNullable<AskAnswer['action']>['appointment']
+>;
 export type AskSettings = Read<'/api/v1/platform/ask-settings'>;
 
 /** The page a work item is done on needs only what the reference carries. */
@@ -146,6 +151,32 @@ export function askLimits({ readings }: AskAnswer): string | undefined {
       .filter(Boolean)
       .join(' ') || undefined
   );
+}
+
+/** An appointment as people read it, on the clock it was made for. */
+export function askAppointmentWords({
+  title,
+  startsAt,
+  endsAt,
+  timeZone,
+}: Omit<AskAppointment, 'eventId'>) {
+  const minutes = Math.round(
+    (Date.parse(endsAt) - Date.parse(startsAt)) / 60_000,
+  );
+  const length = [
+    { count: Math.floor(minutes / 60), unit: 'hour' },
+    { count: minutes % 60, unit: 'minute' },
+  ]
+    .filter(({ count }) => count > 0)
+    .map(({ count, unit }) => `${count} ${unit}${count === 1 ? '' : 's'}`)
+    .join(' and ');
+  const at = (moment: string) => formatTime(moment, { timeZone });
+  return {
+    title,
+    day: formatDate(startsAt, { dateStyle: 'full', timeZone }),
+    time: `${at(startsAt)} to ${at(endsAt)} (${length})`,
+    zone: timeZoneLabel(timeZone),
+  };
 }
 
 const stageLabels: Record<AskStage, string> = {

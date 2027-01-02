@@ -8,7 +8,12 @@ import {
   localDateTimeInstant,
 } from './personal-calendar.js';
 import { isPersonalContext } from './personal-context.js';
-import { useSdkQuery } from './query.js';
+import {
+  invalidateSdkQuery,
+  invalidateSdkResource,
+  scopedResourceKey,
+  useSdkQuery,
+} from './query.js';
 import { useSession } from './session.js';
 import { useScopedSdk } from './use-scoped-sdk.js';
 import { useSdkMutation } from './use-sdk-mutation.js';
@@ -24,18 +29,33 @@ export function appointmentResponseLabel(value: string) {
   return value.replaceAll('_', ' ');
 }
 
-/**
- * One personal appointment as the person sees it, with the commands they may
- * use on it: change, cancel and reply. The appointment page and the calendar's
- * event panel share it, so an appointment behaves the same wherever it opens.
- * `eventId` null reads nothing.
- */
-export function useAppointmentEditor(eventId: string | null) {
+const accountCalendar = 'account-calendar';
+
+/** The person's own calendar between two days, as the calendar page reads it. */
+export const accountCalendarKey = (
+  scopeKey: string,
+  personal: boolean,
+  from: string,
+  to: string,
+) => scopedResourceKey(scopeKey, accountCalendar, [personal, from, to]);
+
+/** Rereads the calendar on screen after an appointment was added elsewhere. */
+export const refreshAccountCalendar = (scopeKey: string) =>
+  invalidateSdkResource(scopeKey, accountCalendar);
+
+const appointmentKey = (scopeKey: string, eventId: string) =>
+  `${scopeKey}:personal-calendar-event:${eventId}`;
+
+/** Rereads one appointment wherever it is shown. */
+export const refreshAppointment = (scopeKey: string, eventId: string) =>
+  invalidateSdkQuery(appointmentKey(scopeKey, eventId));
+
+/** One appointment of the person's own; the same read wherever it is shown. */
+export function useAppointment(eventId: string | null) {
   const { client, scopeKey } = useScopedSdk();
-  const { session } = useSession();
-  const personal = isPersonalContext(session);
-  const appointment = useSdkQuery(
-    `${scopeKey}:personal-calendar-event:${eventId ?? 'invalid'}`,
+  const personal = isPersonalContext(useSession().session);
+  return useSdkQuery(
+    appointmentKey(scopeKey, eventId ?? 'invalid'),
     async (signal) => {
       if (!personal || !eventId) throw new Error('Appointment unavailable.');
       return unwrap(
@@ -46,6 +66,19 @@ export function useAppointmentEditor(eventId: string | null) {
       );
     },
   );
+}
+
+/**
+ * One personal appointment as the person sees it, with the commands they may
+ * use on it: change, cancel and reply. The appointment page and the calendar's
+ * event panel share it, so an appointment behaves the same wherever it opens.
+ * `eventId` null reads nothing.
+ */
+export function useAppointmentEditor(eventId: string | null) {
+  const { client, scopeKey } = useScopedSdk();
+  const { session } = useSession();
+  const personal = isPersonalContext(session);
+  const appointment = useAppointment(eventId);
   const series = useSdkQuery(
     `${scopeKey}:personal-calendar-event-series:${eventId ?? 'invalid'}`,
     async (signal) => {

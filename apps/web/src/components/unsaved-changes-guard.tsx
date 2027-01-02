@@ -12,10 +12,11 @@ import {
 } from '../lib/unsaved-changes.js';
 
 /** Programmatic navigation that asks first while a form holds unsaved input. */
-export function useGuardedNavigate(): (to: string) => void {
+export function useGuardedNavigate(): (to: string, state?: unknown) => void {
   const navigate = useNavigate();
   return useCallback(
-    (to: string) => confirmLeave(() => void navigate(to)),
+    (to: string, state?: unknown) =>
+      confirmLeave(() => void navigate(to, { state })),
     [navigate],
   );
 }

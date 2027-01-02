@@ -10,6 +10,7 @@ import {
   projectionCursor,
   readProjectionCursor,
 } from '../../foundation/projection-page.js';
+import { understoodAction, type AskDraftAction } from './ask-action.js';
 import {
   fitReadings,
   longestQuestion,
@@ -120,7 +121,7 @@ function turnView(conversationId: string, row: repository.TurnRow) {
             : ('failed' as const),
     stage: row.state === 'pending' ? row.stage : null,
     failure: failure && { code: failure, message: askFailures[failure] },
-    answer: row.answer,
+    answer: row.answer && { ...row.answer, action: row.answer.action ?? null },
     rating: row.rating,
     ratingReasons: row.rating_reasons,
     ratingNote: row.rating_note,
@@ -255,6 +256,8 @@ export function createAskService(
     ).rows.map((row) => ({
       question: row.question,
       answer: plainAnswer(row.answer),
+      // It asked for something missing, so the next question may complete it.
+      isIncomplete: row.answer.action?.appointment === null,
     }));
     let history = earlier;
     if (!childDetails) {
@@ -381,11 +384,17 @@ export function createAskService(
 
     await begin('writing');
     const sent = fitReadings(readings);
-    const { blocks } = await send(
+    const { blocks, action } = await send(
       'answer',
       prepareAnswer({ ...context, todayLabel }, sent),
     );
-    return recordedAnswer(blocks, references, sent);
+    const answer = recordedAnswer(blocks, references, sent);
+    return action
+      ? withAction(answer, action, context, {
+          asking: asking(turn.question, history),
+          eventId: deterministicId(['ask-appointment', turnId]),
+        })
+      : answer;
   }
 
   return {
@@ -698,5 +707,52 @@ function recordedAnswer(
       found,
       partial,
     })),
+  };
+}
+
+/** The question, with the earlier ones it completes, latest first. */
+function asking(
+  question: string,
+  earlier: readonly { question: string; isIncomplete: boolean }[],
+): string[] {
+  const from = earlier.findLastIndex(({ isIncomplete }) => !isIncomplete) + 1;
+  return [
+    question,
+    ...earlier
+      .slice(from)
+      .map((item) => item.question)
+      .reverse(),
+  ];
+}
+
+/**
+ * Puts what Ask offers to do into the answer, in our own words. The model's
+ * words stay only when something was read, for the rest of the question: with
+ * nothing read they could only repeat the offer, or claim that it was done.
+ */
+function withAction(
+  answer: AskAnswer,
+  draft: AskDraftAction,
+  { question, earlier, today, timeZone }: AskQuestion,
+  known: { asking: string[]; eventId: string },
+): AskAnswer {
+  const { texts, action } = understoodAction(draft, {
+    ...known,
+    written: [question, ...earlier.map((item) => item.question)],
+    today,
+    timeZone,
+    now: new Date(),
+  });
+  return {
+    ...answer,
+    blocks: [
+      ...texts.map((text) => ({
+        kind: 'paragraph' as const,
+        text,
+        records: [],
+      })),
+      ...(answer.readings.length ? answer.blocks : []),
+    ],
+    action,
   };
 }

@@ -25,7 +25,13 @@ export function scriptedProviders() {
     wire: string;
     sent: Sent;
   }[] = [];
-  const script: { read: unknown[]; status: number; text?: string } = {
+  const script: {
+    read: unknown[];
+    status: number;
+    text?: string;
+    /** What the answer proposes to do. */
+    action?: unknown;
+  } = {
     read: [],
     status: 200,
   };
@@ -64,6 +70,7 @@ export function scriptedProviders() {
         : {
             schema,
             taskDigest,
+            ...(script.action ? { action: script.action } : {}),
             blocks: [
               {
                 kind: 'paragraph',

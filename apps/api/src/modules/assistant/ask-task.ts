@@ -1,11 +1,17 @@
 import { z } from 'zod';
 import { sha256 } from '../../foundation/semantic-identity.js';
+import {
+  actionOutput,
+  actionRules,
+  type AskDraftAction,
+} from './ask-action.js';
 import { blockKinds, type AskSource } from './contracts.js';
 
 /**
  * Ask's two tasks. The first turns a question into what to read; the second
- * writes the answer from what Becomuna read. Neither changes anything, and
- * neither is told who is asking.
+ * writes the answer from what Becomuna read, and may propose an appointment
+ * that the person adds. Neither changes anything, and neither is told who is
+ * asking.
  */
 export const planProfile = 'ask-plan/v1';
 export const answerProfile = 'ask-answer/v1';
@@ -131,7 +137,7 @@ const planRules = [
   '{"source":"learning"}: the person’s own classes, progress, next sessions, work to hand in, certificates and confirmed learning time.',
   '{"source":"records","text":"..."}: finds a person, class, program, site, application, event, conversation, certificate, purchase or invoice by name. text is 2 to 80 characters of the name only.',
   'Use today and timeZone to work out dates. Use earlier to understand what the question refers to.',
-  'Leave read empty when none of these can help.',
+  'Leave read empty when none of these can help, and for a plain request to add an appointment.',
 ].join(' ');
 
 const planOutput = z.strictObject({
@@ -192,13 +198,14 @@ export function prepareUnderstanding(
 const answerRules = [
   'You are Ask, a helper inside Becomuna, a learning platform. You answer a person’s question from what Becomuna has just read for them.',
   material,
-  'Return only one JSON object with schema, taskDigest and blocks.',
+  'Return only one JSON object with schema, taskDigest, blocks and, only when the rules below call for it, action.',
   'blocks holds 1 to 40 parts in reading order, each with kind, text and records. kind is paragraph, item for one line of a list, or heading for a short title over a long answer.',
   'Start with the answer itself in one or two warm, plain sentences. Then add only what helps. Use short sentences and everyday words. No markdown, no HTML, no web addresses, no record keys in text.',
   'records lists the keys of the records that part is about, or is empty. Name only records given in read.',
   'Every count, date, time, amount and grade must be in the input. Write each number in figures, exactly as the input gives it. Do not calculate, estimate or convert anything.',
   'If a lookup is refused, say that the person cannot see that here. If partial is true, say that there may be more. If nothing answers the question, say so plainly and say where in Becomuna they could look.',
-  'You can only read. If the person asks you to do something, say that you cannot do it and point to the record where they can.',
+  actionRules,
+  'You can do nothing else. If the person asks for anything else to be done, say that you cannot do it and point to the record where they can.',
   'Give no medical, legal or safeguarding advice. If someone may be in danger, tell them to contact emergency services or the person responsible at their school.',
 ].join(' ');
 
@@ -213,8 +220,8 @@ const answerOutput = z.strictObject({
         records: z.array(z.string().max(10)).max(20),
       }),
     )
-    .min(1)
     .max(40),
+  action: actionOutput.nullish(),
 });
 
 const figure = /\d+(?:[.,:/]\d+)*/g;
@@ -289,7 +296,7 @@ export function fitReadings(
 export function prepareAnswer(
   question: AskQuestion & { todayLabel: string },
   readings: readonly AskSentReading[],
-): AskTask<{ blocks: AskDraftBlock[] }> {
+): AskTask<{ blocks: AskDraftBlock[]; action: AskDraftAction | null }> {
   const payload = {
     schema: answerProfile,
     today: question.todayLabel,
@@ -323,19 +330,27 @@ export function prepareAnswer(
     payload,
     4000,
     answerOutput,
-    ({ blocks }) => ({
-      blocks: blocks.map((block) => {
-        const text = readable(block);
-        const records = [...new Set(block.records)];
-        if (!text) throw new AskOutputError('empty_part');
-        if (records.some((key) => !keys.has(key)))
-          throw new AskOutputError('unknown_record');
+    ({ blocks, action = null }) => {
+      if (!blocks.length && !action) throw new AskOutputError('empty_part');
+      const check = (text: string) => {
         if (/https?:|www\./i.test(text))
           throw new AskOutputError('web_address');
         if (unsupportedFigures(text, given).length)
           throw new AskOutputError('unsupported_figure');
-        return { kind: block.kind, text, records };
-      }),
-    }),
+      };
+      if (action) check(action.title);
+      return {
+        blocks: blocks.map((block) => {
+          const text = readable(block);
+          const records = [...new Set(block.records)];
+          if (!text) throw new AskOutputError('empty_part');
+          if (records.some((key) => !keys.has(key)))
+            throw new AskOutputError('unknown_record');
+          check(text);
+          return { kind: block.kind, text, records };
+        }),
+        action,
+      };
+    },
   );
 }

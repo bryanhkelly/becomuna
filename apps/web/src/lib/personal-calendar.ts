@@ -153,6 +153,30 @@ export function appointmentSlot(
 }
 
 /**
+ * A new appointment that was proposed elsewhere, opened in the form to change.
+ * It travels in the history state, so its title is not in the address.
+ */
+export interface ProposedAppointment {
+  /** The id it is saved under, so that it is added only once. */
+  eventId: string;
+  title: string;
+  /** Local `YYYY-MM-DDTHH:MM`, as `start` in the address. */
+  end: string;
+}
+
+export function proposedAppointment(
+  state: unknown,
+): ProposedAppointment | undefined {
+  const given = (state as { appointment?: Partial<ProposedAppointment> } | null)
+    ?.appointment;
+  return typeof given?.eventId === 'string' &&
+    typeof given.title === 'string' &&
+    typeof given.end === 'string'
+    ? { eventId: given.eventId, title: given.title, end: given.end }
+    : undefined;
+}
+
+/**
  * Field messages for a start and end. A new start must still be ahead. A field
  * that checks only the start leaves out the end and reads only `start`.
  */

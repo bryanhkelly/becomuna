@@ -170,6 +170,7 @@ void test(
           (item) => item.source === 'learning' && item.classId === classId,
         ),
       );
+      assert.equal(first.answer?.action, null);
       assert.equal(calls.length, 2);
       assert.deepEqual(
         calls.map(({ host, model }) => [host, model]),
@@ -454,6 +455,97 @@ void test(
       await client.DELETE(conversation, {
         params: { path: { conversationId: stopped.conversationId } },
       });
+
+      // Asked to add an appointment, it offers one and adds nothing itself.
+      const day = new Date(Date.now() + 30 * 86_400_000)
+        .toISOString()
+        .slice(0, 10);
+      const weekday = new Intl.DateTimeFormat('en-US', {
+        weekday: 'long',
+        timeZone: 'UTC',
+      }).format(new Date(day));
+      const appointments = () =>
+        api.database.read('SELECT count(*) FROM calendar_events');
+      const held = appointments();
+      const proposal = {
+        kind: 'add_appointment',
+        title: 'Private meeting',
+        date: day,
+        time: '09:00',
+        minutes: 60,
+        extras: [],
+      };
+      script.read = [];
+      script.text = 'I have added it to your calendar.';
+      script.action = { ...proposal, date: null };
+      const unclear = await asked('Schedule a private meeting with Olga');
+      assert.deepEqual(unclear.answer?.action, {
+        kind: 'add_appointment',
+        appointment: null,
+      });
+      script.action = proposal;
+      const offer = await asked(`${weekday} ${day} at 9am for 1 hour`, {
+        conversationId: unclear.conversationId,
+      });
+      const wanted = offer.answer?.action?.appointment;
+      assert.ok(wanted, JSON.stringify(offer));
+      // Our own words, never a claim that it was done; the invitation is not lost.
+      const offered = offer.answer?.blocks.map(({ text }) => text).join(' ');
+      assert.match(offered ?? '', /only when you press Add appointment/);
+      assert.match(offered ?? '', /nobody is invited/);
+      assert.doesNotMatch(offered ?? '', /I have added/);
+      assert.deepEqual(
+        [wanted.title, wanted.timeZone],
+        ['Private meeting', 'America/New_York'],
+      );
+      assert.equal(
+        Date.parse(wanted.endsAt) - Date.parse(wanted.startsAt),
+        3_600_000,
+      );
+      assert.equal(appointments(), held);
+      const eventPath = { params: { path: { eventId: wanted.eventId } } };
+      const own = '/api/v1/me/calendar/events/{eventId}';
+      assert.equal((await client.GET(own, eventPath)).response.status, 404);
+
+      // The person adds it with the calendar's command; twice makes one.
+      const add = () =>
+        client.PUT(own, {
+          ...eventPath,
+          body: {
+            title: wanted.title,
+            startsAt: wanted.startsAt,
+            endsAt: wanted.endsAt,
+            timezone: wanted.timeZone,
+            inviteePersonIds: [],
+          },
+        });
+      const [one, two] = await Promise.all([add(), add()]);
+      assert.deepEqual([one.response.status, two.response.status], [200, 200]);
+      assert.equal(appointments(), String(Number(held) + 1));
+      assert.equal((await client.GET(own, eventPath)).data?.state, 'scheduled');
+      assert.equal(
+        api.database.read(
+          `SELECT count(*) FROM audit_events WHERE object_id='${wanted.eventId}' AND action='personal_calendar.event_created'`,
+        ),
+        '1',
+      );
+      // Opened again, the offer names the same appointment.
+      const reopened = await client.GET(conversation, {
+        params: { path: { conversationId: unclear.conversationId } },
+      });
+      assert.deepEqual(reopened.data?.turns[1]?.answer, offer.answer);
+      as(stranger);
+      assert.equal((await client.GET(own, eventPath)).response.status, 404);
+      as(parent);
+      script.action = { ...proposal, organizer: 'someone' };
+      const odd = await asked(`Meeting ${weekday} ${day} at 9am`);
+      assert.equal(odd.failure?.code, 'unusable');
+      for (const { conversationId } of [unclear, odd])
+        await client.DELETE(conversation, {
+          params: { path: { conversationId } },
+        });
+      delete script.action;
+      delete script.text;
 
       // The person rates an answer, reads back and deletes for good.
       const marked = await client.PUT(

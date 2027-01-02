@@ -48,10 +48,27 @@ export interface AskReading {
   partial: boolean;
 }
 
+/** What Ask may offer to do. The person does it, with their own button. */
+export const askActionKinds = ['add_appointment'] as const;
+export interface AskAction {
+  kind: (typeof askActionKinds)[number];
+  /** Null while something is missing; the answer asks for it. */
+  appointment: {
+    /** The id it is saved under, so that it is added only once. */
+    eventId: string;
+    title: string;
+    startsAt: string;
+    endsAt: string;
+    timeZone: string;
+  } | null;
+}
+
 export interface AskAnswer {
   blocks: AskBlock[];
   records: AskReference[];
   readings: AskReading[];
+  /** Left out when there is none, as in answers from before 2027-01-02. */
+  action?: AskAction;
 }
 
 /** What is being done for a question while the person waits. */
@@ -197,6 +214,29 @@ export const turnSchema = recordSchemaOf({
           found: count,
           partial: { type: 'boolean' },
         }),
+      },
+      action: {
+        ...recordSchemaOf({
+          kind: { type: 'string', enum: askActionKinds },
+          appointment: {
+            ...recordSchemaOf({
+              eventId: {
+                ...uuidSchema,
+                description:
+                  'The id to create it under with createMyCalendarEvent, so that it is added once. getMyCalendarEvent says whether it was.',
+              },
+              title: text,
+              startsAt: moment,
+              endsAt: moment,
+              timeZone: text,
+            }),
+            nullable: true,
+            description: 'Null while the answer asks for something missing.',
+          },
+        }),
+        nullable: true,
+        description:
+          'Something the person may now do themself. Nothing has been done.',
       },
     }),
     nullable: true,

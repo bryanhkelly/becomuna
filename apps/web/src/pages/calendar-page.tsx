@@ -39,6 +39,7 @@ import {
   useNavigate,
   useParams,
   useSearchParams,
+  type Location,
 } from 'react-router-dom';
 import { calendarFeedAddress } from '../lib/calendar-feed.js';
 import { formText } from '../components/operation-form.js';
@@ -46,6 +47,7 @@ import { AppointmentInvitees } from '../components/appointment-invitees.js';
 import { useAppointmentCreate } from '../components/appointment-create.js';
 import { useMeetingLaunch } from '../components/meeting-launch-button.js';
 import {
+  accountCalendarKey,
   appointmentResponseLabel,
   useAppointmentEditor,
   type AppointmentReply,
@@ -89,6 +91,7 @@ import {
   monthCalendarGrid,
   personalCalendarMonth,
   personalCalendarWeek,
+  proposedAppointment,
 } from '../lib/personal-calendar.js';
 import {
   meetingAvailability,
@@ -381,7 +384,7 @@ export function CalendarPage() {
   const { client, session, scopeKey, context, headers } = useScopedSdk();
   const navigate = useGuardedNavigate();
   const leaveAccepted = useNavigate();
-  const { pathname } = useLocation();
+  const { pathname, state: entryState } = useLocation() as Location<unknown>;
   const params = useParams();
   const [search, setSearch] = useSearchParams();
   const timezone = viewerTimeZone();
@@ -430,7 +433,8 @@ export function CalendarPage() {
         }
         return updated;
       },
-      { replace: true },
+      // A proposed appointment stays in the form when its day changes.
+      { replace: true, state: entryState },
     );
   }
 
@@ -451,7 +455,7 @@ export function CalendarPage() {
         : month.label;
 
   const account = useSdkQuery(
-    `${scopeKey}:calendar:account:${personal}:${from}:${to}`,
+    accountCalendarKey(scopeKey, personal, from, to),
     async (signal) => {
       if (!personal) return { items: [], complete: true };
       return iterateCollection(
@@ -1283,6 +1287,7 @@ export function CalendarPage() {
   const appointment = useAppointmentCreate({
     open: canAddAppointment && pathname === '/calendar/new',
     start: search.get('start'),
+    proposed: proposedAppointment(entryState),
     refresh: account.refetch,
     // The draft was accepted, so nothing is left to protect.
     onCreated: (start) =>

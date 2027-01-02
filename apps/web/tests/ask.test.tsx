@@ -44,6 +44,8 @@ const { SessionProvider, useSession } = await import('../src/lib/session.js');
 const { clearQueryCache } = await import('../src/lib/query.js');
 const { askEvidence, askLimits, askRecordPath } =
   await import('../src/lib/ask.js');
+const { localDateTimeInput, proposedAppointment } =
+  await import('../src/lib/personal-calendar.js');
 const { AskProvider } = await import('../src/components/ask/ask-provider.js');
 const { AskButton, AskPanel } =
   await import('../src/components/ask/ask-panel.js');
@@ -88,6 +90,7 @@ const answer = (change: Partial<AskAnswer> = {}): AskAnswer => ({
   ],
   records: [reference({ id: 'c1', classId: 'c1' })],
   readings: [],
+  action: null,
   ...change,
 });
 const turn = (change: Partial<AskTurn> = {}): AskTurn => ({
@@ -397,6 +400,175 @@ void test('an answer is rated down and explained', async () => {
       { rating: 'down', reasons: ['wrong'], note: 'It meets on Monday.' },
     ],
   );
+});
+
+const offered = {
+  eventId: '33333333-0000-4000-8000-000000000000',
+  title: 'Private meeting',
+  startsAt: '2099-01-12T14:00:00.000Z',
+  endsAt: '2099-01-12T15:00:00.000Z',
+  timeZone: 'America/New_York',
+};
+const event = (change: object = {}) => ({
+  id: offered.eventId,
+  title: offered.title,
+  state: 'scheduled',
+  startsAt: offered.startsAt,
+  endsAt: offered.endsAt,
+  timezone: offered.timeZone,
+  participants: [],
+  ...change,
+});
+const eventPath = `/me/calendar/events/${offered.eventId}`;
+const notFound = () => refusal(404, 'not_found', 'The record was not found.');
+
+/** Ask with one answer that offers an appointment. */
+async function openOffer(reply: Reply, change: Partial<typeof offered> = {}) {
+  const offering = turn({
+    answer: answer({
+      blocks: [{ kind: 'paragraph', text: 'I can add it.', records: [] }],
+      records: [],
+      action: {
+        kind: 'add_appointment',
+        appointment: { ...offered, ...change },
+      },
+    }),
+  });
+  const shown = open(
+    '/ask',
+    askPage,
+    (call) =>
+      reply(call) ??
+      (call.path === '/me/ask/questions'
+        ? Response.json(offering)
+        : call.path === `/me/ask/conversations/${TALK}`
+          ? conversation(offering)
+          : undefined),
+  );
+  await shown.view.findByText('What can I help you with?');
+  type(shown.view, 'Schedule a private meeting Monday January 12 at 9am');
+  await shown.view.findByText('I can add it.');
+  const puts = () => shown.calls.filter(({ method }) => method === 'PUT');
+  return { ...shown, puts };
+}
+
+void test('an appointment is added by its button alone, and once', async () => {
+  let added = false;
+  let lost = true;
+  const { view, puts } = await openOffer(({ path, method }) => {
+    if (path !== eventPath) return undefined;
+    if (method !== 'PUT') return added ? Response.json(event()) : notFound();
+    if (lost) {
+      lost = false;
+      throw new TypeError('Failed to fetch');
+    }
+    added = true;
+    return Response.json(event());
+  });
+  const button = await view.findByRole('button', { name: 'Add appointment' });
+  view.getByText('Monday, January 12, 2099');
+  view.getByText(/9:00.AM to 10:00.AM \(1 hour\)/);
+  view.getByText('New York time');
+  await waitFor(() => assert.ok(!(button as HTMLButtonElement).disabled));
+  assert.equal(puts().length, 0);
+  fireEvent.click(button);
+  fireEvent.click(button);
+  await view.findByText(/The appointment was not added/);
+  assert.ok(!view.queryByText('This is on your calendar.'));
+  assert.equal(puts().length, 1);
+  fireEvent.click(view.getByRole('button', { name: 'Add appointment' }));
+  await view.findByText('This is on your calendar.');
+  assert.ok(!view.queryByRole('button', { name: 'Add appointment' }));
+  assert.equal(
+    view.getByRole('link', { name: 'Open appointment' }).getAttribute('href'),
+    `/calendar/appointments/${offered.eventId}`,
+  );
+  assert.deepEqual(
+    puts().map(({ path, body }) => [path, body]),
+    Array(2).fill([
+      eventPath,
+      {
+        title: offered.title,
+        startsAt: offered.startsAt,
+        endsAt: offered.endsAt,
+        timezone: offered.timeZone,
+        inviteePersonIds: [],
+      },
+    ]),
+  );
+});
+
+void test('an appointment whose saving was not heard back reads as added', async () => {
+  let added = false;
+  const { view } = await openOffer(({ path, method }) => {
+    if (path !== eventPath) return undefined;
+    if (method !== 'PUT') return added ? Response.json(event()) : notFound();
+    added = true;
+    throw new TypeError('Failed to fetch');
+  });
+  const button = await view.findByRole('button', { name: 'Add appointment' });
+  await waitFor(() => assert.ok(!(button as HTMLButtonElement).disabled));
+  fireEvent.click(button);
+  await view.findByText('This is on your calendar.');
+});
+
+void test('an appointment already added, cancelled or unknown is not offered', async () => {
+  for (const [reply, words] of [
+    [
+      () => Response.json(event({ title: 'Moved' })),
+      'This is on your calendar.',
+    ],
+    [
+      () => Response.json(event({ state: 'cancelled' })),
+      'This was on your calendar and is now cancelled.',
+    ],
+    [
+      () => refusal(503, 'unavailable', 'Try again soon.'),
+      /could not check whether this is on your calendar/,
+    ],
+  ] as const) {
+    const { view, puts } = await openOffer(({ path }) =>
+      path === eventPath ? reply() : undefined,
+    );
+    await view.findByText(words);
+    assert.ok(!view.queryByRole('button', { name: 'Add appointment' }));
+    assert.equal(puts().length, 0);
+    cleanup();
+    clearQueryCache();
+  }
+});
+
+void test('changing details opens the form with the same appointment', async () => {
+  const { view, router, puts } = await openOffer(({ path }) =>
+    path === eventPath ? notFound() : undefined,
+  );
+  const button = await view.findByRole('button', { name: 'Change details' });
+  await waitFor(() => assert.ok(!(button as HTMLButtonElement).disabled));
+  fireEvent.click(button);
+  const { pathname, search } = router.state.location;
+  const start = localDateTimeInput(offered.startsAt);
+  assert.equal(pathname, '/calendar/new');
+  assert.equal(new URLSearchParams(search).get('start'), start);
+  assert.ok(!search.includes('Private'));
+  assert.deepEqual(proposedAppointment(router.state.location.state), {
+    eventId: offered.eventId,
+    title: offered.title,
+    end: localDateTimeInput(offered.endsAt),
+  });
+  assert.equal(proposedAppointment(null), undefined);
+  assert.equal(puts().length, 0);
+});
+
+void test('a time that has passed is not offered', async () => {
+  const { view } = await openOffer(
+    ({ path }) => (path === eventPath ? notFound() : undefined),
+    {
+      startsAt: '2026-01-12T14:00:00.000Z',
+      endsAt: '2026-01-12T15:00:00.000Z',
+    },
+  );
+  await view.findByText(/This time has passed/);
+  assert.ok(!view.queryByRole('button', { name: 'Add appointment' }));
 });
 
 void test('a question shows what is being done and stops at once', async () => {

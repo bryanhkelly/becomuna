@@ -195976,7 +195976,7 @@
         "tags": [
           "Ask"
         ],
-        "description": "Reads what the signed-in person can already see and answers from it, naming the records it used. It changes no record. The question, what was read and the last turns of the conversation go to the AI provider. Sending the same request again returns the same turn and sends nothing. An answer can take over a minute; if the connection ends, the turn is in its conversation.",
+        "description": "Reads what the signed-in person can already see and answers from it, naming the records it used. Asked to add an appointment, the answer offers one in action; it changes no record, and the person adds it with createMyCalendarEvent. The question, what was read and the last turns of the conversation go to the AI provider. Sending the same request again returns the same turn and sends nothing. An answer can take over a minute; if the connection ends, the turn is in its conversation.",
         "requestBody": {
           "required": true,
           "content": {
@@ -196146,7 +196146,8 @@
                       "required": [
                         "blocks",
                         "records",
-                        "readings"
+                        "readings",
+                        "action"
                       ],
                       "properties": {
                         "blocks": {
@@ -196352,6 +196353,62 @@
                               }
                             }
                           }
+                        },
+                        "action": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "additionalProperties": false,
+                          "required": [
+                            "kind",
+                            "appointment"
+                          ],
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "add_appointment"
+                              ]
+                            },
+                            "appointment": {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "additionalProperties": false,
+                              "required": [
+                                "eventId",
+                                "title",
+                                "startsAt",
+                                "endsAt",
+                                "timeZone"
+                              ],
+                              "properties": {
+                                "eventId": {
+                                  "type": "string",
+                                  "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+                                  "description": "The id to create it under with createMyCalendarEvent, so that it is added once. getMyCalendarEvent says whether it was."
+                                },
+                                "title": {
+                                  "type": "string"
+                                },
+                                "startsAt": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                },
+                                "endsAt": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                },
+                                "timeZone": {
+                                  "type": "string"
+                                }
+                              },
+                              "description": "Null while the answer asks for something missing."
+                            }
+                          },
+                          "description": "Something the person may now do themself. Nothing has been done."
                         }
                       }
                     },
@@ -197095,7 +197152,8 @@
                             "required": [
                               "blocks",
                               "records",
-                              "readings"
+                              "readings",
+                              "action"
                             ],
                             "properties": {
                               "blocks": {
@@ -197301,6 +197359,62 @@
                                     }
                                   }
                                 }
+                              },
+                              "action": {
+                                "type": [
+                                  "object",
+                                  "null"
+                                ],
+                                "additionalProperties": false,
+                                "required": [
+                                  "kind",
+                                  "appointment"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "add_appointment"
+                                    ]
+                                  },
+                                  "appointment": {
+                                    "type": [
+                                      "object",
+                                      "null"
+                                    ],
+                                    "additionalProperties": false,
+                                    "required": [
+                                      "eventId",
+                                      "title",
+                                      "startsAt",
+                                      "endsAt",
+                                      "timeZone"
+                                    ],
+                                    "properties": {
+                                      "eventId": {
+                                        "type": "string",
+                                        "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+                                        "description": "The id to create it under with createMyCalendarEvent, so that it is added once. getMyCalendarEvent says whether it was."
+                                      },
+                                      "title": {
+                                        "type": "string"
+                                      },
+                                      "startsAt": {
+                                        "type": "string",
+                                        "format": "date-time"
+                                      },
+                                      "endsAt": {
+                                        "type": "string",
+                                        "format": "date-time"
+                                      },
+                                      "timeZone": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "description": "Null while the answer asks for something missing."
+                                  }
+                                },
+                                "description": "Something the person may now do themself. Nothing has been done."
                               }
                             }
                           },
@@ -198246,7 +198360,8 @@
                       "required": [
                         "blocks",
                         "records",
-                        "readings"
+                        "readings",
+                        "action"
                       ],
                       "properties": {
                         "blocks": {
@@ -198452,6 +198567,62 @@
                               }
                             }
                           }
+                        },
+                        "action": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "additionalProperties": false,
+                          "required": [
+                            "kind",
+                            "appointment"
+                          ],
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "add_appointment"
+                              ]
+                            },
+                            "appointment": {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "additionalProperties": false,
+                              "required": [
+                                "eventId",
+                                "title",
+                                "startsAt",
+                                "endsAt",
+                                "timeZone"
+                              ],
+                              "properties": {
+                                "eventId": {
+                                  "type": "string",
+                                  "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+                                  "description": "The id to create it under with createMyCalendarEvent, so that it is added once. getMyCalendarEvent says whether it was."
+                                },
+                                "title": {
+                                  "type": "string"
+                                },
+                                "startsAt": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                },
+                                "endsAt": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                },
+                                "timeZone": {
+                                  "type": "string"
+                                }
+                              },
+                              "description": "Null while the answer asks for something missing."
+                            }
+                          },
+                          "description": "Something the person may now do themself. Nothing has been done."
                         }
                       }
                     },

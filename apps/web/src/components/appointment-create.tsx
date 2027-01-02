@@ -1,6 +1,7 @@
 import type { CalendarCreateForm } from '@becomuna/brentwood/pages';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { unwrap } from '../lib/api.js';
+import { refreshAppointment } from '../lib/appointment-editor.js';
 import { timeZoneLabel } from '../lib/calendar-time.js';
 import { viewerTimeZone } from '../lib/format.js';
 import type { OperationField } from '../lib/operation-draft.js';
@@ -11,6 +12,7 @@ import {
   calendarTimeErrors,
   localDateTimeInstant,
   type AppointmentRelation,
+  type ProposedAppointment,
 } from '../lib/personal-calendar.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
@@ -81,34 +83,40 @@ const fields: OperationField<
 export function useAppointmentCreate({
   open,
   start,
+  proposed,
   onCreated,
   refresh,
 }: {
   open: boolean;
   /** Local `YYYY-MM-DDTHH:MM` of the time chosen on the calendar. */
   start: string | null;
+  /** The rest of an appointment proposed elsewhere, with its own id. */
+  proposed?: ProposedAppointment | undefined;
   /** Receives the first appointment's local start. */
   onCreated: (start: string) => void;
   /** Rereads the calendar once the appointment is saved. */
   refresh: () => Promise<void>;
 }): CalendarCreateForm | undefined {
-  const { client } = useScopedSdk();
+  const { client, scopeKey } = useScopedSdk();
   const timezone = viewerTimeZone();
   const add = useSdkMutation<{ id: string }>();
   const slot = appointmentSlot(start);
-  const prefilled = useMemo(
-    () =>
-      slot
-        ? fields.map((field) =>
-            field.name === 'start' || field.name === 'end'
-              ? { ...field, initialValue: slot[field.name] }
-              : field,
-          )
-        : fields,
-    [slot?.start, slot?.end],
-  );
+  const { eventId, title, end = slot?.end } = proposed ?? {};
+  const prefilled = useMemo(() => {
+    const given: Partial<Record<string, string | undefined>> = {
+      title,
+      start: slot?.start,
+      end: slot && end,
+    };
+    return fields.map((field) => {
+      const initialValue = given[field.name];
+      return initialValue === undefined ? field : { ...field, initialValue };
+    });
+  }, [title, slot?.start, slot && end]);
   // Each opening starts a fresh draft.
-  const draftKey = open ? `open:${slot?.start ?? ''}` : 'closed';
+  const draftKey = open
+    ? `open:${slot?.start ?? ''}:${eventId ?? ''}`
+    : 'closed';
   const form = usePageForm(prefilled, add, draftKey);
   const [invitees, setInvitees] = useState<Invitee[]>([]);
   const [guestEmails, setGuestEmails] = useState<string[]>([]);
@@ -187,7 +195,7 @@ export function useAppointmentCreate({
           if (!saved.current) {
             const created = unwrap(
               await client.PUT('/api/v1/me/calendar/events/{eventId}', {
-                params: { path: { eventId: key } },
+                params: { path: { eventId: eventId ?? key } },
                 body,
               }),
             );
@@ -225,7 +233,13 @@ export function useAppointmentCreate({
         if (!first) throw new Error('The series has no appointments.');
         return { id: first.eventId };
       },
-      { onAccepted: () => onCreated(startsLocal), refresh: [refresh] },
+      {
+        onAccepted: () => onCreated(startsLocal),
+        refresh: [
+          refresh,
+          ...(eventId ? [() => refreshAppointment(scopeKey, eventId)] : []),
+        ],
+      },
     );
   }
 
