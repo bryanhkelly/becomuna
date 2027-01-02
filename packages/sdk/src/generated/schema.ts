@@ -39029,6 +39029,8 @@ export interface operations {
                     spaceId?: string | null;
                     /** @description Who hosts the online meeting: an active person taking part in the operation. The organizer creating the event when absent. */
                     meetingHostId?: string | null;
+                    /** @description Whether the event is published at once: people who may see it find it, and the people and guests invited are told. A draft when absent. */
+                    publish?: boolean;
                 };
             };
         };
@@ -39211,6 +39213,8 @@ export interface operations {
                     spaceId?: string | null;
                     /** @description Who hosts the online meeting: an active person taking part in the operation. The organizer creating the event when absent. */
                     meetingHostId?: string | null;
+                    /** @description Whether the event is published at once: people who may see it find it, and the people and guests invited are told. A draft when absent. */
+                    publish?: boolean;
                     /** @enum {string} */
                     frequency: "daily" | "weekly" | "monthly";
                     interval: number;

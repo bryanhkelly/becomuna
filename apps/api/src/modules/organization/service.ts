@@ -3132,6 +3132,8 @@ export interface OrganizationEventCommand {
   spaceId?: string | null;
   /** Who hosts the online meeting; the creating organizer when absent. */
   meetingHostId?: string | null;
+  /** Publish it in the same step; a draft when absent. */
+  publish?: boolean;
 }
 
 function meetingHost(row: repository.OrganizationEventMeetingHostRow) {
@@ -3196,6 +3198,31 @@ function organizationEventInvitees(
 }
 
 export function createOrganizationEventService(database: Database) {
+  /**
+   * Publishes an event in the transaction that created it. Nothing happens to
+   * one a repeated request finds published or cancelled already.
+   */
+  async function publishCreated(
+    sql: Sql,
+    principal: { sessionId: string; digest: string },
+    eventId: string,
+  ) {
+    const current = organizationEventRecord(
+      requireMutationResult(
+        (await repository.getOrganizationEvent(sql, eventId)).rows,
+      ),
+    );
+    if (current.publicationState !== 'draft' || current.state !== 'scheduled')
+      return current;
+    const result = await repository.publishOrganizationEvent(sql, {
+      sessionId: principal.sessionId,
+      digest: principal.digest,
+      eventId,
+      expectedRevision: current.revision,
+    });
+    return organizationEventRecord(requireMutationResult(result.rows));
+  }
+
   return {
     inviteeCandidates(
       credential: string,
@@ -3430,7 +3457,9 @@ export function createOrganizationEventService(database: Database) {
               ).rows,
             );
           }
-          return record;
+          return body.publish
+            ? publishCreated(sql, principal, eventId)
+            : record;
         },
       );
     },
@@ -3565,6 +3594,10 @@ export function createOrganizationEventService(database: Database) {
                 ).rows,
               );
             }
+          }
+          if (body.publish) {
+            for (const row of rows.rows)
+              await publishCreated(sql, principal, row.event_id);
           }
           return {
             seriesId,

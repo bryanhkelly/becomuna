@@ -55664,6 +55664,10 @@
                     ],
                     "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
                     "description": "Who hosts the online meeting: an active person taking part in the operation. The organizer creating the event when absent."
+                  },
+                  "publish": {
+                    "type": "boolean",
+                    "description": "Whether the event is published at once: people who may see it find it, and the people and guests invited are told. A draft when absent."
                   }
                 }
               }
@@ -56195,6 +56199,10 @@
                     ],
                     "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
                     "description": "Who hosts the online meeting: an active person taking part in the operation. The organizer creating the event when absent."
+                  },
+                  "publish": {
+                    "type": "boolean",
+                    "description": "Whether the event is published at once: people who may see it find it, and the people and guests invited are told. A draft when absent."
                   },
                   "frequency": {
                     "type": "string",

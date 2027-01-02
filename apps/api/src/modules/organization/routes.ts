@@ -3767,6 +3767,11 @@ export function registerFriendlySiteIdentityRoutes(
 }
 
 const eventPurposes = ['recruitment', 'community', 'organization'] as const;
+const publishOnCreate = {
+  type: 'boolean',
+  description:
+    'Whether the event is published at once: people who may see it find it, and the people and guests invited are told. A draft when absent.',
+} as const;
 const eventVisibilities = ['public', 'members', 'invited'] as const;
 const instantSchema = { type: 'string', format: 'date-time' } as const;
 const eventTitle = { type: 'string', minLength: 1, maxLength: 200 } as const;
@@ -4040,6 +4045,7 @@ export function registerOrganizationEventRoutes(
               description:
                 'Who hosts the online meeting: an active person taking part in the operation. The organizer creating the event when absent.',
             },
+            publish: publishOnCreate,
           },
         },
         response: { 200: organizationEventRecord, ...eventWriteErrors },
@@ -4101,6 +4107,7 @@ export function registerOrganizationEventRoutes(
               description:
                 'Who hosts the online meeting: an active person taking part in the operation. The organizer creating the event when absent.',
             },
+            publish: publishOnCreate,
             frequency: seriesFrequency,
             interval: { type: 'integer', minimum: 1, maximum: 12 },
             count: { type: 'integer', minimum: 2, maximum: 52 },

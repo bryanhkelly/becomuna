@@ -137,6 +137,7 @@ void test(
               startsAt: new Date(Date.now() + 2 * 60_000).toISOString(),
               endsAt: new Date(Date.now() + 60 * 60_000).toISOString(),
               timezone: 'UTC',
+              publish: true,
             },
           },
         );
@@ -145,14 +146,49 @@ void test(
           200,
           JSON.stringify(created.error),
         );
-        const published = await client.POST(
-          '/api/v1/organization-events/{eventId}/publication',
-          {
-            ...event,
-            body: { expectedRevision: created.data?.revision ?? 0 },
+        assert.equal(created.data?.publicationState, 'published');
+        // A repeating event is live at once too, and repeating the request is safe.
+        const minute = Math.floor(Date.now() / 60_000);
+        const series = {
+          params: { path: { seriesId: randomUUID() } },
+          headers: event.headers,
+          body: {
+            operationId: organization.operation,
+            purpose: 'community' as const,
+            visibility: 'members' as const,
+            title: 'Weekly check-in',
+            startsAt: new Date((minute + 90) * 60_000).toISOString(),
+            endsAt: new Date((minute + 120) * 60_000).toISOString(),
+            timezone: 'UTC',
+            publish: true,
+            frequency: 'weekly' as const,
+            interval: 1,
+            count: 2,
           },
-        );
-        assert.equal(published.response.status, 200);
+        };
+        for (let attempt = 0; attempt < 2; attempt++) {
+          const repeated = await client.PUT(
+            '/api/v1/organization-event-series/{seriesId}',
+            series,
+          );
+          assert.equal(
+            repeated.response.status,
+            200,
+            JSON.stringify(repeated.error),
+          );
+          for (const occurrence of repeated.data?.occurrences ?? []) {
+            const read = await client.GET(
+              '/api/v1/organization-events/{eventId}',
+              {
+                params: { path: { eventId: occurrence.eventId } },
+                headers: event.headers,
+              },
+            );
+            assert.equal(read.data?.publicationState, 'published');
+            assert.equal(read.data?.revision, 2);
+          }
+          assert.equal(repeated.data?.occurrences.length, 2);
+        }
         const path = { params: { path: { organizationId: organization.id } } };
         const before = await client.GET(account, path);
         assert.equal(before.data?.configured, true);
