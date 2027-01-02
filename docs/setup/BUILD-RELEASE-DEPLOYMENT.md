@@ -185,10 +185,25 @@ CI records the report. The proposed budgets (250 KB initial JavaScript,
 Run `npm run security:audit` to check production dependencies at high severity.
 Registry access is required; investigate findings before promoting releases.
 
+## Check levels
+
+GitHub checks each revision at one of four levels. Jobs run side by side, and `verify` passes only when every job of the level passed.
+
+| Level       | What runs                                                                                |
+| ----------- | ---------------------------------------------------------------------------------------- |
+| `none`      | Nothing                                                                                  |
+| `quick`     | Rules, builds, formatting, lint, types and unit tests                                    |
+| `standard`  | `quick`, every API workflow and the browser regression                                   |
+| `extensive` | `standard`, database scenarios, migration upgrades, the public website renderer and PDFs |
+
+The changed files choose the level: only Markdown is `quick`; the database, the API foundation, the website renderer, dependencies and the checks themselves are `extensive`; anything else is `standard`. The owner may choose another with a line such as `Checks: quick` in the newest commit message, or by running the workflow by hand. A pull request cannot lower its own. `scripts/check-level.mjs` decides and the run's summary says why.
+
+A lower level leaves what it skips unproven, and the next revision is measured only from that one. Run `extensive` by hand on main after releasing at `none` or `quick`.
+
 ## Clean contract and SDK verification
 
 Install exact dependencies at the root. When canonical routes or schemas change, build the API, generate OpenAPI with `npm run contracts:generate`, run `npm run sdk:generate`, then `npm run build -w @becomuna/sdk`. Run `npm run contracts:check` and `npm run sdk:check` to verify drift. Build the SDK before linting or typechecking consumers, especially after cleaning compiled output. Use the dependency-aware `npm run build:web` path, not direct Vite invocation for acceptance.
 
 `npm run sdk:prepare` runs that dependency chain in order: build the API, verify the OpenAPI contract against registered routes, verify the generated SDK against the contract, then build SDK declarations. The root `check` command and the web prebuild both start with it, so documentation, lint, formatting and consumer types never run against a stale or drifted SDK. Regeneration is still explicit when canonical routes change. Do not suppress drift or lint failures.
 
-Run canonical integration and browser suites against disposable PostgreSQL 18 using the synthetic fixtures and configuration in `.github/workflows/ci.yml`. Browser acceptance requires `BECOMUNA_DISPOSABLE=1` and the approved local disposable `MIGRATION_DATABASE_URL`. Never use primary credentials. Local checks do not substitute for both exact-revision CI jobs.
+Run canonical integration and browser suites against disposable PostgreSQL 18 using the synthetic fixtures and configuration in `.github/workflows/ci.yml`. Browser acceptance requires `BECOMUNA_DISPOSABLE=1` and the approved local disposable `MIGRATION_DATABASE_URL`. Never use primary credentials. Local checks do not substitute for the exact-revision `verify` check.

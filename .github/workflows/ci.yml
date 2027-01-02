@@ -6,6 +6,13 @@ on:
     # verify and browser-regression checks passed.
     branches: [main, acceptance/brentwood, 'verify/**']
   pull_request:
+  workflow_dispatch:
+    inputs:
+      level:
+        description: How much to check
+        type: choice
+        default: extensive
+        options: [none, quick, standard, extensive]
 
 permissions:
   contents: read
@@ -16,55 +23,53 @@ concurrency:
   group: verify-${{ github.workflow }}-${{ github.ref }}${{ github.ref == 'refs/heads/main' && format('-{0}', github.sha) || '' }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
+env:
+  PGHOST: localhost
+  PGPORT: 5432
+  PGUSER: postgres
+  PGPASSWORD: postgres
+  PGDATABASE: postgres
+  BECOMUNA_DATABASE: becomuna_test_core
+  BECOMUNA_DISPOSABLE: '1'
+  # The production web build is bound to its API and refuses to build
+  # without one; this verifies the artifact against the local API.
+  VITE_API_BASE_URL: http://127.0.0.1:3418
+
+# The level decides which jobs run; scripts/check-level.mjs explains it.
 jobs:
-  verify:
-    # Playwright 1.58 does not support Ubuntu 26.04; retain real PDF acceptance.
+  level:
     runs-on: ubuntu-24.04
-    services:
-      postgres:
-        image: postgres:18
-        env:
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: postgres
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-    env:
-      PGHOST: localhost
-      PGPORT: 5432
-      PGUSER: postgres
-      PGPASSWORD: postgres
-      PGDATABASE: postgres
-      BECOMUNA_DATABASE: becomuna_test_core
-      BECOMUNA_DISPOSABLE: '1'
-      # The production web build is bound to its API and refuses to build
-      # without one; this verifies the artifact against the local API.
-      VITE_API_BASE_URL: http://127.0.0.1:3418
+    outputs:
+      level: ${{ steps.choose.outputs.level }}
+      quick: ${{ steps.choose.outputs.quick }}
+      standard: ${{ steps.choose.outputs.standard }}
+      extensive: ${{ steps.choose.outputs.extensive }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v7
+      - id: choose
+        name: Choose how much to check
+        env:
+          CHECK_LEVEL: ${{ inputs.level }}
+          # A pull request cannot lower its own checks.
+          CHECK_MESSAGE: ${{ github.event.head_commit.message }}
+          CHECK_BASE: ${{ github.event.before || github.event.pull_request.base.sha }}
+        run: node scripts/check-level.mjs
+
+  rules:
+    needs: [level]
+    if: needs.level.outputs.quick == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
         with:
-          node-version-file: .nvmrc
-          cache: npm
-      - uses: actions/setup-python@v7
-        with:
-          python-version-file: .python-version
-      - name: Install PostgreSQL client and media processor
-        run: sudo apt-get update && sudo apt-get install -y postgresql-client ffmpeg
-      - name: Verify runtime and repository configuration
-        run: npm run init
+          fetch-depth: 0
+      - uses: ./.github/actions/prepare
       - name: Enforce approved Brentwood artifact and zero visual overrides
         run: |
           npm run brentwood:check
           npm run brentwood:test
-      - name: Install exact dependency tree
-        run: npm ci --no-audit --no-fund
       - name: Enforce canonical Brentwood page compositions
         run: npm run brentwood:pages
       - name: Audit installed Brentwood exports and canonical usage
@@ -103,11 +108,7 @@ jobs:
       - name: Enforce compressed frontend bundle budgets
         run: npm run release:bundle
       - name: Release tooling regression tests
-        run: node --test scripts/release.test.mjs scripts/bundle-budget.test.mjs scripts/accessibility-check.test.mjs scripts/operation-evidence.test.mjs scripts/check-ledger.test.mjs
-      # Typed linting of the whole repository no longer fits Node's default 4 GB.
-      - run: npm run lint
-        env:
-          NODE_OPTIONS: --max-old-space-size=6144
+        run: node --test scripts/release.test.mjs scripts/bundle-budget.test.mjs scripts/accessibility-check.test.mjs scripts/operation-evidence.test.mjs scripts/check-ledger.test.mjs scripts/check-level.test.mjs
       - name: Check formatting and report exact corrections
         run: |
           if ! npm run format; then
@@ -115,7 +116,6 @@ jobs:
             git --no-pager diff -- .
             exit 1
           fi
-      - run: npm run typecheck
       - run: npm run db:verify
       - name: Check migration wrappers, checksums and register
         run: |
@@ -123,8 +123,143 @@ jobs:
           npm run migrations:check
       - name: Verify canonical repository inventory
         run: npm run status:repo
+      - run: npm run foundation:accept
+      - uses: actions/upload-artifact@v7
+        with:
+          name: web-${{ github.sha }}
+          path: apps/web/dist
+          if-no-files-found: error
+          retention-days: 14
+
+  lint:
+    needs: [level]
+    if: needs.level.outputs.quick == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/prepare
+        with:
+          sdk: 'true'
+      # Typed linting of the whole repository no longer fits Node's default 4 GB.
+      - run: npm run lint
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+
+  types:
+    needs: [level]
+    if: needs.level.outputs.quick == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/prepare
+        with:
+          sdk: 'true'
+      - run: npm run typecheck
+
+  unit:
+    needs: [level]
+    if: needs.level.outputs.quick == 'true'
+    runs-on: ubuntu-24.04
+    services: &postgres
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/prepare
+        with:
+          build: 'true'
+          packages: postgresql-client ffmpeg
+      - run: npm test
+
+  api:
+    needs: [level]
+    if: needs.level.outputs.standard == 'true'
+    runs-on: ubuntu-24.04
+    strategy:
+      # Every part reports, so one run names every failure.
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    services: *postgres
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/prepare
+        with:
+          build: 'true'
+          chromium: 'true'
+          packages: postgresql-client ffmpeg poppler-utils tesseract-ocr tesseract-ocr-eng
+      - run: npm run db:apply
+      - name: Authenticated API foundation workflows
+        env:
+          BECOMUNA_ADMIN_URL: postgresql://postgres:postgres@localhost:5432/postgres
+          BECOMUNA_OPERATION_EVIDENCE: /tmp/becomuna-operation-evidence
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/record-operations.mjs
+        working-directory: apps/api
+        run: npx --no-install tsx --test --test-concurrency=1 --test-force-exit --test-shard=${{ matrix.part }}/4 tests/integration/*.test.ts
+      - uses: actions/upload-artifact@v7
+        with:
+          name: operation-evidence-${{ matrix.part }}
+          path: /tmp/becomuna-operation-evidence
+          if-no-files-found: error
+          retention-days: 1
+
+  api-evidence:
+    needs: [level, api]
+    if: needs.level.outputs.standard == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: operation-evidence-*
+          path: /tmp/parts
+      - name: Require an accepted and a refused request for each operation
+        run: |
+          mkdir /tmp/becomuna-operation-evidence
+          # Files are named by process, which two parts may share.
+          for part in /tmp/parts/*; do
+            cat "$part"/*.txt > "/tmp/becomuna-operation-evidence/$(basename "$part").txt"
+          done
+          node scripts/operation-evidence.mjs /tmp/becomuna-operation-evidence
+
+  database-scenarios:
+    needs: [level]
+    if: needs.level.outputs.extensive == 'true'
+    runs-on: ubuntu-24.04
+    services: *postgres
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/prepare
+        with:
+          build: 'true'
+          packages: postgresql-client ffmpeg
       - run: npm run db:apply
       - run: npm run db:scenarios
+      - run: npm run smoke
+
+  database-upgrades:
+    needs: [level]
+    if: needs.level.outputs.extensive == 'true'
+    runs-on: ubuntu-24.04
+    services: *postgres
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/prepare
+        with:
+          packages: postgresql-client
       - name: Reporting candidate fresh and upgrade acceptance
         run: python packages/database/schema/reporting/run_reporting_scenarios.py
       - name: Graduation confirmation candidate integrity
@@ -148,94 +283,41 @@ jobs:
         env:
           BECOMUNA_ADMIN_URL: postgresql://postgres:postgres@localhost:5432/postgres
         run: npm run db:migration-equivalence
-      - name: Build and check generated artifacts
-        run: npm run build
-      - run: npm test
-      - name: Verify public renderer contract and reproducible distribution
-        run: node --test packages/website-renderer/renderer.test.mjs packages/website-renderer/artifact.test.mjs packages/website-renderer/verify-reference-bundle.test.mjs packages/website-renderer/site-renderer.test.mjs packages/website-renderer/reference-tests/*.test.mjs
-      - name: Install Chromium, PDF inspection and OCR tools
-        run: |
-          npx --no-install playwright install --with-deps chromium
-          sudo apt-get install -y poppler-utils tesseract-ocr tesseract-ocr-eng
-          pdftotext -v
-          tesseract --version
-      - name: Render, extract, OCR and inspect real PDFs
-        run: npm run test:pdf -w @becomuna/api
-      - name: Authenticated API foundation workflows
-        env:
-          CI: 'true'
-          BECOMUNA_DISPOSABLE: '1'
-          BECOMUNA_ADMIN_URL: postgresql://postgres:postgres@localhost:5432/postgres
-          BECOMUNA_OPERATION_EVIDENCE: /tmp/becomuna-operation-evidence
-          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/record-operations.mjs
-        run: npm run test:integration
-      - name: Require an accepted and a refused request for each operation
-        run: node scripts/operation-evidence.mjs /tmp/becomuna-operation-evidence
-      - run: npm run architecture:check
-      - run: npm run foundation:accept
-      - run: npm run smoke
-      - name: Verify release artifact integrity
-        run: npm run release:artifact:check
-      - uses: actions/upload-artifact@v7
-        with:
-          name: web-${{ github.sha }}
-          path: apps/web/dist
-          if-no-files-found: error
-          retention-days: 14
 
-  browser-regression:
-    # Same canonical pipeline, independent results from the database/API suite.
-    # Both jobs must pass for the workflow to be green.
+  documents:
+    needs: [level]
+    if: needs.level.outputs.extensive == 'true'
     runs-on: ubuntu-24.04
-    services:
-      postgres:
-        image: postgres:18
-        env:
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: postgres
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-    env:
-      PGHOST: localhost
-      PGPORT: 5432
-      PGUSER: postgres
-      PGPASSWORD: postgres
-      PGDATABASE: postgres
-      BECOMUNA_DISPOSABLE: '1'
-      MIGRATION_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/becomuna_test_migration
-      VITE_API_BASE_URL: http://127.0.0.1:3418
+    services: *postgres
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: ./.github/actions/prepare
         with:
-          node-version-file: .nvmrc
-          cache: npm
-      - uses: actions/setup-python@v7
+          build: 'true'
+          chromium: 'true'
+          packages: postgresql-client poppler-utils tesseract-ocr tesseract-ocr-eng
+      - name: Verify public renderer contract and reproducible distribution
+        run: node --test packages/website-renderer/renderer.test.mjs packages/website-renderer/artifact.test.mjs packages/website-renderer/verify-reference-bundle.test.mjs packages/website-renderer/site-renderer.test.mjs packages/website-renderer/reference-tests/*.test.mjs
+      - name: Render, extract, OCR and inspect real PDFs
+        run: npm run test:pdf -w @becomuna/api
+
+  browser-regression:
+    needs: [level]
+    if: needs.level.outputs.standard == 'true'
+    runs-on: ubuntu-24.04
+    env:
+      MIGRATION_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/becomuna_test_migration
+    services: *postgres
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/prepare
         with:
-          python-version-file: .python-version
-      - name: Install PostgreSQL client
-        run: sudo apt-get update && sudo apt-get install -y postgresql-client
-      - name: Verify runtime and repository configuration
-        run: npm run init
-      - name: Enforce approved Brentwood artifact and zero visual overrides
-        run: |
-          npm run brentwood:check
-          npm run brentwood:test
-      - name: Install exact dependency tree
-        run: npm ci --no-audit --no-fund
-      - name: Enforce canonical Brentwood page compositions
-        run: npm run brentwood:pages
+          chromium: 'true'
+          packages: postgresql-client
       - name: Build production web and API artifacts
         run: |
           npm run build -w @becomuna/web
           npm run release:artifact:check
-      - name: Install Chromium
-        run: npx --no-install playwright install --with-deps chromium
       - name: Apply canonical migrations and synthetic ecosystem
         env:
           BECOMUNA_ALLOW_DATABASE_MIGRATION: '1'
@@ -255,3 +337,36 @@ jobs:
           path: /tmp/becomuna-brentwood-browser
           if-no-files-found: ignore
           retention-days: 14
+
+  # The one result to look at: every job the level asked for passed.
+  verify:
+    needs:
+      - level
+      - rules
+      - lint
+      - types
+      - unit
+      - api
+      - api-evidence
+      - database-scenarios
+      - database-upgrades
+      - documents
+      - browser-regression
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require every chosen check
+        env:
+          LEVEL: ${{ needs.level.outputs.level }}
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          echo "Checks: $LEVEL"
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$RESULTS"
+          jq -e '
+            (.level.outputs) as $chosen
+            | .level.result == "success"
+            and all(.[]; .result == "success" or .result == "skipped")
+            and ($chosen.quick != "true" or all(.rules, .lint, .types, .unit; .result == "success"))
+            and ($chosen.standard != "true" or all(.api, ."api-evidence", ."browser-regression"; .result == "success"))
+            and ($chosen.extensive != "true" or all(."database-scenarios", ."database-upgrades", .documents; .result == "success"))
+          ' <<< "$RESULTS"

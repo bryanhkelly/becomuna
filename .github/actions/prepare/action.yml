@@ -1,0 +1,50 @@
+name: Prepare
+description: Node, Python and the exact dependency tree, with the tools a job asks for.
+inputs:
+  build:
+    description: Build the API, SDK and web application.
+    default: 'false'
+  sdk:
+    description: Build the API and SDK only.
+    default: 'false'
+  chromium:
+    description: Install the browser the tests use.
+    default: 'false'
+  packages:
+    description: System packages to install.
+    default: ''
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      with:
+        node-version-file: .nvmrc
+        cache: npm
+    - uses: actions/setup-python@v7
+      with:
+        python-version-file: .python-version
+    - name: Install system packages
+      if: inputs.packages != ''
+      shell: bash
+      env:
+        PACKAGES: ${{ inputs.packages }}
+      # Unquoted on purpose: a list of package names.
+      run: sudo apt-get update && sudo apt-get install -y $PACKAGES
+    - name: Verify runtime and repository configuration
+      shell: bash
+      run: npm run init
+    - name: Install exact dependency tree
+      shell: bash
+      run: npm ci --no-audit --no-fund
+    - name: Build the API and SDK
+      if: inputs.sdk == 'true'
+      shell: bash
+      run: npm run sdk:prepare
+    - name: Build and check generated artifacts
+      if: inputs.build == 'true'
+      shell: bash
+      run: npm run build
+    - name: Install Chromium
+      if: inputs.chromium == 'true'
+      shell: bash
+      run: npx --no-install playwright install --with-deps chromium
