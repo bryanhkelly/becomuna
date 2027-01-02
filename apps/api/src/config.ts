@@ -27,9 +27,9 @@ const configSchema = z
     DB_POOL_MAX: z.coerce.number().int().min(1).max(20).default(4),
     CORS_ORIGINS: z.string().default(''),
     // Proxies in front of the API whose X-Forwarded-For is believed: a hop
-    // count (1 for Render alone, 2 with a proxying CDN in front of Render) or
-    // a comma-separated list of proxy addresses or CIDRs. Unset trusts one
-    // hop on Render, none elsewhere. Without it every client shares the
+    // count (4 with a further CDN in front of Render) or
+    // a comma-separated list of proxy addresses or CIDRs. Unset trusts the
+    // three in front of every Render service, none elsewhere. Without it every client shares the
     // proxy's address, and the per-address sign-in limit locks out everyone.
     TRUST_PROXY: z.preprocess(
       emptyToUndefined,
@@ -115,6 +115,9 @@ export function loadConfig(
   return result.data;
 }
 
+/** Counted on the live service on 2027-01-02, as `forwardedHops` in its log. */
+const renderHops = 3;
+
 /** Fastify's trustProxy for the configured proxies in front of the API: a
  * hop count trusts that many proxies nearest the API, so a client cannot
  * choose its address by prefixing X-Forwarded-For. */
@@ -125,7 +128,7 @@ export function proxyTrust(
   const hops =
     value === undefined
       ? config.RENDER === 'true'
-        ? 1
+        ? renderHops
         : 0
       : /^[0-5]$/.test(value)
         ? Number(value)

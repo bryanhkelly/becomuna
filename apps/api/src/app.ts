@@ -739,6 +739,7 @@ export async function createApp(
   app.get(
     '/api/v1/health/live',
     {
+      logLevel: 'warn',
       schema: {
         operationId: 'getLiveness',
         summary: 'Report process liveness',
@@ -818,6 +819,8 @@ export async function createApp(
   app.get(
     '/api/v1/health/ready',
     {
+      // Asked every few seconds; the request summary still counts each one.
+      logLevel: 'warn',
       schema: {
         operationId: 'getReadiness',
         summary: 'Report process readiness',
