@@ -33,8 +33,10 @@ function validRevision(value: number): boolean {
  * The organizer is a reply-capable platform-controlled mailbox; the caller
  * must resolve it and authorize the recipient against the canonical event.
  */
-export interface CalendarSchedulingEvent
-  extends Omit<CalendarFileEvent, 'sequence' | 'cancelled'> {
+export interface CalendarSchedulingEvent extends Omit<
+  CalendarFileEvent,
+  'sequence' | 'cancelled'
+> {
   revision: number;
   organizerEmail: string;
   attendeeEmail: string;
