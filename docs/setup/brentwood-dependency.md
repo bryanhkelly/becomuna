@@ -5,15 +5,15 @@ The web app consumes the immutable tarball `apps/web/vendor/becomuna-brentwood-1
 | Evidence     | Current pin                                                                                            |
 | ------------ | ------------------------------------------------------------------------------------------------------ |
 | Package      | `@becomuna/brentwood@1.0.0-alpha.1`                                                                    |
-| Source       | [`d6ece145`](https://github.com/bryanhkelly/brentwood/commit/d6ece145a8e59c849672a290848e2acc6b4177b4) |
-| Verified run | [53051157133](https://github.com/bryanhkelly/brentwood/actions/runs/53051157133), attempt 1            |
-| SHA-256      | `f3d3990b5a177ab81c14a6ac0b7336ba016c9e50313eb0e241b1245268597483`                                     |
-| Integrity    | `sha512-mDjZSQUOi2OEtT5QwUQUCyQtAhHfigfWyzPH50+dmRzSHLXEvxtVOTV5HypY1agUn0DMiUjD2nCxqeMZSAqaBg==`      |
+| Source       | [`32c430e7`](https://github.com/bryanhkelly/brentwood/commit/32c430e7cc3d770725260312fe5b43269461e374) |
+| Verified run | [53282348494](https://github.com/bryanhkelly/brentwood/actions/runs/53282348494), attempt 1            |
+| SHA-256      | `99517ef0575b913e9da30a6c3fae2603492d1dbdbf990fc9204c172f57f938e3`                                     |
+| Integrity    | `sha512-kxDb4g6EbcUdl40vur89yivp6A36X7aMH9l++xbQyucnmh6WzbxWG8q12yX3f1lqLowi3F/l2Ury9XthJZ40/A==`      |
 | Node         | `v24.24.0`                                                                                             |
 
 Every page composition ships from `@becomuna/brentwood/pages`, including the pages that were in the domain, analytics and product layers. The package root re-exports `@becomuna/brentwood/core`, `@becomuna/brentwood/patterns`, `@becomuna/brentwood/domain` and `@becomuna/brentwood/analytics`. Becomuna imports page exports and their types from `/pages`.
 
-The Brentwood run passed its type, unit, browser, installed-package and size checks on this revision, and the product owner approved its page images on December 31. The conversation controls for Ask came after that approval; the run compared them with the approved images and no view changed.
+The Brentwood run passed its type, unit, browser, installed-package and size checks on this revision, and the product owner approved its page images on December 31. The conversation controls for Ask came after that approval; the run compared them with the approved images and no view changed. The phone month calendar shows icons without titles and the event form says Create event; the owner approved the calendar from its phone picture on January 2, and the run accepted those recorded changes.
 
 ## Verification evidence
 

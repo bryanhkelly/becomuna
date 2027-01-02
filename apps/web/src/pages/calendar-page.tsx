@@ -1347,7 +1347,7 @@ export function CalendarPage() {
           },
           errors: eventDraft.errors,
           dirty: eventDraft.dirty,
-          command: commandState(creation, 'Draft created.'),
+          command: commandState(creation, 'Event created.'),
           onSubmit: () => {
             if (creation.pending || !operationId || !eventDraft.validate())
               return;
@@ -1366,6 +1366,8 @@ export function CalendarPage() {
                   startsAt: localDateTimeInstant(values.start, placeZone),
                   endsAt: localDateTimeInstant(values.end, placeZone),
                   timezone: placeZone,
+                  // Creating an event makes it live, as people expect.
+                  publish: true,
                   ...(meetingHost
                     ? { meetingHostId: meetingHost.personId }
                     : {}),
