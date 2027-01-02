@@ -126,6 +126,22 @@ calendar occurrence ID exposed through the authorized public contract.
 No production migration or new API contract in this slice. The existing
 guest web response remains the working fallback.
 
+Second slice: neutral, accessible text and HTML email in the existing guest
+dispatch path; clear, distinct signup, invitation, update and cancellation
+instructions. The native renderer takes an explicit immutable authorized
+scheduling snapshot (not the delivery attempt sequence). A provider-independent
+reply handler requires an authenticated configured provider account, a verified
+sender mailbox and matching envelope recipient, organizer and attendee before
+calling an atomic persistence boundary. That boundary remains unregistered:
+its canonical database command, revision, deduplication and actual provider
+sender authentication must be implemented before activation. Persist a rendering
+version in the future delivery snapshot to prevent cross-release retry content
+drift. Verify the actual delivered MIME before enabling native buttons.
+
+Institutional identity, sender branding and branded email templates are deferred
+to the website-template updates per product-owner direction; neutral functional
+email and public occurrence identity remain in scope.
+
 ## Dependencies and blocked actions
 
 - WS-00 allocates migration numbers. Slices 1, 2 and 4 each need an allocation; contract, fixture and test work proceeds without one.

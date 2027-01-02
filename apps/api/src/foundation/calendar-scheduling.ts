@@ -87,7 +87,7 @@ export function calendarSchedulingDocument(event: CalendarSchedulingEvent) {
     `ORGANIZER:${mailto(organizer)}`,
     isRequest
       ? `ATTENDEE;ROLE=REQ-PARTICIPANT;PARTSTAT=${participantStatus[event.response]};RSVP=${event.response === 'invited' ? 'TRUE' : 'FALSE'}:${mailto(attendee)}`
-      : `ATTENDEE:mailto:${attendee}`,
+      : `ATTENDEE:${mailto(attendee)}`,
     ...(event.description
       ? [`DESCRIPTION:${calendarText(event.description)}`]
       : []),
