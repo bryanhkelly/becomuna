@@ -26,6 +26,8 @@ An enrolled learner joins a running online class without a pairing code or a cla
 
 The running class is one window, the same meeting window every Becomuna video uses. It holds the video, what whoever teaches is showing, and the messages. Whoever teaches also has activities, raised hands, results and attendance there, and can end the class without leaving it. An absence needs a reason and presence does not. A learner who joined with a room's code sees the activity, a hand and the messages, with no camera, microphone or sound. A class without Becomuna video opens the same window, with the way into the other meeting in it. Leaving the window ends the learner's connection; for whoever teaches it does not end the class.
 
+The screen at the front of a room shows what the class is looking at, the people in the video with whoever teaches first, and a code to scan. Opened by whoever teaches, signed in, it joins the class video by itself, only to watch, and everyone in the meeting sees it there as Room screen. Opened from the copied link without signing in, it shows the activities but nobody's video, because learners scan the same code. It plays no sound: that comes from the teacher's own class window, which is often on the same computer.
+
 ## Class age designation and safeguarding
 
 Every new Class resolves an explicit age designation: `adult_only` (18+), `minor_only` (under 18), or `all_ages`. Organization defaults and published Program defaults inform Class creation; the resolved designation is persisted on the Class. Do not infer age designation from delivery mode, institution name, credit mode, room coverage or device policy. Existing Classes require explicit reconciliation before enforcement; do not silently label them adult or minor.

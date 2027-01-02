@@ -65,7 +65,11 @@ function liveTrack(participant: Participant, source: string) {
 
 const nameOf = (participant: Participant) => participant.name || 'Guest';
 
-function person(participant: Participant, self: boolean): MeetingRoomPerson {
+/** One person in a meeting, as Brentwood shows them. */
+export function person(
+  participant: Participant,
+  self: boolean,
+): MeetingRoomPerson {
   const name = nameOf(participant);
   const camera = liveTrack(participant, 'camera');
   const screen = liveTrack(participant, 'screen_share');
