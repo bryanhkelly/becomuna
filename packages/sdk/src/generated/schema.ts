@@ -17599,6 +17599,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** @description Issues a short-lived credential for the class video. With roomScreen, whoever teaches gets one that only watches, for the screen at the front of a room. */
         post: operations["joinClassSessionNativeMedia"];
         delete?: never;
         options?: never;
@@ -195096,6 +195097,7 @@ export interface operations {
             content: {
                 "application/json": {
                     idempotencyKey: string;
+                    roomScreen?: boolean;
                 };
             };
         };

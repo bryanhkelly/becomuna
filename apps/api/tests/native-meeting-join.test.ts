@@ -65,6 +65,28 @@ void test('native join binds the authorized provider, room and actor', async () 
   );
 });
 
+void test('the room screen only watches, and only whoever teaches opens it', async () => {
+  await assert.rejects(
+    prepareNativeMeetingJoin(row, person, configuration, true),
+    { statusCode: 403 },
+  );
+  const receipt = await prepareNativeMeetingJoin(
+    { ...row, participation: 'presenter' },
+    person,
+    configuration,
+    true,
+  );
+  assert.equal(receipt.participation, 'viewer');
+  const { payload } = await jwtVerify(
+    receipt.participantToken,
+    Buffer.from(configuration.apiSecret),
+  );
+  assert.equal(payload['name'], 'Room screen');
+  const video = payload['video'] as Record<string, unknown>;
+  assert.equal(video['canPublish'], false);
+  assert.equal(video['canSubscribe'], true);
+});
+
 void test('an invalid authorization never yields a credential', async () => {
   for (const invalid of [
     { ...row, actor_person_id: id('6') },

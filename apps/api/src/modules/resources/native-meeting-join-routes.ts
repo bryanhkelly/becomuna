@@ -27,7 +27,15 @@ export function registerClassSessionNativeMediaJoinRoute(
         tags: ['Resources'],
         security: [{ bearerAuth: [] }],
         params: record({ occurrenceId: uuidSchema }),
-        body: record({ idempotencyKey: idempotencyKeySchema }),
+        description:
+          'Issues a short-lived credential for the class video. With roomScreen, whoever teaches gets one that only watches, for the screen at the front of a room.',
+        body: record(
+          {
+            idempotencyKey: idempotencyKeySchema,
+            roomScreen: { type: 'boolean' },
+          },
+          ['roomScreen'],
+        ),
         response: {
           200: record({
             connectionId: uuidSchema,
@@ -56,6 +64,7 @@ export function registerClassSessionNativeMediaJoinRoute(
         bearerCredential(request.headers.authorization),
         request.params.occurrenceId,
         request.body.idempotencyKey,
+        request.body.roomScreen,
       );
     },
   );

@@ -474934,6 +474934,7 @@
         "tags": [
           "Resources"
         ],
+        "description": "Issues a short-lived credential for the class video. With roomScreen, whoever teaches gets one that only watches, for the screen at the front of a room.",
         "requestBody": {
           "required": true,
           "content": {
@@ -474948,6 +474949,9 @@
                   "idempotencyKey": {
                     "type": "string",
                     "pattern": "^[A-Za-z0-9._:-]{8,128}$"
+                  },
+                  "roomScreen": {
+                    "type": "boolean"
                   }
                 }
               }

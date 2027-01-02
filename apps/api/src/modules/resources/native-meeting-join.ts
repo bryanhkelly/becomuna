@@ -27,14 +27,23 @@ export async function prepareNativeMeetingJoin(
   row: repository.NativeMeetingJoinRow,
   person: MeetingPerson,
   configuration: LiveKitConfiguration | undefined,
+  /** The screen at the front of a room: it only watches, and everyone in the
+   * meeting sees it there by this name. */
+  roomScreen = false,
 ) {
+  if (roomScreen && row.participation !== 'presenter')
+    throw new ApiError(
+      403,
+      'forbidden',
+      'Only whoever teaches can open the room screen.',
+    );
   try {
     const join: AuthorizedMediaJoin = {
       ownerOrganizationId: row.owner_organization_id,
       roomInstanceId: row.room_instance_id,
       actorPersonId: row.actor_person_id,
       connectionId: row.connection_id,
-      participation: row.participation,
+      participation: roomScreen ? 'viewer' : row.participation,
     };
     const claims = liveKitJoinClaims(join);
     if (
@@ -51,7 +60,9 @@ export async function prepareNativeMeetingJoin(
       ...(await issueLiveKitJoinCredential(
         configuration,
         join,
-        `${person.givenName} ${person.familyName}`.trim(),
+        roomScreen
+          ? 'Room screen'
+          : `${person.givenName} ${person.familyName}`.trim(),
       )),
     };
   } catch {
@@ -66,7 +77,12 @@ export function createNativeMeetingJoinService(
   configuration?: LiveKitConfiguration,
 ) {
   return {
-    join(credential: string, occurrenceId: string, idempotencyKey: string) {
+    join(
+      credential: string,
+      occurrenceId: string,
+      idempotencyKey: string,
+      roomScreen = false,
+    ) {
       return withAttributedPrincipal(
         database,
         credential,
@@ -80,6 +96,7 @@ export function createNativeMeetingJoinService(
             principal.actorPersonId,
             occurrenceId,
             idempotencyKey,
+            ...(roomScreen ? ['room-screen'] : []),
           ]);
           const result = await repository.authorizeNativeMeetingJoin(
             sql,
@@ -103,7 +120,12 @@ export function createNativeMeetingJoinService(
             { sessionId: principal.sessionId, digest: principal.digest },
             row.connection_id,
           );
-          return prepareNativeMeetingJoin(row, principal, configuration);
+          return prepareNativeMeetingJoin(
+            row,
+            principal,
+            configuration,
+            roomScreen,
+          );
         },
       );
     },
