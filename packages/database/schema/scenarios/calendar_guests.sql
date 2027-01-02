@@ -208,6 +208,19 @@ SELECT pg_temp.expect((SELECT string_agg(p->>'personId'||' '||(p->>'role'),',') 
 SELECT pg_temp.expect((SELECT p->>'responseState' FROM becomuna_auth.respond_my_calendar_invitation('f9700000-0000-4000-8000-0000000000b3','fixture-guest-3','f9700000-0000-4000-8000-000000000072','accepted') e,jsonb_array_elements(e.participants) p),'accepted','guest answers');
 SELECT pg_temp.expect((SELECT count(*)::text FROM becomuna_auth.my_calendar_event_link('f9700000-0000-4000-8000-000000000072')),'1','guest meeting link');
 SELECT pg_temp.expect((SELECT count(*)::text FROM becomuna_auth.my_calendar_online_meetings('f9700000-0000-4000-8000-0000000000b3','fixture-guest-3',ARRAY['f9700000-0000-4000-8000-000000000072']::uuid[])),'0','no hosted video');
+-- With Becomuna video on the event, the guest may join it, as a participant;
+-- someone not invited may not, nor the guest once they decline.
+RESET ROLE;
+SELECT pg_temp.expect((SELECT attendee||' '||organizer||' '||presenter FROM becomuna_auth.organization_event_meeting_access('f9700000-0000-4000-8000-000000000013','f9700000-0000-4000-8000-000000000072')),'true false false','guest joins video');
+SELECT pg_temp.act(4);
+SELECT pg_temp.expect((SELECT attendee||' '||organizer FROM becomuna_auth.organization_event_meeting_access('f9700000-0000-4000-8000-000000000014','f9700000-0000-4000-8000-000000000072')),'false false','not invited to video');
+SELECT pg_temp.act(3);
+SAVEPOINT declined;
+UPDATE calendar_guests SET response_state='declined' WHERE email='stranger@example.org' AND event_id='f9700000-0000-4000-8000-000000000072';
+SELECT pg_temp.expect((SELECT attendee::text FROM becomuna_auth.organization_event_meeting_access('f9700000-0000-4000-8000-000000000013','f9700000-0000-4000-8000-000000000072')),'false','declined guest stays out');
+ROLLBACK TO declined;
+SET LOCAL ROLE becomuna_app;
+SELECT pg_temp.refuses('SELECT * FROM becomuna_auth.calendar_guest_invitations_of(''f9700000-0000-4000-8000-000000000013'')','42501','private guest lookup');
 SELECT pg_temp.refuses('SELECT * FROM becomuna_auth.my_calendar_guest_invitations()','42501','private helper');
 SELECT pg_temp.act(4);
 SELECT pg_temp.expect((SELECT count(*)::text FROM becomuna_auth.my_calendar_event('f9700000-0000-4000-8000-000000000072')),'0','not invited');

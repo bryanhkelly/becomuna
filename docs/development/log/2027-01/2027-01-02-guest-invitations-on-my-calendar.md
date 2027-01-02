@@ -17,7 +17,7 @@ The update was rehearsed on a duplicate of production, where the owner's own tes
 ## Remaining work
 
 - Search does not list these events.
-- Whether invited guests may join Becomuna video waits for the product owner.
+- Guests joined by a later change: [guests join Becomuna video](2027-01-02-guests-join-becomuna-video.md).
 
 ## References
 
