@@ -36,11 +36,20 @@ test('a commit may ask for a level on a line of its own', () => {
   assert.throws(() => requestedLevel('Fix it\n\nChecks:'), /must be one of/);
 });
 
-test('a choice by hand wins, then the commit, then the files', () => {
+test('a choice by hand wins, then the commit, the default and the files', () => {
   const files = ['packages/database/a.sql'];
   const message = 'Fix it\n\nChecks: quick';
   assert.equal(chooseLevel({ manual: 'none', message, files }).level, 'none');
   assert.equal(chooseLevel({ manual: '', message, files }).level, 'quick');
+  assert.equal(
+    chooseLevel({ message, standing: 'none', files }).level,
+    'quick',
+  );
+  assert.equal(
+    chooseLevel({ message: 'Fix it', standing: 'none', files }).level,
+    'none',
+  );
   assert.equal(chooseLevel({ message: 'Fix it', files }).level, 'extensive');
+  assert.throws(() => chooseLevel({ standing: 'fast', files }), /Unknown/);
   assert.throws(() => chooseLevel({ manual: 'fast', files }), /Unknown level/);
 });

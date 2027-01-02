@@ -54,6 +54,9 @@ jobs:
           CHECK_LEVEL: ${{ inputs.level }}
           # A pull request cannot lower its own checks.
           CHECK_MESSAGE: ${{ github.event.head_commit.message }}
+          # The owner's default while integrations are tested (2027-01-02).
+          # Empty it to let the changed files choose again.
+          CHECK_DEFAULT: ${{ github.event_name == 'push' && 'none' || '' }}
           CHECK_BASE: ${{ github.event.before || github.event.pull_request.base.sha }}
         run: node scripts/check-level.mjs
 

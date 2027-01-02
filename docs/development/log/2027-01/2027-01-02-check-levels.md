@@ -5,6 +5,7 @@ The owner asked for levels of checking, because a small fix waited 40 minutes fo
 ## Meaningful changes
 
 - **Four levels.** `none`, `quick`, `standard` and `extensive`. The changed files choose one, and the owner may choose another in the commit message or by hand.
+- **`none` for now.** The owner then set pushes to `none` unless a commit asks for more, while integrations are tested. Pull requests still get the level their files call for.
 - **Side by side.** The one long job is now ten that run together, with the API workflows in four parts. Every command that ran before still runs at `extensive`.
 - **One result.** `verify` passes only when every job of the level passed. A failed, cancelled or unexpectedly skipped job fails it.
 

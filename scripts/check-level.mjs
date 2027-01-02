@@ -7,7 +7,8 @@
  *   extensive  standard, database scenarios, upgrades and documents
  *
  * A level given by hand wins, then a `Checks: <level>` line in the newest
- * commit message, then what the changed files call for.
+ * commit message, then the default the workflow sets, then what the changed
+ * files call for.
  *
  *   node scripts/check-level.mjs
  */
@@ -44,13 +45,18 @@ export function levelForFiles(files) {
   return files.every((file) => file.endsWith('.md')) ? 'quick' : 'standard';
 }
 
-export function chooseLevel({ manual, message, files }) {
+export function chooseLevel({ manual, message, standing, files }) {
   if (manual) {
     if (!levels.includes(manual)) throw new Error(`Unknown level ${manual}.`);
     return { level: manual, reason: 'chosen by hand' };
   }
   const requested = requestedLevel(message ?? '');
   if (requested) return { level: requested, reason: 'asked for in the commit' };
+  if (standing) {
+    if (!levels.includes(standing))
+      throw new Error(`Unknown level ${standing}.`);
+    return { level: standing, reason: 'the default for now' };
+  }
   return { level: levelForFiles(files), reason: 'from the changed files' };
 }
 
@@ -76,6 +82,7 @@ if (
   const { level, reason } = chooseLevel({
     manual: process.env.CHECK_LEVEL,
     message: process.env.CHECK_MESSAGE,
+    standing: process.env.CHECK_DEFAULT,
     files: changedFiles(process.env.CHECK_BASE),
   });
   process.stdout.write(`Checks: ${level} (${reason}).\n`);

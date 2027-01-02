@@ -196,7 +196,9 @@ GitHub checks each revision at one of four levels. Jobs run side by side, and `v
 | `standard`  | `quick`, every API workflow and the browser regression                                   |
 | `extensive` | `standard`, database scenarios, migration upgrades, the public website renderer and PDFs |
 
-The changed files choose the level: only Markdown is `quick`; the database, the API foundation, the website renderer, dependencies and the checks themselves are `extensive`; anything else is `standard`. The owner may choose another with a line such as `Checks: quick` in the newest commit message, or by running the workflow by hand. A pull request cannot lower its own. `scripts/check-level.mjs` decides and the run's summary says why.
+**Since 2027-01-02 a push is checked at `none` unless its commit asks for more.** The owner set this while integrations are tested with small fixes; `CHECK_DEFAULT` in `ci.yml` holds it. Whoever pushes runs the checks that fit the change first.
+
+Without that default the changed files choose the level: only Markdown is `quick`; the database, the API foundation, the website renderer, dependencies and the checks themselves are `extensive`; anything else is `standard`. The owner may choose another with a line such as `Checks: quick` in the newest commit message, or by running the workflow by hand. A pull request cannot lower its own. `scripts/check-level.mjs` decides and the run's summary says why.
 
 A lower level leaves what it skips unproven, and the next revision is measured only from that one. Run `extensive` by hand on main after releasing at `none` or `quick`.
 
